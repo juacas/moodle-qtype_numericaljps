@@ -1,0 +1,20 @@
+<?php
+require_once(__DIR__ . '/../../../config.php');
+
+require_login();
+
+$courseid = optional_param('courseid', 0, PARAM_INT);
+
+$context = $courseid ? context_course::instance($courseid) : context_system::instance();
+$PAGE->set_context($context);
+$PAGE->set_url(new moodle_url('/question/type/numericaljps/jpseditor.php', ['courseid' => $courseid]));
+$PAGE->set_pagelayout('embedded');
+$PAGE->set_title(get_string('jpscontext_editor_title', 'qtype_numericaljps'));
+$PAGE->set_heading(get_string('jpscontext_editor_title', 'qtype_numericaljps'));
+
+$renderer = $PAGE->get_renderer('qtype_numericaljps', 'jpseditor');
+$page = new \qtype_numericaljps\output\jpseditor_page($courseid);
+
+echo $renderer->render($page);
+echo $OUTPUT->header();
+echo $OUTPUT->footer();

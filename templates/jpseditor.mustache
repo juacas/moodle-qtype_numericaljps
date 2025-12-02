@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{{#str}} jpscontext_editor_title, qtype_numericaljps {{/str}}</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body id="jpsEditorBody">
+<div id="toolbar">
+    <button id="sampleBtn" class="secondary" title="Load sample code">Sample</button>
+    <button id="exitBtn" class="secondary" title="Exit" style="display:none">Exit</button>
+    <button id="themeToggleBtn" class="icon-btn" title="Toggle light/dark theme">☀️</button>
+</div>
+
+<div id="app">
+    <div id="topGroup">
+        <div id="editorPane">
+            <div id="editorTitle" class="panel-heading"
+                 style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span>Script (JPScript)</span>
+                <span class="script-actions">
+                    <button id="runBtn" class="icon-btn" title="Run script">▶</button>
+                    <button id="continueBtn" class="icon-btn" title="Continue to next breakpoint" disabled>⏭</button>
+                    <button id="stopDebugBtn" class="icon-btn" title="Stop debug session" disabled>⏹</button>
+                </span>
+            </div>
+            <div id="editor"></div>
+            <ul id="errorList"></ul>
+        </div>
+
+        <div id="varsGroup" style="display:flex; flex:1; overflow:hidden; flex-direction:column;">
+            <div id="inputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
+                <h2 class="panel-heading vars-heading">
+                    <span>Input Variables</span>
+                    <span class="vars-actions">
+                        <button id="addVarBtn" class="icon-btn" title="Add variable">＋</button>
+                        <button id="clearVarsBtn" class="icon-btn" title="Clear all variables">🗑</button>
+                    </span>
+                </h2>
+                <div class="panel-body">
+                    <table id="inputVarsTable">
+                        <thead>
+                        <tr>
+                            <th style="width:30%">Name</th>
+                            <th style="width:15%">Type</th>
+                            <th>Value</th>
+                            <th style="width:50px">Del</th>
+                        </tr>
+                        </thead>
+                        <tbody id="inputVarsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="outputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
+                <h2 class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+                    <span>Output Variables</span>
+                </h2>
+                <div class="panel-body" style="flex:1 1 auto; min-height:0;">
+                    <div id="outputVarsPanel"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="plotPanel" class="panel plotPanel">
+            <h2 class="panel-heading">
+                <span>Plots</span>
+                <span>
+                    <button id="showPlotsBtn" class="icon-btn" title="Show plots from result">📊</button>
+                    <button id="clearPlotsBtn" class="icon-btn" title="Clear plots">🗑</button>
+                </span>
+            </h2>
+            <div id="plotsContainer" style="flex:1 1 auto; min-height:0; overflow:auto; padding:6px;">
+                Plot area
+            </div>
+        </div>
+    </div>
+
+    <div id="consolePanel">
+        <h2 class="panel-heading"
+            style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>Console (print)</span>
+            <span class="console-actions">
+                <button id="consoleClearBtn" class="icon-btn" title="Clear console">🗑</button>
+                <label>
+                    <input type="checkbox" id="preserveConsoleChk" />
+                    Preserve Console
+                </label>
+            </span>
+        </h2>
+        <div id="consoleToolbar">
+            <input id="consoleCmd" placeholder="Command (e.g. inc(); counter = counter + 1; print(counter);)" />
+            <button id="consoleExecBtn" title="Execute command">Exec</button>
+        </div>
+        <div class="panel-body" style="display:flex; flex-direction:column; padding:0;">
+            <pre id="console" style="flex:1; margin:0; padding:8px;"></pre>
+        </div>
+    </div>
+</div>
+</body>
+</html>

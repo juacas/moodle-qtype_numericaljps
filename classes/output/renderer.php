@@ -14,6 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+namespace qtype_numericaljps\output;
+
+defined('MOODLE_INTERNAL') || die();
+
+use plugin_renderer_base;
+use qtype_renderer;
+use question_attempt;
+use question_state;
+use question_display_options;
+use html_writer;
+use qtype_numericaljps;
 
 /**
  * numericaljps question renderer class.
@@ -30,9 +41,11 @@
  * @copyright 2009 The Open University
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class qtype_numericaljps_renderer extends qtype_renderer {
-    public function formulation_and_controls(question_attempt $qa,
-            question_display_options $options) {
+class renderer extends qtype_renderer {
+    public function formulation_and_controls(
+        question_attempt $qa,
+        question_display_options $options
+    ) {
 
         $question = $qa->get_question();
         $currentanswer = $qa->get_last_qt_var('answer');
@@ -183,3 +196,4 @@ class qtype_numericaljps_renderer extends qtype_renderer {
         return get_string('correctansweris', 'qtype_shortanswer', $response);
     }
 }
+

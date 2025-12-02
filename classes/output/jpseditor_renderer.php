@@ -1,0 +1,86 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace qtype_numericaljps\output;
+use plugin_renderer_base;
+
+/**
+ * Class jpseditor_renderer
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class jpseditor_renderer extends plugin_renderer_base {
+    public function render_jpseditor_page(jpseditor_page $page): string {
+        global $CFG;
+        $data = $page->export_for_template($this);
+        // Load the plugin CSS via PAGE requires (keeps it out of the template).
+        $this->page->requires->css(new \moodle_url($CFG->wwwroot . '/question/type/numericaljps/css/styles.css'));
+        // Require Monaco editor .
+        // IMPORTANT: Do NOT load Monaco's vs/loader.js to avoid overriding Moodle's RequireJS.
+        // $this->page->requires->js(new \moodle_url('/question/type/numericaljps/amd/build/lib/monaco/vs/loader.js'), true);
+
+        // Configure paths for Monaco using Moodle's RequireJS, then require the editor main.
+        $this->page->requires->js_init_code("
+            (function() {
+                if (typeof requirejs !== 'function' || !requirejs.config) {
+                    console.error('RequireJS not available on this page.');
+                    return;
+                }
+                // Point 'vs' to the Monaco distribution under your plugin.
+                requirejs.config({
+                    paths: {
+                        vs: '{$CFG->wwwroot}/question/type/numericaljps/javascript/monaco/vs'
+                    }
+                });
+                 // Force workers to load locally.
+                // Adjust worker filenames if your build uses different names.
+                // This avoids any default CDN resolution.
+                window.MonacoEnvironment = {
+                    getWorkerUrl: function(moduleId, label) {
+                        var base = '{$CFG->wwwroot}/question/type/numericaljps/javascript/monaco/vs';
+                        if (label === 'json') {
+                            return base + '/base/worker/workerMain.js';
+                        }
+                        if (label === 'css') {
+                            return base + '/base/worker/workerMain.js';
+                        }
+                        if (label === 'html') {
+                            return base + '/base/worker/workerMain.js';
+                        }
+                        if (label === 'typescript' || label === 'javascript') {
+                            return base + '/base/worker/workerMain.js';
+                        }
+                        // Default editor worker.
+                        return base + '/base/worker/workerMain.js';
+                    }
+                };
+                // Load Monaco editor (populates window.monaco).
+                requirejs(['vs/editor/editor.main'], function() {
+                    window.__monaco_ready__ = true;
+                });
+            })();
+        ");
+        // Call the appMain.js.
+        $this->page->requires->js_call_amd(
+            'qtype_numericaljps/appMain',
+            'init',
+            ['']
+        );
+        return $this->render_from_template('qtype_numericaljps/jpseditor', $data);
+    }
+}

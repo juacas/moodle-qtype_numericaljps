@@ -1,0 +1,215 @@
+// Sample JPScript code
+complex= 2+2.5i;
+print("max:" + max(2, 2.1));
+print(cos(complex));
+print(round(cos(complex),3));
+print(imag(complex));
+print(exp(complex));
+for (x=0;x<3;x++) {
+  print(sin(x/23) + cos(x*3));
+}
+print("suma escalar" + (3+0i + 4));
+print(complex);
+print(date.time());
+print(date.date("Y-m-d H:i:s"));
+print(str.len("cas,sa"));
+print(str.upper("cas,sa"));
+print(str.split("cas,sa",4));
+print(str.explode(",","cas,sa"));
+print(math.intdiv(22,3));
+
+counter = 0;
+func inc(){
+  global counter;
+  counter = counter + 1;
+  print("Increased to " + counter);
+}
+// Vectors
+v1 = [ 1, 3, 1];
+v2 = [ 0, 1, 0];
+print("1 vec.sum("+ toString(v1) + ") = " + vec.sum(v1));
+print("2 vec.flip("+ v1 + " = " + vec.flip(v1));
+print("3 vec.dot("+ v1 + ", " + vec.flip(v1) + ") = " + vec.dot(v1, vec.flip(v1)));
+print("4 vec.dot("+ v1 + ", " + vec.flip(v2) + ") = " + vec.dot(v1, vec.flip(v2)));
+print("5 vec.dot("+ vec.flip(v1) + ", " + v2 + ") = " + vec.dot(vec.flip(v1), v2));
+// Matrices
+m1 = [
+[ 1, 0, 0],
+[ 0, 1, 0],
+[ 0, 0, 1]
+];
+v1_1 = vec.flip(v1);
+print("6 sum("+ m1 + "=" + vec.sum(m1));
+print("7 dot("+ m1 + "," + v1_1 + "=" + vec.dot(m1, v1_1));
+print("8 dot("+ m1 + "," + vec.flip(v1) + "=" + vec.dot(m1, vec.flip(v1)));
+
+
+user = { name:"Ana", stats:{ visits:12 } };
+print(user.name);
+user.stats.visits = user.stats.visits + 1;
+for (j=0;j<3;j=j+1) {
+arr[j] = (j+1)*10;
+print(arr);
+}
+obj = { nested:{ value:5 } };
+print(obj.nested.value);
+plotdefs = [
+  {
+    name: "grafff",
+    width: "auto",
+    height: 200,
+    labelOffsetX: 8,
+    labelOffsetY: -10,
+    enableZoomPan: true,
+    zoomScaleExtent: [1, 10],
+    axes: {
+      xLabel: 'x',
+      yLabel: 'f(x)',
+      xDomain: [-4,3],
+      yDomain: [-2,3],
+      autoScale: false,
+      forceAspectRatio: false
+    },
+    samples: [
+       {
+                x_data: [  -4,  -3,  -2,  -1,    0,    1,  2,   3],
+                y_data: [0.23, 0.7, 1.1, 0.5, -0.5, -1.2, -1, 0.2],
+                label: 'curve step-after',
+                style: {
+                    shape: "segment",
+                    color: "brown",
+                    width: 2,
+                    curveType: "step-after"  // Pulses
+                }
+            }
+    ],
+    showPointLabels: true
+  },
+  {
+    width: "auto",
+    height: 400,
+    pointStyle: {
+    shape: "circle",
+    size: 6,
+    color: "white",
+    labelColor: "#666",
+    labelFont: "12px monospace",
+    labelOffsetX: 8,
+    labelOffsetY: -10
+    },
+    axes: {
+      xLabel: 'x', yLabel: 'f(x)',
+      autoScale: false,
+      forceAspectRatio: false
+      },
+    piecewiseFunctions: [
+      { expr: '5*sin(x*20)/(x*20)', domain: [-5, 5], step: 0.01, label: 'sin(x)/x' },
+      { expr: '2*x+1', domain: [0, 5], samples: 2, label: '2x+1' }
+    ],
+    showPointLabels: true
+  },
+  {
+        width: "auto",
+        height: 400,
+        showGrid: true,
+        gridTickSize: [1,1],
+        margin: { top: 10, right: 10, bottom: 10, left: 10 },
+        highlightAxes: false,
+        enableZoomPan: true,
+        autoScale: false,
+        forceAspectRatio: false,
+        // Extended axes options
+        axes: {
+            xDomain: [-5, 5],
+            yDomain: [-5, 5],
+            xLabel: 'x',
+            yLabel: 'f(x)',
+            style: 'arrow',              // 'frame' or 'arrow'
+            color: '#cf1313ff',          // axis line color
+            width: 2,                    // axis line width
+            lineStyle: 'solid',          // 'solid', 'dashed', 'dotted', '.-'
+            font: '14px Arial',          // font for ticks and labels
+            labelColor: '#cf1313ff'      // label text color (defaults to color)
+        },
+
+        showCursorReadout: true,
+        samples: [
+
+            {
+                points: [{x:98, y:98}, { x: -2, y:-2 }, { x: -2, y: -2 }, {x:-2, y:2}, { x: 98, y: 102 }],
+                label: 'P2',
+                style: {
+                    shape: "segment",
+                    size: 6,
+                    color: "darkblue",
+                    fill: '#aeaecd4a',
+                    lineStyle: ".."
+                }
+            },
+            {
+                points: [{x:-2, y:100}, {x:-2, y:2}, { x: -100, y:2 }],
+                label: 'A_12',
+                style: {
+                    shape: "segment",
+                    size: 6,
+                    color: "darkblue",
+                    fill: '#aeaecd4a',
+                    lineStyle: ".."
+                }
+            },
+            {
+                points: [{x:10, y:10}, {x:-2,y:-2}, {x:-10, y:-10}, { x: -10 +4, y:-10 }, { x: 10 +4, y:10 }],
+                label: 'A_31',
+                style: {
+                    shape: "segment",
+                    size: 6,
+                    color: 'black',
+                    fill: '#aeaecd4a',
+                    lineStyle: ".."
+                }
+            },
+              {
+                points: [
+                    { x: -3, y: 1, label: "S_11" },
+                    { x: -3, y: 3, label: "S_12" },
+                    { x: -1, y: 1, label: "S_21" },
+                    { x: 1, y: -1, label: "S_31" },
+                    { x: 3, y: -3, label: "S_33" }
+                ],
+                label: 'P1',
+                style: {
+                    shape: "o",
+                    size: 8,
+                    color: "black",
+                    fill: "orange"
+                }
+            }
+        ],
+
+        showPointLabels: true
+    }
+];
+// Patrón de interferencias sencillo en consola
+
+width  = 120; // columnas
+height = 15; // filas
+
+for ( y = 0; y < height; y++) {
+   line = "";
+  for ( x = 0; x < width; x++) {
+    // Combina dos ondas para crear interferencias
+     v = sin(x / 4) + cos(y / 3);
+
+    // Mapea el valor a diferentes bloques
+    if (v > 1) {
+      line = line + "█";
+    } else if (v > 0.3) {
+      line = line + "▓";
+    } else if (v > -0.3) {
+      line = line + "▒";
+    } else {
+      line = line + "░";
+    }
+  }
+  print(line);
+}

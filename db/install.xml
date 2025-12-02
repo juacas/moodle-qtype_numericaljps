@@ -52,6 +52,7 @@
             <FIELDS>
                 <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
                 <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+                <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true"/>
                 <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" COMMENT="User label"/>
                 <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="1"/>
                 <FIELD NAME="contextjson" TYPE="text" NOTNULL="true" COMMENT="JSON: { vars: {...}, script: '...', version: n }"/>
@@ -61,6 +62,8 @@
             <KEYS>
                 <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
                 <KEY NAME="useridx" TYPE="index" FIELDS="userid"/>
+                <KEY NAME="courseidx" TYPE="index" FIELDS="courseid"/>
+                <KEY NAME="uq" TYPE="unique" FIELDS="userid,courseid,name"/>
             </KEYS>
         </TABLE>
 

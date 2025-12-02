@@ -42,10 +42,85 @@ class qtype_numericaljps_edit_form extends question_edit_form {
     const UNITS_TO_ADD = 2;
 
     protected $ap = null;
-
+    /**
+     * Form definition inner.
+     * @param moodleform $mform the form being built.
+     */
     protected function definition_inner($mform) {
-        $this->add_per_answer_fields($mform, get_string('answerno', 'qtype_numericaljps', '{no}'),
-                question_bank::fraction_options());
+        global $DB, $USER;
+
+        // Obtener courseid desde el contexto (si existe).
+        $courseid = 0;
+        if ($this->context instanceof \context_course) {
+            $courseid = $this->context->instanceid;
+        } else if ($parent = $this->context->get_course_context(false)) {
+            $courseid = $parent->instanceid;
+        }
+
+        // Selector de contextos JPScript (filtrados por courseid si la tabla dispone de ese campo,
+        // en caso contrario se listan los del usuario).
+        $options = [];
+        if ($DB->get_manager()->table_exists('qtype_jps_context')) {
+            $params = ['userid' => $USER->id];
+            $sql = "SELECT id, name, version
+                      FROM {qtype_jps_context}
+                     WHERE userid = :userid" .
+                   ($DB->get_manager()->field_exists('qtype_jps_context', 'courseid') && $courseid
+                        ? " AND (courseid = :courseid OR courseid = 0)" : "");
+            if (strpos($sql, ':courseid') !== false) {
+                $params['courseid'] = $courseid;
+            }
+            $records = $DB->get_records_sql($sql, $params);
+            foreach ($records as $r) {
+                $options[$r->id] = $r->name . ' (v' . $r->version . ')';
+            }
+        }
+        // Opción para crear nuevo.
+        $options['new'] = get_string('jpscontext_new', 'qtype_numericaljps');
+
+        $mform->addElement('select', 'jpscontextid',
+            get_string('jpscontext_select', 'qtype_numericaljps'), $options);
+        $mform->setDefault('jpscontextid', 'new');
+        $mform->addHelpButton('jpscontextid', 'jpscontext_select', 'qtype_numericaljps');
+
+        // Botón para abrir editor externo (ventana nueva).
+        $editorurl = new \moodle_url(
+            '/question/type/numericaljps/jpseditor.php',
+            ['courseid' => $courseid]
+        );
+        $mform->addElement(
+            'button',
+            'createoreditjscriptcontext',
+            get_string('jpscontext_openeditor', 'qtype_numericaljps'),
+            [
+                'type' => 'button',
+                'data-editor-url' => $editorurl->out(false)
+            ]
+        );
+        $mform->registerNoSubmitButton('createoreditjscriptcontext');
+        $mform->addHelpButton('createoreditjscriptcontext', 'jpscontext_openeditor', 'qtype_numericaljps');
+
+        // Campo oculto para almacenar datos retornados (JSON del contexto).
+        $mform->addElement('hidden', 'jpscontextpayload', '');
+        $mform->setType('jpscontextpayload', PARAM_RAW);
+
+        // JS AMD para manejar selección/creación y callback.
+        $module = ['name' => 'qtype_numericaljps/contextselector', 'fullpath' =>
+            '/question/type/numericaljps/amd/src/contextselector.js', 'requires' => ['core/ajax']];
+        // Asegura carga (en Moodle moderno se usa $PAGE->requires->js_call_amd).
+        global $PAGE;
+        $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
+            'buttonid' => 'createoreditjscriptcontext',
+            'selectid' => 'id_jpscontextid',
+            'hiddenid' => 'id_jpscontextpayload'
+        ]);
+
+        // Respuestas y opciones estándar.
+        $this->add_per_answer_fields(
+            $mform,
+            get_string('answerno', 'qtype_numericaljps', '{no}'),
+            question_bank::fraction_options()
+        );
 
         $this->add_unit_options($mform);
         $this->add_unit_fields($mform);

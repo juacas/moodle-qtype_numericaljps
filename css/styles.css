@@ -1,0 +1,576 @@
+/* Scope all editor styles to the editor body to avoid global theme conflicts. */
+
+/* Custom properties and base body styles only under the editor body */
+body#jpsEditorBody {
+    --bg: #1e1e1e;
+    --panel: #252526;
+    --border: #3c3c3c;
+    --accent: #0d7dda;
+    --danger: #c22;
+    --ok: #2d7d2d;
+    --plot-bg: #1a1c20;
+    --plot-header-bg: #202226;
+    --plot-header-color: #4FC1FF;
+    --plot-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+
+    margin: 0;
+    font-family: var(--font);
+    background: var(--bg);
+    color: #ddd;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Light theme variant scoped to the editor body */
+body#jpsEditorBody.light {
+    --bg: #f5f5f5;
+    --panel: #ffffff;
+    --border: #c9c9c9;
+    --accent: #0d65b5;
+    --danger: #b11818;
+    --ok: #1d6d1d;
+    --plot-bg: #f9f9f9;
+    --plot-header-bg: #f0f0f0;
+    --plot-header-color: #0d65b5;
+    --plot-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+
+    color: #222;
+    background: var(--bg);
+}
+
+/* Generic reset scoped */
+body#jpsEditorBody * {
+    box-sizing: border-box;
+}
+
+/* From here on, prefix all selectors with #jpsEditorBody ... */
+
+#jpsEditorBody #toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    color: inherit;
+}
+
+body#jpsEditorBody.light #toolbar {
+    background: #e7e7e7;
+}
+
+#jpsEditorBody #toolbar button {
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 3px;
+}
+
+#jpsEditorBody #toolbar button.secondary {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: inherit;
+}
+
+body#jpsEditorBody .badge {
+    background: #333;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+}
+
+body#jpsEditorBody.light .badge {
+    background: #ddd;
+    color: #222;
+}
+
+#jpsEditorBody #app {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+}
+
+#jpsEditorBody #topGroup,
+#jpsEditorBody #consolePanel {
+    overflow: hidden;
+}
+
+#jpsEditorBody .gutter {
+    background: var(--border);
+    flex: 0 0 6px;
+}
+
+#jpsEditorBody .gutter.gutter-horizontal { cursor: col-resize; }
+#jpsEditorBody .gutter.gutter-vertical { cursor: row-resize; }
+
+#jpsEditorBody #topGroup {
+    display: flex;
+    height: 100%;
+    width: 100%;
+}
+
+#jpsEditorBody #editorPane,
+#jpsEditorBody #sideGroup,
+#jpsEditorBody #consolePanel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: inherit;
+}
+
+body#jpsEditorBody.light #editorPane,
+body#jpsEditorBody.light #sideGroup,
+body#jpsEditorBody.light #consolePanel,
+body#jpsEditorBody.light #plotPanel {
+    background: var(--panel);
+    border-color: var(--border);
+}
+
+#jpsEditorBody #editorPane { min-width: 160px; }
+#jpsEditorBody #sideGroup { min-width: 240px; }
+
+#jpsEditorBody #consolePanel {
+    display: flex;
+    flex-direction: column;
+}
+
+#jpsEditorBody #editorTitle,
+#jpsEditorBody .panel h2,
+#jpsEditorBody #consolePanel h2 {
+    margin: 0;
+    font-size: 12px;
+    padding: 6px 8px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    color: inherit;
+}
+
+body#jpsEditorBody.light #editorTitle,
+body#jpsEditorBody.light .panel h2,
+body#jpsEditorBody.light #consolePanel h2 {
+    background: #ececec;
+    border-color: var(--border);
+    color: #222;
+}
+
+#jpsEditorBody #editor {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#jpsEditorBody .panel-body {
+    padding: 6px 8px;
+    font-size: 12px;
+    overflow: auto;
+    flex: 1;
+}
+
+#jpsEditorBody #inputVarsTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+#jpsEditorBody #inputVarsTable th,
+#jpsEditorBody #inputVarsTable td {
+    border: 1px solid var(--border);
+    padding: 4px;
+    color: inherit;
+}
+
+#jpsEditorBody #inputVarsTable th {
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+}
+
+#jpsEditorBody #inputVarsTable input {
+    width: 100%;
+    background: var(--bg);
+    color: inherit;
+    border: 1px solid var(--border);
+    padding: 2px 4px;
+    font-size: 12px;
+    font-family: monospace;
+}
+
+body#jpsEditorBody.light #inputVarsTable th,
+body#jpsEditorBody.light #outputVarsTable th {
+    background: #ececec;
+}
+
+body#jpsEditorBody.light #inputVarsTable input {
+    background: #fafafa;
+    color: #222;
+    border-color: #bbb;
+}
+
+#jpsEditorBody .deleteBtn {
+    background: var(--danger);
+    border: none;
+    padding: 3px 6px;
+    color: #fff;
+    cursor: pointer;
+    font-size: 11px;
+    border-radius: 3px;
+}
+
+#jpsEditorBody #errorList {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0px 8px;
+    list-style: none;
+    background: rgba(194, 34, 34, 0.25); /* derivado de --danger con alpha */
+    border-top: 1px solid var(--border);
+    max-height: 140px;
+    overflow: auto;
+    font-size: 11px;
+    color: inherit;
+}
+
+body#jpsEditorBody.light #errorList {
+    background: #ff8b8b;
+    color: #222;
+}
+
+#jpsEditorBody #errorList li {
+    padding: 2px 0;
+    white-space: nowrap;
+}
+
+#jpsEditorBody #outputVarsTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+#jpsEditorBody #outputVarsTable th,
+#jpsEditorBody #outputVarsTable td {
+    border: 1px solid var(--border);
+    padding: 4px 6px;
+    vertical-align: top;
+    color: inherit;
+}
+
+#jpsEditorBody #outputVarsTable th { background: #303030; }
+
+#jpsEditorBody .output-array details { margin: 0; }
+#jpsEditorBody .output-array summary { cursor: pointer; color: #4FC1FF; list-style: none; }
+
+#jpsEditorBody .output-array pre {
+    margin: 4px 0 0;
+    background: #181818;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    max-height: 160px;
+    overflow: auto;
+}
+
+body#jpsEditorBody.light .output-array pre {
+    background: #f0f0f0;
+    border-color: #ccc;
+    color: #222;
+}
+body#jpsEditorBody pre {
+    background: var(--panel);
+    font-size: 100%;
+    color: white;
+}
+body#jpsEditorBody.light pre {
+    background: var(--panel);
+    color: black;
+}
+#jpsEditorBody #consoleToolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: #151515;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+body#jpsEditorBody.light #consoleToolbar { background: #ececec; }
+
+#jpsEditorBody #consoleToolbar input {
+    flex: 1;
+    background: var(--bg);
+    color: inherit;
+    border: 1px solid var(--border);
+    padding: 4px 6px;
+    font-size: 12px;
+    font-family: monospace;
+    border-radius: 3px;
+}
+
+body#jpsEditorBody.light #consoleToolbar input {
+    background: #fafafa;
+    color: #222;
+    border-color: #bbb;
+}
+
+#jpsEditorBody #consoleToolbar button {
+    background: #333;
+    color: #fff;
+    border: 1px solid #444;
+    font-size: 12px;
+    padding: 4px 10px;
+    cursor: pointer;
+    border-radius: 3px;
+}
+
+#jpsEditorBody #consoleToolbar button:hover { background: #444; }
+
+#jpsEditorBody .panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#jpsEditorBody .vars-actions { display: flex; gap: 4px; }
+
+#jpsEditorBody .icon-btn {
+    background: #2d2d2d;
+    border: 1px solid #444;
+    color: #ddd;
+    width: 28px;
+    height: 24px;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#jpsEditorBody .icon-btn:hover { background: #3a3a3a; }
+
+body#jpsEditorBody.light .icon-btn {
+    background: #ddd;
+    border-color: #bbb;
+    color: #222;
+}
+
+body#jpsEditorBody.light .icon-btn:hover { background: #ccc; }
+
+#jpsEditorBody #inputVarsTable input.error {
+    border-color: #c22 !important;
+    background: #321;
+}
+
+/* Panels scroll */
+#jpsEditorBody #inputVarsPanel,
+#jpsEditorBody #outputVarsPanel {
+    background: var(--panel);
+    color: inherit;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+#jpsEditorBody #inputVarsPanel .panel-body,
+#jpsEditorBody #outputVarsPanel .panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* Plot panel */
+#jpsEditorBody #plotPanel {
+    background: var(--plot-bg);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 220px;
+    transition: width .15s ease;
+}
+
+#jpsEditorBody #plotPanel h2.panel-heading {
+    background: var(--plot-header-bg);
+    color: var(--plot-header-color);
+    font-weight: 600;
+    letter-spacing: .5px;
+    border-bottom: 1px solid var(--border);
+}
+
+#jpsEditorBody .plot-widget-box {
+    background: var(--plot-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px 10px;
+    margin: 8px 0;
+    box-shadow: var(--plot-shadow);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color .15s ease, transform .15s ease;
+}
+
+#jpsEditorBody .plot-widget-box:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+#jpsEditorBody .plot-widget-title {
+    font-family: monospace;
+    font-size: 12px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--plot-header-color);
+    background: var(--plot-header-bg);
+    padding: 4px 6px;
+    border-radius: 4px;
+    line-height: 1.2;
+}
+
+body#jpsEditorBody .plot-widget-title button.icon-btn {
+    width: 22px;
+    height: 20px;
+    font-size: 12px;
+}
+
+#jpsEditorBody .plot-widget-canvas {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 200px;
+    background: #141414;
+    border: 1px solid #2a2a2a;
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+}
+
+body#jpsEditorBody.light .plot-widget-canvas {
+    background: #ffffff;
+    border-color: #d0d0d0;
+}
+
+/* Scroll area */
+#jpsEditorBody #plotsContainer {
+    padding: 8px;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+
+#jpsEditorBody #plotsContainer::-webkit-scrollbar { width: 8px; }
+#jpsEditorBody #plotsContainer::-webkit-scrollbar-track { background: #151515; }
+#jpsEditorBody #plotsContainer::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+
+body#jpsEditorBody.light #plotsContainer::-webkit-scrollbar-track { background: #e0e0e0; }
+body#jpsEditorBody.light #plotsContainer::-webkit-scrollbar-thumb { background: #b5b5b5; }
+
+/* Empty state */
+#jpsEditorBody #plotsContainer.empty::before {
+    content: 'No plots';
+    display: block;
+    text-align: center;
+    font-size: 12px;
+    opacity: .6;
+    padding: 30px 0;
+    font-style: italic;
+}
+
+/* Graph container */
+#jpsEditorBody #grafica { height: 100%; width: 100%; }
+
+#jpsEditorBody .axis path,
+#jpsEditorBody .axis line {
+    stroke: #000;
+    shape-rendering: crispEdges;
+}
+
+#jpsEditorBody .axis-label { font-size: 12px; font-family: sans-serif; }
+
+#jpsEditorBody .mpw-point text,
+#jpsEditorBody .mpw-function-label,
+#jpsEditorBody .mpw-segment-label {
+    font-size: 11px;
+    font-family: sans-serif;
+}
+
+#jpsEditorBody .mpw-cursor-text {
+    font-size: 11px;
+    font-family: monospace;
+    fill: #000;
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+#jpsEditorBody .mpw-cursor-point { pointer-events: none; }
+#jpsEditorBody .mpw-overlay { cursor: crosshair; }
+
+/* Monaco breakpoint decorations scoped */
+#jpsEditorBody .monaco-editor .view-overlays .breakpoint-line {
+    background: rgba(229, 20, 0, 0.15) !important; /* relacionado con --danger */
+}
+#jpsEditorBody .monaco-editor .view-overlays .breakpoint-line-disabled {
+    background: rgba(102, 102, 102, 0.1) !important; /* borde tenue */
+}
+#jpsEditorBody .monaco-editor .margin-view-overlays .breakpoint-decoration::before {
+    content: '●';
+    color: #e51400;
+    font-size: 14px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    line-height: 18px;
+    width: 100%;
+    text-align: center;
+}
+#jpsEditorBody .monaco-editor .margin-view-overlays .breakpoint-decoration-disabled::before {
+    content: '●';
+    color: #666;
+    font-size: 14px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    line-height: 18px;
+    width: 100%;
+    text-align: center;
+    opacity: 0.5;
+}
+#jpsEditorBody .monaco-editor .line-numbers.breakpoint-decoration {
+    color: #fff !important;
+    font-weight: bold !important;
+}
+#jpsEditorBody .monaco-editor .line-numbers.breakpoint-decoration-disabled { color: #999 !important; }
+
+/* Disabled buttons style scoped */
+#jpsEditorBody .icon-btn:disabled {
+    opacity: .35;
+    filter: grayscale(0.6);
+    cursor: not-allowed;
+    border-color: #555 !important;
+    color: #888 !important;
+    background: #2a2a2a !important;
+}
+body#jpsEditorBody.light .icon-btn:disabled {
+    background: #e0e0e0 !important;
+    border-color: #c5c5c5 !important;
+    color: #999 !important;
+    filter: grayscale(0.4);
+}
+#jpsEditorBody .icon-btn:disabled:hover {
+    transform: none;
+    box-shadow: none;
+}

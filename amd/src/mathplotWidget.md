@@ -1,0 +1,424 @@
+# MathPlotWidget - Documentación
+
+## Descripción
+Widget de visualización matemática basado en D3.js que permite graficar funciones, puntos y curvas con soporte para zoom, pan y múltiples estilos de visualización.
+
+## Instalación
+
+Requiere:
+- D3.js v7.9.0
+- Math.js v13.0.2
+
+```javascript
+require.config({
+    paths: {
+        'd3': 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min',
+        'mathjs': 'https://cdnjs.cloudflare.com/ajax/libs/mathjs/13.0.2/math.min',
+        'mathPlotWidget': './mathPlotWidget'
+    }
+});
+
+require(['mathPlotWidget'], function (MathPlotWidget) {
+    var widget = new MathPlotWidget('#container', options);
+});
+```
+
+## Constructor
+
+```javascript
+new MathPlotWidget(container, options)
+```
+
+### Parámetros
+
+- **container** (string|element): Selector CSS o elemento DOM donde se renderizará el widget
+- **options** (object): Objeto de configuración
+
+## Opciones de Configuración
+
+### Dimensiones y Márgenes
+
+```javascript
+{
+    width: 600,              // Ancho en píxeles o "auto"
+    height: 400,             // Alto en píxeles o "auto"
+    margin: {                // Márgenes internos
+        top: 20,
+        right: 30,
+        bottom: 40,
+        left: 50
+    }
+}
+```
+
+### Dominios y Escalado
+
+```javascript
+{
+    xDomain: [-5, 5],        // Dominio del eje X [min, max] (null = auto)
+    yDomain: [-5, 5],        // Dominio del eje Y [min, max] (null = auto)
+    autoScale: false,        // Si true, calcula dominios automáticamente desde los datos
+    forceAspectRatio: false  // NEW: Forzar aspect ratio 1:1 basado en dominios
+}
+```
+
+#### Force Aspect Ratio
+
+Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimensiones del área de dibujo para mantener la relación de aspecto definida por los dominios:
+
+- Si `xDomain: [-5, 5]` y `yDomain: [-5, 5]` → 1 unidad en X = 1 unidad en Y en pantalla
+- Si `xDomain: [-10, 10]` y `yDomain: [-5, 5]` → el rango X es el doble del Y en pantalla
+- Útil para representaciones geométricas precisas (círculos, cuadrados, ángulos)
+- Ajusta automáticamente el ancho o alto del SVG según sea necesario
+
+**Ejemplo:**
+```javascript
+{
+    xDomain: [-5, 5],         // 10 unidades
+    yDomain: [-5, 5],         // 10 unidades
+    forceAspectRatio: true    // Mantiene escala 1:1
+}
+// Resultado: círculos se ven circulares, cuadrados se ven cuadrados
+```
+
+### Ejes
+
+```javascript
+{
+    axes: {
+        xLabel: 'x',             // Etiqueta del eje X
+        yLabel: 'y',             // Etiqueta del eje Y
+        style: 'frame',          // 'frame' o 'arrow'
+        color: '#000',           // Color de líneas de ejes y tics
+        width: 1,                // Grosor de líneas de ejes
+        lineStyle: 'solid',      // 'solid', 'dashed', 'dotted', '.-'
+        font: '12px sans-serif', // Fuente para etiquetas y valores
+        labelColor: '#000'       // Color de texto (por defecto usa 'color')
+    },
+    highlightAxes: false,        // Resaltar ejes X=0 e Y=0 (independiente de style)
+    highlightAxesColor: 'black', // Color de los ejes resaltados
+    highlightAxesWidth: 2,       // Grosor de los ejes resaltados
+    highlightAxesOpacity: 1      // Opacidad de los ejes resaltados
+}
+```
+
+#### Estilos de Ejes
+
+**`style: 'frame'`** (por defecto)
+- Ejes en los bordes del área de gráfica
+- Tics y etiquetas en los bordes
+- Estilo clásico de gráfica científica
+
+**`style: 'arrow'`**
+- Ejes centrados en X=0 e Y=0
+- Flechas en los extremos positivos
+- Tics sobre los propios ejes
+- Etiquetas junto a las puntas de las flechas
+- Posicionamiento inteligente:
+  - Si eje Y en extremo derecho → etiquetas a la izquierda
+  - Si eje X en extremo superior → etiquetas debajo
+- Estilo matemático tradicional
+
+**Nota:** `highlightAxes` funciona independientemente del estilo de ejes. En modo `'arrow'`, los ejes ya están en X=0/Y=0, por lo que `highlightAxes` solo es útil en modo `'frame'`.
+
+### Grid
+
+```javascript
+{
+    showGrid: true           // Mostrar/ocultar cuadrícula
+}
+```
+
+### Zoom y Pan
+
+```javascript
+{
+    enableZoomPan: false,    // Habilitar zoom y paneo con mouse/touch
+    zoomScaleExtent: [0.5, 20]  // Límites de zoom [min, max]
+}
+```
+
+**Nota:** Con `forceAspectRatio: true`, el zoom mantiene la relación de aspecto.
+
+### Cursor Readout
+
+```javascript
+{
+    showCursorReadout: false,    // Mostrar coordenadas del cursor
+    cursorFormatter: function(x, y) {  // Función personalizada de formato
+        return 'x=' + x.toFixed(2) + ' y=' + y.toFixed(2);
+    }
+}
+```
+
+### Datos - Samples
+
+Array unificado para puntos, segmentos y áreas:
+
+```javascript
+{
+    samples: [
+        {
+            // Formato 1: Array de objetos {x, y, label?}
+            points: [
+                { x: 1, y: 2 },
+                { x: 2, y: 3, label: 'P1' }  // Etiqueta individual opcional
+            ],
+
+            // Formato 2: Arrays separados (alternativo o adicional)
+            x_data: [1, 2, 3],
+            y_data: [2, 3, 1],
+
+            // Etiqueta opcional (fallback para puntos sin label)
+            label: 'Serie 1',
+
+            // Estilo de visualización
+            style: {
+                shape: 'circle',     // Ver "Shapes disponibles"
+                color: 'steelblue',  // Color de trazo/borde
+                fill: 'lightblue',   // Color de relleno (para segment: rellena área)
+                size: 5,             // Tamaño del punto
+                width: 2,            // Grosor de línea
+                lineStyle: 'solid',  // Ver "Line Styles"
+                curveType: 'linear'  // Ver "Curve Types" (solo para segment)
+            }
+        }
+    ],
+    showPointLabels: true        // Mostrar/ocultar etiquetas de puntos
+}
+```
+
+#### Shapes disponibles
+
+| Shape | Descripción | Parámetros usados | Comportamiento de `fill` |
+|-------|-------------|-------------------|--------------------------|
+| `circle` | Círculo | `size`, `color`, `fill` | Rellena el círculo |
+| `square` | Cuadrado | `size`, `color`, `fill` | Rellena el cuadrado |
+| `triangle` | Triángulo | `size`, `color`, `fill` | Rellena el triángulo |
+| `cross` | Cruz (+) | `size`, `color` | No usa fill |
+| `x` | Aspa (×) | `size`, `color` | No usa fill |
+| `sample` | Punto con línea vertical hasta eje X | `size`, `color`, `fill`, `width`, `lineStyle` | Rellena el punto |
+| `segment` | Línea/área conectando puntos | `color`, `width`, `lineStyle`, `curveType`, `fill` | **Rellena el área delimitada** |
+
+**Importante:** Para `shape: 'segment'`, el atributo `fill` rellena el área cerrada por la secuencia de puntos. Útil para polígonos, áreas bajo curvas, etc.
+
+#### Line Styles
+
+- `'solid'` o `''` - Línea continua (default)
+- `'dashed'` o `'--'` - Línea discontinua
+- `'dotted'` o `'..'` - Línea punteada
+- `'.-'` - Línea punto-raya
+
+#### Curve Types (solo para `shape: 'segment'`)
+
+| Tipo | Descripción | Uso recomendado |
+|------|-------------|-----------------|
+| `'linear'` | Líneas rectas entre puntos | Default, datos precisos |
+| `'basis'` | B-spline suave | Curvas decorativas (no pasa exactamente por puntos) |
+| `'cardinal'` | Cardinal spline | Curvas suaves |
+| `'catmull-rom'` | Catmull-Rom spline | Curvas muy suaves que pasan por todos los puntos |
+| `'monotone'` | Monotone cubic | Datos científicos (preserva monotonía) |
+| `'natural'` | Natural cubic spline | Interpolación natural |
+| `'step'` | Escalera centrada | Datos discretos |
+| `'step-before'` | Escalera antes | Datos discretos |
+| `'step-after'` | Escalera después | Datos discretos |
+
+### Funciones por Tramos
+
+```javascript
+{
+    piecewiseFunctions: [
+        {
+            expr: 'sin(x)',      // Expresión matemática (usa Math.js)
+            domain: [-5, 5],     // Dominio [min, max]
+            step: 0.1,           // Paso de muestreo (alternativo a samples)
+            samples: 100,        // Número de muestras (alternativo a step)
+            label: 'sin(x)',     // Etiqueta opcional
+            color: 'red',        // Color de la línea
+            width: 2             // Grosor de la línea
+        }
+    ]
+}
+```
+
+## Ejemplos de Uso
+
+### Ejemplo Básico
+
+```javascript
+var widget = new MathPlotWidget('#grafica', {
+    width: 800,
+    height: 600,
+    showGrid: true,
+    samples: [
+        {
+            points: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+            label: 'Línea',
+            style: { shape: 'segment', color: 'blue' }
+        }
+    ]
+});
+```
+
+### Geometría Precisa con Aspect Ratio
+
+```javascript
+var widget = new MathPlotWidget('#grafica', {
+    width: 'auto',
+    height: 'auto',
+    xDomain: [-5, 5],
+    yDomain: [-5, 5],
+    forceAspectRatio: true,  // Círculos se ven circulares
+    samples: [
+        {
+            // Círculo perfecto (20 segmentos)
+            points: Array.from({ length: 21 }, (_, i) => {
+                var angle = (i / 20) * 2 * Math.PI;
+                return {
+                    x: 3 * Math.cos(angle),
+                    y: 3 * Math.sin(angle)
+                };
+            }),
+            style: {
+                shape: 'segment',
+                color: 'blue',
+                fill: 'rgba(0, 0, 255, 0.2)',
+                width: 2
+            }
+        }
+    ]
+});
+```
+
+### Polígonos con Áreas Rellenas
+
+```javascript
+samples: [
+    {
+        // Triángulo relleno
+        points: [
+            { x: 0, y: 4 },
+            { x: -2, y: 0 },
+            { x: 2, y: 0 },
+            { x: 0, y: 4 }  // Cerrar el path
+        ],
+        label: 'Triangle',
+        style: {
+            shape: "segment",
+            color: "green",
+            fill: "rgba(144, 238, 144, 0.5)",  // Verde semitransparente
+            width: 2
+        }
+    },
+    {
+        // Cuadrado relleno
+        points: [
+            { x: -2, y: -2 },
+            { x: -2, y: 2 },
+            { x: 2, y: 2 },
+            { x: 2, y: -2 },
+            { x: -2, y: -2 }
+        ],
+        style: {
+            shape: "segment",
+            color: "darkblue",
+            fill: "rgba(173, 216, 230, 0.3)",
+            width: 2,
+            lineStyle: "dashed"
+        }
+    }
+]
+```
+
+### Puntos con Etiquetas Individuales
+
+```javascript
+samples: [
+    {
+        points: [
+            { x: -3, y: 1, label: 'A' },
+            { x: -1, y: 2, label: 'B' },
+            { x: 1, y: -1, label: 'C' },
+            { x: 3, y: 0 }  // Sin etiqueta individual
+        ],
+        label: 'Points',  // Fallback para puntos sin label
+        style: {
+            shape: 'circle',
+            size: 8,
+            color: 'black',
+            fill: 'orange'
+        }
+    }
+]
+```
+
+### Ejes con Estilo Arrow
+
+```javascript
+var widget = new MathPlotWidget('#grafica', {
+    width: 800,
+    height: 600,
+    xDomain: [-5, 5],
+    yDomain: [-5, 5],
+    forceAspectRatio: true,
+    axes: {
+        xLabel: 'x',
+        yLabel: 'f(x)',
+        style: 'arrow',              // Ejes con flechas
+        color: '#cf1313ff',          // Color rojo
+        width: 2,                    // Líneas gruesas
+        lineStyle: 'solid',
+        font: '14px Arial',
+        labelColor: '#cf1313ff'
+    },
+    samples: [/* ... */]
+});
+```
+
+## Métodos Públicos
+
+### update(options)
+
+Actualiza las opciones y re-renderiza el widget:
+
+```javascript
+widget.update({
+    samples: [
+        { points: [{ x: 0, y: 0 }], style: { shape: 'circle' } }
+    ],
+    forceAspectRatio: true
+});
+```
+
+### resize()
+
+Recalcula dimensiones y re-renderiza (útil cuando el contenedor cambia de tamaño):
+
+```javascript
+widget.resize();
+```
+
+## Notas Técnicas
+
+- Los datos se pueden especificar como `points: [{x, y, label?}]` o como `x_data: []` + `y_data: []`
+- Si se especifican ambos formatos, se concatenan todos los puntos
+- `autoScale: true` calcula automáticamente los dominios desde todos los datos (samples + functions)
+- `forceAspectRatio: true` ajusta las dimensiones para mantener la relación de aspecto de los dominios
+- En modo `axes.style: 'arrow'`:
+  - Los ejes se dibujan en X=0 e Y=0 dentro del área visible
+  - Incluye posicionamiento inteligente de etiquetas según la posición del eje
+  - Ejes, tics y etiquetas se recortan dentro del área de gráfica
+- En modo `axes.style: 'frame'`, los ejes se dibujan en los bordes del área de gráfica
+- `highlightAxes` resalta los ejes X=0 e Y=0 independientemente del estilo de ejes
+- El shape `'sample'` dibuja una línea vertical desde el punto hasta el eje X (y=0)
+- El shape `'segment'` conecta puntos con líneas y **rellena el área si se especifica `fill`**
+- Para polígonos cerrados, repite el primer punto al final del array
+- Las funciones matemáticas usan la sintaxis de Math.js (soporta sin, cos, tan, sqrt, pow, etc.)
+- El cursor readout muestra coordenadas en tiempo real con fondo blanco semitransparente
+- Las etiquetas de puntos tienen prioridad: `point.label` > `sample.label[index]` > `sample.label`
+
+## Compatibilidad
+
+- Navegadores modernos con soporte SVG
+- Requiere ES5+
+- Optimizado para visualización científica, educativa y geométrica
