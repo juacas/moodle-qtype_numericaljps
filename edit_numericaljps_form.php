@@ -60,6 +60,9 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         // Selector de contextos JPScript (filtrados por courseid si la tabla dispone de ese campo,
         // en caso contrario se listan los del usuario).
         $options = [];
+        // Opción para crear nuevo.
+        $options['new'] = get_string('jpscontext_new', 'qtype_numericaljps');
+        
         if ($DB->get_manager()->table_exists('qtype_jps_context')) {
             $params = ['userid' => $USER->id];
             $sql = "SELECT id, name, version
@@ -75,8 +78,6 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                 $options[$r->id] = $r->name . ' (v' . $r->version . ')';
             }
         }
-        // Opción para crear nuevo.
-        $options['new'] = get_string('jpscontext_new', 'qtype_numericaljps');
 
         $mform->addElement('select', 'jpscontextid',
             get_string('jpscontext_select', 'qtype_numericaljps'), $options);
@@ -88,13 +89,14 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             '/question/type/numericaljps/jpseditor.php',
             ['courseid' => $courseid]
         );
+
         $mform->addElement(
             'button',
             'createoreditjscriptcontext',
             get_string('jpscontext_openeditor', 'qtype_numericaljps'),
             [
                 'type' => 'button',
-                'data-editor-url' => $editorurl->out(false)
+                'data-editor-url' => $editorurl->out(false),
             ]
         );
         $mform->registerNoSubmitButton('createoreditjscriptcontext');
@@ -110,9 +112,9 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         // Asegura carga (en Moodle moderno se usa $PAGE->requires->js_call_amd).
         global $PAGE;
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
-            'buttonid' => 'createoreditjscriptcontext',
+            'buttonid' => 'id_createoreditjscriptcontext',
             'selectid' => 'id_jpscontextid',
-            'hiddenid' => 'id_jpscontextpayload'
+            'hiddenid' => 'id_jpscontextpayload',
         ]);
 
         // Respuestas y opciones estándar.

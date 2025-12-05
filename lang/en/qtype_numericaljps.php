@@ -17,22 +17,23 @@
 /**
  * Strings for component 'qtype_numericaljps', language 'en', branch 'MOODLE_20_STABLE'
  *
- * @package    qtype
+ * @package    qtype_numericaljps
  * @subpackage numericaljps
  * @copyright  1999 onwards Martin Dougiamas  {@link http://moodle.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 $string['acceptederror'] = 'Accepted error';
-$string['answererror'] = 'Error';
 $string['addmoreanswerblanks'] = 'Blanks for {no} more answers';
 $string['addmoreunitblanks'] = 'Blanks for {no} more units';
 $string['answercolon'] = 'Answer:';
+$string['answererror'] = 'Error';
 $string['answermustbenumberorstar'] = 'The answer must be a number, for example -1.234 or 3e8, or \'*\'.';
 $string['answerno'] = 'Answer {$a}';
 $string['decfractionofquestiongrade'] = 'as a fraction (0-1) of the question grade';
 $string['decfractionofresponsegrade'] = 'as a fraction (0-1) of the response grade';
 $string['decimalformat'] = 'decimals';
+$string['duplicated_name'] = 'You already have a context with name "{$a}" already exists in this course. Please choose another name.';
 $string['editableunittext'] = 'the text input element';
 $string['errornomultiplier'] = 'You must specify a multiplier for this unit.';
 $string['errorrepeatedunit'] = 'You cannot have two units with the same name.';
@@ -41,12 +42,27 @@ $string['invalidnumber'] = 'You must enter a valid number.';
 $string['invalidnumbernounit'] = 'You must enter a valid number. Do not include a unit in your response.';
 $string['invalidnumericanswer'] = 'One of the answers you entered was not a valid number.';
 $string['invalidnumerictolerance'] = 'One of the tolerances you entered was not a valid number.';
+$string['jpscontext_editor_instructions'] = 'Edit the script and close/save in the editor window to return its data.';
+$string['jpscontext_editor_title'] = 'JPScript context editor';
+$string['jpscontext_new'] = 'New...';
+$string['jpscontext_openeditor'] = 'Open context editor';
+$string['jpscontext_openeditor_help'] = 'Open the JPScript context editor in a new window to create or edit the script associated with this question.';
+$string['jpscontext_select'] = 'JPScript context';
+$string['jpscontext_select_help'] = 'Select an existing JPScript context or choose "New..." to create one.';
+$string['jpscontextid'] = 'JP Script context ID';
+$string['jpscontextid_help'] = 'Select the personal JP Script context to associate with this question.';
 $string['leftexample'] = 'on the left, for example $1.00 or £1.00';
+$string['loading_jpscript_editor'] = 'Loading JPScript editor...';
+$string['manynumericaljps'] = 'Units are optional. If a unit is entered, it is used to convert the response to Unit 1 before grading.';
 $string['multiplier'] = 'Multiplier';
+$string['nominal'] = 'Nominal';
 $string['noneditableunittext'] = 'NON editable text of Unit No1';
 $string['nonvalidcharactersinnumber'] = 'NON valid characters in number';
 $string['notenoughanswers'] = 'You must enter at least one answer.';
 $string['nounitdisplay'] = 'No unit grading';
+$string['numericaljps:editjpscripts'] = 'Edit JP Script contexts';
+$string['numericaljps:execjpscripts'] = 'Execute JPScripts';
+$string['numericaljps:managecontexts'] = 'Manage JP Script contexts';
 $string['numericaljpsmultiplier'] = 'Multiplier';
 $string['numericaljpsmultiplier_help'] = 'The multiplier is the factor by which the correct numericaljps response will be multiplied.
 
@@ -55,10 +71,8 @@ The first unit (Unit 1) has a default multiplier of 1. Thus if the correct numer
 If you add the unit kW with a multiplier of 0.001, this will add a correct response of 5.5 kW. This means that the answers 5500W or 5.5kW would be marked correct.
 
 Note that the accepted error is also multiplied, so an allowed error of 100W would become an error of 0.1kW.';
-$string['manynumericaljps'] = 'Units are optional. If a unit is entered, it is used to convert the response to Unit 1 before grading.';
-$string['nominal'] = 'Nominal';
-$string['onlynumericaljps'] = 'Units are not used at all. Only the numericaljps value is graded.';
 $string['oneunitshown'] = 'Unit 1 is automatically displayed beside the answer box.';
+$string['onlynumericaljps'] = 'Units are not used at all. Only the numericaljps value is graded.';
 $string['pleaseenterananswer'] = 'Please enter an answer.';
 $string['pleaseenteranswerwithoutthousandssep'] = 'Please enter your answer without using the thousand separator ({$a}).';
 $string['pluginname'] = 'Numerical JP Script';
@@ -67,18 +81,21 @@ $string['pluginname_link'] = 'question/type/numericaljps';
 $string['pluginnameadding'] = 'Adding a numericaljps question';
 $string['pluginnameediting'] = 'Editing a numericaljps question';
 $string['pluginnamesummary'] = 'Allows a numericaljps response, possibly with units, that is graded by comparing against various model answers, possibly with tolerances.';
-$string['privacy:metadata'] = 'numericaljps question type plugin allows question authors to set default options as user preferences.';
+$string['privacy:metadata'] = 'This plugin stores user-defined JP Script contexts and execution logs.';
 $string['privacy:preference:defaultmark'] = 'The default mark set for a given question.';
-$string['privacy:preference:penalty'] = 'The penalty for each incorrect try when questions are run using the \'Interactive with multiple tries\' or \'Adaptive mode\' behaviour.';
-$string['privacy:preference:unitrole'] = 'Whether the unit is essential, optional or not expected.';
-$string['privacy:preference:unitpenalty'] = 'What fraction (0-1) of the response grade or the question grade should apply?';
-$string['privacy:preference:unitgradingtypes'] = 'Whether unit penalty applies as a fraction (0-1) of the response grade or the question grade.';
 $string['privacy:preference:multichoicedisplay'] = 'Whether units are displayed as the text input element, multiple choice selection or a drop-down menu.';
+$string['privacy:preference:penalty'] = 'The penalty for each incorrect try when questions are run using the \'Interactive with multiple tries\' or \'Adaptive mode\' behaviour.';
+$string['privacy:preference:unitgradingtypes'] = 'Whether unit penalty applies as a fraction (0-1) of the response grade or the question grade.';
+$string['privacy:preference:unitpenalty'] = 'What fraction (0-1) of the response grade or the question grade should apply?';
+$string['privacy:preference:unitrole'] = 'Whether the unit is essential, optional or not expected.';
 $string['privacy:preference:unitsleft'] = 'Whether unit displays on the left (eg. $, £) or on the right (eg. kg, km, cm).';
+$string['qtype_numericaljps:execjpscripts'] = 'Execute JP Scripts via web service';
+$string['qtype_numericaljps:managecontexts'] = 'Manage JP Script contexts';
 $string['relative'] = 'Relative';
 $string['rightexample'] = 'on the right, for example 1.00cm or 1.00km';
-$string['selectunits'] = 'Select units';
+$string['selectjpscriptcontext'] = 'Select or create JPScript context';
 $string['selectunit'] = 'Select one unit';
+$string['selectunits'] = 'Select units';
 $string['studentunitanswer'] = 'Units are input using';
 $string['tolerancetype'] = 'Tolerance type';
 $string['unit'] = 'Unit';
@@ -116,12 +133,3 @@ $string['unitx'] = 'Unit {no} ';
 $string['xmustbenumeric'] = '{$a} must be a number.';
 $string['xmustnotbenumeric'] = '{$a} cannot be a number.';
 $string['youmustenteramultiplierhere'] = 'You must enter a multiplier here.';
-$string['jpscontextid'] = 'JP Script context ID';
-$string['jpscontextid_help'] = 'Select the personal JP Script context to associate with this question.';
-$string['jpscontext_select'] = 'JPScript context';
-$string['jpscontext_select_help'] = 'Select an existing JPScript context or choose "New..." to create one.';
-$string['jpscontext_new'] = 'New...';
-$string['jpscontext_openeditor'] = 'Open context editor';
-$string['jpscontext_editor_title'] = 'JPScript context editor';
-$string['jpscontext_editor_instructions'] = 'Edit the script and close/save in the editor window to return its data.';
-$string['selectjpscriptcontext'] = 'Select or create JPScript context';

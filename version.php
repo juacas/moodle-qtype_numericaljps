@@ -26,12 +26,12 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_numericaljps';
-$plugin->version   = 2025112900;
+$plugin->version   = 2025120303;
 $plugin->requires  = 2024100100;
 $plugin->release   = '1.0.0';
 
 $plugin->maturity  = MATURITY_STABLE;
 $plugin->dependencies = [
     'qtype_numerical' => 2024100700,
-    'qtype_majpscript' => 2025112700,
+    // 'qtype_majpscript' => 2025112700,
 ];

@@ -6,13 +6,28 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
 </head>
 <body id="jpsEditorBody">
-<div id="toolbar">
-    <button id="sampleBtn" class="secondary" title="Load sample code">Sample</button>
-    <button id="exitBtn" class="secondary" title="Exit" style="display:none">Exit</button>
-    <button id="themeToggleBtn" class="icon-btn" title="Toggle light/dark theme">☀️</button>
+  <div id="toolbar">
+    <!-- Context name (editable) -->
+    <label class="badge" for="jpsContextName" style="margin-right:6px;">Nombre:</label>
+    <input id="jpsContextName" type="text" placeholder="Nombre del contexto"
+           style="min-width:220px; padding:4px 6px; border:1px solid var(--border); border-radius:3px; background: var(--bg); color: inherit;" />
+
+    <!-- Existing toolbar buttons -->
+    <button id="saveBtn" class="btn" title="Save">💾Save</button>
+    <button id="saveexitBtn" class="btn" title="Save&Exit">💾🔙Save&Exit</button>
+    <button id="exitBtn" class="btn" title="Exit">🔙</button>
+    <button id="sampleBtn" class="icon-btn" title="Load sample code">📄</button>
+    <button id="themeToggleBtn" class="icon-btn" title="Toggle light/dark theme">🌙</button>
+  </div>
+
+<!-- Loading spinner overlay -->
+<div id="jpsLoading" class="loading-overlay" aria-live="polite" aria-busy="true">
+    <div><img src="JPScript/JPScriptLogo_small.png" alt="JPScript Logo"></div>
+    <div class="spinner"></div>
+    <div class="loading-text">{{#str}} loading_jpscript_editor, qtype_numericaljps {{/str}}</div>
 </div>
 
-<div id="app">
+<div id="app" data-jpscontext='{{jpscontextjsonb64}}'>
     <div id="topGroup">
         <div id="editorPane">
             <div id="editorTitle" class="panel-heading"
@@ -97,5 +112,10 @@
         </div>
     </div>
 </div>
+
+<script>
+    // Optional: fail-safe hide spinner after long delay
+    setTimeout(function(){ var el = document.getElementById('jpsLoading'); if (el) { el.classList.add('hide'); } }, 20000);
+</script>
 </body>
 </html>

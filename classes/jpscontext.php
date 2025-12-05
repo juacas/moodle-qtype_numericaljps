@@ -1,0 +1,117 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace qtype_numericaljps;
+
+/**
+ * Class jpscontext que representa la configuración de una ejecución de JPScript.
+ *
+ * Propiedades:
+ *  id: identificador del contexto
+ *   version: entero incremenal
+ *   last_run: timestamp (opcional)
+ *   script: texto con el programa,
+ *   input_vars: array de elementos de tipos nativos y arrays con de anidamiento.
+ *   output_vars: igual que input_vars
+ *   output: array de strings.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class jpscontext {
+    /** @var string|null id del contexto, puede ser null */
+    public $id;
+    /** @var string name of the context */
+    public $name;
+    /** @var int  */
+    public $version;
+    /** @var int */
+    public $lastrun;
+    /** @var string */
+    public $script;
+    /** @var array */
+    public $inputvars;
+    /** @var array */
+    public $outputvars;
+    /** @var array */
+    public $outputconsole;
+    /** @var array */
+    public $outputplots;
+    /**
+     * Constructor. Empty context.
+     */
+    public function __construct() {
+        $this->id = null;
+        $this->name = '';
+        $this->version = 0;
+        $this->lastrun = 0;
+        $this->script = '';
+        $this->inputvars = [];
+        $this->outputvars = [];
+        $this->outputconsole = [];
+        $this->outputplots = [];
+    }
+    /**
+     * Serialize to JSON.
+     */
+    public function to_json(): string {
+        return json_encode([
+            'ctx_id' => $this->id,
+            'name' => $this->name,
+            'context_version' => $this->version,
+            'last_run' => $this->lastrun,
+            'script' => $this->script,
+            'input_vars' => $this->inputvars,
+            'output_vars' => $this->outputvars,
+            'output_console' => $this->outputconsole ?? [],
+            'output_plots' => $this->outputplots ?? [],
+        ], JSON_UNESCAPED_UNICODE);
+    }
+    /**
+     * Deserialize from JSON.
+     * @param string $json
+     * @return jpscontext
+     */
+    public function from_json(string $json) {
+        $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        $this->id = $data['ctx_id'] ?? null;
+        $this->name = $data['name'] ?? '';
+        $this->version = $data['context_version'] ?? 0;
+        $this->lastrun = $data['last_run'] ?? 0;
+        $this->script = $data['script'] ?? '';
+        $this->inputvars = $data['input_vars'] ?? [];
+        $this->outputvars = $data['output_vars'] ?? [];
+        $this->outputconsole = $data['output_console'] ?? [];
+        $this->outputplots = $data['output_plots'] ?? [];
+    }
+    /**
+     * Deserialize from array.
+     * @param array $data
+     * @return jpscontext
+    */
+    public function from_array(array $data) {
+        $this->id = $data['ctx_id'] ?? null;
+        $this->name = $data['name'] ?? '';
+        $this->version = $data['context_version'] ?? 0;
+        $this->lastrun = $data['last_run'] ?? 0;
+        $this->script = $data['script'] ?? '';
+        $this->inputvars = $data['input_vars'] ?? [];
+        $this->outputvars = $data['output_vars'] ?? [];
+        $this->outputconsole = $data['output_console'] ?? [];
+        $this->outputplots = $data['output_plots'] ?? [];
+    }
+}

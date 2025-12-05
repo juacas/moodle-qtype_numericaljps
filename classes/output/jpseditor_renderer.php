@@ -25,6 +25,12 @@ use plugin_renderer_base;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class jpseditor_renderer extends plugin_renderer_base {
+    /**
+     * Render the JPScript editor page.
+     *
+     * @param jpseditor_page $page
+     * @return string
+     */
     public function render_jpseditor_page(jpseditor_page $page): string {
         global $CFG;
         $data = $page->export_for_template($this);
@@ -32,7 +38,7 @@ class jpseditor_renderer extends plugin_renderer_base {
         $this->page->requires->css(new \moodle_url($CFG->wwwroot . '/question/type/numericaljps/css/styles.css'));
         // Require Monaco editor .
         // IMPORTANT: Do NOT load Monaco's vs/loader.js to avoid overriding Moodle's RequireJS.
-        // $this->page->requires->js(new \moodle_url('/question/type/numericaljps/amd/build/lib/monaco/vs/loader.js'), true);
+        // $this->page->requies->js(new \moodle_url('/question/type/numericaljps/amd/build/lib/monaco/vs/loader.js'), true);.
 
         // Configure paths for Monaco using Moodle's RequireJS, then require the editor main.
         $this->page->requires->js_init_code("
@@ -44,7 +50,9 @@ class jpseditor_renderer extends plugin_renderer_base {
                 // Point 'vs' to the Monaco distribution under your plugin.
                 requirejs.config({
                     paths: {
-                        vs: '{$CFG->wwwroot}/question/type/numericaljps/javascript/monaco/vs'
+                        vs: '{$CFG->wwwroot}/question/type/numericaljps/javascript/monaco/vs',
+                        d3: '{$CFG->wwwroot}/question/type/numericaljps/javascript/d3.min',
+                        math: '{$CFG->wwwroot}/question/type/numericaljps/javascript/math.min'
                     }
                 });
                  // Force workers to load locally.
@@ -75,11 +83,25 @@ class jpseditor_renderer extends plugin_renderer_base {
                 });
             })();
         ");
-        // Call the appMain.js.
+        // URL for the controller AJAX calls.
+        $controllerurl = new \moodle_url(
+            '/question/type/numericaljps/jpseditorcontroller.php',
+            [
+             'jpscontextid' => $data['jpscontext']->id,
+             'courseid' => $data['courseid'],
+            ]
+        );
+
+        // Call the appMain.js. Context is passed as data in editor div.
+        // <div id="app" data-jpscontext='{{jpscontextjson}}'>
         $this->page->requires->js_call_amd(
-            'qtype_numericaljps/appMain',
+            'qtype_numericaljps/jpseditor_launcher',
             'init',
-            ['']
+            [
+                'dataholderid' => "app",
+                'controllerurl' => $controllerurl->out(false),
+                'courseid' => $data['courseid'],
+            ]
         );
         return $this->render_from_template('qtype_numericaljps/jpseditor', $data);
     }

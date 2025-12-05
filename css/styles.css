@@ -574,3 +574,56 @@ body#jpsEditorBody.light .icon-btn:disabled {
     transform: none;
     box-shadow: none;
 }
+
+/* Scoped loading overlay so it won’t clash with Moodle theme */
+#jpsEditorBody #jpsLoading.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(1px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  z-index: 9999;
+}
+
+#jpsEditorBody #jpsLoading.hide { display: none !important; }
+
+#jpsEditorBody .spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: jps-spin 0.9s linear infinite;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.1) inset;
+}
+
+#jpsEditorBody .loading-text {
+  margin-top: 10px;
+  font-size: 13px;
+  color: inherit;
+  opacity: 0.9;
+}
+
+@keyframes jps-spin {
+  to { transform: rotate(360deg); }
+}
+
+#jpsEditorBody #toolbar input#jpsContextName {
+  background: var(--bg);
+  color: inherit;
+  border: 1px solid var(--border);
+  outline: none;
+}
+#jpsEditorBody #toolbar input#jpsContextName:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(13, 125, 218, 0.25);
+}
+.moodle-dialogue {
+    color: black;
+}
+.modal-body {
+    color: black;
+}

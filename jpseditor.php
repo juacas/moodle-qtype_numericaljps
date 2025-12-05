@@ -4,6 +4,8 @@ require_once(__DIR__ . '/../../../config.php');
 require_login();
 
 $courseid = optional_param('courseid', 0, PARAM_INT);
+$jpscriptid = required_param('jpscontextid', PARAM_ALPHANUM);
+
 
 $context = $courseid ? context_course::instance($courseid) : context_system::instance();
 $PAGE->set_context($context);
@@ -13,7 +15,8 @@ $PAGE->set_title(get_string('jpscontext_editor_title', 'qtype_numericaljps'));
 $PAGE->set_heading(get_string('jpscontext_editor_title', 'qtype_numericaljps'));
 
 $renderer = $PAGE->get_renderer('qtype_numericaljps', 'jpseditor');
-$page = new \qtype_numericaljps\output\jpseditor_page($courseid);
+
+$page = new \qtype_numericaljps\output\jpseditor_page($courseid, $jpscriptid);
 
 echo $renderer->render($page);
 echo $OUTPUT->header();

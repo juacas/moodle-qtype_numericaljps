@@ -1,5 +1,8 @@
 <?php
 $string['pluginname'] = 'Numérico JP Script';
+$string['privacy:metadata'] = 'Este plugin almacena contextos y ejecuciones de JP Script definidos por el usuario.';
+$string['qtype_numericaljps:execjpscripts'] = 'Ejecutar JP Scripts vía servicio web';
+$string['qtype_numericaljps:managecontexts'] = 'Gestionar contextos JP Script';
 $string['jpscontextid'] = 'ID de contexto JP Script';
 $string['jpscontextid_help'] = 'Selecciona el contexto JP Script personal a asociar con esta pregunta.';
 $string['openjpseditor'] = 'Abrir editor JP Script';
