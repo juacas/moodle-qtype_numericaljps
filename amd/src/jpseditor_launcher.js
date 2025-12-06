@@ -55,44 +55,6 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         window.removeEventListener('beforeunload', beforeUnloadHandler);
     };
 
-    const updateParentSelector = (parentWin, ctx) => {
-        if (!parentWin || parentWin.closed || !ctx) { return; }
-        try {
-            const $parent = parentWin.jQuery || parentWin.$;
-            const select = $parent ? $parent('#id_jpscontextid') : parentWin.document.getElementById('id_jpscontextid');
-            const hidden = $parent ? $parent('#id_jpscontextpayload') : parentWin.document.getElementById('id_jpscontextpayload');
-            if (!select) { return; }
-
-            const id = String(ctx.id || '');
-            const label = `${ctx.name || 'Context'}${ctx.context_version ? ' (v' + ctx.context_version + ')' : ''}`;
-
-            if ($parent) {
-                let $opt = select.find(`option[value="${id}"]`);
-                if (!$opt.length) {
-                    select.append($parent('<option>', { value: id, text: label }));
-                } else {
-                    $opt.text(label);
-                }
-                select.val(id).trigger('change');
-                if (hidden && hidden.length) { hidden.val(JSON.stringify(ctx)); }
-            } else {
-                let opt = select.querySelector(`option[value="${id}"]`);
-                if (!opt) {
-                    opt = parentWin.document.createElement('option');
-                    opt.value = id;
-                    opt.textContent = label;
-                    select.appendChild(opt);
-                } else {
-                    opt.textContent = label;
-                }
-                select.value = id;
-                if (hidden) { hidden.value = JSON.stringify(ctx); }
-            }
-        } catch (e) {
-            // Ignore cross-origin or DOM issues.
-        }
-    };
-
     const saveContext = (ctx) => {
         const calls = Ajax.call([{
             methodname: 'qtype_numericaljps_save_jpscontext',
@@ -107,8 +69,6 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
     };
 
     const init = (dataholderid, controller, courseidparam) => {
-        // Activa el guard de cierre al iniciar.
-        enableCloseGuard();
         courseid = courseidparam;
         const dataholder = el(dataholderid);
         if (!dataholder || !dataholder.getAttribute('data-jpscontext')) {
@@ -132,25 +92,41 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         /**
          * Save the context and update parent selector.
          * @param {*} finalCtx The context to save.
-         * @param {*} exit Indicates if the editor should be closed after saving.
+         * @param {*} action The action that triggered the callback (save, exit, save_exit, dirty).
          */
-        const onExit = (finalCtx, exit) => {
-            if (!finalCtx || typeof finalCtx !== 'object') {
-                saveContext(finalCtx)
-                .then((savedCtx) => {
-                    // Tell opener to update with the saved context.
-                    window.applyContextResult(savedCtx);
-                    // Desactiva el guard hasta nueva modificación.
-                    disableCloseGuard();
-                })
-                .catch((err) => {
-                    // Keep window open to allow retry.
-                    // Notify the reason of the failure.
-                    Notification.alert('Error', 'No se pudo guardar el contexto JPScript.'
-                        + (err && err.message ? err.message : err), 'Cerrar');
-                    });
+        const IDEcallback = (finalCtx, action) => {
+            const exit = (action === 'exit' || action === 'save_exit');
+            const save = (action === 'save' || action === 'save_exit');
+            const dirty = (action === 'dirty');
+            if (dirty) {
+                enableCloseGuard();
+                IDE.showToast('JPScript modificado. No olvides grabar antes de cerrar.', 'info', 1000);
+            }
+            if (save) {
+                if (!finalCtx || typeof finalCtx !== 'object') {
+                    IDE.showToast('Guardando JPScript...', 'info', 1000);
+
+                    saveContext(finalCtx)
+                    .then((savedCtx) => {
+                        // Tell opener to update with the saved context.
+                        window.applyContextResult(savedCtx);
+                        // Desactiva el guard hasta nueva modificación.
+                        disableCloseGuard();
+                        IDE.showToast('JPScript guardado.', 'success', 1000);
+                    })
+                    .catch((err) => {
+                        // Keep window open to allow retry.
+                        // Notify the reason of the failure.
+                        Notification.alert('Error', 'No se pudo guardar el contexto JPScript.'
+                            + (err && err.message ? err.message : err), 'Cerrar');
+                        });
+                } else {
+                    Notification.alert('Error', 'No se pudo guardar el contexto JPScript. Datos inválidos.', 'Cerrar');
+                }
+
             }
             if (exit) {
+                IDE.showToast('JPScript guardando.', 'info', 1000);
                 window.close();
                 return;
             }
@@ -158,7 +134,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
 
         try {
             IDE.init(jpscontext, controller);
-            IDE.setExitCallback(onExit);
+            IDE.setExitCallback(IDEcallback);
         } catch (e) {
             Notification.alert('Error', 'No se pudo iniciar el editor JPScript: ' + (e && e.message ? e.message : e), '');
         }

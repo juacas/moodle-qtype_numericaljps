@@ -627,3 +627,6 @@ body#jpsEditorBody.light .icon-btn:disabled {
 .modal-body {
     color: black;
 }
+#jpsEditorBody #jpsToastContainer .jps-toast {
+  backdrop-filter: blur(1px);
+}

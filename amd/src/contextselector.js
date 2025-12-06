@@ -21,28 +21,59 @@ define(['jquery', 'core/notification'], function ($, notification) {
             window.$ = $;
             const btn = $('#' + buttonid);
             const selectEl = $('#' + selectid);
-            const hiddenEl = $('#' + hiddenid);
+
+            // function applyResult(data) {
+            //     // data esperado: {id, name, version, contextjson}
+            //     if (!data || typeof data !== 'object' || !data.ctx_id) {
+            //         notification.alert('Error', 'Invalid context data returned. <pre>' + JSON.stringify(data) + '</pre>', '');
+            //         return;
+            //     }
+            //     // Añadir/actualizar opción en el select.
+            //     let opt = selectEl.find('option[value="' + data.id + '"]');
+            //     const label = data.name + ' (v' + data.version + ')';
+            //     if (!opt.length) {
+            //         selectEl.append($('<option>', { value: data.id, text: label }));
+            //     } else {
+            //         opt.text(label);
+            //     }
+            //     selectEl.val(data.id);
+            //     hiddenEl.val(JSON.stringify(data)); // Guardar JSON.
+            // }
             /**
              *
-             * @param {*} data
+             * @param {*} ctx
              * @returns
              */
-            function applyResult(data) {
-                // data esperado: {id, name, version, contextjson}
-                if (!data || typeof data !== 'object' || !data.ctx_id) {
-                    notification.alert('Error', 'Invalid context data returned. <pre>' + JSON.stringify(data) + '</pre>', '');
-                    return;
-                }
-                // Añadir/actualizar opción en el select.
-                let opt = selectEl.find('option[value="' + data.id + '"]');
-                const label = data.name + ' (v' + data.version + ')';
-                if (!opt.length) {
-                    selectEl.append($('<option>', { value: data.id, text: label }));
+            function applyResult (ctx) {
+                if (!ctx || typeof ctx !== 'object' || !ctx.ctx_id) { return; }
+                const hiddenEl = $('#' + hiddenid);
+                if (!selectEl) { return; }
+
+                const id = String(ctx.ctx_id || '');
+                const label = `${ctx.name || 'Context'}${ctx.context_version ? ' (v' + ctx.context_version + ')' : ''}`;
+
+                let $opt = selectEl.find(`option[value="${id}"]`);
+                if (!$opt.length) {
+                    selectEl.append($('<option>', { value: id, text: label }));
                 } else {
-                    opt.text(label);
+                    $opt.text(label);
                 }
-                selectEl.val(data.id);
-                hiddenEl.val(JSON.stringify(data)); // Guardar JSON.
+                selectEl.val(id).trigger('change');
+                if (hiddenEl && hiddenEl.length) { hiddenEl.val(JSON.stringify(ctx)); }
+
+                // } else {
+                //     let opt = select.querySelector(`option[value="${id}"]`);
+                //     if (!opt) {
+                //         opt = parentWin.document.createElement('option');
+                //         opt.value = id;
+                //         opt.textContent = label;
+                //         select.appendChild(opt);
+                //     } else {
+                //         opt.textContent = label;
+                //     }
+                //     select.value = id;
+                //     if (hidden) { hidden.value = JSON.stringify(ctx); }
+                // }
             }
 
             btn.on('click', function (e) {

@@ -61,7 +61,8 @@ define('jpscriptIDE', [
     // Track modifications to context/script.
     let isDirtyFlag = false;
     // Callback invoked on exit/save. Signature: function(context, exit)
-    let onExitCallback = null;
+    let onIDECallback = null;
+    let hasCallback = false;
     /** Url of the endpoint for load/save contexts and run tasks */
     let controllerurl = null;
     /**
@@ -618,7 +619,7 @@ define('jpscriptIDE', [
         return;
       }
       controllerurl = controllerurlParam;
-      setExitCallback(onExit);
+      setIDECallback(onExit);
 
       Split(['#topGroup', '#consolePanel'], {
         direction: 'vertical',
@@ -769,26 +770,35 @@ define('jpscriptIDE', [
      * Set or update the Save&Exit callback at runtime.
      * @param {function|null} cb
      */
-    function setExitCallback(cb) {
-      onExitCallback = (typeof cb === 'function') ? cb : null;
+    function setIDECallback(cb) {
+      if (typeof cb == 'function') {
+        onIDECallback = (jpscontext, action) => cb(jpscontext, action);
+        hasCallback = true;
+      } else {
+        onIDECallback = () => {};
+        hasCallback = false;
+      }
+      // Update Save&Exit button callbacks and events..
       const saveexitBtn = el('saveexitBtn');
       if (saveexitBtn !== null) {
         saveexitBtn.onclick = () => {
           // Update name from input before exit
           const nameInput = el('jpsContextName');
           if (nameInput) { jpscontext.name = nameInput.value; }
-          if (typeof onExitCallback === 'function') {
-            try { onExitCallback(getContext(), true); clearDirty(); } catch (e) { appendConsoleLine('Exit error: ' + e.message); }
-          }
+          try {
+            onIDECallback(getContext(), 'save');
+            onIDECallback(getContext(), 'exit');
+            clearDirty();
+          } catch (e) { appendConsoleLine('Exit error: ' + e.message); }
         };
       }
       // Update Exit button callback. Call with null context.
       const exitBtn = el('exitBtn');
       if (exitBtn !== null) {
         exitBtn.onclick = () => {
-          if (typeof onExitCallback === 'function') {
-            try { onExitCallback(null, true); } catch (e) { appendConsoleLine('Exit error: ' + e.message); }
-          }
+          try {
+            onIDECallback(getContext(), 'exit');
+            } catch (e) { appendConsoleLine('Exit error: ' + e.message); }
         };
       }
       // Update Save button callback.
@@ -798,12 +808,10 @@ define('jpscriptIDE', [
           // Update name from input before save
           const nameInput = el('jpsContextName');
           if (nameInput) { jpscontext.name = nameInput.value; }
-          if (typeof onExitCallback === 'function') {
-            try {
-              onExitCallback(getContext(), false);
-              clearDirty();
-            } catch (e) { appendConsoleLine('Save error: ' + e.message); }
-          }
+          try {
+            onIDECallback(getContext(), 'save');
+            clearDirty();
+          } catch (e) { appendConsoleLine('Save error: ' + e.message); }
         };
       }
       // Reflect current state
@@ -854,9 +862,11 @@ define('jpscriptIDE', [
      */
     function markDirty() {
       if (isDirtyFlag == false) {
+        // Activa el guard de cierre al iniciar.
         updateContext();
         if (!compareContexts(savedcontext, jpscontext)) {
           isDirtyFlag = true;
+          onIDECallback(jpscontext, ['dirty']);
           updateExitSaveButtons();
         }
       }
@@ -890,6 +900,7 @@ define('jpscriptIDE', [
       if (isDirtyFlag == true) {
         savedcontext = JSON.parse(JSON.stringify(jpscontext));
         isDirtyFlag = false;
+        showToast('JPScript está guardado.', 'success', 1000);
         updateExitSaveButtons();
       }
     }
@@ -899,11 +910,52 @@ define('jpscriptIDE', [
     function updateExitSaveButtons() {
       const saveBtn = el('saveBtn');
       const saveexitBtn = el('saveexitBtn');
-      const hasCallback = typeof onExitCallback === 'function';
       const canSave = isDirtyFlag && hasCallback;
       saveBtn.disabled = !canSave;
       saveexitBtn.disabled = !canSave;
+      if (!hasCallback) {
+        saveBtn.title = 'Save not available. IDE disconnected from parent page.';
+        saveexitBtn.title = 'Save&Exit not available. IDE disconnected from parent page.';
+      } else if (isDirtyFlag) {
+        saveBtn.title = 'Save changes';
+        saveexitBtn.title = 'Save changes and exit';
+      } else {
+        saveBtn.title = 'No changes to save';
+        saveexitBtn.title = 'No changes to save';
+      }
     }
+    /**
+     * Show a toast message (scoped to the editor body).
+     * @param {string} message
+     * @param {('info'|'success'|'error')} [type='info']
+     * @param {number} [durationMs=2500]
+     */
+    function showToast(message, type = 'info', durationMs = 2500) {
+      const host = document.body; // expects id="jpsEditorBody"
+      let container = document.getElementById('jpsToastContainer');
+      if (!container) {
+        container = document.createElement('div');
+        container.id = 'jpsToastContainer';
+        container.style.cssText = 'position:fixed;bottom:12px;left:12px;display:flex;flex-direction:column;gap:8px;z-index:9999;';
+        host.appendChild(container);
+      }
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'rgba(45,125,45,0.9)'
+               : type === 'error'   ? 'rgba(194,34,34,0.9)'
+               : 'rgba(13,125,218,0.9)';
+      const border = '1px solid var(--border)';
+      toast.className = 'jps-toast';
+      toast.style.cssText = `max-width: 480px; color: #fff; background:${bg}; ${border}; '
+        + ' padding:8px 12px; border-radius:6px; box-shadow: 0 2px 6px rgba(0,0,0,.35); font-size:12px;`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = 'opacity .2s ease';
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 200);
+      }, durationMs);
+    }
+
     /**
      * Exported function to update Save buttons enabled state.
      */
@@ -913,7 +965,8 @@ define('jpscriptIDE', [
       hideLoading: hideLoading,
       getContext: getContext,
       setContext: setContext,
-      setExitCallback: setExitCallback,
+      setExitCallback: setIDECallback,
       isDirty: function() { return !!isDirtyFlag; },
+      showToast: showToast
     };
 });
