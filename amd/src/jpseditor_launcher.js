@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+
 /**
  * Javascript module that launches the JPScript editor in a popup window and pass the result to parent.
  * It resides in a new window opened from the question editing form.
@@ -54,19 +55,25 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         canClose = true;
         window.removeEventListener('beforeunload', beforeUnloadHandler);
     };
-
-    const saveContext = (ctx) => {
+    /**
+     * Saves the given jpscontext via AJAX call.
+     * @param {*} ctx
+     * @returns
+     */
+    async function saveContext(ctx) {
         const calls = Ajax.call([{
             methodname: 'qtype_numericaljps_save_jpscontext',
-            args: { context: ctx, courseid: courseid }
+            args: { context: JSON.stringify(ctx), courseid: courseid }
         }]);
+        window.console.log('Saving JPScript context via AJAX...', ctx);
         return calls[0]
-            .then((saved) => saved)
+            .then((saved) => JSON.parse(saved))
             .catch((err) => {
                 window.console.log(err);
-                throw err;
+                Notification.alert('Error', 'No se pudo guardar el contexto JPScript: '
+                    + (err && err.message ? err.message : err), 'Cerrar');
             });
-    };
+    }
 
     const init = (dataholderid, controller, courseidparam) => {
         courseid = courseidparam;
@@ -99,17 +106,24 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             const save = (action === 'save' || action === 'save_exit');
             const dirty = (action === 'dirty');
             if (dirty) {
+                window.console.log('JPScript context modified.', finalCtx);
                 enableCloseGuard();
                 IDE.showToast('JPScript modificado. No olvides grabar antes de cerrar.', 'info', 1000);
             }
             if (save) {
-                if (!finalCtx || typeof finalCtx !== 'object') {
+                window.console.log('Saving JPScript context...', finalCtx);
+                if (finalCtx !== null && typeof finalCtx === 'object') {
                     IDE.showToast('Guardando JPScript...', 'info', 1000);
 
                     saveContext(finalCtx)
                     .then((savedCtx) => {
                         // Tell opener to update with the saved context.
-                        window.applyContextResult(savedCtx);
+                        if (typeof window.applyContextResult === 'function') {
+                            window.applyContextResult(savedCtx);
+                        } else {
+                            Notification.alert('Advertencia', 'No se pudo actualizar el formulario en la ventana padre. Puede grabar el script pero el formulario no se actualizará automáticamente.', 'Cerrar');
+                            window.console.warn('No se pudo actualizar el contexto en la ventana padre: función applyContextResult no encontrada.');
+                        }
                         // Desactiva el guard hasta nueva modificación.
                         disableCloseGuard();
                         IDE.showToast('JPScript guardado.', 'success', 1000);
@@ -120,6 +134,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                         Notification.alert('Error', 'No se pudo guardar el contexto JPScript.'
                             + (err && err.message ? err.message : err), 'Cerrar');
                         });
+                        throw new Error('Save failed');
                 } else {
                     Notification.alert('Error', 'No se pudo guardar el contexto JPScript. Datos inválidos.', 'Cerrar');
                 }
@@ -133,8 +148,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         };
 
         try {
-            IDE.init(jpscontext, controller);
-            IDE.setExitCallback(IDEcallback);
+            IDE.init(jpscontext, controller, IDEcallback);
+            // IDE.setIDECallback(IDEcallback);
         } catch (e) {
             Notification.alert('Error', 'No se pudo iniciar el editor JPScript: ' + (e && e.message ? e.message : e), '');
         }

@@ -86,7 +86,7 @@ class jpscontext {
      * @param string $json
      * @return jpscontext
      */
-    public function from_json(string $json) {
+    public function load_json(string $json) {
         $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         $this->id = $data['ctx_id'] ?? null;
         $this->name = $data['name'] ?? '';
@@ -101,9 +101,8 @@ class jpscontext {
     /**
      * Deserialize from array.
      * @param array $data
-     * @return jpscontext
     */
-    public function from_array(array $data) {
+    public function load_array(array $data) {
         $this->id = $data['ctx_id'] ?? null;
         $this->name = $data['name'] ?? '';
         $this->version = $data['context_version'] ?? 0;
@@ -113,5 +112,25 @@ class jpscontext {
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
+    }
+    /**
+     * Create jpscontext from array.
+     * @param array $data
+     * @return jpscontext
+     */
+    public static function from_array(array $data): jpscontext {
+        $ctx = new jpscontext();
+        $ctx->load_array($data);
+        return $ctx;
+    }
+    /**
+     * Create jpscontext from JSON.
+     * @param string $json
+     * @return jpscontext
+     */
+    public static function from_json(string $json): jpscontext {
+        $ctx = new jpscontext();
+        $ctx->load_json($json);
+        return $ctx;
     }
 }

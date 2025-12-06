@@ -29,6 +29,7 @@ define('jpscriptIDE', [
      */
     let jpscontext = {
       ctx_id: null,
+      name: '',
       context_version: 1,
       last_run: null,
       script: '',
@@ -606,38 +607,6 @@ define('jpscriptIDE', [
         jpscriptEditor.setTheme(newTheme);
         appendConsoleLine('Theme: ' + newTheme);
     }
-
-    /**
-     * Initialize the app.
-     * @param {object} initialjpscontext Initial context.
-     * @param {string} controllerurlParam URL of the controller for load/save contexts and run tasks.
-     * @param {function} [onExit] Optional callback invoked on Exit button.
-     */
-    function init_IDE(initialjpscontext, controllerurlParam, onExit) {
-      if (typeof Split !== 'function') {
-        window.console.error('Split AMD module failed');
-        return;
-      }
-      controllerurl = controllerurlParam;
-      setIDECallback(onExit);
-
-      Split(['#topGroup', '#consolePanel'], {
-        direction: 'vertical',
-        sizes: [70, 30],
-        minSize: [150, 100],
-        gutterSize: 6
-      });
-      // Parse json if it is a string.
-      if (typeof initialjpscontext === 'string') {
-        try {
-          initialjpscontext = JSON.parse(initialjpscontext);
-        } catch (e) {
-          appendConsoleLine('Error parsing initial jpscontext: ' + e.message);
-          initialjpscontext = {};
-        }
-      }
-      setContext(initialjpscontext);
-
       let prevEditorW = null;
       let prevPlotW = null;
       /**
@@ -669,42 +638,6 @@ define('jpscriptIDE', [
         }
       }
 
-      Split(['#editorPane', '#varsGroup', '#plotPanel'], {
-        direction: 'horizontal',
-        sizes: [50, 20, 30],
-        minSize: [160, 180, 220],
-        gutterSize: 6,
-        onDrag: lockPlotIfEditorAtMin,
-        onDragEnd: lockPlotIfEditorAtMin
-      });
-
-      Split(['#inputVarsPanel', '#outputVarsPanel'], {
-        direction: 'vertical',
-        sizes: [40, 60],
-        minSize: [100, 120],
-        gutterSize: 6
-      });
-      let code = jpscontext.script || '';
-      monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint);
-
-      const runValidation = setupValidation(monacoEditor);
-      // Setup buttons and actions
-      setupActions(runValidation);
-      setupThemeToggle();
-      updateDebugUI();
-
-      window.addEventListener('resize', lockPlotIfEditorAtMin);
-      lockPlotIfEditorAtMin();
-
-      const editorPane = el('editorPane');
-      const errorList = el('errorList');
-      const ro = new ResizeObserver(() => {
-        const h = editorPane.clientHeight;
-        const target = Math.min(160, Math.max(80, h * 0.25));
-        errorList.style.maxHeight = target + 'px';
-      });
-      ro.observe(editorPane);
-    }
     /**
      * Update jpscontext from editor and inputs.
      */
@@ -735,24 +668,22 @@ define('jpscriptIDE', [
      * @param {object} ctx
      */
     function setContext(ctx) {
-      if (!ctx || typeof ctx !== 'object') {return;}
-      // Construct joscontext copying only known properties.
-      jpscontext = {
-        ctx_id: ctx.ctx_id || null,
-        name: ctx.name || '',
-        context_version: ctx.context_version || 1,
-        script: ctx.script || '',
-        input_vars: ctx.input_vars || {},
-        output_vars: ctx.output_vars || {},
-        output_console: ctx.output_console || [],
-        output_plots: ctx.output_plots || []
-      };
+      if (ctx === null || typeof ctx !== 'object') {return;}
+      // Mutate jpscontext copying only known properties.
+      Object.assign(jpscontext, {
+        ctx_id: ctx.ctx_id ?? null,
+        name: ctx.name ?? '',
+        context_version: ctx.context_version ?? 1,
+        script: ctx.script ?? '',
+        input_vars: ctx.input_vars ?? {},
+        output_vars: ctx.output_vars ?? {},
+        output_console: ctx.output_console ?? [],
+        output_plots: ctx.output_plots ?? []
+      });
       // Keep a copy of saved context for dirty check.
       clearDirty();
       // Sync editor content if present
-      if (monacoEditor && typeof ctx.script === 'string') {
-        monacoEditor.setValue(ctx.script);
-      }
+      monacoEditor.setValue(ctx.script);
       // Sync name field if present
       const nameInput = el('jpsContextName');
       if (nameInput && typeof ctx.name === 'string') {
@@ -771,6 +702,7 @@ define('jpscriptIDE', [
      * @param {function|null} cb
      */
     function setIDECallback(cb) {
+
       if (typeof cb == 'function') {
         onIDECallback = (jpscontext, action) => cb(jpscontext, action);
         hasCallback = true;
@@ -778,7 +710,7 @@ define('jpscriptIDE', [
         onIDECallback = () => {};
         hasCallback = false;
       }
-      // Update Save&Exit button callbacks and events..
+      // Set Save&Exit button callbacks and events..
       const saveexitBtn = el('saveexitBtn');
       if (saveexitBtn !== null) {
         saveexitBtn.onclick = () => {
@@ -789,7 +721,9 @@ define('jpscriptIDE', [
             onIDECallback(getContext(), 'save');
             onIDECallback(getContext(), 'exit');
             clearDirty();
-          } catch (e) { appendConsoleLine('Exit error: ' + e.message); }
+          } catch (e) {
+            window.console.error('Exit error: ' + e.message);
+          }
         };
       }
       // Update Exit button callback. Call with null context.
@@ -798,7 +732,9 @@ define('jpscriptIDE', [
         exitBtn.onclick = () => {
           try {
             onIDECallback(getContext(), 'exit');
-            } catch (e) { appendConsoleLine('Exit error: ' + e.message); }
+            } catch (e) {
+              window.console.error('Exit error: ' + e.message);
+            }
         };
       }
       // Update Save button callback.
@@ -811,7 +747,9 @@ define('jpscriptIDE', [
           try {
             onIDECallback(getContext(), 'save');
             clearDirty();
-          } catch (e) { appendConsoleLine('Save error: ' + e.message); }
+          } catch (e) {
+            window.console.error('Save error: ' + e.message);
+          }
         };
       }
       // Reflect current state
@@ -825,21 +763,103 @@ define('jpscriptIDE', [
     function waitMonaco(cb, timeoutMs) {
       var t0 = Date.now();
       (function poll() {
-        if (window.monaco && window.__monaco_ready__) { cb(); return; }
-        if (Date.now() - t0 > (timeoutMs || 8000)) { cb(); return; }
-        setTimeout(poll, 200);
+        if (window.monaco && window.__monaco_ready__) {
+          cb();
+          return;
+        }
+        if (Date.now() - t0 > (timeoutMs || 8000)) {
+          cb();
+          return;
+        }
+        setTimeout(poll, 20);
       })();
     }
     /**
      * Call init_IDE when Monaco is ready.
      * @param {object} initialjpscontext Initial context.
      * @param {string} controllerurlParam URL of the controller for load/save contexts and run tasks.
-     * @param {function} [onExit] Optional callback invoked on Exit button.
+     * @param {function} [callback] Optional callback invoked on Exit save dirty etc.
      */
-    function initAfterMonaco(initialjpscontext, controllerurlParam, onExit) {
+    function initAfterMonaco(initialjpscontext, controllerurlParam, callback) {
       waitMonaco(() => {
-        init_IDE(initialjpscontext, controllerurlParam, onExit);
+        init_IDE(initialjpscontext, controllerurlParam, callback);
       }, 8000);
+    }
+      /**
+     * Initialize the app.
+     * @param {object} initialjpscontext Initial context.
+     * @param {string} controllerurlParam URL of the controller for load/save contexts and run tasks.
+     * @param {function} [callbacks] Optional callback invoked on Exit button.
+     */
+    function init_IDE(initialjpscontext, controllerurlParam, callbacks) {
+      if (typeof Split !== 'function') {
+        window.console.error('Split AMD module failed');
+        return;
+      }
+
+      controllerurl = controllerurlParam;
+      // Parse json if it is a string.
+      if (typeof initialjpscontext === 'string') {
+        try {
+          initialjpscontext = JSON.parse(initialjpscontext);
+        } catch (e) {
+          appendConsoleLine('Error parsing initial jpscontext: ' + e.message);
+          initialjpscontext = {};
+        }
+      }
+
+
+      let code = jpscontext.script || '';
+      monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint);
+      const runValidation = setupValidation(monacoEditor);
+
+      setupSplits();
+      // Setup buttons and actions
+      setupActions(runValidation);
+      setupThemeToggle();
+      updateDebugUI();
+      lockPlotIfEditorAtMin();
+      window.addEventListener('resize', lockPlotIfEditorAtMin);
+
+      const editorPane = el('editorPane');
+      const errorList = el('errorList');
+      const ro = new ResizeObserver(() => {
+        const h = editorPane.clientHeight;
+        const target = Math.min(160, Math.max(80, h * 0.25));
+        errorList.style.maxHeight = target + 'px';
+      });
+      ro.observe(editorPane);
+      // Set initial context.
+      setContext(initialjpscontext);
+      // Set callback if provided.
+      setIDECallback(callbacks);
+    }
+    /**
+     * Setup the Split.js panes.
+    */
+    function setupSplits() {
+      Split(['#topGroup', '#consolePanel'], {
+        direction: 'vertical',
+        sizes: [70, 30],
+        minSize: [150, 100],
+        gutterSize: 6
+      });
+
+      Split(['#editorPane', '#varsGroup', '#plotPanel'], {
+        direction: 'horizontal',
+        sizes: [50, 20, 30],
+        minSize: [160, 180, 220],
+        gutterSize: 6,
+        onDrag: lockPlotIfEditorAtMin,
+        onDragEnd: lockPlotIfEditorAtMin
+      });
+
+      Split(['#inputVarsPanel', '#outputVarsPanel'], {
+        direction: 'vertical',
+        sizes: [40, 60],
+        minSize: [100, 120],
+        gutterSize: 6
+      });
     }
     /**
      * Show the loading spinner.
@@ -866,7 +886,7 @@ define('jpscriptIDE', [
         updateContext();
         if (!compareContexts(savedcontext, jpscontext)) {
           isDirtyFlag = true;
-          onIDECallback(jpscontext, ['dirty']);
+          onIDECallback(jpscontext, 'dirty');
           updateExitSaveButtons();
         }
       }
@@ -965,7 +985,7 @@ define('jpscriptIDE', [
       hideLoading: hideLoading,
       getContext: getContext,
       setContext: setContext,
-      setExitCallback: setIDECallback,
+      setIDECallback: setIDECallback,
       isDirty: function() { return !!isDirtyFlag; },
       showToast: showToast
     };

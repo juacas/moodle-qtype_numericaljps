@@ -35,7 +35,7 @@ class jpseditor_page implements renderable, templatable {
         $this->jpscontext = new jpscontext();
 
         if ($jpscontextrecord) {
-            $this->jpscontext->from_json($jpscontextrecord->contextjson);
+            $this->jpscontext->load_json($jpscontextrecord->contextjson);
             // Ensure json fields match db.
             $this->jpscontext->id = $jpscontextrecord->id;
             $this->jpscontext->version = $jpscontextrecord->version;
