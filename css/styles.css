@@ -383,7 +383,7 @@ body#jpsEditorBody.light .icon-btn:hover { background: #ccc; }
 #jpsEditorBody #outputVarsPanel {
     background: var(--panel);
     color: inherit;
-    overflow: hidden;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
 }
@@ -636,4 +636,18 @@ body#jpsEditorBody.light .icon-btn:disabled {
 }
 #jpsEditorBody #jpsToastContainer .jps-toast {
   backdrop-filter: blur(1px);
+}
+
+/* Icons in buttons.
+* Use pix/icon8-save-48.png.
+* Use pix/icon8-save-close-48.png.
+*/
+#jpsEditorBody button#saveBtn::before {
+    content: '💾 ';
+}
+#jpsEditorBody button#saveexitBtn::before {
+    content: '💾🔙 ';
+}
+#jpsEditorBody button#exitBtn::before {
+    content: '🔙 ';
 }

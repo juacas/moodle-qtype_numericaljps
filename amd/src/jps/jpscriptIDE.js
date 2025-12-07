@@ -62,7 +62,7 @@ define('jpscriptIDE', [
     // Track modifications to context/script.
     let isDirtyFlag = false;
     // Callback invoked on exit/save. Signature: function(context, exit)
-    let onIDECallback = null;
+    let onIDECallback = () => {};
     let hasCallback = false;
     /** Url of the endpoint for load/save contexts and run tasks */
     let controllerurl = null;
@@ -207,33 +207,38 @@ define('jpscriptIDE', [
 
     /**
      * Render the result output, errors, and variables.
-     * @param {Object} d - The result data object.
+     * @param {Object|null} d - The result data object.
+     * @param {Object} ctx - The context object.
      */
-    function renderResult(d) {
+    function renderResult(d, ctx) {
 
       const c = el('console');
       c.textContent = '';
-      (d.output || []).forEach(l => appendConsoleLine(l));
-      if (d.error) { appendConsoleLine('ERROR: ' + d.error);}
-      appendConsoleLine('--- Run Summary ---');
-      if (d.terminated) {
-        appendConsoleLine('Stopped. Reason: ' + (d.reason ?? '') + " ");
+      if (d !== null) {
+        (d.output || []).forEach(l => appendConsoleLine(l));
+        if (d.error) { appendConsoleLine('ERROR: ' + d.error);}
+        appendConsoleLine('--- Run Summary ---');
+        if (d.terminated) {
+          appendConsoleLine('Stopped. Reason: ' + (d.reason ?? '') + " ");
+        }
+        appendConsoleLine(" Line: " + (d.line ?? '-') + ' Col:' + (d.col ?? '-')
+              + ' Steps: ' + (d.steps ?? '-')
+              + " Server time: " + (d.executionTimeMs ?? '-') + ' ms');
+        if (d.lastValue !== undefined) {
+          appendConsoleLine('Last value: ' + JSON.stringify(d.lastValue));
+        }
       }
-      appendConsoleLine(" Line: " + (d.line ?? '-') + ' Col:' + (d.col ?? '-')
-            + ' Steps: ' + (d.steps ?? '-')
-            + " Server time: " + (d.executionTimeMs ?? '-') + ' ms');
-      if (d.lastValue !== undefined) {
-        appendConsoleLine('Last value: ' + JSON.stringify(d.lastValue));
-      }
-      renderVars(d.vars || {});
-      lastVarsRef = d.vars || {};
+
+      renderVars(ctx.output_vars || {});
+      lastVarsRef = ctx.output_vars || {};
+
       // PlotDefs can be array or object with named plots.
-      if (Array.isArray(d.vars.plotdefs)) {
+      if (Array.isArray(ctx.output_vars.plotdefs)) {
         // Directly use the array keys are 0,1,2,...
-        lastPlotDefs = d.vars.plotdefs;
-      } else if (typeof d.vars.plotdefs === 'object' && d.vars.plotdefs !== null) {
+        lastPlotDefs = ctx.output_vars.plotdefs;
+      } else if (typeof ctx.output_vars.plotdefs === 'object' && ctx.output_vars.plotdefs !== null) {
         // Get properties values as array.
-        lastPlotDefs = Object.values(d.vars.plotdefs);
+        lastPlotDefs = Object.values(ctx.output_vars.plotdefs);
       } else {
         lastPlotDefs = [];
       }
@@ -421,15 +426,15 @@ define('jpscriptIDE', [
           }
         );
         const data = await res.json();
-        // Render and update context outputs (affect dirty flag).
-        markDirty();
         lastSteps = data.steps || 0;
-        renderResult(data);
+        markDirty();
 
         // Copy outputs into jpscontext
         jpscontext.output_vars = data.vars || {};
         jpscontext.output_console = data.output || [];
         jpscontext.last_run = Date.now();
+        // Render and update context outputs (affect dirty flag).
+        renderResult(data, jpscontext);
 
         if (data.terminated && data.reason && data.reason.includes('BP Reached')) {
           appendConsoleLine('⏸ Paused at breakpoint. Click ⏭ to continue or ⏹ to stop.');
@@ -695,6 +700,8 @@ define('jpscriptIDE', [
         body.innerHTML = '';
         Object.keys(ctx.input_vars).forEach(n => vars.addVarRow(body, n, String(ctx.input_vars[n])));
       }
+      // Render output vars if provided
+      renderResult(null, ctx);
     }
 
     /**
@@ -702,13 +709,9 @@ define('jpscriptIDE', [
      * @param {function|null} cb
      */
     function setIDECallback(cb) {
-
       if (typeof cb == 'function') {
         onIDECallback = (jpscontext, action) => cb(jpscontext, action);
         hasCallback = true;
-      } else {
-        onIDECallback = () => {};
-        hasCallback = false;
       }
       // Set Save&Exit button callbacks and events..
       const saveexitBtn = el('saveexitBtn');

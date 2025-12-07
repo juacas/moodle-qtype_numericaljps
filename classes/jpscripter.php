@@ -1,0 +1,68 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace qtype_numericaljps;
+global $CFG;
+// Carga la clase como librería.
+require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
+
+/**
+ * Class jpscripter. Runner for JPScript scripts.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class jpscripter {
+    /**
+     * jpscontext to execute.
+     * @var jpscontext
+     */
+    private jpscontext $context = null;
+
+    private $startTime;
+    private $endTime;
+    private $executionTimeMs;
+
+    /**
+     * Constructor.
+     */
+    public function __construct(jpscontext $context) {
+        $this->context = $context;
+    }
+    /**
+     * Runs a JPScript script with the given context.
+     *
+     * @param jpscontext $context The context for the script execution.
+     * @return object The result of the script execution.
+     */
+    public function run_script(): object {
+        // Timer start.
+        $this->startTime = microtime(true);
+        $script = $this->context->script;
+        $interp = new \JPScripterInterpreter($script);
+        $result = $interp->runScript((object)($json['context'] ?? new stdClass()));
+        // Timer end.
+        $this->endTime = microtime(true);
+        $this->executionTimeMs = ($this->endTime - $this->startTime) * 1000;
+        // Build a new jpscontext with updated vars.
+        $newcontext = clone $this->context;
+        $newcontext->oputputvars = $result->vars;
+        $newcontext->outputconsole = $result->output;
+
+        return $result;
+    }
+}

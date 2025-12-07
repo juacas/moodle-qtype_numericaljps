@@ -37,10 +37,10 @@ require_once($CFG->dirroot . '/question/type/questionbase.php');
 class qtype_numericaljps_question extends question_graded_automatically {
     /** @var array of jpscript variables. */
     public $vars = [];
-    /** @var jpscriptgenerator jpscript scripting controller. */
-    public $generator;
+    /** @var int jpscontextid and vars. */
+    public $jpscontextid = null;
     /** @var array of question_answer. */
-    public $answers = array();
+    public $answers = [];
 
     /** @var int one of the constants UNITNONE, UNITRADIO, UNITSELECT or UNITINPUT. */
     public $unitdisplay;
@@ -70,6 +70,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * Utility: compute variables using a shared var generator.
     */
     protected function compute_attempt_variables(question_attempt_step $step, $variant): array {
+        // TODO: implement a proper generator mechanism.
         $callable = $this->generator ?? null;
         $params = $this->generatorContext ?? [];
         $vars = [];

@@ -17,7 +17,7 @@
 /**
  * Defines the editing form for the numericaljps question type.
  *
- * @package    qtype
+ * @package    qtype_numericaljps
  * @subpackage numericaljps
  * @copyright  2007 Jamie Pratt me@jamiep.org
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -78,62 +78,63 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         }
         // Button group.
         $controlgroup = [];
-        $controlgroup[] = $mform->createElement('select', 'jpscontextid',
-            get_string('jpscontext_select', 'qtype_numericaljps'), $options);
-            $controlgroup[] = $mform->createElement('button', 'newjpscontext',
-            get_string('create') . ' ' . get_string('jpscontext_new', 'qtype_numericaljps'),
-            ['type' => 'button']);
+        $controlgroup[] = $mform->createElement(
+            'select',
+            'jpscontextid',
+            get_string('jpscontext_select', 'qtype_numericaljps'),
+            $options
+        );
 
-            // Botón para abrir editor externo (ventana nueva).
-            $editorurl = new \moodle_url(
-                '/question/type/numericaljps/jpseditor.php',
-                ['courseid' => $courseid]
-            );
+        // Botón para abrir editor externo (ventana nueva).
+        $editorurl = new \moodle_url(
+            '/question/type/numericaljps/jpseditor.php',
+            ['courseid' => $courseid]
+        );
 
         $controlgroup[] = $mform->createElement(
-                'button',
-                'editjscriptcontext',
-                get_string('jpscontext_openeditor', 'qtype_numericaljps'),
-                [
-                    'type' => 'button',
-                    'data-editor-url' => $editorurl->out(false),
-                ]
-            );
+            'button',
+            'newjpscontext',
+            get_string('create') . ' ' . get_string('jpscontext_new', 'qtype_numericaljps'),
+            [
+                'type' => 'button',
+                'data-editor-url' => $editorurl->out(false),
+            ]
+        );
+
+        $controlgroup[] = $mform->createElement(
+            'button',
+            'editjpscontext',
+            get_string('jpscontext_openeditor', 'qtype_numericaljps'),
+            [
+                'type' => 'button',
+                'data-editor-url' => $editorurl->out(false),
+            ]
+        );
 
         // Botón para eliminar el contexto seleccionado (con confirmación + AJAX).
         $controlgroup[] = $mform->createElement(
-                'button',
-                'deletejpscontext',
-                get_string('delete'),
-                ['type' => 'button', 'class' => 'btn btn-danger']
-            );
+            'button',
+            'deletejpscontext',
+            get_string('delete'),
+            [
+                'type' => 'button',
+                'class' => 'btn btn-danger',
+            ]
+        );
 
-        $mform->registerNoSubmitButton('editjscriptcontext');
-
-        $mform->addGroup($controlgroup, 'jpscontextgroup',
-            get_string('jpscontext_select', 'qtype_numericaljps'), null, false);
+        $mform->addGroup(
+            $controlgroup,
+            'jpscontextgroup',
+            get_string('jpscontext_select', 'qtype_numericaljps'),
+            null,
+            false
+        );
 
         $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
-        $mform->setDefault('jpscontextid', 'new');
+        $mform->addHelpButton('editjpscontext', 'jpscontext_openeditor', 'qtype_numericaljps');
 
-        // Editor button.
-        // $mform->addElement('select', 'jpscontextid',
-        //     get_string('jpscontext_select', 'qtype_numericaljps'), $options);
-        // $mform->setDefault('jpscontextid', 'new');
-        // $mform->addHelpButton('jpscontextid', 'jpscontext_select', 'qtype_numericaljps');
-
-        // Botón para crear nuevo contexto (equivale a seleccionar "new").
-        // Opción para crear nuevo.
-        // $mform->addElement(
-        //     'button',
-        //     'newjpscontext',
-        //     get_string('create') . ' ' . get_string('jpscontext_new', 'qtype_numericaljps'),
-        //     ['type' => 'button']
-        // );
         $mform->registerNoSubmitButton('newjpscontext');
-
-        $mform->addHelpButton('editjscriptcontext', 'jpscontext_openeditor', 'qtype_numericaljps');
-
+        $mform->registerNoSubmitButton('editjpscontext');
         $mform->registerNoSubmitButton('deletejpscontext');
 
         // Campo oculto para almacenar datos retornados (JSON del contexto).
@@ -143,7 +144,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         // JS AMD para manejar selección/creación y acciones de New/Delete.
         global $PAGE;
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
-            'buttonid' => 'id_editjscriptcontext',
+            'buttonid' => 'id_editjpscontext',
             'selectid' => 'id_jpscontextid',
             'hiddenid' => 'id_jpscontextpayload',
             'newbtnid' => 'id_newjpscontext',
@@ -163,17 +164,31 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $this->add_interactive_settings();
     }
 
-    protected function get_per_answer_fields($mform, $label, $gradeoptions,
-            &$repeatedoptions, &$answersoption) {
-        $repeated = parent::get_per_answer_fields($mform, $label, $gradeoptions,
-                $repeatedoptions, $answersoption);
+    protected function get_per_answer_fields(
+        $mform,
+        $label,
+        $gradeoptions,
+        &$repeatedoptions,
+        &$answersoption
+    ) {
+        $repeated = parent::get_per_answer_fields(
+            $mform,
+            $label,
+            $gradeoptions,
+            $repeatedoptions,
+            $answersoption
+        );
 
-        $tolerance = $mform->createElement('float', 'tolerance',
-                get_string('answererror', 'qtype_numericaljps'), array('size' => 15));
+        $tolerance = $mform->createElement(
+            'float',
+            'tolerance',
+            get_string('answererror', 'qtype_numericaljps'),
+            ['size' => 15]
+        );
         $repeatedoptions['tolerance']['default'] = 0;
         $elements = $repeated[0]->getElements();
         $elements[0]->setSize(15);
-        array_splice($elements, 1, 0, array($tolerance));
+        array_splice($elements, 1, 0, [$tolerance]);
         $repeated[0]->setElements($elements);
 
         return $repeated;
@@ -189,53 +204,81 @@ class qtype_numericaljps_edit_form extends question_edit_form {
      */
     protected function add_unit_options($mform) {
 
-        $mform->addElement('header', 'unithandling',
-                get_string('unithandling', 'qtype_numericaljps'));
+        $mform->addElement(
+            'header',
+            'unithandling',
+            get_string('unithandling', 'qtype_numericaljps')
+        );
 
-        $unitoptions = array(
+        $unitoptions = [
             qtype_numericaljps::UNITNONE     => get_string('onlynumericaljps', 'qtype_numericaljps'),
             qtype_numericaljps::UNITOPTIONAL => get_string('manynumericaljps', 'qtype_numericaljps'),
             qtype_numericaljps::UNITGRADED   => get_string('unitgraded', 'qtype_numericaljps'),
+        ];
+        $mform->addElement(
+            'select',
+            'unitrole',
+            get_string('unithandling', 'qtype_numericaljps'),
+            $unitoptions
         );
-        $mform->addElement('select', 'unitrole',
-                get_string('unithandling', 'qtype_numericaljps'), $unitoptions);
         $mform->setDefault('unitrole', $this->get_default_value('unitrole', qtype_numericaljps::UNITNONE));
 
-        $penaltygrp = array();
-        $penaltygrp[] = $mform->createElement('float', 'unitpenalty',
-                get_string('unitpenalty', 'qtype_numericaljps'), array('size' => 6));
+        $penaltygrp = [];
+        $penaltygrp[] = $mform->createElement(
+            'float',
+            'unitpenalty',
+            get_string('unitpenalty', 'qtype_numericaljps'),
+            ['size' => 6]
+        );
         $mform->setDefault('unitpenalty', $this->get_default_value('unitpenalty', 0.1000000));
 
-        $unitgradingtypes = array(
+        $unitgradingtypes = [
             qtype_numericaljps::UNITGRADEDOUTOFMARK =>
                     get_string('decfractionofresponsegrade', 'qtype_numericaljps'),
             qtype_numericaljps::UNITGRADEDOUTOFMAX =>
                     get_string('decfractionofquestiongrade', 'qtype_numericaljps'),
-        );
+        ];
         $penaltygrp[] = $mform->createElement('select', 'unitgradingtypes', '', $unitgradingtypes);
-        $mform->setDefault('unitgradingtypes',
-                $this->get_default_value('unitgradingtypes', qtype_numericaljps::UNITGRADEDOUTOFMARK));
+        $mform->setDefault(
+            'unitgradingtypes',
+            $this->get_default_value('unitgradingtypes', qtype_numericaljps::UNITGRADEDOUTOFMARK)
+        );
 
-        $mform->addGroup($penaltygrp, 'penaltygrp',
-                get_string('unitpenalty', 'qtype_numericaljps'), ' ', false);
+        $mform->addGroup(
+            $penaltygrp,
+            'penaltygrp',
+            get_string('unitpenalty', 'qtype_numericaljps'),
+            ' ',
+            false
+        );
         $mform->addHelpButton('penaltygrp', 'unitpenalty', 'qtype_numericaljps');
 
-        $unitinputoptions = array(
+        $unitinputoptions = [
             qtype_numericaljps::UNITINPUT => get_string('editableunittext', 'qtype_numericaljps'),
             qtype_numericaljps::UNITRADIO => get_string('unitchoice', 'qtype_numericaljps'),
             qtype_numericaljps::UNITSELECT => get_string('unitselect', 'qtype_numericaljps'),
+        ];
+        $mform->addElement(
+            'select',
+            'multichoicedisplay',
+            get_string('studentunitanswer', 'qtype_numericaljps'),
+            $unitinputoptions
         );
-        $mform->addElement('select', 'multichoicedisplay',
-                get_string('studentunitanswer', 'qtype_numericaljps'), $unitinputoptions);
-        $mform->setDefault('multichoicedisplay',
-                $this->get_default_value('multichoicedisplay', qtype_numericaljps::UNITINPUT));
+        $mform->setDefault(
+            'multichoicedisplay',
+            $this->get_default_value('multichoicedisplay', qtype_numericaljps::UNITINPUT)
+        );
 
-        $unitsleftoptions = array(
+        $unitsleftoptions = [
             0 => get_string('rightexample', 'qtype_numericaljps'),
-            1 => get_string('leftexample', 'qtype_numericaljps')
+            1 => get_string('leftexample', 'qtype_numericaljps'),
+        ];
+        $mform->addElement(
+            'select',
+            'unitsleft',
+            get_string('unitposition', 'qtype_numericaljps'),
+            $unitsleftoptions
         );
-        $mform->addElement('select', 'unitsleft',
-                get_string('unitposition', 'qtype_numericaljps'), $unitsleftoptions);
         $mform->setDefault('unitsleft', $this->get_default_value('unitsleft', 0));
 
         $mform->disabledIf('penaltygrp', 'unitrole', 'eq', qtype_numericaljps::UNITNONE);
@@ -252,15 +295,25 @@ class qtype_numericaljps_edit_form extends question_edit_form {
      * @param object $mform the form being built.
      */
     protected function add_unit_fields($mform) {
-        $mform->addElement('header', 'unithdr',
-                    get_string('units', 'qtype_numericaljps'), '');
+        $mform->addElement(
+            'header',
+            'unithdr',
+            get_string('units', 'qtype_numericaljps'),
+            ''
+        );
 
-        $unitfields = array($mform->createElement('group', 'units',
-                 get_string('unitx', 'qtype_numericaljps'), $this->unit_group($mform), null, false));
+        $unitfields = [$mform->createElement(
+            'group',
+            'units',
+            get_string('unitx', 'qtype_numericaljps'),
+            $this->unit_group($mform),
+            null,
+            false
+        )];
 
-        $repeatedoptions['unit']['disabledif'] = array('unitrole', 'eq', qtype_numericaljps::UNITNONE);
+        $repeatedoptions['unit']['disabledif'] = ['unitrole', 'eq', qtype_numericaljps::UNITNONE];
         $repeatedoptions['unit']['type'] = PARAM_NOTAGS;
-        $repeatedoptions['multiplier']['disabledif'] = array('unitrole', 'eq', qtype_numericaljps::UNITNONE);
+        $repeatedoptions['multiplier']['disabledif'] = ['unitrole', 'eq', qtype_numericaljps::UNITNONE];
 
         $mform->disabledIf('addunits', 'unitrole', 'eq', qtype_numericaljps::UNITNONE);
 
@@ -270,8 +323,16 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             $repeatsatstart = self::UNITS_MIN_REPEATS;
         }
 
-        $this->repeat_elements($unitfields, $repeatsatstart, $repeatedoptions, 'nounits',
-                'addunits', self::UNITS_TO_ADD, get_string('addmoreunitblanks', 'qtype_numericaljps', '{no}'), true);
+        $this->repeat_elements(
+            $unitfields,
+            $repeatsatstart,
+            $repeatedoptions,
+            'nounits',
+            'addunits',
+            self::UNITS_TO_ADD,
+            get_string('addmoreunitblanks', 'qtype_numericaljps', '{no}'),
+            true
+        );
 
         // The following strange-looking if statement is to do with when the
         // form is used to move questions between categories. See MDL-15159.
@@ -296,10 +357,14 @@ class qtype_numericaljps_edit_form extends question_edit_form {
      * @return array of form fields.
      */
     protected function unit_group($mform) {
-        $grouparray = array();
-        $grouparray[] = $mform->createElement('text', 'unit', get_string('unit', 'qtype_numericaljps'), array('size'=>10));
-        $grouparray[] = $mform->createElement('float', 'multiplier',
-                get_string('multiplier', 'qtype_numericaljps'), array('size'=>10));
+        $grouparray = [];
+        $grouparray[] = $mform->createElement('text', 'unit', get_string('unit', 'qtype_numericaljps'), ['size' => 10]);
+        $grouparray[] = $mform->createElement(
+            'float',
+            'multiplier',
+            get_string('multiplier', 'qtype_numericaljps'),
+            ['size' => 10]
+        );
 
         return $grouparray;
     }
@@ -409,12 +474,17 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                     $maxgrade = true;
                 }
                 if ($answer !== '*' && $data['tolerance'][$key] === false) {
-                    $errors['answeroptions['.$key.']'] =
-                            get_string('xmustbenumeric', 'qtype_numericaljps',
-                                get_string('acceptederror', 'qtype_numericaljps'));
+                    $errors['answeroptions[' . $key . ']'] =
+                            get_string(
+                                'xmustbenumeric',
+                                'qtype_numericaljps',
+                                get_string('acceptederror', 'qtype_numericaljps')
+                            );
                 }
-            } else if ($data['fraction'][$key] != 0 ||
-                    !html_is_blank($data['feedback'][$key]['text'])) {
+            } else if (
+                $data['fraction'][$key] != 0 ||
+                    !html_is_blank($data['feedback'][$key]['text'])
+            ) {
                 $errors['answeroptions[' . $key . ']'] = $this->valid_answer_message($trimmedanswer);
                 $answercount++;
             }
@@ -465,8 +535,11 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         foreach ($data['unit'] as $key => $unit) {
             if (is_numeric($unit)) {
                 $errors['units[' . $key . ']'] =
-                        get_string('xmustnotbenumeric', 'qtype_numericaljps',
-                            get_string('unit', 'qtype_numericaljps'));
+                        get_string(
+                            'xmustnotbenumeric',
+                            'qtype_numericaljps',
+                            get_string('unit', 'qtype_numericaljps')
+                        );
             }
 
             $trimmedunit = trim($unit);
@@ -480,13 +553,16 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                         get_string('youmustenteramultiplierhere', 'qtype_numericaljps');
             } else if ($trimmedmultiplier === false) {
                 $errors['units[' . $key . ']'] =
-                        get_string('xmustbenumeric', 'qtype_numericaljps',
-                            get_string('multiplier', 'qtype_numericaljps'));
+                        get_string(
+                            'xmustbenumeric',
+                            'qtype_numericaljps',
+                            get_string('multiplier', 'qtype_numericaljps')
+                        );
             }
         }
 
         // Check for repeated units.
-        $alreadyseenunits = array();
+        $alreadyseenunits = [];
         foreach ($data['unit'] as $key => $unit) {
             $trimmedunit = trim($unit);
             if ($trimmedunit == '') {
@@ -503,7 +579,10 @@ class qtype_numericaljps_edit_form extends question_edit_form {
 
         return $errors;
     }
-
+    /**
+     * Return the question type name.
+     * @return string question type name.
+     */
     public function qtype() {
         return 'numericaljps';
     }

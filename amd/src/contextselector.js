@@ -29,7 +29,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
         // Expect: { buttonid, selectid, hiddenid, newbtnid, deletebtnid, courseid }
         const editorBtn = el(buttonid);
         const selectEl = el(selectid);
-        const hiddenEl = el(hiddenid);
+        // const hiddenEl = el(hiddenid);
         const newBtn = el(newbtnid);
         const delBtn = el(deletebtnid);
         const editorUrl = editorBtn ? editorBtn.getAttribute('data-editor-url') : null;
@@ -76,14 +76,13 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
         }
         // New button acts like selecting "new" and opens editor.
         if (newBtn) {
-            newBtn.addEventListener('click', () => {
-                if (hiddenEl) {
-                    hiddenEl.value = '';
-                }
-                if (editorUrl) {
-                    openEditor(editorUrl);
-                }
-            });
+            newBtn.onclick = function (e) {
+                e.preventDefault();
+                const url = $(this).data('editor-url');
+                const openEditorUrl = new URL(url, window.location.origin);
+                openEditorUrl.searchParams.set('jpscontextid', 'new');
+                openEditor(openEditorUrl.toString(), applyResult);
+            };
         }
 
         // Delete button with confirmation + AJAX call.
@@ -126,14 +125,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
             }).catch((err) => notification.exception(err));
         }
 
-    }
-
-    /**
-     * Opens the JPS editor in a new window.
-     * @param {*} editorUrl
-     */
-    function openEditor(editorUrl) {
-        window.open(editorUrl, 'jpsEditor');
     }
 
 
