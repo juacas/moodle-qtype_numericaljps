@@ -51,6 +51,8 @@ class jpscontext {
     public $outputconsole;
     /** @var array */
     public $outputplots;
+    /** @var int optional. Not persisted. Calculated by jpscontextmanager. */
+    public $usecount;
     /**
      * Constructor. Empty context.
      */

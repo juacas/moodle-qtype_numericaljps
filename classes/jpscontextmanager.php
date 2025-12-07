@@ -1,0 +1,145 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace qtype_numericaljps;
+
+use Exception;
+use qtype_numericaljps\jpscontext;
+use qtype_numericaljps\jpscontextmanager;
+
+/**
+ * Class jpscontaxtmanager.
+ * Store, check and retrieve jpscontext objects.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class jpscontextmanager {
+    /**
+     * Store a jpscontext object.
+     *
+     * @param jpscontext $ctx The context to store.
+     * @return jpscontext The stored context with updated id and version..
+     */
+    public static function store_context(jpscontext $ctx, int $courseid): jpscontext {
+        global $DB, $USER;
+
+        // Increment version on each save.
+        $ctx->version = (int)($ctx->version ?? 0) + 1;
+        $record = (object)[
+            'userid' => $USER->id,
+            'name' => $ctx->name ?? '',
+            'courseid' => $courseid,
+            'version' => (int)($ctx->version ?? 1),
+            'contextjson' => $ctx->to_json(),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ];
+
+        try {
+            if (!empty($ctx->id)) {
+                $record->id = (int)$ctx->id;
+                $record->timemodified = time();
+                $DB->update_record('qtype_jps_context', $record);
+            } else {
+                $ctx->id = (string)$DB->insert_record('qtype_jps_context', $record);
+            }
+
+            return $ctx;
+        } catch (\dml_exception $e) {
+            // Handle DB errors.
+            if (strpos($e->getMessage(), 'Duplicate entry') !== false) { // Duplicated name error.
+                throw new \moodle_exception(
+                    'duplicated_name',
+                    'qtype_numericaljps',
+                    "",
+                    $ctx->name ?? ''
+                );
+            } else {
+                throw $e;
+            }
+        }
+    }
+    /**
+     * Retrieve a jpscontext object by id.
+     *
+     * @param int $id The id of the context to retrieve.
+     * @param bool $countuse If true, count uses of the context.
+     * @return jpscontext|null The retrieved context or null if not found.
+     */
+    public static function get_context_by_id(int $id, bool $countuse = false): ?jpscontext {
+        global $DB;
+        $record = $DB->get_record('qtype_jps_context', ['id' => $id], '*', IGNORE_MISSING);
+        if (!$record) {
+            return null;
+        }
+        $context = jpscontext::from_json($record->contextjson);
+        $context->id = $record->id;
+        $context->name = $record->name;
+        $context->version = $record->version;
+        if ($countuse) {
+            global $DB;
+            $context->usecount = $DB->count_records('qtype_jps_context_map', ['contextid' => $record->id]);
+        }
+        return $context;
+    }
+
+    /**
+     * Get jpscontext list by userid and courseid.
+     * @param int $userid The user id.
+     * @param int $courseid The course id.
+     * @param bool $countuse If true, count uses of each context.
+     * @return array List of contexts with optional use count.
+     */
+    public static function get_contexts_by_user_course(int $userid, int $courseid, bool $countuse = false): array {
+        global $DB;
+        $contexts = [];
+        $records = $DB->get_records('qtype_jps_context', ['userid' => $userid, 'courseid' => $courseid]);
+        foreach ($records as $record) {
+            $context = jpscontext::from_json($record->contextjson);
+            $context->id = $record->id;
+            $context->name = $record->name;
+            $context->version = $record->version;
+
+            if ($countuse) {
+                $context->usecount = $DB->count_records('qtype_jps_context_map', ['contextid' => $record->id]);
+            }
+            $contexts[] = $context;
+        }
+        return $contexts;
+    }
+    /**
+     * Delete a jpscontext by id if not in use.
+     * @param int $id The id of the context to delete.
+     * @return bool True if deleted, false if not found or in use.
+     * @throws Exception context in use.
+     */
+    public static function delete_context_by_id(int $id): bool {
+        global $DB;
+        $ctx = jpscontextmanager::get_context_by_id($id, true);
+        if (!$ctx) {
+            return false;
+        }
+
+        $usecount = $ctx->usecount ?? 0;
+        if ($usecount > 0) {
+            throw new Exception("Context is in use and cannot be deleted.");
+        }
+        $DB->delete_records('qtype_jps_context', ['id' => $id]);
+        return true;
+    }
+}

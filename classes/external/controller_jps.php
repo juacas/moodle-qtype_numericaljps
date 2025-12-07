@@ -17,16 +17,16 @@
 declare(strict_types=1);
 
 namespace qtype_numericaljps\external;
-
+//require_once($CFG->dirroot . '/question/type/numericaljps/classes/jpscontextmanager.php');
 
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
-use core_external\external_multiple_structure;
 use core_external\external_description;
 use core_external\external_value;
 use qtype_numericaljps\jpscontext;
-
+use qtype_numericaljps\jpscontextmanager;
+use context_course;
 
 /**
  * Services to manage storage of jpscontext and runs.
@@ -76,25 +76,38 @@ class controller_jps extends external_api {
      */
     public static function context_structure(): external_description {
         return new external_value(PARAM_RAW, 'jpscontext as JSON string');
-        // return new external_single_structure([
-        // 'ctx_id'            => new external_value(PARAM_RAW, 'Context id', VALUE_OPTIONAL),
-        // 'name'              => new external_value(PARAM_TEXT, 'Human friendly name', VALUE_OPTIONAL),
-        // 'context_version'   => new external_value(PARAM_INT, 'Incremental version', VALUE_OPTIONAL),
-        // 'last_run'          => new external_value(PARAM_INT, 'Last run timestamp', VALUE_OPTIONAL),
-        // 'script'            => new external_value(PARAM_RAW, 'Program source code'),
+    }
 
-        // Permitir objetos JSON arbitrarios (no listas de valores) para entrada/salida/plots.
-        // Se envían como strings JSON y se decodifican en la lógica de jpscontext.
-        // 'input_vars'        => new external_single_structure(PARAM_RAW, 'Arbitrary JSON object with input variables', VALUE_DEFAULT, '{}'),
-        // 'output_vars'       => new external_value(PARAM_RAW, 'Arbitrary JSON object with output variables', VALUE_DEFAULT, '{}'),
-        // 'output_console'    => new external_multiple_structure(
-        // new external_value(PARAM_TEXT, 'Output lines'),
-        // 'Text output',
-        // VALUE_OPTIONAL,
-        // []
-        // ),
-        // 'output_plots'      => new external_value(PARAM_RAW, 'Arbitrary JSON object with plot definitions', VALUE_DEFAULT, '{}'),
-        // ]);
+    /**
+     * Parameters for loading jpscontext from database.
+     * @return \core_external\external_function_parameters
+     */
+    public static function load_jpscontext_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'id' => new external_value(PARAM_RAW, 'Context id'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+        ]);
+    }
+    /**
+     * Summary of load_jpscontext
+     * @param string $id
+     * @return array jpscontext as array
+     */
+    public static function load_jpscontext(string $id, int $courseid): array {
+        self::validate_parameters(self::load_jpscontext_parameters(), ['id' => $id]);
+        $context = context_course::instance($courseid);
+        self::validate_context($context);
+        require_capability('qtype/numericaljps:managecontexts', $context);
+
+        $ctx = jpscontextmanager::get_context_by_id((int)$id);
+        return (array)json_decode($ctx->to_json(), true);
+    }
+    /**
+     * Return definition for load_jpscontext.
+     * @return \core_external\external_description
+     */
+    public static function load_jpscontext_returns(): external_description {
+        return new external_value(PARAM_RAW, 'jpscontext as JSON string');
     }
     /**
      * Parameter for saving context into database.
@@ -111,52 +124,18 @@ class controller_jps extends external_api {
     /**
      * Save jpscontext into database.
      * @param int $courseid
-     * @param array $jpscontext
+     * @param string $jpscontextjson
      * @return string jpscontext as JSON string
      */
-    public static function save_jpscontext(int $courseid, string $jpscontext): string {
-        self::validate_parameters(self::save_jpscontext_parameters(), ['courseid' => $courseid, 'context' => $jpscontext]);
-        require_capability('qtype/numericaljps:managecontexts', \core\context\system::instance());
-
-        global $DB, $USER;
-
-        $ctx = jpscontext::from_json($jpscontext);
-        // Increment version on each save.
-        $ctx->version = (int)($ctx->version ?? 0) + 1;
-        $record = (object)[
-            'userid' => $USER->id,
-            'name' => $ctx->name ?? '',
-            'courseid' => $courseid,
-            'version' => (int)($ctx->version ?? 1),
-            'contextjson' => $ctx->to_json(),
-            'timecreated' => time(),
-            'timemodified' => time(),
-        ];
-
-        try {
-            if (!empty($ctx->id)) {
-                $record->id = (int)$ctx->id;
-                $record->timemodified = time();
-                $DB->update_record('qtype_jps_context', $record);
-            } else {
-                $ctx->id = (string)$DB->insert_record('qtype_jps_context', $record);
-            }
-            return $ctx->to_json();
-        } catch (\dml_exception $e) {
-            // Handle DB errors.
-            if (strpos($e->getMessage(), 'Duplicate entry') !== false) { // Duplicated name error.
-                throw new \moodle_exception(
-                    'duplicated_name',
-                    'qtype_numericaljps',
-                    "",
-                    $ctx->name ?? ''
-                );
-            } else {
-                throw $e;
-            }
-        }
+    public static function save_jpscontext(int $courseid, string $jpscontextjson): string {
+        self::validate_parameters(self::save_jpscontext_parameters(), ['courseid' => $courseid, 'context' => $jpscontextjson]);
+        $context = context_course::instance($courseid);
+        self::validate_context($context);
+        require_capability('qtype/numericaljps:managecontexts', $context);
+        $jpscontext = jpscontext::from_json($jpscontextjson);
+        $jpscontext = jpscontextmanager::store_context($jpscontext, $courseid);
+        return $jpscontext->to_json();
     }
-
     /**
      * Return structure of save_jpscontext service.
      * @return \core_external\external_description
@@ -164,44 +143,47 @@ class controller_jps extends external_api {
     public static function save_jpscontext_returns(): external_description {
         return new external_value(PARAM_RAW, 'jpscontext as JSON string');
     }
+
     /**
-     * Parameters for loading jpscontext from database.
-     * @return \core_external\external_function_parameters
+     * Delete jpscontext by id checking usage count.
+     * @param int $id
+     * @return bool True if deleted, false if not found or in use.
      */
-    public static function load_jpscontext_parameters(): external_function_parameters {
+    public static function delete_jpscontext(int $id, int $courseid): bool {
+        self::validate_parameters(self::delete_jpscontext_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        $context = context_course::instance($courseid);
+        self::validate_context($context);
+        require_capability('qtype/numericaljps:managecontexts', $context);
+
+        return jpscontextmanager::delete_context_by_id($id);
+    }
+    /**
+     * Return definition for delete_jpscontext.
+     * @return \core_external\external_value
+     */
+    public static function delete_jpscontext_returns(): external_value {
+        return new external_value(PARAM_BOOL, 'True if deleted, false if not found or in use.');
+    }
+    /**
+     * Parameters description for delete_jpscontext.
+     */
+    public static function delete_jpscontext_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'id' => new external_value(PARAM_RAW, 'Context id'),
+            'id' => new external_value(PARAM_INT, 'Context id to delete'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
         ]);
-    }
-    /**
-     * Summary of load_jpscontext
-     * @param string $id
-     * @return array jpscontext as array
-     */
-    public static function load_jpscontext(string $id): array {
-        self::validate_parameters(self::load_jpscontext_parameters(), ['id' => $id]);
-        require_capability('qtype/numericaljps:managecontexts', \core\context\system::instance());
-
-        global $DB;
-
-        $rec = $DB->get_record('qtype_jps_context', ['id' => $id], '*', MUST_EXIST);
-        $ctx = jpscontext::from_json($rec->contextjson ?? '{}');
-
-        return (array)json_decode($ctx->to_json(), true);
-    }
-    /**
-     * Return definition for load_jpscontext.
-     * @return \core_external\external_single_structure
-     */
-    public static function load_jpscontext_returns(): external_single_structure {
-        return self::context_structure();
     }
     /**
      * Parameter specification for run_jpscontext.
      * @return \core_external\external_function_parameters
      */
     public static function run_jpscontext_parameters(): external_function_parameters {
-        return new external_function_parameters(['context' => self::context_structure()]);
+        return new external_function_parameters(
+            [
+            'context' => new external_value(PARAM_RAW, 'jpscontext as string'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+            ]
+        );
     }
     /**
      * Runs a context using local JPScript engine.
@@ -209,7 +191,7 @@ class controller_jps extends external_api {
      * @param array $context
      * @return array
      */
-    public static function run_jpscontext(array $context): array {
+    public static function run_jpscontext(array $context, int $courseid): array {
         self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $context]);
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
 
@@ -225,10 +207,10 @@ class controller_jps extends external_api {
     }
     /**
      * jpscontext_returns
-     * @return \core_external\external_single_structure
+     * @return \core_external\external_description
      */
-    public static function run_jpscontext_returns(): external_single_structure {
-        return self::context_structure();
+    public static function run_jpscontext_returns(): external_description {
+        return new external_value(PARAM_RAW, 'jpscontext as JSON string');
     }
 
     /**

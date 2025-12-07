@@ -29,6 +29,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->dirroot . '/question/type/edit_question_form.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/questiontype.php');
 
+use qtype_numericaljps\jpscontextmanager;
 
 /**
  * numericaljps editing form definition.
@@ -60,38 +61,26 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         // Selector de contextos JPScript (filtrados por courseid si la tabla dispone de ese campo,
         // en caso contrario se listan los del usuario).
         $options = [];
-
-        if ($DB->get_manager()->table_exists('qtype_jps_context')) {
-            $params = ['userid' => $USER->id];
-            $sql = "SELECT id, name, version
-                      FROM {qtype_jps_context}
-                     WHERE userid = :userid" .
-                   ($DB->get_manager()->field_exists('qtype_jps_context', 'courseid') && $courseid
-                        ? " AND (courseid = :courseid OR courseid = 0)" : "");
-            if (strpos($sql, ':courseid') !== false) {
-                $params['courseid'] = $courseid;
-            }
-            $records = $DB->get_records_sql($sql, $params);
-            foreach ($records as $r) {
-                $options[$r->id] = $r->name . ' (v' . $r->version . ')';
-            }
+        $contexts = jpscontextmanager::get_contexts_by_user_course($USER->id, $courseid, true);
+        foreach ($contexts as $context) {
+            $options[$context->id] = format_string($context->name) .
+                ' (v' . $context->version . ' ' . $context->usecount . ' uses.)';
         }
         // Button group.
-        $controlgroup = [];
-        $controlgroup[] = $mform->createElement(
+        $selectcontext = $mform->createElement(
             'select',
             'jpscontextid',
             get_string('jpscontext_select', 'qtype_numericaljps'),
             $options
         );
 
-        // Botón para abrir editor externo (ventana nueva).
+        // URL for the launcher of the new JPS context editor.
         $editorurl = new \moodle_url(
             '/question/type/numericaljps/jpseditor.php',
             ['courseid' => $courseid]
         );
 
-        $controlgroup[] = $mform->createElement(
+        $newbutton = $mform->createElement(
             'button',
             'newjpscontext',
             get_string('create') . ' ' . get_string('jpscontext_new', 'qtype_numericaljps'),
@@ -100,8 +89,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                 'data-editor-url' => $editorurl->out(false),
             ]
         );
-
-        $controlgroup[] = $mform->createElement(
+        $editbutton = $mform->createElement(
             'button',
             'editjpscontext',
             get_string('jpscontext_openeditor', 'qtype_numericaljps'),
@@ -110,32 +98,32 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                 'data-editor-url' => $editorurl->out(false),
             ]
         );
-
         // Botón para eliminar el contexto seleccionado (con confirmación + AJAX).
-        $controlgroup[] = $mform->createElement(
+        $deletebutton = $mform->createElement(
             'button',
             'deletejpscontext',
             get_string('delete'),
             [
                 'type' => 'button',
                 'class' => 'btn btn-danger',
-            ]
-        );
+                ]
+            );
 
-        $mform->addGroup(
-            $controlgroup,
+        $buttonsgroup = $mform->addGroup(
+            [$selectcontext, $newbutton, $editbutton, $deletebutton],
             'jpscontextgroup',
             get_string('jpscontext_select', 'qtype_numericaljps'),
             null,
             false
         );
-
-        $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
-        $mform->addHelpButton('editjpscontext', 'jpscontext_openeditor', 'qtype_numericaljps');
-
         $mform->registerNoSubmitButton('newjpscontext');
         $mform->registerNoSubmitButton('editjpscontext');
         $mform->registerNoSubmitButton('deletejpscontext');
+
+        $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
+        global $OUTPUT;
+        $buttonsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_openeditor', 'qtype_numericaljps');
+
 
         // Campo oculto para almacenar datos retornados (JSON del contexto).
         $mform->addElement('hidden', 'jpscontextpayload', '');

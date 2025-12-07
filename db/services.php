@@ -1,32 +1,66 @@
 <?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// Project implemented by the "Recovery, Transformation and Resilience Plan.
+// Funded by the European Union - Next GenerationEU".
+//
+// Produced by the UNIMOODLE University Group: Universities of
+// Valladolid, Complutense de Madrid, UPV/EHU, León, Salamanca,
+// Illes Balears, Valencia, Rey Juan Carlos, La Laguna, Zaragoza, Málaga,
+// Córdoba, Extremadura, Vigo, Las Palmas de Gran Canaria y Burgos.
+/**
+ * Web services declaration for numericaljps question type.
+ *
+ * @package    qtype_numericaljps
+ * @license    GPL3
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ */
 defined('MOODLE_INTERNAL') || die();
 
 $functions = [
     'qtype_numericaljps_run_jpscript' => [
-        'classname'   => '\qtype_numericaljps\external\run_jpscript',
-        'methodname'  => 'execute',
-        'classpath'   => 'question/type/numericaljps/classes/external/run_jpscript.php',
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'run_jpscontext',
         'description' => 'Run a JPScript and return the updated jpscontext.',
         'type'        => 'write',
-        'capabilities'=> 'qtype/numericaljps:execjpscripts',
+        'capabilities' => 'qtype/numericaljps:execjpscripts',
         'ajax'        => true,
     ],
     'qtype_numericaljps_save_jpscontext' => [
-        'classname'   => '\qtype_numericaljps\external\save_jpscontext',
-        'methodname'  => 'execute',
-        'classpath'   => 'question/type/numericaljps/classes/external/save_jpscontext.php',
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'save_jpscontext',
         'description' => 'Save a jpscontext and return it (with id).',
         'type'        => 'write',
-        'capabilities'=> 'qtype/numericaljps:managecontexts',
+        'capabilities' => 'qtype/numericaljps:managecontexts',
         'ajax'        => true,
     ],
     'qtype_numericaljps_load_jpscontext' => [
-        'classname'   => '\qtype_numericaljps\external\load_jpscontext',
-        'methodname'  => 'execute',
-        'classpath'   => 'question/type/numericaljps/classes/external/load_jpscontext.php',
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'load_jpscontext',
         'description' => 'Load a jpscontext by id.',
         'type'        => 'read',
-        'capabilities'=> 'qtype/numericaljps:managecontexts',
+        'capabilities' => 'qtype/numericaljps:managecontexts',
+        'ajax'        => true,
+    ],
+    'qtype_numericaljps_delete_jpscontext' => [
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'delete_jpscontext',
+        'description' => 'Delete a jpscontext by id.',
+        'type'        => 'write',
+        'capabilities' => 'qtype/numericaljps:managecontexts',
         'ajax'        => true,
     ],
 ];
@@ -37,6 +71,7 @@ $services = [
             'qtype_numericaljps_run_jpscript',
             'qtype_numericaljps_save_jpscontext',
             'qtype_numericaljps_load_jpscontext',
+            'qtype_numericaljps_delete_jpscontext',
         ],
         'restrictedusers' => 0,
         'enabled' => 1,

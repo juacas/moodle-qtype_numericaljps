@@ -1,3 +1,18 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
 
 define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, Ajax) {
     'use strict';
@@ -23,13 +38,11 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
      * @param {string} hiddenid id of dom element of the hidden input for context data
      * @param {string} newbtnid id of dom element of the new context button
      * @param {string} deletebtnid id of dom element of the delete context button.
-     * @param {number} courseid id of the course context
+     * @param {number} courseid id of the course where contexts are managed
      */
     function init(buttonid, selectid, hiddenid, newbtnid, deletebtnid, courseid) {
-        // Expect: { buttonid, selectid, hiddenid, newbtnid, deletebtnid, courseid }
         const editorBtn = el(buttonid);
         const selectEl = el(selectid);
-        // const hiddenEl = el(hiddenid);
         const newBtn = el(newbtnid);
         const delBtn = el(deletebtnid);
         const editorUrl = editorBtn ? editorBtn.getAttribute('data-editor-url') : null;
@@ -87,7 +100,11 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
 
         // Delete button with confirmation + AJAX call.
         if (delBtn) {
-            delBtn.addEventListener('click', () => doDelete.call(selectEl ? selectEl.value : null, courseid));
+            delBtn.onclick = function (e) {
+                e.preventDefault();
+                let ctxid = selectEl ? selectEl.value : null;
+                doDelete(ctxid, courseid);
+            };
         }
         /**
          * Delete the given context via AJAX call and update the selector.
@@ -97,15 +114,15 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
          */
         function doDelete(contextId, courseid) {
             if (!contextId || contextId === 'new') {
-                notification.alert('Aviso', 'Seleccione un contexto existente para borrar.', '');
+                notification.alert('Aviso', 'Seleccione un script existente para borrar.', '');
                 return;
             }
-            const ok = window.confirm('¿Seguro que quieres borrar este contexto? Esta acción no se puede deshacer.');
+            const ok = window.confirm('¿Seguro que quieres borrar este script? Esta acción no se puede deshacer.');
             if (!ok) { return; }
 
             const calls = Ajax.call([{
                 methodname: 'qtype_numericaljps_delete_jpscontext', // Implementar servicio en server-side.
-                args: { id: String(contextId), courseid: courseid || 0 }
+                args: { id: String(contextId), courseid: courseid }
             }]);
 
             calls[0].then(() => {
@@ -114,15 +131,14 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                 if (sel) {
                     const opt = sel.querySelector(`option[value="${contextId}"]`);
                     if (opt) { opt.remove(); }
-                    sel.value = 'new';
                 }
                 // Clear payload.
                 const hidden = el(hiddenid);
-                if (hidden) {
+                if (hidden && hidden.value === contextId) {
                     hidden.value = '';
                 }
-                notification.addNotification({ message: 'Contexto borrado', type: 'success' });
-            }).catch((err) => notification.exception(err));
+                notification.addNotification({ message: 'Script borrado', type: 'success' });
+            }).catch((err) => notification.exception(err.message || err));
         }
 
     }
