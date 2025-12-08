@@ -405,9 +405,9 @@ define('jpscriptIDE', [
       } else {
         stopDebugSession();
       }
-
+      updateContext();
       // Use jpscontext.inputvars as runtime context
-      const originalCode = monacoEditor.getValue();
+      const originalCode = jpscontext.script || '';
       const codeToRun = debugMode ? injectBreakpoints(originalCode) : originalCode;
       const payload = {
         script: codeToRun,

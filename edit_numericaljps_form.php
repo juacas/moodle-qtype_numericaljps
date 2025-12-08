@@ -564,7 +564,10 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                 $alreadyseenunits[] = $trimmedunit;
             }
         }
-
+        // Check jpscontextid is valid.
+        if (!isset($data['jpscontextid']) || !is_numeric($data['jpscontextid'])) {
+            $errors['jpscontextgroup'] = get_string('errorjpscontext', 'qtype_numericaljps');
+        }
         return $errors;
     }
     /**

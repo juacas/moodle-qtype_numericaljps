@@ -151,7 +151,10 @@ class renderer extends qtype_renderer {
                     $question->get_validation_error(array('answer' => $currentanswer, 'unit' => $selectedunit)),
                     array('class' => 'validationerror'));
         }
-
+        $this->page->requires->js_call_amd(
+            'qtype_numericaljps/init_mathplotwidgets',
+            'init'
+        );
         return $result;
     }
 

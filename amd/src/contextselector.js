@@ -83,7 +83,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                     openEditorUrl.searchParams.set('jpscontextid', contextid);
                     openEditor(openEditorUrl.toString(), applyResult);
                 } else {
-                    notification.alert('Aviso', 'Seleccione un JPScript para editar.', 'Cerrar');
+                    notification.alert('Aviso', 'Seleccione un JPScript para editar.', 'OK');
                 }
             };
         }
@@ -114,7 +114,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
          */
         function doDelete(contextId, courseid) {
             if (!contextId || contextId === 'new') {
-                notification.alert('Aviso', 'Seleccione un script existente para borrar.', '');
+                notification.alert('Aviso', 'Seleccione un script existente para borrar.', 'OK');
                 return;
             }
             const ok = window.confirm('¿Seguro que quieres borrar este script? Esta acción no se puede deshacer.');
@@ -138,7 +138,9 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                     hidden.value = '';
                 }
                 notification.addNotification({ message: 'Script borrado', type: 'success' });
-            }).catch((err) => notification.exception(err.message || err));
+            }).catch((err) => {
+                notification.alert( 'Error', err.message || err, 'OK' );
+            });
         }
 
     }

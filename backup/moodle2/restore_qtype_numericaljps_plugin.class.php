@@ -43,7 +43,8 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
 
         // This qtype uses question_answers, add them.
         $this->add_question_question_answers($paths);
-
+        
+        // TODO: Comprueba si con extra_question_fields ya no hace falta este método.
         // This qtype uses question_numericaljps_options and question_numericaljps_units, add them.
         $this->add_question_numericaljps_options($paths);
         $this->add_question_numericaljps_units($paths);

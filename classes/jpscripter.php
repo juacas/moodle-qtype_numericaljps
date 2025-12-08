@@ -31,11 +31,22 @@ class jpscripter {
      * jpscontext to execute.
      * @var jpscontext
      */
-    private jpscontext $context = null;
-
-    private $startTime;
-    private $endTime;
-    private $executionTimeMs;
+    private jpscontext $context;
+    /**
+     * Timestamp startTime
+     * @var int
+     */
+    private int $startTime;
+    /**
+     * Timestamp endTime
+     * @var int
+     */
+    private int $endTime;
+    /**
+     * Execution time in milliseconds
+     * @var float
+     */
+    private float $executionTimeMs;
 
     /**
      * Constructor.
@@ -51,16 +62,16 @@ class jpscripter {
      */
     public function run_script(): object {
         // Timer start.
-        $this->startTime = microtime(true);
+        $this->startTime = time();
         $script = $this->context->script;
         $interp = new \JPScripterInterpreter($script);
-        $result = $interp->runScript((object)($json['context'] ?? new stdClass()));
+        $result = $interp->runScript((object)($json['context'] ?? (object)[]));
         // Timer end.
-        $this->endTime = microtime(true);
+        $this->endTime = time();
         $this->executionTimeMs = ($this->endTime - $this->startTime) * 1000;
         // Build a new jpscontext with updated vars.
         $newcontext = clone $this->context;
-        $newcontext->oputputvars = $result->vars;
+        $newcontext->outputvars = $result->vars;
         $newcontext->outputconsole = $result->output;
 
         return $result;

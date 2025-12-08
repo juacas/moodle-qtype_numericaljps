@@ -16,6 +16,7 @@
 
 namespace qtype_numericaljps;
 
+use core\exception\moodle_exception;
 use Exception;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
@@ -137,9 +138,46 @@ class jpscontextmanager {
 
         $usecount = $ctx->usecount ?? 0;
         if ($usecount > 0) {
-            throw new Exception("Context is in use and cannot be deleted.");
+            throw new moodle_exception(
+                'errorcontextinuse',
+                'qtype_numericaljps',
+                '',
+                $usecount
+            );
         }
         $DB->delete_records('qtype_jps_context', ['id' => $id]);
         return true;
+    }
+    /**
+     * Map a question to a jpscontext.
+     * @param int $questionid The question id.
+     * @param int $jpscontextid The jpscontext id.
+     * @return void
+     */
+    public static function map_question_to_jpscontext(int $questionid, int $jpscontextid): void {
+        global $DB;
+        // Check if mapping exists.
+        $existing = $DB->get_record('qtype_jps_context_map', ['questionid' => $questionid], '*', IGNORE_MISSING);
+        if ($existing) {
+            // Update existing mapping.
+            $existing->contextid = $jpscontextid;
+            $DB->update_record('qtype_jps_context_map', $existing);
+        } else {
+            // Create new mapping.
+            $record = (object)[
+                'questionid' => $questionid,
+                'contextid' => $jpscontextid,
+            ];
+            $DB->insert_record('qtype_jps_context_map', $record);
+        }
+    }
+    /**
+     * Unmap a question from its jpscontext.
+     * @param int $questionid The question id.
+     * @return void
+     */
+    public static function unmap_question_from_jpscontext(int $questionid): void {
+        global $DB;
+        $DB->delete_records('qtype_jps_context_map', ['questionid' => $questionid]);
     }
 }

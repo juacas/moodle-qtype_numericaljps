@@ -53,7 +53,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
 
         // This qtype uses standard numericaljps units, add them here.
         $this->add_question_numericaljps_units($pluginwrapper);
-
+        // TODO: Comprueba si con extra_question_fields ya no hace falta este método.
         // This qtype uses standard numericaljps options, add them here.
         $this->add_question_numericaljps_options($pluginwrapper);
 

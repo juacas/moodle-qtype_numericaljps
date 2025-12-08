@@ -23,6 +23,7 @@
  * @copyright  1999 onwards Martin Dougiamas {@link http://moodle.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+use qtype_numericaljps\jpscontextmanager;
 use qtype_numericaljps\local\jps_context_service;
 
 
@@ -52,6 +53,7 @@ class qtype_numericaljps extends question_type {
 
     const UNITGRADEDOUTOFMARK = 1;
     const UNITGRADEDOUTOFMAX = 2;
+
 
     /**
      * Validate that a string is a number formatted correctly for the current locale.
@@ -133,11 +135,15 @@ class qtype_numericaljps extends question_type {
         }
         return false;
     }
-
+    /**
+     * Esta función está implementada por quesstiontypebase por medio de extra_question_fields
+     * @deprecated
+     * @param mixed $question
+     * @return bool
+     */
     public function get_numericaljps_options($question) {
         global $DB;
-        if (!$options = $DB->get_record('question_numericaljps_options',
-                array('question' => $question->id))) {
+        if (!$options = $DB->get_record('question_numericaljps_options', ['questionid' => $question->id])) {
             // Old question, set defaults.
             $question->options->unitgradingtype = 0;
             $question->options->unitpenalty = 0.1;
@@ -147,12 +153,12 @@ class qtype_numericaljps extends question_type {
                 $question->options->showunits = self::UNITNONE;
             }
             $question->options->unitsleft = 0;
-
         } else {
             $question->options->unitgradingtype = $options->unitgradingtype;
             $question->options->unitpenalty = $options->unitpenalty;
             $question->options->showunits = $options->showunits;
             $question->options->unitsleft = $options->unitsleft;
+            $question->options->jpscontextid = $options->jpscontextid;
         }
 
         return true;
@@ -254,7 +260,7 @@ class qtype_numericaljps extends question_type {
             $DB->delete_records('question_numericaljps', array('id' => $oldoption->id));
         }
 
-        $result = $this->save_unit_options($question);
+        $result = $this->save_numericaljps_options($question);
         if (!empty($result->error) || !empty($result->notice)) {
             return $result;
         }
@@ -272,16 +278,17 @@ class qtype_numericaljps extends question_type {
      * as old question.
      *
      */
-    public function save_unit_options($question) {
+    public function save_numericaljps_options($question) {
         global $DB;
         $result = new stdClass();
 
         $update = true;
         $options = $DB->get_record('question_numericaljps_options',
-                array('question' => $question->id));
+                conditions: ['questionid' => $question->id]);
         if (!$options) {
             $options = new stdClass();
-            $options->question = $question->id;
+            $options->questionid = $question->id;
+            $options->jpscontextid = $question->jpscontextid;
             $options->id = $DB->insert_record('question_numericaljps_options', $options);
         }
 
@@ -291,7 +298,7 @@ class qtype_numericaljps extends question_type {
             // Either an old question or a close question type.
             $options->unitpenalty = 1;
         }
-
+        $options->jpscontextid = $question->jpscontextid;
         $options->unitgradingtype = 0;
         if (isset($question->unitrole)) {
             // Saving the editing form.
@@ -324,7 +331,9 @@ class qtype_numericaljps extends question_type {
         if (!empty($result->notice)) {
             return $result;
         }
-
+        // Save jpscontextid in qtype_jps_context_map if needed.
+        $jpscontextid = $question->jpscontextid;
+        jpscontextmanager::map_question_to_jpscontext($question->id, $jpscontextid);
         return true;
     }
 
@@ -370,8 +379,9 @@ class qtype_numericaljps extends question_type {
         $question->unitgradingtype = $questiondata->options->unitgradingtype;
         $question->unitpenalty = $questiondata->options->unitpenalty;
         $question->unitsleft = $questiondata->options->unitsleft;
-        $question->ap = $this->make_answer_processor($questiondata->options->units,
-                $questiondata->options->unitsleft);
+        $question->ap = $this->make_answer_processor($questiondata->options->units, $questiondata->options->unitsleft);
+        // Load JPScript context.
+
     }
 
     public function initialise_numericaljps_answers(question_definition $question, $questiondata) {
@@ -401,9 +411,9 @@ class qtype_numericaljps extends question_type {
     public function delete_question($questionid, $contextid) {
         global $DB;
         $DB->delete_records('question_numericaljps', array('question' => $questionid));
-        $DB->delete_records('question_numericaljps_options', array('question' => $questionid));
+        $DB->delete_records('question_numericaljps_options', array('questionid' => $questionid));
         $DB->delete_records('question_numericaljps_units', array('question' => $questionid));
-
+        jpscontextmanager::unmap_question_from_jpscontext($questionid);
         parent::delete_question($questionid, $contextid);
     }
 
@@ -505,6 +515,24 @@ class qtype_numericaljps extends question_type {
         parent::delete_files($questionid, $contextid);
         $this->delete_files_in_answers($questionid, $contextid);
         $this->delete_files_in_hints($questionid, $contextid);
+    }
+    /**
+     * If your question type has a table that extends the question table, and
+     * you want the base class to automatically save, backup and restore the extra fields,
+     * override this method to return an array wherer the first element is the table name,
+     * and the subsequent entries are the column names (apart from id and questionid).
+     *
+     * @return mixed array as above, or null to tell the base class to do nothing.
+     */
+    public function extra_question_fields() {
+        return [
+            'question_numericaljps_options',
+            'unitgradingtype',
+            'unitpenalty',
+            'showunits',
+            'unitsleft',
+            'jpscontextid',
+        ];
     }
 }
 
@@ -776,5 +804,4 @@ class qtype_numericaljps_answer_processor {
         $placeholder = $matches[1];
         return $placeholder;
     }
-
 }

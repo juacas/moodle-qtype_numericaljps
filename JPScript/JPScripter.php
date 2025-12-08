@@ -56,6 +56,8 @@ class JPScripter {
                 'ln' => [ 'method' => 'Complex::log'],
                 'logbase' => [ 'method' => 'Complex::logBase'],
                 'exp' => [ 'method' => 'Complex::exp'],
+                'random' => ['name' => 'rand', 'extension' => 'random'],
+                'seedRandom' => ['name' => 'srand', 'extension' => 'random'],
             ],
         ],
         'str' => [

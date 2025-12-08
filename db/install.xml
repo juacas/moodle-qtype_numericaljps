@@ -24,11 +24,12 @@
     <TABLE NAME="question_numericaljps_options" COMMENT="Options for questions of type numericaljps. Also used by calculated.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="question" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
         <FIELD NAME="showunits" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="3 not used; 0 optional; 1 required/penalty."/>
         <FIELD NAME="unitsleft" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="Display unit at left (e.g. $1.00)."/>
         <FIELD NAME="unitgradingtype" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="0 no penalty; 1 fraction response grade; 2 fraction total grade."/>
         <FIELD NAME="unitpenalty" TYPE="number" LENGTH="12" DECIMALS="7" NOTNULL="true" DEFAULT="0.1" COMMENT="Penalty for wrong unit when graded."/>
+        <FIELD NAME="jpscontextid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="FK to qtype_jps_context.id"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

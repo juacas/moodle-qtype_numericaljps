@@ -1,4 +1,7 @@
 <?php
+
+use qtype_numericaljps\jpscontext;
+use qtype_numericaljps\jpscontextmanager;
 // This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
@@ -37,8 +40,6 @@ require_once($CFG->dirroot . '/question/type/questionbase.php');
 class qtype_numericaljps_question extends question_graded_automatically {
     /** @var array of jpscript variables. */
     public $vars = [];
-    /** @var int jpscontextid and vars. */
-    public $jpscontextid = null;
     /** @var array of question_answer. */
     public $answers = [];
 
@@ -50,6 +51,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public $unitpenalty;
     /** @var boolean whether the units come before or after the number */
     public $unitsleft;
+    /** @var boolean whether to show the units in the question text */
+    public $showunits;
+    /** @var int jpscontextid and vars. */
+    public $jpscontextid = null;
     /** @var qtype_numericaljps_answer_processor */
     public $ap;
 
@@ -68,40 +73,40 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
     /**
      * Utility: compute variables using a shared var generator.
+     * @param question_attempt_step $step
+     * @param mixed $variant
+     * @return array
     */
     protected function compute_attempt_variables(question_attempt_step $step, $variant): array {
-        // TODO: implement a proper generator mechanism.
-        $callable = $this->generator ?? null;
-        $params = $this->generatorContext ?? [];
-        $vars = [];
-        // TESTING PURPOSES
-        $vars = [
-            'example_var' => 42,
-            'another_var' => 'Hello',
-            'test_var' => 123,
-        ];
+        // Load context.
+        $jpscontext = jpscontextmanager::get_context_by_id((int)$this->jpscontextid);
+        if (!$jpscontext) {
+            return []; // No context found.
+        }
+        // Add input parameters from the attempt step.
+        $stepdata = $step->get_all_data();
+        $stepvars = [];
+        if ($step) {
+            $stepvars['attemptid'] = $step->get_id();
+            $stepvars['questionid'] = $this->id;
+            $stepvars['userid'] = $step->get_user_id();
+        }
+        foreach ($stepvars as $varname => $value) {
+            $jpscontext->inputvars[$varname] = $value;
+        }
 
-        if (is_string($params)) {
-            $params = json_decode($params, true) ?: [];
-        }
-        if ($callable && is_callable($callable)) {
-            try {
-                $vars = call_user_func($callable, [
-                    'questionid' => $this->id,
-                    'variant' => $variant,
-                    'userid' => $step->get_user_id(),
-                    'params' => $params
-                ]);
-                if (is_array($vars)) {
-                    return $vars;
-                }
-            } catch (\Throwable $e) {
-                debugging('majpscript var generator error: ' . $e->getMessage(), DEBUG_DEVELOPER);
-            }
-        }
-        return $vars; // Fallback: no variables.
+        // Create jpscripter and run.
+        $scripter = new qtype_numericaljps\jpscripter($jpscontext);
+        $result = $scripter->run_script();
+        $vars = $result->vars;
+
+        return $vars;
     }
-
+    /**
+     * Get variables from question_attempt_step state.
+     * @param mixed $step
+     * @return array
+     */
     protected function get_step_vars(?question_attempt_step $step): array {
         if (!$step) {
             return [];
@@ -122,8 +127,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // TODO: Add jpscript vars if step does not already have them.
         $this->vars = $this->compute_attempt_variables($step, $variant);
         $step->set_qt_var('_jps_vars', json_encode($this->vars));
+        $this->apply_attempt_state($step);
     }
-
     public function apply_attempt_state(question_attempt_step $step) {
         list($point, $separator) = explode('$', $step->get_qt_var('_separators'));
                 $this->ap->set_characters($point, $separator);
@@ -139,6 +144,49 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $answer->answer = $this->apply_placeholders_to_text($answer->answer, $vars);
             $answer->feedback = $this->apply_placeholders_to_text($answer->feedback, $vars);
         }
+        // Question hints.
+        foreach ($this->hints as $hint) {
+            $hint->hint = $this->apply_placeholders_to_text($hint->hint, $vars);
+        }
+        // Insert plots in any at marks $plot[plotname].
+        // TODO.
+        $this->questiontext = $this->insert_mathplot_widgets($this->questiontext, $vars);
+    }
+    /**
+     * Insert mathPlotWidget.
+     */
+    public function insert_mathplot_widgets($text, $vars): string {
+        if (isset($vars['plotdefs'])) {
+            foreach ($vars['plotdefs'] as $plotdef) {
+                if (!isset($plotdef['name'])) {
+                    continue;
+                }
+                $plotname = $plotdef['name'];
+                $text = $this->insert_plot_in_text(
+                    $text,
+                    $plotname,
+                    $plotdef
+                );
+            }
+        }
+        return $text;
+    }
+    public function insert_plot_in_text($text, $plotname, $plotdef) {
+        global $PAGE;
+        $placeholder = '$plot[' . $plotname . ']';
+        $plotdivid = 'mathplotwidget_' . $plotname . '_' . uniqid();
+        $widgetdef = self::encodeURIComponent(json_encode($plotdef));
+        $div = html_writer::tag('div', "", ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef]);
+        return str_replace($placeholder, $div, $text);
+    }
+    /**
+     * Source - https://stackoverflow.com/a
+     * Posted by Gumbo, modified by community. See post 'Timeline' for change history
+     * Retrieved 2025-12-04, License - CC BY-SA 3.0
+     */
+    public static function encodeURIComponent($str) { // phpcs:ignore
+        $revert = array('%21'=>'!', '%2A'=>'*', '%27'=>"'", '%28'=>'(', '%29'=>')');
+        return strtr(rawurlencode($str), $revert);
     }
     /**
      * Apply placeholeders to text.
@@ -150,10 +198,13 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // Create array of placeholders with dollar signs.
         $placeholders = [];
         foreach ($vars as $varname => $value) {
+            if (is_array($value) || is_object($value)) {
+                continue; // Cannot replace complex values, TODO: handle array?
+            }
             $placeholders['$' . $varname ] = $value;
         }
         // Replace all placeholders in text.
-        $text = strtr($text, $placeholders);
+        $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
         return $text;
     }
     /**
@@ -198,6 +249,32 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else {
             return [];
         }
+    }
+
+        /**
+     * Generate a brief, plain-text, summary of the correct answer to this question.
+     * This is used by various reports, and can also be useful when testing.
+     * This method will return null if such a summary is not possible, or
+     * inappropriate.
+     * @return string|null a plain text summary of the right answer to this question.
+     */
+    public function get_right_answer_summary() {
+        $answer = $this->get_correct_answer();
+        if (!$answer) {
+            return null;
+        }
+
+        $response = str_replace('.', $this->ap->get_point(), $answer->answer);
+
+        if ($this->has_separate_unit_field()) {
+            $response = $this->ap->add_unit($response, $this->ap->get_default_unit());
+        } else if ($this->unitdisplay == qtype_numericaljps::UNITINPUT) {
+            $response = $this->ap->add_unit($response);
+        }
+        // Add list of vars to te summary.
+        $response .= ' ( Vars in context = ' . implode(', ', array_keys($this->vars)) . ' )';
+
+        return $response;
     }
 
     public function is_gradable_response(array $response) {
