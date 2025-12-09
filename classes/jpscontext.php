@@ -74,8 +74,8 @@ class jpscontext {
         return json_encode([
             'ctx_id' => $this->id,
             'name' => $this->name,
-            'context_version' => $this->version,
-            'last_run' => $this->lastrun,
+            'context_version' => (int) $this->version,
+            'last_run' => (int) $this->lastrun,
             'script' => $this->script,
             'input_vars' => $this->inputvars,
             'output_vars' => $this->outputvars,

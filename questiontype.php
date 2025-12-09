@@ -31,6 +31,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->libdir . '/questionlib.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
+require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/Complex.php');
 
 
 /**
@@ -62,7 +63,7 @@ class qtype_numericaljps extends question_type {
      */
     public static function is_valid_number(string $x): bool {
         $ap = new qtype_numericaljps_answer_processor(array());
-        list($value, $unit) = $ap->apply_units($x);
+        [$value, $unit] = $ap->apply_units($x);
         return !is_null($value) && !$unit;
     }
 
@@ -396,8 +397,11 @@ class qtype_numericaljps extends question_type {
     }
 
     public function make_answer_processor($units, $unitsleft) {
+        // TODO: Config in questionoptions.
+        $decseparator = '.';
+        $thousandseparator = '';
         if (empty($units)) {
-            return new qtype_numericaljps_answer_processor(array());
+            return new qtype_numericaljps_answer_processor([], false, $decseparator, $thousandseparator);
         }
 
         $cleanedunits = array();
@@ -405,7 +409,8 @@ class qtype_numericaljps extends question_type {
             $cleanedunits[$unit->unit] = $unit->multiplier;
         }
 
-        return new qtype_numericaljps_answer_processor($cleanedunits, $unitsleft);
+        return new qtype_numericaljps_answer_processor($cleanedunits, $unitsleft, $decseparator,
+                $thousandseparator );
     }
 
     public function delete_question($questionid, $contextid) {
@@ -676,12 +681,12 @@ class qtype_numericaljps_answer_processor {
      * default unit, by using the given unit multiplier.
      *
      * @param string $response a value, optionally with a unit.
-     * @return array(numeric, string, multiplier) the value with the unit stripped, and normalised
+     * @return array(numeric, string, multiplier, complexvalue) the value with the unit stripped, and normalised
      *      by the unit multiplier, if any, and the unit string, for reference.
      */
     public function apply_units($response, $separateunit = null): array {
         if ($response === null || trim($response) === '') {
-            return [null, null, null];
+            return [null, null, null, null];
         }
 
         // Strip spaces (which may be thousands separators) and change other forms
@@ -697,11 +702,22 @@ class qtype_numericaljps_answer_processor {
         } else {
             $response = str_replace([$this->thousandssep, $this->decsep, ','], ['', '.', '.'], $response);
         }
+        // Try to parse Complex number.
+        try {
+            $complex = Complex::parse($response);
+                $numberstring = (string)$complex;
+                $unit = null;
+                $multiplier = 1.0;
+                return [$numberstring, $unit, $multiplier, $complex];
+        } catch (Exception $e) {
+            // Not a complex number, continue.
+            $complex = null;
+        }
         $placeholder = $this->get_placeholder($response);
         if ($placeholder) {
             $numberstring = $placeholder;
         } else {
-            // If it is a variable reference, do not parse it now.
+            // If it is not a variable reference parse number now.
             $regex = '[+-]?(?:\d+(?:\\.\d*)?|\\.\d+)(?:e[-+]?\d+)?';
             if ($this->unitsbefore) {
                 $regex = "/{$regex}$/";
@@ -709,7 +725,7 @@ class qtype_numericaljps_answer_processor {
                 $regex = "/^{$regex}/";
             }
             if (!preg_match($regex, $response, $matches)) {
-                return array(null, null, null);
+                return [null, null, null, null];
             }
             $numberstring = $matches[0];
         }
@@ -731,7 +747,8 @@ class qtype_numericaljps_answer_processor {
             $multiplier = null;
         }
         // JPSCRIPT: numberstring can be a reference to a variable.
-        return array($numberstring, $unit, $multiplier);
+        $complexvalue = Complex::parse($numberstring, false);
+        return [$numberstring, $unit, $multiplier, $complexvalue ? $complexvalue : null];
     }
 
     /**
@@ -797,7 +814,7 @@ class qtype_numericaljps_answer_processor {
      */
     public function get_placeholder($text): string|false {
         // Valid variable names start with a $ followed by any number of letters, numbers, or underscores¡, opcionalmente : and a number.
-        preg_match('/^(\$[a-zA-Z0-9_]*)(:[-\d.]*)?$/', $text, $matches);
+        preg_match('/^(\[[a-zA-Z0-9_]+\])\s*(.?)$/', $text, $matches);
         if (empty($matches)) {
             return false;
         }

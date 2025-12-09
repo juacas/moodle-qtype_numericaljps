@@ -64,16 +64,55 @@ class jpscripter {
         // Timer start.
         $this->startTime = time();
         $script = $this->context->script;
+        $env = (object)[
+            'vars' => $this->context->inputvars,
+        ];
         $interp = new \JPScripterInterpreter($script);
-        $result = $interp->runScript((object)($json['context'] ?? (object)[]));
+
+        $result = $interp->runScript($env);
         // Timer end.
         $this->endTime = time();
         $this->executionTimeMs = ($this->endTime - $this->startTime) * 1000;
         // Build a new jpscontext with updated vars.
-        $newcontext = clone $this->context;
-        $newcontext->outputvars = $result->vars;
-        $newcontext->outputconsole = $result->output;
+        $this->context->outputvars = $result->vars;
+        $this->context->outputconsole = $result->output;
+        $this->context->lastrun = $this->endTime;
 
         return $result;
+    }
+    /**
+     * Get context.
+     */
+    public function get_context(): jpscontext {
+        return $this->context;
+    }
+    /**
+     * Configure visualization resources to the page.
+     * - Javascript modules for plots.
+     * @param mixed $page
+     * @return void
+     */
+    public static function include_jpscripter_resources($page) {
+        global $CFG;
+        // Configure paths for Monaco using Moodle's RequireJS, then require the editor main.
+        $page->requires->js_init_code("
+            (function() {
+                if (typeof requirejs !== 'function' || !requirejs.config) {
+                    console.error('RequireJS not available on this page.');
+                    return;
+                }
+                // Point 'vs' to the Monaco distribution under your plugin.
+                requirejs.config({
+                    paths: {
+                        d3: '{$CFG->wwwroot}/question/type/numericaljps/javascript/d3.min',
+                        math: '{$CFG->wwwroot}/question/type/numericaljps/javascript/math.min'
+                    }
+                });
+            })();
+        ");
+        $page->requires->js_call_amd(
+            'qtype_numericaljps/init_mathplotwidgets',
+            'init'
+        );
     }
 }

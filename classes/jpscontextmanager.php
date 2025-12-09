@@ -151,11 +151,16 @@ class jpscontextmanager {
     /**
      * Map a question to a jpscontext.
      * @param int $questionid The question id.
-     * @param int $jpscontextid The jpscontext id.
+     * @param int|null $jpscontextid The jpscontext id.
      * @return void
      */
-    public static function map_question_to_jpscontext(int $questionid, int $jpscontextid): void {
+    public static function map_question_to_jpscontext(int $questionid, ?int $jpscontextid): void {
         global $DB;
+        if ($jpscontextid === null) {
+            // Unmap if null.
+            self::unmap_question_from_jpscontext($questionid);
+            return;
+        }
         // Check if mapping exists.
         $existing = $DB->get_record('qtype_jps_context_map', ['questionid' => $questionid], '*', IGNORE_MISSING);
         if ($existing) {

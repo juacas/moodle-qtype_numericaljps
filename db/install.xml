@@ -29,11 +29,12 @@
         <FIELD NAME="unitsleft" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="Display unit at left (e.g. $1.00)."/>
         <FIELD NAME="unitgradingtype" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="0 no penalty; 1 fraction response grade; 2 fraction total grade."/>
         <FIELD NAME="unitpenalty" TYPE="number" LENGTH="12" DECIMALS="7" NOTNULL="true" DEFAULT="0.1" COMMENT="Penalty for wrong unit when graded."/>
-        <FIELD NAME="jpscontextid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="FK to qtype_jps_context.id"/>
+        <FIELD NAME="jpscontextid" TYPE="int" LENGTH="10" NOTNULL="false" DEFAULT="0" COMMENT="FK to qtype_jps_context.id"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
         <KEY NAME="questionfk" TYPE="foreign" FIELDS="question" REFTABLE="question" REFFIELDS="id"/>
+        <KEY NAME="jpscontextfk" TYPE="foreign" FIELDS="jpscontextid" REFTABLE="qtype_jps_context" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
 

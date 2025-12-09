@@ -59,14 +59,19 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
             const id = String(ctx.ctx_id || '');
             const label = `${ctx.name || 'Context'}${ctx.context_version ? ' (v' + ctx.context_version + ')' : ''}`;
 
-            let $opt = selectEl.find(`option[value="${id}"]`);
-            if (!$opt.length) {
-                selectEl.append($('<option>', { value: id, text: label }));
+            let $opt = selectEl.querySelector(`option[value="${id}"]`);
+            if ($opt === null) {
+                let $option = document.createElement('option');
+                $option.value = id;
+                $option.text = label;
+                selectEl.add($option);
             } else {
-                $opt.text(label);
+                $opt.text = label;
             }
-            selectEl.val(id).trigger('change');
-            if (hiddenEl && hiddenEl.length) { hiddenEl.val(JSON.stringify(ctx)); }
+            selectEl.value = id;
+            if (hiddenEl !== null) {
+                hiddenEl.value = JSON.stringify(ctx);
+            }
 
         }
         applyResult(null); // Inicializa el hidden input.

@@ -48,23 +48,37 @@ class qtype_numericaljps_edit_form extends question_edit_form {
      * @param moodleform $mform the form being built.
      */
     protected function definition_inner($mform) {
-        global $DB, $USER;
+        global $DB;
 
-        // Obtener courseid desde el contexto (si existe).
+        self::add_jpscontext_selector_form($mform, $this->context);
+        // Respuestas y opciones estándar.
+        $this->add_per_answer_fields(
+            $mform,
+            get_string('answerno', 'qtype_numericaljps', '{no}'),
+            question_bank::fraction_options()
+        );
+
+        $this->add_unit_options($mform);
+        $this->add_unit_fields($mform);
+        $this->add_interactive_settings();
+    }
+    public static function add_jpscontext_selector_form($mform, $context) {
+        global $USER;
+         // Obtener courseid desde el contexto (si existe).
         $courseid = 0;
-        if ($this->context instanceof \context_course) {
-            $courseid = $this->context->instanceid;
-        } else if ($parent = $this->context->get_course_context(false)) {
+        if ($context instanceof \context_course) {
+            $courseid = $context->instanceid;
+        } else if ($parent = $context->get_course_context(false)) {
             $courseid = $parent->instanceid;
         }
 
         // Selector de contextos JPScript (filtrados por courseid si la tabla dispone de ese campo,
         // en caso contrario se listan los del usuario).
         $options = [];
-        $contexts = jpscontextmanager::get_contexts_by_user_course($USER->id, $courseid, true);
-        foreach ($contexts as $context) {
-            $options[$context->id] = format_string($context->name) .
-                ' (v' . $context->version . ' ' . $context->usecount . ' uses.)';
+        $jpscontexts = jpscontextmanager::get_contexts_by_user_course($USER->id, $courseid, true);
+        foreach ($jpscontexts as $jpsctx) {
+            $options[$jpsctx->id] = format_string($jpsctx->name) .
+                ' (v' . $jpsctx->version . ' ' . $jpsctx->usecount . ' uses.)';
         }
         // Button group.
         $selectcontext = $mform->createElement(
@@ -123,8 +137,6 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
         global $OUTPUT;
         $buttonsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_openeditor', 'qtype_numericaljps');
-
-
         // Campo oculto para almacenar datos retornados (JSON del contexto).
         $mform->addElement('hidden', 'jpscontextpayload', '');
         $mform->setType('jpscontextpayload', PARAM_RAW);
@@ -139,19 +151,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'deletebtnid' => 'id_deletejpscontext',
             'courseid' => $courseid,
         ]);
-
-        // Respuestas y opciones estándar.
-        $this->add_per_answer_fields(
-            $mform,
-            get_string('answerno', 'qtype_numericaljps', '{no}'),
-            question_bank::fraction_options()
-        );
-
-        $this->add_unit_options($mform);
-        $this->add_unit_fields($mform);
-        $this->add_interactive_settings();
     }
-
     protected function get_per_answer_fields(
         $mform,
         $label,
@@ -501,7 +501,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
      * @return string erre describing what an answer should be.
      */
     protected function valid_answer_message($answer) {
-        return get_string('answermustbenumberorstar', 'qtype_numericaljps');
+        return get_string('answermustbenumberorstar', 'qtype_numericaljps', $answer);
     }
 
     /**

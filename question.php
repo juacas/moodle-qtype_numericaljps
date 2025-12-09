@@ -55,6 +55,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public $showunits;
     /** @var int jpscontextid and vars. */
     public $jpscontextid = null;
+    /** @var int context last ran version */
+    public $runversion = 0;
     /** @var qtype_numericaljps_answer_processor */
     public $ap;
 
@@ -65,7 +67,6 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         return $expected;
     }
-
     public function has_separate_unit_field() {
         return $this->unitdisplay == qtype_numericaljps::UNITRADIO ||
                 $this->unitdisplay == qtype_numericaljps::UNITSELECT;
@@ -75,32 +76,51 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * Utility: compute variables using a shared var generator.
      * @param question_attempt_step $step
      * @param mixed $variant
-     * @return array
-    */
-    protected function compute_attempt_variables(question_attempt_step $step, $variant): array {
+     * @param int $minversion minimum version of jpscontext to run.
+     * @return jpscontext|null the executed jpscontext or null if not ran due to version.
+     */
+    protected function compute_attempt_variables(question_attempt_step $step, $variant, $minversion = 0): jpscontext|null {
+        global $DB;
+
         // Load context.
         $jpscontext = jpscontextmanager::get_context_by_id((int)$this->jpscontextid);
         if (!$jpscontext) {
-            return []; // No context found.
+            return null; // No context found.
         }
-        // Add input parameters from the attempt step.
-        $stepdata = $step->get_all_data();
+        // Check version. Avoid recompute if jpscontext hasn't changed.
+        $ctxversion = (int)$jpscontext->version;
+        if ($ctxversion < $minversion) {
+            return null;
+        }
+        // Gather attempt-related vars.
         $stepvars = [];
         if ($step) {
-            $stepvars['attemptid'] = $step->get_id();
-            $stepvars['questionid'] = $this->id;
-            $stepvars['userid'] = $step->get_user_id();
+            $stepvars['attemptstepid'] = $step->get_id() !== null ? (int)$step->get_id() : 0;
+            $stepvars['questionid'] = (int)$this->id;
+            $stepvars['userid'] = (int)$step->get_user_id();
+            // Usageid is not directly available from step, get it from DB.
+            $usages = $DB->get_records(
+                'question_attempts',
+                ['questionid' => $this->id],
+                'id DESC',
+                'questionusageid',
+                0,
+                1
+            );
+            $usageid = $usages ? array_key_first($usages) : 0;
+            // Get usageid for this question.
+            $stepvars['attemptid'] = $usageid ?? 0;
         }
+
+        // Inject vars into context input_vars.
         foreach ($stepvars as $varname => $value) {
             $jpscontext->inputvars[$varname] = $value;
         }
 
-        // Create jpscripter and run.
+        // Run script.
         $scripter = new qtype_numericaljps\jpscripter($jpscontext);
-        $result = $scripter->run_script();
-        $vars = $result->vars;
-
-        return $vars;
+        $scripter->run_script();
+        return $scripter->get_context();
     }
     /**
      * Get variables from question_attempt_step state.
@@ -122,47 +142,77 @@ class qtype_numericaljps_question extends question_graded_automatically {
         return is_array($this->vars) ? $this->vars : [];
     }
     public function start_attempt(question_attempt_step $step, $variant) {
-        $step->set_qt_var('_separators',
-                $this->ap->get_point() . '$' . $this->ap->get_separator());
+        $step->set_qt_var(
+            '_separators',
+            $this->ap->get_point() . '$' . $this->ap->get_separator()
+        );
         // TODO: Add jpscript vars if step does not already have them.
-        $this->vars = $this->compute_attempt_variables($step, $variant);
-        $step->set_qt_var('_jps_vars', json_encode($this->vars));
-        $this->apply_attempt_state($step);
+        $executedctx = $this->compute_attempt_variables($step, $variant, 0);
+        if ($executedctx !== null) {
+            // No context executed.
+            $this->vars = $executedctx->outputvars ?? [];
+            $this->runversion = $executedctx->version + 1 ?? 0;
+            $step->set_qt_var('_jps_version', (int) $this->runversion);
+            $step->set_qt_var('_jps_vars', json_encode($this->vars));
+        } else {
+            $this->vars = $this->get_step_vars($step);
+        }
+        self::apply_placeholders_to_question($this, $this->vars);
     }
     public function apply_attempt_state(question_attempt_step $step) {
-        list($point, $separator) = explode('$', $step->get_qt_var('_separators'));
+        [$point, $separator] = explode('$', $step->get_qt_var('_separators'));
                 $this->ap->set_characters($point, $separator);
-        // Get jpscript vars.
+        // Check jpscontext version and compute again if needed.
+        $stepversion = (int)$step->get_qt_var('_jps_version');
+        $runctx = $this->compute_attempt_variables($step, null, $stepversion);
+        if ($runctx !== null) {
+            // Update vars only if script was run.
+            $this->vars = $runctx->outputvars ?? [];
+            // $step->set_qt_var('_jps_vars', json_encode($this->vars));
+            $this->runversion = $runctx->version + 1 ?? 0;
+        }
         // Restore variables from step for consistent rendering.
         $vars = $this->get_step_vars($step);
-
+        self::apply_placeholders_to_question($this, $vars);
+    }
+    /**
+     * Replaces all placeholders in different parts of the question.
+     * @param array $vars
+     * @return string
+     */
+    public static function apply_placeholders_to_question($question,array $vars) {
         // Subtitute placeholders in text fragments and answers.
-        $this->questiontext = $this->apply_placeholders_to_text($this->questiontext, $vars);
-        $this->generalfeedback = $this->apply_placeholders_to_text($this->generalfeedback, $vars);
+        $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars);
+        $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars);
         // $this->textfragments = $this->apply_placeholders_to_fragments($this->textfragments, $this->vars);
-        foreach ($this->answers as $answer) {
-            $answer->answer = $this->apply_placeholders_to_text($answer->answer, $vars);
-            $answer->feedback = $this->apply_placeholders_to_text($answer->feedback, $vars);
+        foreach ($question->answers as $answer) {
+            $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars);
+            $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars);
         }
         // Question hints.
-        foreach ($this->hints as $hint) {
-            $hint->hint = $this->apply_placeholders_to_text($hint->hint, $vars);
+        foreach ($question->hints as $hint) {
+            $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars);
         }
         // Insert plots in any at marks $plot[plotname].
-        // TODO.
-        $this->questiontext = $this->insert_mathplot_widgets($this->questiontext, $vars);
+        $question->questiontext = self::insert_mathplot_widgets($question->questiontext, $vars);
     }
     /**
      * Insert mathPlotWidget.
+     * Plots are defined in var 'plotdefs' as an array of plot definitions.
+     * Each plot definition must have a 'name' field.
+     * Placeholders in text are of the form $plot[plotname].
+     * @param mixed $text
+     * @param mixed $vars
+     * @return string
      */
-    public function insert_mathplot_widgets($text, $vars): string {
+    public static function insert_mathplot_widgets($text, $vars): string {
         if (isset($vars['plotdefs'])) {
             foreach ($vars['plotdefs'] as $plotdef) {
                 if (!isset($plotdef['name'])) {
                     continue;
                 }
                 $plotname = $plotdef['name'];
-                $text = $this->insert_plot_in_text(
+                $text = self::insert_plot_in_text(
                     $text,
                     $plotname,
                     $plotdef
@@ -171,9 +221,16 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         return $text;
     }
-    public function insert_plot_in_text($text, $plotname, $plotdef) {
+    /**
+     * Embed plot definition in text.
+     * @param mixed $text
+     * @param mixed $plotname
+     * @param mixed $plotdef
+     * @return array|string
+     */
+    public static function insert_plot_in_text($text, $plotname, $plotdef) {
         global $PAGE;
-        $placeholder = '$plot[' . $plotname . ']';
+        $placeholder = '[plot-' . $plotname . ']';
         $plotdivid = 'mathplotwidget_' . $plotname . '_' . uniqid();
         $widgetdef = self::encodeURIComponent(json_encode($plotdef));
         $div = html_writer::tag('div', "", ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef]);
@@ -185,7 +242,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * Retrieved 2025-12-04, License - CC BY-SA 3.0
      */
     public static function encodeURIComponent($str) { // phpcs:ignore
-        $revert = array('%21'=>'!', '%2A'=>'*', '%27'=>"'", '%28'=>'(', '%29'=>')');
+        $revert = ['%21'=>'!', '%2A'=>'*', '%27'=>"'", '%28'=>'(', '%29'=>')'];
         return strtr(rawurlencode($str), $revert);
     }
     /**
@@ -194,18 +251,73 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array $vars
      * @return string
      */
-    protected function apply_placeholders_to_text($text, $vars) {
+    public static function apply_placeholders_to_text($text, $vars) {
         // Create array of placeholders with dollar signs.
         $placeholders = [];
         foreach ($vars as $varname => $value) {
-            if (is_array($value) || is_object($value)) {
-                continue; // Cannot replace complex values, TODO: handle array?
+            if ($varname === 'plotdefs') {
+                // Skip plot definitions.
+                continue;
             }
-            $placeholders['$' . $varname ] = $value;
+            if (is_array($value)) {
+                // Render as a table.
+                $value = self::render_vector_as_table($value);
+            }
+            $placeholders['[' . $varname . "]" ] = $value;
         }
         // Replace all placeholders in text.
         $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
         return $text;
+    }
+    /**
+     * Render array as a table:
+     * If it is an array of arrays, then each entry is a row.
+     * If it is an array of scalars, then each entry is a cell in a single row.
+     */
+    public static function render_vector_as_table(array $vector): string {
+        $table = new html_table();
+        // Fit table to data.
+        $table->attributes['style'] = 'width: auto;';
+        // Border black.
+        $table->attributes['border'] = '1';
+
+        if (empty($vector)) {
+            return '';
+        }
+        // Check if it is an array of arrays.
+        $isarrayofarrays = true;
+        foreach ($vector as $entry) {
+            if (!is_array($entry)) {
+                $isarrayofarrays = false;
+                break;
+            }
+        }
+        if ($isarrayofarrays) {
+            // Each entry is a row.
+            foreach ($vector as $rowdata) {
+                $row = new html_table_row();
+                foreach ($rowdata as $celldata) {
+                    if (is_array($celldata)) {
+                        $celldata = $this->render_vector_as_table($celldata);
+                    }
+                    $cell = new html_table_cell(htmlspecialchars((string)$celldata));
+                    $row->cells[] = $cell;
+                }
+                $table->data[] = $row;
+            }
+        } else {
+            // Single row with each entry as a cell.
+            $row = new html_table_row();
+            foreach ($vector as $celldata) {
+                if (is_array($celldata)) {
+                    $celldata = self::render_vector_as_table($celldata);
+                }
+                $cell = new html_table_cell($celldata);
+                $row->cells[] = $cell;
+            }
+            $table->data[] = $row;
+        }
+        return html_writer::table($table);
     }
     /**
      * Apply placeholders to fragments.
@@ -303,7 +415,6 @@ class qtype_numericaljps_question extends question_graded_automatically {
         if ($this->ap->contains_thousands_seaparator($response['answer'])) {
             return false;
         }
-
         return true;
     }
 
@@ -370,15 +481,19 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param number $value the numericaljps value of a response.
      * @param number $multiplier for the unit the student gave, if any. When no
      *      unit was given, or an unrecognised unit was given, $multiplier will be null.
-     * @return question_answer the matching answer.
+     * @return question_answer|null the matching answer.
      */
     public function get_matching_answer($value, $multiplier) {
-        if (is_null($value) || $value === '' || !is_numeric($value)) {
+        if (is_null($value)
+            || $value === ''
+            || !(is_numeric($value) || Complex::parse($value, false) instanceof Complex === true )
+        ) {
             return null;
         }
+        $value = Complex::parse((string)$value, false);
 
         if (!is_null($multiplier)) {
-            $scaledvalue = $value * $multiplier;
+            $scaledvalue = Complex::multReal($value, $multiplier);
         } else {
             $scaledvalue = $value;
         }
@@ -398,16 +513,16 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * ensuring that multiplying $value by the $multiplier yields the expected $answer.
      *
      * @param qtype_numericaljps_answer $answer The expected result when multiplying $value by the appropriate $multiplier.
-     * @param float $value The provided value
+     * @param Complex $value The provided value
      * @param float|null $multiplier The multiplier value for the unit of $value.
      * @return bool Returns true if the $multiplier is correct for the unit of $value, false otherwise.
      */
-    public function is_unit_right(qtype_numericaljps_answer $answer, float $value, ?float $multiplier): bool {
+    public function is_unit_right(qtype_numericaljps_answer $answer, Complex $value, ?float $multiplier): bool {
         if (is_null($multiplier)) {
             return false;
         }
 
-        return $answer->within_tolerance($multiplier * $value);
+        return $answer->within_tolerance(Complex::multReal($value, $multiplier));
     }
 
     public function get_correct_answer() {
@@ -445,22 +560,24 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else {
             $selectedunit = null;
         }
-        list($value, $unit, $multiplier) = $this->ap->apply_units(
-                $response['answer'], $selectedunit);
+        [$value, $unit, $multiplier, $complex] = $this->ap->apply_units(
+            $response['answer'],
+            $selectedunit
+        );
 
         /** @var qtype_numericaljps_answer $answer */
-        $answer = $this->get_matching_answer($value, $multiplier);
+        $answer = $this->get_matching_answer($complex, $multiplier);
         if (!$answer) {
-            return array(0, question_state::$gradedwrong);
+            return [0, question_state::$gradedwrong];
         }
 
-        $unitisright = $this->is_unit_right($answer, $value, $multiplier);
+        $unitisright = $this->is_unit_right($answer, $complex, $multiplier);
         $fraction = $this->apply_unit_penalty($answer->fraction, $unitisright);
-        return array($fraction, question_state::graded_state_for_fraction($fraction));
+        return [$fraction, question_state::graded_state_for_fraction($fraction)];
     }
 
     public function classify_response(array $response) {
-        if (!$this->is_gradable_response($response)) {
+        if (!$this->is_gradable_response(response: $response)) {
             return array($this->id => question_classified_response::no_response());
         }
 
@@ -556,11 +673,11 @@ class qtype_numericaljps_answer extends question_answer {
         $this->tolerance = abs((float)$tolerance);
     }
 
-    public function get_tolerance_interval() {
-        if ($this->answer === '*') {
+    public function get_tolerance_interval($referencevalue): array {
+        if ($referencevalue === '*') {
             throw new coding_exception('Cannot work out tolerance interval for answer *.');
         }
-        if (!is_numeric($this->answer)) {
+        if (!is_numeric($referencevalue)) {
             throw new coding_exception('Cannot work out tolerance interval for non-numeric answer ' . $this->answer);
         }
         // Smallest number that, when added to 1, is different from 1.
@@ -573,33 +690,46 @@ class qtype_numericaljps_answer extends question_answer {
 
         switch ($this->tolerancetype) {
             case 1: case 'relative':
-                $range = abs($this->answer) * $tolerance;
-                return array($this->answer - $range, $this->answer + $range);
+                $range = abs($referencevalue) * $tolerance;
+                return [$referencevalue - $range, $referencevalue + $range];
 
             case 2: case 'nominal':
-                $tolerance = $this->tolerance + $epsilon * max(abs($this->tolerance), abs($this->answer), $epsilon);
-                return array($this->answer - $tolerance, $this->answer + $tolerance);
-
+                $tolerance = $this->tolerance + $epsilon * max(abs($this->tolerance), abs($referencevalue), $epsilon);
+                return [$referencevalue - $tolerance, $referencevalue + $tolerance];
             case 3: case 'geometric':
                 $quotient = 1 + abs($tolerance);
-                if ($this->answer < 0) {
-                    return array($this->answer * $quotient, $this->answer / $quotient);
+                if ($referencevalue < 0) {
+                    return [$referencevalue * $quotient, $referencevalue / $quotient];
                 }
-                return array($this->answer / $quotient, $this->answer * $quotient);
+                return [$referencevalue / $quotient, $referencevalue * $quotient];
 
             default:
                 throw new coding_exception('Unknown tolerance type ' . $this->tolerancetype);
         }
     }
-
-    public function within_tolerance($value) {
+    /**
+     * Check if value is within tolerance.
+     * @param Complex $value
+     * @return bool
+     */
+    public function within_tolerance(Complex $value) {
         if ($this->answer === '*') {
             return true;
         }
-        if (!is_numeric($this->answer) || !is_numeric($value)) {
+        $answervalue = Complex::parse((string)$this->answer, false);
+        if (! $answervalue instanceof Complex || ! $value instanceof Complex) {
             return false;
         }
-        list($min, $max) = $this->get_tolerance_interval();
-        return $min <= $value && $value <= $max;
+        // Check real part.
+        [$minr, $maxr] = $this->get_tolerance_interval($answervalue->getReal());
+        if (!($minr <= $value->getReal() && $value->getReal() <= $maxr)) {
+            return false;
+        }
+        // Check imaginary part.
+        [$mini, $maxi] = $this->get_tolerance_interval($answervalue->getIm());
+        if (!($mini <= $value->getIm() && $value->getIm() <= $maxi)) {
+            return false;
+        }
+        return true;
     }
 }

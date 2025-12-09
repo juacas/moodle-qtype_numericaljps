@@ -16,6 +16,8 @@
 
 namespace qtype_numericaljps\output;
 
+use qtype_numericaljps\jpscripter;
+
 defined('MOODLE_INTERNAL') || die();
 
 use plugin_renderer_base;
@@ -71,11 +73,13 @@ class renderer extends qtype_renderer {
 
         $feedbackimg = '';
         if ($options->correctness) {
-            list($value, $unit, $multiplier) = $question->ap->apply_units(
-                    $currentanswer, $selectedunit);
-            $answer = $question->get_matching_answer($value, $multiplier);
+            [$value, $unit, $multiplier, $complexvalue] = $question->ap->apply_units(
+                $currentanswer,
+                $selectedunit
+            );
+            $answer = $question->get_matching_answer($complexvalue, $multiplier);
             if ($answer) {
-                $unitisright = $question->is_unit_right($answer, $value, $multiplier);
+                $unitisright = $question->is_unit_right($answer, $complexvalue, $multiplier);
                 $fraction = $question->apply_unit_penalty($answer->fraction, $unitisright);
             } else {
                 $fraction = 0;
@@ -148,13 +152,12 @@ class renderer extends qtype_renderer {
 
         if ($qa->get_state() == question_state::$invalid) {
             $result .= html_writer::nonempty_tag('div',
-                    $question->get_validation_error(array('answer' => $currentanswer, 'unit' => $selectedunit)),
-                    array('class' => 'validationerror'));
+                $question->get_validation_error(array('answer' => $currentanswer, 'unit' => $selectedunit)),
+                ['class' => 'validationerror']
+            );
         }
-        $this->page->requires->js_call_amd(
-            'qtype_numericaljps/init_mathplotwidgets',
-            'init'
-        );
+        jpscripter::include_jpscripter_resources($this->page);
+
         return $result;
     }
 
@@ -166,9 +169,9 @@ class renderer extends qtype_renderer {
         } else {
             $selectedunit = null;
         }
-        list($value, $unit, $multiplier) = $question->ap->apply_units(
+        list($value, $unit, $multiplier, $complexvalue) = $question->ap->apply_units(
                 $qa->get_last_qt_var('answer'), $selectedunit);
-        $answer = $question->get_matching_answer($value, $multiplier);
+        $answer = $question->get_matching_answer($complexvalue, $multiplier);
 
         if ($answer && $answer->feedback) {
             $feedback = $question->format_text($answer->feedback, $answer->feedbackformat,

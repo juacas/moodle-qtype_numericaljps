@@ -216,11 +216,15 @@ class Complex implements JsonSerializable {
      * Parse basic complex string.
      *
      * Accepts "a+bi", "a-bi", "bi", "-bi" or "a" and returns a Complex.
-     * Throws on invalid formats.
+     * Ignores whitespace. Returns false if launchexception is false.
+     * @param string $str string to parse.
+     * @param boolean $launchexception whether to throw on invalid formats.
+     * @throws Complex_Exception on invalid formats if $launchexception is true.
      */
-    public static function parse($str): Complex {
+    public static function parse($str, $launchexception = true): Complex|false {
         $str = trim($str);
-        $pattern = '/^([+-]?[\d\.]+)?([+-]?[\d\.]*)i?$/i';
+        // $pattern = '/^([+-]?[\d\.]+)?([+-]?[\d\.]*)i?$/i';
+        $pattern = '/^\s*([+-]?[\d\.]+)?\s*([+-]?\s*[\d\.]*)i?$/i';
         if (preg_match($pattern, $str, $matches)) {
             $real = 0.0;
             $imag = 0.0;
@@ -236,7 +240,11 @@ class Complex implements JsonSerializable {
             }
             return new Complex($real, $imag);
         } else {
-            throw new Complex_Exception('Invalid complex number format: ' . $str);
+            if ($launchexception) {
+                throw new Complex_Exception('Invalid complex number format: ' . $str);
+            } else {
+                return false;
+            }
         }
     }
     /**
