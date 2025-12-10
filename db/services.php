@@ -63,6 +63,14 @@ $functions = [
         'capabilities' => 'qtype/numericaljps:managecontexts',
         'ajax'        => true,
     ],
+    'qtype_numericaljps_run_jpscontextid' => [
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'run_jpscontextid',
+        'description' => 'Run a JPScript by context id and return the updated jpscontext.',
+        'type'        => 'write',
+        'capabilities' => 'qtype/numericaljps:execjpscripts',
+        'ajax'        => true,
+    ],
 ];
 
 $services = [
@@ -72,6 +80,7 @@ $services = [
             'qtype_numericaljps_save_jpscontext',
             'qtype_numericaljps_load_jpscontext',
             'qtype_numericaljps_delete_jpscontext',
+            'qtype_numericaljps_run_jpscontextid',
         ],
         'restrictedusers' => 0,
         'enabled' => 1,

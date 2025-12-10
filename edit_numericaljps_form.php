@@ -120,11 +120,21 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             [
                 'type' => 'button',
                 'class' => 'btn btn-danger',
-                ]
-            );
+            ]
+        );
+        // Button to query variables from the selected context.
+        $getvarsbutton = $mform->createElement(
+            'button',
+            'getvarsfromjpscontext',
+            get_string('jpscontext_getvariables', 'qtype_numericaljps'),
+            [
+                'type' => 'button',
+                'class' => 'btn btn-secondary',
+            ]
+        );
 
         $buttonsgroup = $mform->addGroup(
-            [$selectcontext, $newbutton, $editbutton, $deletebutton],
+            [$selectcontext, $newbutton, $editbutton, $deletebutton, $getvarsbutton],
             'jpscontextgroup',
             get_string('jpscontext_select', 'qtype_numericaljps'),
             null,
@@ -133,22 +143,23 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $mform->registerNoSubmitButton('newjpscontext');
         $mform->registerNoSubmitButton('editjpscontext');
         $mform->registerNoSubmitButton('deletejpscontext');
+        $mform->registerNoSubmitButton('getvarsfromjpscontext');
 
         $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
         global $OUTPUT;
         $buttonsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_openeditor', 'qtype_numericaljps');
-        // Campo oculto para almacenar datos retornados (JSON del contexto).
-        $mform->addElement('hidden', 'jpscontextpayload', '');
-        $mform->setType('jpscontextpayload', PARAM_RAW);
+        // DIV to place messages in the form like list of vars.
+        $mform->addElement('html', '<div id="jpscontextoutputdiv"></div>');
 
         // JS AMD para manejar selección/creación y acciones de New/Delete.
         global $PAGE;
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
             'buttonid' => 'id_editjpscontext',
             'selectid' => 'id_jpscontextid',
-            'hiddenid' => 'id_jpscontextpayload',
             'newbtnid' => 'id_newjpscontext',
             'deletebtnid' => 'id_deletejpscontext',
+            'getvarsbtnid' => 'id_getvarsfromjpscontext',
+            'jpscontextoutputdivid' => 'jpscontextoutputdiv',
             'courseid' => $courseid,
         ]);
     }

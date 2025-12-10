@@ -534,10 +534,12 @@ define('jpscriptIDE', [
       };
 
       el('consoleClearBtn').onclick = () => { el('console').textContent = ''; };
-
+      /**
+       * Execute a command in the console.
+       */
       const cmdInput = el('consoleCmd');
       el('consoleExecBtn').onclick = async () => {
-        const cmd = cmdInput.value.trim();
+        let cmd = cmdInput.value.trim();
         if (!cmd) {
           appendConsoleLine('Empty command.');
           return;
@@ -545,10 +547,14 @@ define('jpscriptIDE', [
         appendConsoleLine('> ' + cmd);
         commandHistory.push(cmd);
         historyIndex = commandHistory.length;
+        // If commend does not end with ; add it.
+        if (!cmd.endsWith(';')) {
+          cmd += ';';
+        }
         const payload = { script: cmd, context: { vars: lastVarsRef } };
         try {
           const res = await fetch(
-            'run.php',
+            controllerurl,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -794,7 +800,7 @@ define('jpscriptIDE', [
      * @param {string} controllerurlParam URL of the controller for load/save contexts and run tasks.
      * @param {function} [callbacks] Optional callback invoked on Exit button.
      */
-    function init_IDE(initialjpscontext, controllerurlParam, callbacks) {
+    async function init_IDE(initialjpscontext, controllerurlParam, callbacks) {
       if (typeof Split !== 'function') {
         window.console.error('Split AMD module failed');
         return;
@@ -810,10 +816,26 @@ define('jpscriptIDE', [
           initialjpscontext = {};
         }
       }
-
-
+      // Try to load capabilities from controller.
+      let functionlist = [];
+      const payload = { script: "functions = info('functions');", context: { vars: [] } };
+      try {
+        const res = await fetch(
+          controllerurl,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }
+        );
+      const data = await res.json();
+      functionlist = data.vars.functions || [];
+      } catch (e) {
+        window.console.error('Error connecting to controller: ' + e.message);
+      }
+      // Initialize the editor.
       let code = jpscontext.script || '';
-      monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint);
+      monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint, functionlist);
       const runValidation = setupValidation(monacoEditor);
 
       setupSplits();

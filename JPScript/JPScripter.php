@@ -1,21 +1,32 @@
 <?php
+
+use PHP_CodeSniffer\Tests\Core\File\GetMemberPropertiesTest;
 require_once 'Environment.php';
 require_once 'ReturnException.php';
 require_once 'HaltException.php';
 require_once 'Lexer.php';
 require_once 'Parser.php';
 require_once 'Complex.php';
-/* =======================
- *  JPScripter
- * ======================= */
 
+const JPSCRIPTER_VERSION = '1.0.0';
+const JPSCRIPTER_BUILD_DATE = '2025-12-10';
+/* =======================
+*  JPScripter
+* ======================= */
 class JPScripter {
+    /* @var Environment Execution environment */
     private Environment $env;
+    /** @var array printed lines */
     private array $output;
+    /* @var int Step counter in AST array */
     private int $steps = 0;
+    /* @var int Current Token line number */
     private int $currentLine = 0;
+    /* @var int Current Token column number */
     private int $currentCol = 0;
+    /* @var int Maximum number of steps allowed */
     private int $maxSteps;
+    /** @var mixed Last evaluated result to use in console CLI. */
     private $lastEvalResult = null;
 
     /** @var array<string,array> */
@@ -650,6 +661,9 @@ class JPScripter {
                     $this->output[] = $this->toString($a);
                 }
                 return null;
+            case 'info':
+                $section = $args[0] ?? '';
+                return $this->getMetadata($section);
             /**
              * Convert from paired array to array of objects {x:val1, y:val2}
              */
@@ -826,6 +840,76 @@ class JPScripter {
         }
         throw new RuntimeException("Función no definida: $name");
     }
+    /**
+     * Builtin function help to get metadata from JPScripter.
+     * @param string $section
+     * @return array<string,mixed>|string|null
+     */
+    public function getMetadata(string $section = ''): array|string|null {
+        switch ($section) {
+            case 'functions':
+                return $this->getAvailableFunctionNames();
+            case 'extensions':
+                $exts = [];
+                foreach ($this->extensionAdapters as $alias => $config) {
+                    $exts[] = [
+                        'alias' => $alias,
+                        'extension' => $config['extension'] ?? null,
+                        'function_count' => count($config['functions'] ?? []),
+                    ];
+                }
+                return $exts;
+            case '':
+                return [
+                    'version' => JPSCRIPTER_VERSION,
+                    'built_at' => JPSCRIPTER_BUILD_DATE,
+                    'extensions' => count($this->extensionAdapters),
+                    'functions' => count($this->getAvailableFunctionNames()),
+                ];
+            default:
+                return null;
+        }
+    }
+    /**
+     * Builtin function to return an array of function names available.
+     * Names are in the form 'alias.method' or just 'method' for core functions.
+     * Get functions from all registered extensions and builtins.
+     * Returns array of strings.
+     * @return array<string>
+     */
+    public function getAvailableFunctionNames(): array {
+        $names = [];
+        foreach ($this->extensionAdapters as $aliasKey => $config) {
+            $alias = $aliasKey;
+            if ($alias === 'core') {
+                $alias = '';
+            }
+            $functions = $config['functions'] ?? [];
+            foreach ($functions as $label => $entry) {
+                if (is_string($entry)) {
+                    $fnName = $entry;
+                } elseif (is_array($entry)) {
+                    if (isset($entry['method'])) {
+                        [$className, $methodName] = explode('::', $entry['method'], 2);
+                        $fnName = $methodName;
+                    } else {
+                        $fnName = $entry['name'] ?? $entry['function'] ?? $label;
+                    }
+                } else {
+                    continue;
+                }
+                if ($alias !== '') {
+                    $names[] = "{$alias}.{$fnName}";
+                } else {
+                    $names[] = $fnName;
+                }
+            }
+        }
+        return $names;
+    }
+    /**
+     * Builtin function to transpose a matrix (array of arrays).
+     */
     private function transposeMatrix(array $matrix): array {
         $rows = count($matrix);
         if ($rows === 0) {

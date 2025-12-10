@@ -35,17 +35,44 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
      * Bind to buttons and selector to open the JPS editor and handle context selection.
      * @param {string} buttonid id of dom element of the editor open button
      * @param {string} selectid id of dom element of the context selector
-     * @param {string} hiddenid id of dom element of the hidden input for context data
      * @param {string} newbtnid id of dom element of the new context button
      * @param {string} deletebtnid id of dom element of the delete context button.
+     * @param {string} getvarsbtnid id of dom element of the get variables button.
+     * @param {string} outputdivid id of dom element of the output div for messages.
      * @param {number} courseid id of the course where contexts are managed
      */
-    function init(buttonid, selectid, hiddenid, newbtnid, deletebtnid, courseid) {
+    function init(buttonid, selectid, newbtnid, deletebtnid, getvarsbtnid, outputdivid,courseid) {
         const editorBtn = el(buttonid);
         const selectEl = el(selectid);
         const newBtn = el(newbtnid);
         const delBtn = el(deletebtnid);
         const editorUrl = editorBtn ? editorBtn.getAttribute('data-editor-url') : null;
+        const getVarsBtn = el(getvarsbtnid);
+
+        // Get variables from selected context and fill hidden input.
+        if (getVarsBtn) {
+            getVarsBtn.onclick = function (e) {
+                e.preventDefault();
+                const ctxid = selectEl.value;
+                if (!ctxid) {
+                    notification.alert('Aviso', 'Seleccione un JPScript para obtener sus variables.', 'OK');
+                    return;
+                }
+                const calls = Ajax.call([{
+                    methodname: 'qtype_numericaljps_run_jpscontextid',
+                    args: { id: String(ctxid), courseid: courseid }
+                }]);
+                calls[0].then((vars) => {
+                    const hiddenEl = $('#' + outputdivid)[0];
+                    if (hiddenEl !== null) {
+                        hiddenEl.value = JSON.stringify({ vars: vars });
+                    }
+                    notification.addNotification({ message: 'Variables obtenidas del script.', type: 'success' });
+                }).catch((err) => {
+                    notification.alert( 'Error', err.message || err, 'OK' );
+                });
+            };
+        }
         /**
          * Fill the selector and hidden input with the given context data.
          * @param {*} ctx
@@ -53,7 +80,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
          */
         function applyResult(ctx) {
             if (!ctx || typeof ctx !== 'object' || !ctx.ctx_id) { return; }
-            const hiddenEl = $('#' + hiddenid);
             if (!selectEl) { return; }
 
             const id = String(ctx.ctx_id || '');
@@ -69,10 +95,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                 $opt.text = label;
             }
             selectEl.value = id;
-            if (hiddenEl !== null) {
-                hiddenEl.value = JSON.stringify(ctx);
-            }
-
         }
         applyResult(null); // Inicializa el hidden input.
         // Open editor on button click.
@@ -136,11 +158,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                 if (sel) {
                     const opt = sel.querySelector(`option[value="${contextId}"]`);
                     if (opt) { opt.remove(); }
-                }
-                // Clear payload.
-                const hidden = el(hiddenid);
-                if (hidden && hidden.value === contextId) {
-                    hidden.value = '';
                 }
                 notification.addNotification({ message: 'Script borrado', type: 'success' });
             }).catch((err) => {

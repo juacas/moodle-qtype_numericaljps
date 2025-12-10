@@ -83,7 +83,7 @@ class jpscripter {
     /**
      * Get context.
      */
-    public function get_context(): jpscontext {
+    public function get_context(): jpscontext|null {
         return $this->context;
     }
     /**

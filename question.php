@@ -79,11 +79,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param int $minversion minimum version of jpscontext to run.
      * @return jpscontext|null the executed jpscontext or null if not ran due to version.
      */
-    protected function compute_attempt_variables(question_attempt_step $step, $variant, $minversion = 0): jpscontext|null {
+    public static function compute_attempt_variables($question, question_attempt_step $step, $variant, $minversion = 0): jpscontext|null {
         global $DB;
 
         // Load context.
-        $jpscontext = jpscontextmanager::get_context_by_id((int)$this->jpscontextid);
+        $jpscontext = jpscontextmanager::get_context_by_id((int)$question->jpscontextid);
         if (!$jpscontext) {
             return null; // No context found.
         }
@@ -96,12 +96,12 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $stepvars = [];
         if ($step) {
             $stepvars['attemptstepid'] = $step->get_id() !== null ? (int)$step->get_id() : 0;
-            $stepvars['questionid'] = (int)$this->id;
+            $stepvars['questionid'] = (int)$question->id;
             $stepvars['userid'] = (int)$step->get_user_id();
             // Usageid is not directly available from step, get it from DB.
             $usages = $DB->get_records(
                 'question_attempts',
-                ['questionid' => $this->id],
+                ['questionid' => $question->id],
                 'id DESC',
                 'questionusageid',
                 0,
@@ -147,7 +147,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $this->ap->get_point() . '$' . $this->ap->get_separator()
         );
         // TODO: Add jpscript vars if step does not already have them.
-        $executedctx = $this->compute_attempt_variables($step, $variant, 0);
+        $executedctx = self::compute_attempt_variables($this, $step, $variant, 0);
         if ($executedctx !== null) {
             // No context executed.
             $this->vars = $executedctx->outputvars ?? [];
@@ -164,7 +164,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 $this->ap->set_characters($point, $separator);
         // Check jpscontext version and compute again if needed.
         $stepversion = (int)$step->get_qt_var('_jps_version');
-        $runctx = $this->compute_attempt_variables($step, null, $stepversion);
+        $runctx = self::compute_attempt_variables($this, $step, null, $stepversion);
         if ($runctx !== null) {
             // Update vars only if script was run.
             $this->vars = $runctx->outputvars ?? [];

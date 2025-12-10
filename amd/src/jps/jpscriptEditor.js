@@ -12,9 +12,10 @@ define('jpscriptEditor', function(){
    * @param {string} containerId - The ID of the container element.
    * @param {string} initialCode - The initial code to load into the editor.
    * @param {Function} onBreakpointToggle - Callback when a breakpoint is toggled.
+   * @param {Array} functionList - List of functions for autocomplete (optional).
    * @returns {*} - The created Monaco editor instance.
    */
-  function createEditor(containerId, initialCode, onBreakpointToggle){
+  function createEditor(containerId, initialCode, onBreakpointToggle, functionList=[]){
     if(!monaco || !monaco.editor){
       //console.error('Monaco not ready');
       return null;
@@ -114,14 +115,15 @@ define('jpscriptEditor', function(){
     });
 
     // Autocomplete provider
-    setupAutoComplete();
+    setupAutoComplete(functionList);
 
     return editor;
   }
   /**
    * Configure autocomplete for the editor.
+   * @param {Array} functionList - List of functions for autocomplete (optional).
    */
-  function setupAutoComplete(){
+  function setupAutoComplete(functionList = []){
     /**
      * Build symbol index from source code.
      * @param {*} source
@@ -132,7 +134,7 @@ define('jpscriptEditor', function(){
       const functions   = new Set();
       const objAttrs    = new Map();
 
-      const idRegex   = /\b[A-Za-z_][A-Za-z0-9_]*\b/g;
+      const idRegex   = /\b[A-Za-z_][.A-Za-z0-9_]*\b/g;
       const funcRegex = /\b(?:func|function)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
       let m;
 
@@ -243,7 +245,11 @@ define('jpscriptEditor', function(){
       provideCompletionItems:(model, position)=>{
         const source = model.getValue();
         const { identifiers, functions, objAttrs } = buildSymbolIndex(source);
-
+        // Add tunctions from functionList.
+        functionList.forEach(fn=>{
+          identifiers.add(fn);
+          functions.add(fn);
+        });
         const lineText = model.getLineContent(position.lineNumber);
         const left = lineText.slice(0, position.column - 1);
 

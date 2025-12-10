@@ -121,8 +121,10 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                         if (typeof window.applyContextResult === 'function') {
                             window.applyContextResult(savedCtx);
                         } else {
-                            Notification.alert('Advertencia', 'No se pudo actualizar el formulario en la ventana padre. Puede grabar el script pero el formulario no se actualizará automáticamente.', 'Cerrar');
-                            window.console.warn('No se pudo actualizar el contexto en la ventana padre: función applyContextResult no encontrada.');
+                            Notification.alert('Advertencia', 'No se pudo actualizar el formulario en la ventana padre.'
+                                + ' Puede grabar el script pero el formulario no se actualizará automáticamente.', 'Cerrar');
+                            window.console.warn('No se pudo actualizar el contexto en la ventana padre:'
+                                + ' función applyContextResult no encontrada.');
                         }
                         // Desactiva el guard hasta nueva modificación.
                         disableCloseGuard();
@@ -130,11 +132,14 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                     })
                     .catch((err) => {
                         // Keep window open to allow retry.
+                        window.console.log('JPScript context modified.', finalCtx);
+
                         // Notify the reason of the failure.
                         Notification.alert('Error', 'No se pudo guardar el contexto JPScript.'
                             + (err && err.message ? err.message : err), 'Cerrar');
                         });
-                        throw new Error('Save failed');
+
+                        // throw new Error('Save failed');
                 } else {
                     Notification.alert('Error', 'No se pudo guardar el contexto JPScript. Datos inválidos.', 'Cerrar');
                 }

@@ -188,11 +188,12 @@ class controller_jps extends external_api {
     /**
      * Runs a context using local JPScript engine.
      *
-     * @param array $context
-     * @return array
+     * @param string $context
+     * @param int $courseid
+     * @return string jpscontext as JSON string
      */
-    public static function run_jpscontext(array $context, int $courseid): array {
-        self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $context]);
+    public static function run_jpscontext(string $context, int $courseid): string {
+        self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $context, 'courseid' => $courseid]);
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
 
         $ctx = jpscontext::from_array($context);
@@ -203,7 +204,7 @@ class controller_jps extends external_api {
         $ctx->outputvars = $outvars;
         $ctx->output = $outlines;
 
-        return (array)json_decode($ctx->to_json(), true);
+        return $ctx->to_json();
     }
     /**
      * jpscontext_returns
@@ -212,7 +213,44 @@ class controller_jps extends external_api {
     public static function run_jpscontext_returns(): external_description {
         return new external_value(PARAM_RAW, 'jpscontext as JSON string');
     }
+    /**
+     * Service for running JPScript code by context id.
+     */
+    public static function run_jpscontextid_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'id' => new external_value(PARAM_RAW, 'Context id'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+        ]);
+    }
+    /**
+     * Execute a jpscontext by its id.
+     * Requires permission and only ctx owned by user.
+     * @param string $id
+     * @param int $courseid
+     * @return string
+     */
+    public static function run_jpscontextid(string $id, int $courseid): string {
+        self::validate_parameters(self::run_jpscontextid_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
 
+        $ctx = jpscontextmanager::get_context_by_id((int)$id);
+        
+        $ctx->lastrun = time();
+        $ctx->version = (int)($ctx->version ?? 0);
+
+        [$outvars, $outlines] = self::run_engine($ctx->script, (array)$ctx->inputvars);
+        $ctx->outputvars = $outvars;
+        $ctx->output = $outlines;
+
+        return $ctx->to_json();
+    }
+    /**
+     * Return description.
+     * @return external_description
+     */
+    public static function run_jpscontextid_returns(): external_description {
+        return new external_value(PARAM_RAW, 'jpscontext as JSON string');
+    }
     /**
      *  Replace with real JS engine or API invocation.
      * @param string $script

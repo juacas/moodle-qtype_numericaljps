@@ -46,6 +46,7 @@ $string['invalidnumericanswer'] = 'One of the answers you entered was not a vali
 $string['invalidnumerictolerance'] = 'One of the tolerances you entered was not a valid number.';
 $string['jpscontext_editor_instructions'] = 'Edit the script and close/save in the editor window to return its data.';
 $string['jpscontext_editor_title'] = 'JPScript context editor';
+$string['jpscontext_getvariables'] = 'Variables';
 $string['jpscontext_new'] = 'New...';
 $string['jpscontext_openeditor'] = 'Open context editor';
 $string['jpscontext_openeditor_help'] = 'Open the JPScript context editor in a new window to create or edit the script associated with this question.';
