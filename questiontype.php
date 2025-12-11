@@ -24,8 +24,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 use qtype_numericaljps\jpscontextmanager;
+use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\local\jps_context_service;
-
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -337,7 +337,60 @@ class qtype_numericaljps extends question_type {
         jpscontextmanager::map_question_to_jpscontext($question->id, $jpscontextid);
         return true;
     }
+    /**
+     * Export the jpscontextid to xml.
+     */
+    public function export_to_xml($question, qformat_xml $format, $extra = null)  {
+        $data = parent::export_to_xml($question, $format, $extra);
+        $jpscontext = jpscontextmanager::get_context_by_id($question->options->jpscontextid);
+        $data .= '<jpscontext>';
+        $data .= $format->xml_escape($jpscontext ? $jpscontext->to_json() : '');
+        $data .= '</jpscontext>';
+        return $data;
+    }
+    /**
+     * Import the jpscontextid from xml.
+     * @param mixed $data The XML tree.
+     * @param mixed $question The question object being imported to or null if parsing.
+     * @param qformat_xml $format The format being used for the import.
+     * @param mixed $extra Any extra information passed in by the format.
+     * @return mixed The question object with the jpscontextid set, or null if parsing.
+     */
+    public function import_from_xml($data, $question, qformat_xml $format, $extra = null) {
+        $qo = $format->import_numerical($data);
+        $qo->qtype = 'numericaljps';
 
+        $jpscontextdata = $format->getpath($data, ['#','jpscontext','0','#'], false);
+        if ($jpscontextdata) {
+            $jpscontextobj = jpscontext::from_json($jpscontextdata);
+            if ($jpscontextobj) {
+                global $DB;
+                // TODO: Use UUID to avoid context duplication.Create new context. Detect name conflicts and use sufix.
+                $existentctx = $DB->get_record('qtype_jps_context', ['uuid' => $jpscontextobj->uuid]);
+                if ($existentctx && $existentctx->version == $jpscontextobj->version) {
+                    // Don't create a new context if the same version already exists.
+                    $qo->jpscontextid = $existentctx->id;
+                } else {
+                    // Clone the context with new uuid.
+                    $jpscontextobj->uuid = jpscontext::generate_uuid();
+                    $jpscontext->id = null; // Store new.
+                    $jpscontextobj = jpscontextmanager::store_context($jpscontextobj);
+                    $qo->jpscontextid = $id;
+                }
+                $op->jpscontextid = "LO QUE SE CREE";
+                // $jpscontextservice = new jps_context_service();
+                // $jpscontext = $jpscontextservice->find_or_create_context($jpscontextobj);
+                // $question->options->jpscontextid = $jpscontext->id;
+            }
+        }
+        return $qo;
+    }
+
+    /**
+     * TODO: Think on reusing question_numerical_units.
+     * @param mixed $question
+     * @return stdClass
+     */
     public function save_units($question) {
         global $DB;
         $result = new stdClass();

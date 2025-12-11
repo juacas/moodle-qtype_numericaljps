@@ -33,8 +33,10 @@ namespace qtype_numericaljps;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class jpscontext {
-    /** @var string|null id del contexto, puede ser null */
+    /** @var string|null id local del contexto, puede ser null */
     public $id;
+    /** @var string UUID of the context for all versions. */
+    public $uuid;
     /** @var string name of the context */
     public $name;
     /** @var int  */
@@ -58,6 +60,8 @@ class jpscontext {
      */
     public function __construct() {
         $this->id = null;
+        // Create a new UUID.
+        $this->uuid = self::uuidv4();
         $this->name = '';
         $this->version = 0;
         $this->lastrun = 0;
@@ -73,6 +77,7 @@ class jpscontext {
     public function to_json(): string {
         return json_encode([
             'ctx_id' => $this->id,
+            'uuid' => $this->uuid,
             'name' => $this->name,
             'context_version' => (int) $this->version,
             'last_run' => (int) $this->lastrun,
@@ -91,6 +96,7 @@ class jpscontext {
     public function load_json(string $json) {
         $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         $this->id = $data['ctx_id'] ?? null;
+        $this->uuid = isset($data['uuid']) ? $data['uuid'] : self::uuidv4();
         $this->name = $data['name'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
@@ -103,9 +109,10 @@ class jpscontext {
     /**
      * Deserialize from array.
      * @param array $data
-    */
+     */
     public function load_array(array $data) {
         $this->id = $data['ctx_id'] ?? null;
+        $this->uuid = isset($data['uuid']) ? $data['uuid'] : self::uuidv4();
         $this->name = $data['name'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
@@ -134,5 +141,15 @@ class jpscontext {
         $ctx = new jpscontext();
         $ctx->load_json($json);
         return $ctx;
+    }
+    /**
+     * Reasonably unique UUID for deduplication of contexts.
+     * @return string
+     */
+    public static function uuidv4() {
+        $data = random_bytes(16);
+        $data[6] = chr(ord($data[6]) & 0x0f | 0x40); // set version to 0100
+        $data[8] = chr(ord($data[8]) & 0x3f | 0x80); // set bits 6-7 to 10
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
     }
 }

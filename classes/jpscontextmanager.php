@@ -19,7 +19,6 @@ namespace qtype_numericaljps;
 use core\exception\moodle_exception;
 use Exception;
 use qtype_numericaljps\jpscontext;
-use qtype_numericaljps\jpscontextmanager;
 
 /**
  * Class jpscontaxtmanager.
@@ -34,14 +33,16 @@ class jpscontextmanager {
      * Store a jpscontext object.
      *
      * @param jpscontext $ctx The context to store.
+     * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
      * @return jpscontext The stored context with updated id and version..
      */
-    public static function store_context(jpscontext $ctx, int $courseid): jpscontext {
+    public static function store_context(jpscontext $ctx, ?int $courseid): jpscontext {
         global $DB, $USER;
 
         // Increment version on each save.
         $ctx->version = (int)($ctx->version ?? 0) + 1;
         $record = (object)[
+            'uuid' => $ctx->uuid ?? '',
             'userid' => $USER->id,
             'name' => $ctx->name ?? '',
             'courseid' => $courseid,
@@ -89,6 +90,30 @@ class jpscontextmanager {
             return null;
         }
         $context = jpscontext::from_json($record->contextjson);
+        $context->id = $record->id;
+        $context->name = $record->name;
+        $context->version = $record->version;
+        if ($countuse) {
+            global $DB;
+            $context->usecount = $DB->count_records('qtype_jps_context_map', ['contextid' => $record->id]);
+        }
+        return $context;
+    }
+    /**
+     * Retrieve a jpscontext object by uuid.
+     *
+     * @param int $id The id of the context to retrieve.
+     * @param bool $countuse If true, count uses of the context.
+     * @return jpscontext|null The retrieved context or null if not found.
+     */
+    public static function get_context_by_uuid(string $uuid, bool $countuse = false): ?jpscontext {
+        global $DB;
+        $record = $DB->get_record('qtype_jps_context', ['uuid' => $uuid], '*', IGNORE_MISSING);
+        if (!$record) {
+            return null;
+        }
+        $context = jpscontext::from_json($record->contextjson);
+        // Update serialized fields from db record.
         $context->id = $record->id;
         $context->name = $record->name;
         $context->version = $record->version;

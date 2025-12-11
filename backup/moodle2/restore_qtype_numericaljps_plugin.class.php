@@ -43,11 +43,10 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
 
         // This qtype uses question_answers, add them.
         $this->add_question_question_answers($paths);
-        
-        // TODO: Comprueba si con extra_question_fields ya no hace falta este método.
-        // This qtype uses question_numericaljps_options and question_numericaljps_units, add them.
+
+        // This qtype uses question_numericaljps_options and question_numerical_units, add them.
         $this->add_question_numericaljps_options($paths);
-        $this->add_question_numericaljps_units($paths);
+        $this->add_question_numerical_units($paths);
 
         // Add own qtype stuff.
         $elename = 'numericaljps';
@@ -81,7 +80,32 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
             $newitemid = $DB->insert_record('question_numericaljps', $data);
         }
     }
+    /**
+     * Processes the numerical_option element (question numerical options). Common for various qtypes.
+     * It handles both creation (if the question is being created) and mapping
+     * (if the question already existed and is being reused)
+     */
+    public function process_question_numericaljps_option($data) {
+        global $DB;
 
+        $data = (object)$data;
+        $oldid = $data->id;
+
+        // Detect if the question is created or mapped
+        $oldquestionid   = $this->get_old_parentid('question');
+        $newquestionid   = $this->get_new_parentid('question');
+        $questioncreated = $this->get_mappingid('question_created', $oldquestionid) ? true : false;
+
+        // If the question has been created by restore, we need to create its question_numerical_options too
+        if ($questioncreated) {
+            // Adjust some columns
+            $data->question = $newquestionid;
+            // Insert record
+            $newitemid = $DB->insert_record('question_numericaljps_options', $data);
+            // Create mapping (not needed, no files nor childs nor states here)
+            $this->set_mapping('question_numerical_option', $oldid, $newitemid);
+        }
+    }
     #[\Override]
     public static function convert_backup_to_questiondata(array $backupdata): \stdClass {
         $questiondata = parent::convert_backup_to_questiondata($backupdata);
