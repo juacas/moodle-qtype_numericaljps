@@ -35,10 +35,10 @@ $string['decfractionofresponsegrade'] = 'as a fraction (0-1) of the response gra
 $string['decimalformat'] = 'decimals';
 $string['duplicated_name'] = 'You already have a context with name "{$a}" already exists in this course. Please choose another name.';
 $string['editableunittext'] = 'the text input element';
+$string['errorcontextinuse'] = 'The JPScript context cannot be deleted because it is used by {$a} question(s).';
+$string['errorjpscontext'] = 'You must select a valid JPScript context.';
 $string['errornomultiplier'] = 'You must specify a multiplier for this unit.';
 $string['errorrepeatedunit'] = 'You cannot have two units with the same name.';
-$string['errorjpscontext'] = 'You must select a valid JPScript context.';
-$string['errorcontextinuse'] = 'The JPScript context cannot be deleted because it is used by {$a} question(s).';
 $string['geometric'] = 'Geometric';
 $string['invalidnumber'] = 'You must enter a valid number.';
 $string['invalidnumbernounit'] = 'You must enter a valid number. Do not include a unit in your response.';
@@ -47,9 +47,17 @@ $string['invalidnumerictolerance'] = 'One of the tolerances you entered was not 
 $string['jpscontext_editor_instructions'] = 'Edit the script and close/save in the editor window to return its data.';
 $string['jpscontext_editor_title'] = 'JPScript context editor';
 $string['jpscontext_getvariables'] = 'Variables';
+$string['jpscontext_getvariables_help'] = 'Click this button to load the variable names defined in the selected JPScript context. You can then use these variable names in your question answers by enclosing them in square brackets, for example [varname].';
 $string['jpscontext_new'] = 'New...';
 $string['jpscontext_openeditor'] = 'Open context editor';
-$string['jpscontext_openeditor_help'] = 'Open the JPScript context editor in a new window to create or edit the script associated with this question.';
+$string['jpscontext_openeditor_help'] = 'The question needs to be associated to a script, please select one.' .
+        'You may have in mind that: <ul>' .
+        '<li>Each script has an unique id in the system and can be shared by different questions.</li>' .
+        '<li>Changing the name will not create a new script, but rename the existing one.</li>' .
+        '<li>Open the JPScript context editor in a new window to create or edit the script associated with this question.</li>' .
+        '<li>After saving and closing the editor window, you can load the variable names defined in the script by clicking the "Variables" button.</li>' .
+        '<li>A script can\'t be deleted if it is used by any question or any old version of a question.</li>' .
+        '<li>The questions use ALWAYS the last saved version of the script.</li></ul>';
 $string['jpscontext_select'] = 'JPScript context';
 $string['jpscontext_select_help'] = 'Select an existing JPScript context or choose "New..." to create one.';
 $string['jpscontextid'] = 'JP Script context ID';

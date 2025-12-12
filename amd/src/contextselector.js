@@ -13,7 +13,6 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-
 define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, Ajax) {
     'use strict';
     const el = (id) => document.getElementById(id);
@@ -48,9 +47,10 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
         const delBtn = el(deletebtnid);
         const editorUrl = editorBtn ? editorBtn.getAttribute('data-editor-url') : null;
         const getVarsBtn = el(getvarsbtnid);
-
         // Get variables from selected context and fill hidden input.
         if (getVarsBtn) {
+            // Enable button.
+            getVarsBtn.disabled = false;
             getVarsBtn.onclick = function (e) {
                 e.preventDefault();
                 const ctxid = selectEl.value;
@@ -58,19 +58,71 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                     notification.alert('Aviso', 'Seleccione un JPScript para obtener sus variables.', 'OK');
                     return;
                 }
-                const calls = Ajax.call([{
-                    methodname: 'qtype_numericaljps_run_jpscontextid',
-                    args: { id: String(ctxid), courseid: courseid }
+                getVarsBtn.disabled = true;
+                const hiddenEl = $('#' + outputdivid)[0];
+                // Show loading message.
+                hiddenEl.innerHTML = 'Loading...';
+                const callvars = Ajax.call([{
+                    methodname: 'qtype_numericaljps_get_output_varnames',
+                    args: { context: String(selectEl.value ), courseid: courseid }
                 }]);
-                calls[0].then((vars) => {
-                    const hiddenEl = $('#' + outputdivid)[0];
+                callvars[0].then((data) => {
                     if (hiddenEl !== null) {
-                        hiddenEl.value = JSON.stringify({ vars: vars });
+                        // Render var names surrounded by [].
+                        let varnames = Object.values(data.vars)
+                            .map((v) => `<span class="badge badgejpsvariable">[${v}]</span>`).join(' ');
+                        // Get functions names too.
+                        let functionnames = Object.keys(data.plotdefs || {}).map(
+                            (v) => {
+                                if (!data.plotdefs[v].name) { return null; }
+                                return `<span class="badge badgejpsfunction">[plot-${data.plotdefs[v].name}]</span>`;
+                            }
+                        ).join(' ');
+
+                        hiddenEl.innerHTML = '<div>' + varnames + '</div>' +
+                                             '<div>' + functionnames + '</div>';
+                        // Change class flex-warp to flex-nowrap from parent div.
+                        hiddenEl.parentElement.classList.remove('flex-wrap');
+                        hiddenEl.parentElement.classList.add('flex-nowrap');
                     }
                     notification.addNotification({ message: 'Variables obtenidas del script.', type: 'success' });
                 }).catch((err) => {
+                    hiddenEl.innerHTML = 'Error loading variables.';
                     notification.alert( 'Error', err.message || err, 'OK' );
                 });
+
+
+                // const calls = Ajax.call([{
+                //     methodname: 'qtype_numericaljps_run_jpscontextid',
+                //     args: { id: String(ctxid), courseid: courseid }
+                // }]);
+                // calls[0].then((resultjson) => {
+                //     if (hiddenEl !== null) {
+                //         const ctx = JSON.parse(resultjson);
+                //         const vars = ctx.output_vars || {};
+                //         // Render var names surrounded by [].
+                //         let varnames = Object.keys(vars).
+                //              map((v) => `<span class="badge badgejpsvariable">[${v}]</span>`).join(' ');
+                //         // Get functions names too.
+                //         let functionnames = Object.keys(vars.plotdefs || {}).map(
+                //             (v) => {
+                //                 if (!vars.plotdefs[v].name) { return null; }
+                //                 return `<span class="badge badgejpsfunction">[plot-${vars.plotdefs[v].name}]</span>`;
+                //             }
+                //         ).join(' ');
+
+                //         hiddenEl.innerHTML = '<div>' + varnames + '</div>' +
+                //                              '<div>' + functionnames + '</div>';
+                //         // Change class flex-warp to flex-nowrap from parent div.
+                //         hiddenEl.parentElement.classList.remove('flex-wrap');
+                //         hiddenEl.parentElement.classList.add('flex-nowrap');
+                //     }
+                //     notification.addNotification({ message: 'Variables obtenidas del script.', type: 'success' });
+                // }).catch((err) => {
+                //     hiddenEl.innerHTML = 'Error loading variables.';
+                //     notification.alert( 'Error', err.message || err, 'OK' );
+                // });
+                getVarsBtn.disabled = false;
             };
         }
         /**
@@ -99,7 +151,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
         applyResult(null); // Inicializa el hidden input.
         // Open editor on button click.
         if (editorBtn && editorUrl) {
-            //   editorBtn.addEventListener('click', () => openEditor(editorUrl));
+            editorBtn.disabled = false;
             editorBtn.onclick = function (e) {
                 e.preventDefault();
                 const url = $(this).data('editor-url');
@@ -116,6 +168,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
         }
         // New button acts like selecting "new" and opens editor.
         if (newBtn) {
+            newBtn.disabled = false;
             newBtn.onclick = function (e) {
                 e.preventDefault();
                 const url = $(this).data('editor-url');
@@ -127,6 +180,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
 
         // Delete button with confirmation + AJAX call.
         if (delBtn) {
+            delBtn.disabled = false;
             delBtn.onclick = function (e) {
                 e.preventDefault();
                 let ctxid = selectEl ? selectEl.value : null;

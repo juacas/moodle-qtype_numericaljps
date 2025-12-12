@@ -56,6 +56,19 @@ class jpscontext {
     /** @var int optional. Not persisted. Calculated by jpscontextmanager. */
     public $usecount;
     /**
+     *  'terminated' exited normally or by a breakpoint.
+     *  'steps'      number of steps executed.
+     *  'lastValue'  value of the last expression executed.
+     *  'line'       line number currently executed.
+     *  'col'        column number currently executed.
+     *
+     * On error:
+     *  'error'      error message.
+     *  'reason'     reason for termination.
+     *
+     * @var array optional. Runtime information from last execution. */
+    public $runtimeinfo = null;
+    /**
      * Constructor. Empty context.
      */
     public function __construct() {
@@ -86,6 +99,7 @@ class jpscontext {
             'output_vars' => $this->outputvars,
             'output_console' => $this->outputconsole ?? [],
             'output_plots' => $this->outputplots ?? [],
+            'runtimeinfo' => $this->runtimeinfo ?? null,
         ], JSON_UNESCAPED_UNICODE);
     }
     /**
@@ -151,5 +165,26 @@ class jpscontext {
         $data[6] = chr(ord($data[6]) & 0x0f | 0x40); // set version to 0100
         $data[8] = chr(ord($data[8]) & 0x3f | 0x80); // set bits 6-7 to 10
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
+    }
+    /**
+     * Flatten variables into plain key-value pairs.
+     * Recursively flattens arrays and objects.
+     * @param string $basename
+     * @param mixed $vars
+     */
+    public static function plain_vars($basename, $vars): array {
+        $plain = [];
+        foreach ($vars as $key => $value) {
+            if ($key === 'plotdefs') {
+                // Skip plot definitions.
+                continue;
+            }
+            if (!$value instanceof Complex && (is_array($value) || is_object($value))) {
+                $plained = self::plain_vars($basename ? $basename . '.' . $key : $key, (array)$value);
+                $plain = array_merge($plain, $plained);
+            }
+            $plain[$basename ? $basename . '.' . $key : $key] = $value;
+        }
+        return $plain;
     }
 }

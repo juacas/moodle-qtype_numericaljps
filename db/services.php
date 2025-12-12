@@ -31,14 +31,6 @@
 defined('MOODLE_INTERNAL') || die();
 
 $functions = [
-    'qtype_numericaljps_run_jpscript' => [
-        'classname'   => qtype_numericaljps\external\controller_jps::class,
-        'methodname'  => 'run_jpscontext',
-        'description' => 'Run a JPScript and return the updated jpscontext.',
-        'type'        => 'write',
-        'capabilities' => 'qtype/numericaljps:execjpscripts',
-        'ajax'        => true,
-    ],
     'qtype_numericaljps_save_jpscontext' => [
         'classname'   => qtype_numericaljps\external\controller_jps::class,
         'methodname'  => 'save_jpscontext',
@@ -67,7 +59,23 @@ $functions = [
         'classname'   => qtype_numericaljps\external\controller_jps::class,
         'methodname'  => 'run_jpscontextid',
         'description' => 'Run a JPScript by context id and return the updated jpscontext.',
-        'type'        => 'write',
+        'type'        => 'read',
+        'capabilities' => 'qtype/numericaljps:execjpscripts',
+        'ajax'        => true,
+    ],
+    'qtype_numericaljps_run_jpscontext' => [
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'run_jpscontext',
+        'description' => 'Run a JPScript and return the updated jpscontext.',
+        'type'        => 'read',
+        'capabilities' => 'qtype/numericaljps:execjpscripts',
+        'ajax'        => true,
+    ],
+    'qtype_numericaljps_get_output_varnames' => [
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'get_output_varnames',
+        'description' => 'Get the "plained" output variable names from a jpscontext id.',
+        'type'        => 'read',
         'capabilities' => 'qtype/numericaljps:execjpscripts',
         'ajax'        => true,
     ],

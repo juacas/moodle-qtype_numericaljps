@@ -108,9 +108,16 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
             'jpscontext',
             ['id'],
             [
-                'contextid',
-                ]
-            );
+                'uuid',
+                'userid',
+                'courseid',
+                'name',
+                'contextjson',
+                'version',
+                'timecreated',
+                'timemodified',
+            ]
+        );
 
         // Build the tree
         $element->add_child($options);

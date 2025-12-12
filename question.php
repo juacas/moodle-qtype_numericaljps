@@ -254,7 +254,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public static function apply_placeholders_to_text($text, $vars) {
         // Create array of placeholders with dollar signs.
         $placeholders = [];
-        foreach ($vars as $varname => $value) {
+        // Expand objects and arrays into strings.
+        $allvars = jpscontext::plain_vars('', $vars);
+        foreach ($allvars as $varname => $value) {
             if ($varname === 'plotdefs') {
                 // Skip plot definitions.
                 continue;
@@ -269,6 +271,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
         return $text;
     }
+
     /**
      * Render array as a table:
      * If it is an array of arrays, then each entry is a row.

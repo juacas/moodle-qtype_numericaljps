@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_numericaljps';
-$plugin->version   = 2025120308;
+$plugin->version   = 2025121200;
 $plugin->requires  = 2024100100;
 $plugin->release   = '1.0.0';
 

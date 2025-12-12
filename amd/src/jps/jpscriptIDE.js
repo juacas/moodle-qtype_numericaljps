@@ -10,9 +10,9 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/jpscriptEditor',
   'qtype_numericaljps/jps/jpscriptValidation',
   'qtype_numericaljps/jps/varsManager',
-  'jquery'
+  'qtype_numericaljps/jps/jpscontext',
 ],
-(Split, jpscriptEditor, validation, vars) => {
+(Split, jpscriptEditor, validation, vars, jpscontext) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -27,17 +27,7 @@ define('jpscriptIDE', [
      *  output_plots: [...],
      *  }
      */
-    let jpscontext = {
-      ctx_id: null,
-      name: '',
-      context_version: 1,
-      last_run: null,
-      script: '',
-      input_vars: {},
-      output_vars: {},
-      output_console: [],
-      output_plots: []
-    };
+    let activejpscontext = null;
     /**
      * Last saved context for dirty check.
      */
@@ -49,7 +39,6 @@ define('jpscriptIDE', [
      */
     function el(id) { return document.getElementById(id); }
 
-    let lastVarsRef = {};
     let lastPlotDefs = {};
     let commandHistory = [];
     let historyIndex = -1;
@@ -60,12 +49,12 @@ define('jpscriptIDE', [
     let debugMode = false;
     let monacoEditor = null;
     // Track modifications to context/script.
-    let isDirtyFlag = false;
-    // Callback invoked on exit/save. Signature: function(context, exit)
+    let isDirtyFlag = true;
+    // Callback invoked on exit/save. Signature: function(context, exit|save|savecopy|dirty)
     let onIDECallback = () => {};
     let hasCallback = false;
-    /** Url of the endpoint for load/save contexts and run tasks */
-    let controllerurl = null;
+    /** Callback to run the JPScript context */
+    let runnerFunction = null;
     /**
      * Toggle a breakpoint on a given line number.
      * @param {number} lineNumber
@@ -156,9 +145,10 @@ define('jpscriptIDE', [
 
     /**
      * Render the variables in the output panel.
-     * @param {Object} varsObj - The variables object to render.
+     * @param {jpscontext} ctx - The variables object to render.
      */
-    function renderVars(varsObj) {
+    function renderOutputVars(ctx) {
+      if (!ctx || !ctx.output_vars) { return; }
       const container = el('outputVarsPanel');
       container.innerHTML = '';
       const table = document.createElement('table');
@@ -176,8 +166,9 @@ define('jpscriptIDE', [
         if (v === null) {return 'null';}
         return typeof v === 'object' ? 'object' : typeof v;
       }
-      Object.keys(varsObj).forEach(name => {
-        const v = varsObj[name];
+      const vars = ctx.output_vars || {};
+      Object.keys(vars).forEach(name => {
+        const v = vars[name];
         const type = detectType(v);
         const tr = document.createElement('tr');
         const tdName = document.createElement('td');
@@ -207,31 +198,26 @@ define('jpscriptIDE', [
 
     /**
      * Render the result output, errors, and variables.
-     * @param {Object|null} d - The result data object.
-     * @param {Object} ctx - The context object.
+     * @param {jpscontext} ctx - The context object.
      */
-    function renderResult(d, ctx) {
-
+    function renderResult(ctx) {
       const c = el('console');
       c.textContent = '';
-      if (d !== null) {
-        (d.output || []).forEach(l => appendConsoleLine(l));
-        if (d.error) { appendConsoleLine('ERROR: ' + d.error);}
+      if (ctx !== null) {
+        (ctx.output_console || []).forEach(l => appendConsoleLine(l));
+        if (ctx.runtimeinfo.error) { appendConsoleLine('ERROR: ' + ctx.error);}
         appendConsoleLine('--- Run Summary ---');
-        if (d.terminated) {
-          appendConsoleLine('Stopped. Reason: ' + (d.reason ?? '') + " ");
+        if (ctx.runtimeinfo.terminated) {
+          appendConsoleLine('Stopped. Reason: ' + (ctx.runtimeinfo.reason ?? '') + " ");
         }
-        appendConsoleLine(" Line: " + (d.line ?? '-') + ' Col:' + (d.col ?? '-')
-              + ' Steps: ' + (d.steps ?? '-')
-              + " Server time: " + (d.executionTimeMs ?? '-') + ' ms');
-        if (d.lastValue !== undefined) {
-          appendConsoleLine('Last value: ' + JSON.stringify(d.lastValue));
+        appendConsoleLine(" Line: " + (ctx.runtimeinfo.line ?? '-') + ' Col:' + (ctx.runtimeinfo.col ?? '-')
+              + ' Steps: ' + (ctx.runtimeinfo.steps ?? '-')
+              + " Server time: " + (ctx.runtimeinfo.executionTimeMs ?? '-') + ' ms');
+        if (ctx.runtimeinfo.lastValue !== undefined) {
+          appendConsoleLine('Last value: ' + JSON.stringify(ctx.runtimeinfo.lastValue));
         }
       }
-
-      renderVars(ctx.output_vars || {});
-      lastVarsRef = ctx.output_vars || {};
-
+      renderOutputVars(ctx);
       // PlotDefs can be array or object with named plots.
       if (Array.isArray(ctx.output_vars.plotdefs)) {
         // Directly use the array keys are 0,1,2,...
@@ -407,36 +393,32 @@ define('jpscriptIDE', [
       }
       updateContext();
       // Use jpscontext.inputvars as runtime context
-      const originalCode = jpscontext.script || '';
+      const originalCode = activejpscontext.script || '';
       const codeToRun = debugMode ? injectBreakpoints(originalCode) : originalCode;
-      const payload = {
-        script: codeToRun,
-        context: { vars: jpscontext.input_vars }
-      };
-
       try {
-        const res = await fetch(
-          controllerurl,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(payload)
-          }
-        );
-        const data = await res.json();
-        lastSteps = data.steps || 0;
-        markDirty();
+        let payload = new jpscontext({
+          script: codeToRun,
+          input_vars: activejpscontext.input_vars,
+        });
+        let data = await runnerFunction(payload);
+        // Merge input vars back (they may have changed)
 
         // Copy outputs into jpscontext
-        jpscontext.output_vars = data.vars || {};
-        jpscontext.output_console = data.output || [];
-        jpscontext.last_run = Date.now();
-        // Render and update context outputs (affect dirty flag).
-        renderResult(data, jpscontext);
+        // activejpscontext.output_vars = data.output_vars || {};
+        // activejpscontext.output_console = data.output_console || [];
+        // activejpscontext.last_run = data.last_run || null;
 
-        if (data.terminated && data.reason && data.reason.includes('BP Reached')) {
+        data.script = originalCode; // Restore original code to remove bp calls.
+        activejpscontext.merge(data);
+        lastSteps = data.runtimeinfo.steps || 0;
+        markDirty();
+        // Render and update context outputs (affect dirty flag).
+        renderResult(activejpscontext);
+
+        if (activejpscontext.runtimeinfo.terminated
+          && activejpscontext.runtimeinfo.reason
+          && activejpscontext.runtimeinfo.reason.includes('BP Reached')
+        ) {
           appendConsoleLine('⏸ Paused at breakpoint. Click ⏭ to continue or ⏹ to stop.');
         } else {
           if (debugMode) {
@@ -452,32 +434,38 @@ define('jpscriptIDE', [
       }
     }
     /**
+     * Feed the table with input variables from the context.
+     * @param {*jpscontext} context
+     */
+    function renderInputVars(context) {
+      if (!context || !context.input_vars) { return; }
+      const inputVars =  context.input_vars || {};
+      el('inputVarsBody').innerHTML = '';
+      const names = Object.keys(inputVars);
+      names.forEach(n => vars.addVarRow(el('inputVarsBody'), n, String(inputVars[n])));
+    }
+    /**
      * Setup action buttons and their handlers.
      * @param {*} runValidation
      */
     function setupActions(runValidation) {
       // Initialize input vars from jpscontext.inputvars
-      el('inputVarsBody').innerHTML = '';
-      const initialVars = jpscontext.input_vars || {};
-      const names = Object.keys(initialVars);
-      names.forEach(n => vars.addVarRow(el('inputVarsBody'), n, String(initialVars[n])));
-
+      renderInputVars(activejpscontext);
       // Context name input: sync with jpscontext and mark dirty on change
       const nameInput = el('jpsContextName');
       if (nameInput !== null) {
-        nameInput.value = jpscontext.name || '';
-        nameInput.addEventListener('input', () => { jpscontext.name = nameInput.value; markDirty(); });
+        // nameInput.value = activejpscontext.name || '';
+        nameInput.addEventListener('input', () => { activejpscontext.name = nameInput.value; markDirty(); });
       }
       const exitBtn = el('exitBtn');
       if (exitBtn !== null) {
         exitBtn.onclick = () => { window.close(); };
       }
-
       updateExitSaveButtons();
 
-      // Sync jpscontext.inputvars with user edits and mark dirty
+      // Callback to sync jpscontext.inputvars with user edits and mark dirty
       const updateContextInputVars = () => {
-        jpscontext.input_vars = vars.collectVars(el('inputVarsBody')); markDirty();
+        activejpscontext.input_vars = vars.collectVars(el('inputVarsBody')); markDirty();
       };
 
       el('inputVarsBody').addEventListener('input', updateContextInputVars);
@@ -497,8 +485,7 @@ define('jpscriptIDE', [
             monacoEditor.setValue(text);
             el('inputVarsBody').innerHTML = '';
             vars.addVarRow(el('inputVarsBody'), 'counter', '0');
-            jpscontext.input_vars = vars.collectVars(el('inputVarsBody'));
-            lastVarsRef = {};
+            activejpscontext.input_vars = vars.collectVars(el('inputVarsBody'));
             lastPlotDefs = [];
             clearPlots();
             el('plotPanel').style.display = 'none';
@@ -551,26 +538,21 @@ define('jpscriptIDE', [
         if (!cmd.endsWith(';')) {
           cmd += ';';
         }
-        const payload = { script: cmd, context: { vars: lastVarsRef } };
         try {
-          const res = await fetch(
-            controllerurl,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            }
-          );
-          const data = await res.json();
-          (data.output || []).forEach(l => appendConsoleLine(l));
-          if (data.error) {appendConsoleLine('ERROR: ' + data.error);
-            appendConsoleLine('ERROR: ' + data.error);
+          // Merge output_vars and input_vars
+          const mergedInputVars = { ...activejpscontext.output_vars, ...activejpscontext.input_vars };
+          const payload = new jpscontext({ script: cmd, input_vars: mergedInputVars });
+          const data = await runnerFunction(payload);
+
+          // Append outputs and errors to console.
+          (data.output_console || []).forEach(l => appendConsoleLine(l));
+          if (data.runtimeinfo && data.runtimeinfo.error) {
+            appendConsoleLine('ERROR: ' + data.runtimeinfo.error);
           }
-          if (data.lastValue !== undefined) {
-            appendConsoleLine('=> ' + JSON.stringify(data.lastValue));
+          if (data.runtimeinfo && data.runtimeinfo.lastValue !== undefined) {
+            appendConsoleLine('=> ' + JSON.stringify(data.runtimeinfo.lastValue));
           }
-          lastVarsRef = data.vars || lastVarsRef;
-          renderVars(lastVarsRef);
+          renderOutputVars(data);
         } catch (e) {
           appendConsoleLine('Console error: ' + e.message);
         }
@@ -655,59 +637,47 @@ define('jpscriptIDE', [
     function updateContext() {
       // Update script from editor
       if (monacoEditor) {
-        jpscontext.script = monacoEditor.getValue();
+        activejpscontext.script = monacoEditor.getValue();
       }
       // Update input vars from table
-      jpscontext.input_vars = vars.collectVars(el('inputVarsBody'));
+      activejpscontext.input_vars = vars.collectVars(el('inputVarsBody'));
       // Update name from input
       const nameInput = el('jpsContextName');
       if (nameInput) {
-        jpscontext.name = nameInput.value;
+        activejpscontext.name = nameInput.value;
       }
-      jpscontext.output_vars = lastVarsRef;
     }
     /**
-     * Get a deep copy of the current jpscontext.
+     * Get a deep copy of the current updated jpscontext .
      * @returns {object} Deep copy of jpscontext.
      */
     function getContext() {
       updateContext();
-      return JSON.parse(JSON.stringify(jpscontext));
+      return activejpscontext.clone();
     }
     /**
      * Replace current jpscontext object and refresh editor/inputs.
-     * @param {object} ctx
+     * @param {jpscontext} ctx
      */
     function setContext(ctx) {
-      if (ctx === null || typeof ctx !== 'object') {return;}
-      // Mutate jpscontext copying only known properties.
-      Object.assign(jpscontext, {
-        ctx_id: ctx.ctx_id ?? null,
-        name: ctx.name ?? '',
-        context_version: ctx.context_version ?? 1,
-        script: ctx.script ?? '',
-        input_vars: ctx.input_vars ?? {},
-        output_vars: ctx.output_vars ?? {},
-        output_console: ctx.output_console ?? [],
-        output_plots: ctx.output_plots ?? []
-      });
+      if (ctx === null || typeof ctx !== 'object') {
+        return;
+      }
+      activejpscontext = new jpscontext(ctx);
       // Keep a copy of saved context for dirty check.
       clearDirty();
       // Sync editor content if present
-      monacoEditor.setValue(ctx.script);
       // Sync name field if present
       const nameInput = el('jpsContextName');
-      if (nameInput && typeof ctx.name === 'string') {
-        nameInput.value = ctx.name;
+      if (nameInput && typeof activejpscontext.name === 'string') {
+        nameInput.value = activejpscontext.name;
       }
-      // Rebuild input vars table if provided
-      if (ctx.input_vars) {
-        const body = el('inputVarsBody');
-        body.innerHTML = '';
-        Object.keys(ctx.input_vars).forEach(n => vars.addVarRow(body, n, String(ctx.input_vars[n])));
-      }
-      // Render output vars if provided
-      renderResult(null, ctx);
+      // Render input vars.
+      renderInputVars(activejpscontext);
+      // Load code in editor.
+      monacoEditor.setValue(activejpscontext.script);
+      // Render output vars and plots if provided
+      renderResult(activejpscontext);
     }
 
     /**
@@ -719,19 +689,23 @@ define('jpscriptIDE', [
         onIDECallback = (jpscontext, action) => cb(jpscontext, action);
         hasCallback = true;
       }
-      // Set Save&Exit button callbacks and events..
-      const saveexitBtn = el('saveexitBtn');
-      if (saveexitBtn !== null) {
-        saveexitBtn.onclick = () => {
+      // Set Save as a copy button callbacks and events..
+      const saveCopyBtn = el('saveCopyBtn');
+      if (saveCopyBtn !== null) {
+        saveCopyBtn.onclick = () => {
           // Update name from input before exit
           const nameInput = el('jpsContextName');
-          if (nameInput) { jpscontext.name = nameInput.value; }
+          if (nameInput) {
+            activejpscontext.name = nameInput.value;
+          }
+          activejpscontext.ctx_id = null; // Clear id to save as copy.
+          activejpscontext.uuid = null; // Clear uuid to save as copy.
+          activejpscontext.context_version = 0; // Reset version.
           try {
-            onIDECallback(getContext(), 'save');
-            onIDECallback(getContext(), 'exit');
-            clearDirty();
+            let newctx = onIDECallback(getContext(), 'save');
+            setContext(newctx);
           } catch (e) {
-            window.console.error('Exit error: ' + e.message);
+            window.console.error('Save as copy error: ' + e.message);
           }
         };
       }
@@ -752,7 +726,7 @@ define('jpscriptIDE', [
         saveBtn.onclick = () => {
           // Update name from input before save
           const nameInput = el('jpsContextName');
-          if (nameInput) { jpscontext.name = nameInput.value; }
+          if (nameInput) { activejpscontext.name = nameInput.value; }
           try {
             onIDECallback(getContext(), 'save');
             clearDirty();
@@ -794,47 +768,57 @@ define('jpscriptIDE', [
         init_IDE(initialjpscontext, controllerurlParam, callback);
       }, 8000);
     }
-      /**
+    /**
      * Initialize the app.
+     * runnerFunction is provided to run the JPScript context.
+     *  Input: jpscontext with script and input_vars.
+     *  Output:
+     *  [
+     *          'terminated' => false,
+     *           'vars'       => $env->allGlobals(),
+     *           'output'     => $output,
+     *           'steps'      => $this->interp->getStepCount(),
+     *           'lastValue'   => $this->interp->getLastEvalResult(),
+     *           'line'       => $this->getCurrentLine(),
+     *           'col'        => $this->getCurrentCol(),
+     *   ];
+     *  On error:
+     *  {
+     *    'terminated' => true,
+     *    'reason' => 'Exception',
+     *    'error' => $e->getMessage(),
+     *    'type' => get_class($e),
+     *  }
+     *
      * @param {object} initialjpscontext Initial context.
-     * @param {string} controllerurlParam URL of the controller for load/save contexts and run tasks.
-     * @param {function} [callbacks] Optional callback invoked on Exit button.
+     * @param {function} runnerFunctionParam to run the JPScript context.
+     * @param {function} [callbacks] Optional callback invoked for saving, loading, etc...
      */
-    async function init_IDE(initialjpscontext, controllerurlParam, callbacks) {
+    async function init_IDE(initialjpscontext, runnerFunctionParam, callbacks) {
       if (typeof Split !== 'function') {
         window.console.error('Split AMD module failed');
         return;
       }
-
-      controllerurl = controllerurlParam;
-      // Parse json if it is a string.
-      if (typeof initialjpscontext === 'string') {
-        try {
-          initialjpscontext = JSON.parse(initialjpscontext);
-        } catch (e) {
-          appendConsoleLine('Error parsing initial jpscontext: ' + e.message);
-          initialjpscontext = {};
-        }
-      }
+      // Store runner function.
+      runnerFunction = runnerFunctionParam;
       // Try to load capabilities from controller.
       let functionlist = [];
-      const payload = { script: "functions = info('functions');", context: { vars: [] } };
       try {
-        const res = await fetch(
-          controllerurl,
+        let payload = new jpscontext(
           {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          }
-        );
-      const data = await res.json();
-      functionlist = data.vars.functions || [];
+          script: "functions = info('functions');",
+          input_vars: [],
+        });
+
+        let data = await runnerFunction(payload);
+        window.console.log('Controller capabilities loaded.', data);
+        functionlist = data.output_vars.functions || [];
       } catch (e) {
         window.console.error('Error connecting to controller: ' + e.message);
+        throw new Error('Error connecting to controller: ' + e.message);
       }
       // Initialize the editor.
-      let code = jpscontext.script || '';
+      let code = "";//activejpscontext.script || '';
       monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint, functionlist);
       const runValidation = setupValidation(monacoEditor);
 
@@ -854,10 +838,10 @@ define('jpscriptIDE', [
         errorList.style.maxHeight = target + 'px';
       });
       ro.observe(editorPane);
-      // Set initial context.
-      setContext(initialjpscontext);
       // Set callback if provided.
       setIDECallback(callbacks);
+      // Set initial context.
+      setContext(initialjpscontext);
     }
     /**
      * Setup the Split.js panes.
@@ -906,15 +890,16 @@ define('jpscriptIDE', [
      * If different, mark the current context as modified and refresh Save buttons.
      */
     function markDirty() {
-      if (isDirtyFlag == false) {
-        // Activa el guard de cierre al iniciar.
-        updateContext();
-        if (!compareContexts(savedcontext, jpscontext)) {
-          isDirtyFlag = true;
-          onIDECallback(jpscontext, 'dirty');
-          updateExitSaveButtons();
-        }
+      // Activa el guard de cierre al iniciar.
+      updateContext();
+      if (!compareContexts(savedcontext, activejpscontext)) {
+        isDirtyFlag = true;
+        onIDECallback(activejpscontext, 'dirty');
+      } else {
+        isDirtyFlag = false;
       }
+      updateExitSaveButtons();
+      return isDirtyFlag;
     }
     /**
      * Compare contexts field by field.
@@ -943,7 +928,7 @@ define('jpscriptIDE', [
      */
     function clearDirty() {
       if (isDirtyFlag == true) {
-        savedcontext = JSON.parse(JSON.stringify(jpscontext));
+        savedcontext = activejpscontext.clone();
         isDirtyFlag = false;
         showToast('JPScript está guardado.', 'success', 1000);
         updateExitSaveButtons();
@@ -954,19 +939,19 @@ define('jpscriptIDE', [
      */
     function updateExitSaveButtons() {
       const saveBtn = el('saveBtn');
-      const saveexitBtn = el('saveexitBtn');
+      const saveCopyBtn = el('saveCopyBtn');
       const canSave = isDirtyFlag && hasCallback;
       saveBtn.disabled = !canSave;
-      saveexitBtn.disabled = !canSave;
+      saveCopyBtn.disabled = !canSave;
       if (!hasCallback) {
         saveBtn.title = 'Save not available. IDE disconnected from parent page.';
-        saveexitBtn.title = 'Save&Exit not available. IDE disconnected from parent page.';
+        saveCopyBtn.title = 'Save a Copy not available. IDE disconnected from parent page.';
       } else if (isDirtyFlag) {
         saveBtn.title = 'Save changes';
-        saveexitBtn.title = 'Save changes and exit';
+        saveCopyBtn.title = 'Save current script as a new copy';
       } else {
         saveBtn.title = 'No changes to save';
-        saveexitBtn.title = 'No changes to save';
+        saveCopyBtn.title = 'No changes to save';
       }
     }
     /**

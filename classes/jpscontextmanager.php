@@ -36,7 +36,7 @@ class jpscontextmanager {
      * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
      * @return jpscontext The stored context with updated id and version..
      */
-    public static function store_context(jpscontext $ctx, ?int $courseid): jpscontext {
+    public static function save_update_context(jpscontext $ctx, ?int $courseid): jpscontext {
         global $DB, $USER;
 
         // Increment version on each save.
@@ -74,6 +74,33 @@ class jpscontextmanager {
             } else {
                 throw $e;
             }
+        }
+    }
+    /**
+     * Store context without incrementing version, matching by UUID and version.
+     * If a context with same UUID and version exists, reuse it instead of creating a new one.
+     * If not, create a new context with a new UUID.
+     * It is used to avoid duplication when importing/exporting questions with contexts.
+     * @param jpscontext $ctx The context to store.
+     * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
+     * @return jpscontext The stored context with ctx_id of the db.
+     */
+    public static function store_context(jpscontext $ctx, ?int $courseid): jpscontext {
+        global $DB, $USER;
+        // Use UUID to avoid context duplication.Create new context. Detect name conflicts and use sufix.
+        $existentctx = self::get_context_by_uuid($ctx->uuid);
+        if ($existentctx && $existentctx->version == $ctx->version) {
+            // Don't create a new context if the same version already exists.
+            return $existentctx;
+        } else {
+            if ($existentctx) {
+                // If a context with same UUID but different version exists, we need to create a new one.
+                // So we clone the context with new uuid.
+                $ctx->uuid = jpscontext::uuidv4();
+            }
+            $ctx->id = null; // Store new.
+            $ctx = self::save_update_context($ctx, $courseid);
+            return $ctx;
         }
     }
     /**
@@ -126,15 +153,18 @@ class jpscontextmanager {
 
     /**
      * Get jpscontext list by userid and courseid.
+     * courseid can be null to get contexts not associated with any course.
      * @param int $userid The user id.
-     * @param int $courseid The course id.
+     * @param int|null $courseid The course id.
      * @param bool $countuse If true, count uses of each context.
      * @return array List of contexts with optional use count.
      */
-    public static function get_contexts_by_user_course(int $userid, int $courseid, bool $countuse = false): array {
+    public static function get_contexts_by_user_course(int $userid, ?int $courseid, bool $countuse = false): array {
         global $DB;
         $contexts = [];
-        $records = $DB->get_records('qtype_jps_context', ['userid' => $userid, 'courseid' => $courseid]);
+        $recordscourse = $DB->get_records('qtype_jps_context', conditions: ['userid' => $userid, 'courseid' => $courseid]);
+        $records = $DB->get_records('qtype_jps_context', conditions: ['userid' => $userid, 'courseid' => null]);
+        $records = array_merge($recordscourse, $records);
         foreach ($records as $record) {
             $context = jpscontext::from_json($record->contextjson);
             $context->id = $record->id;

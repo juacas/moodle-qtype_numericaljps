@@ -56,9 +56,9 @@ class jpscripter {
     }
     /**
      * Runs a JPScript script with the given context.
-     *
+     * Modify the context to include output variables and console output.
      * @param jpscontext $context The context for the script execution.
-     * @return object The result of the script execution.
+     * @return object The result of the script execution. Not a jpscontext, but an object with 'vars' and 'output' properties.
      */
     public function run_script(): object {
         // Timer start.
@@ -74,11 +74,32 @@ class jpscripter {
         $this->endTime = time();
         $this->executionTimeMs = ($this->endTime - $this->startTime) * 1000;
         // Build a new jpscontext with updated vars.
-        $this->context->outputvars = $result->vars;
-        $this->context->outputconsole = $result->output;
-        $this->context->lastrun = $this->endTime;
+        $ctx = $this->context;
+        // Move output plots if any.
+        $vars = $result->vars;
+        $tipo = gettype($vars->plotdefs);
+        if (isset($vars->plotdefs) && is_array($vars->plotdefs)) {
+            // Ensure plotdefs is an array.
+            $vars->plotdefs = array_values($vars->plotdefs);
+            $ctx->outputplots = $vars->plotdefs;
+            unset($vars->plotdefs);
+        }
 
-        return $result;
+        $ctx->outputvars = $result->vars;
+        $ctx->outputconsole = $result->output;
+        $ctx->lastrun = $this->endTime;
+        $ctx->runtimeinfo = (object)[
+            'terminated' => $result->terminated,
+            'steps' => $result->steps,
+            'lastValue' => $result->lastValue,
+            'line' => $result->line,
+            'col' => $result->col,
+            'executionTimeMs' => $this->executionTimeMs,
+            'lastrun' => $this->endTime,
+            'error' => $result->error ?? null,
+            'reason' => $result->reason ?? null,
+        ];
+        return $ctx;
     }
     /**
      * Get context.

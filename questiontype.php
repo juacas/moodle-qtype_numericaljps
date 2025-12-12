@@ -364,23 +364,8 @@ class qtype_numericaljps extends question_type {
         if ($jpscontextdata) {
             $jpscontextobj = jpscontext::from_json($jpscontextdata);
             if ($jpscontextobj) {
-                global $DB;
-                // TODO: Use UUID to avoid context duplication.Create new context. Detect name conflicts and use sufix.
-                $existentctx = $DB->get_record('qtype_jps_context', ['uuid' => $jpscontextobj->uuid]);
-                if ($existentctx && $existentctx->version == $jpscontextobj->version) {
-                    // Don't create a new context if the same version already exists.
-                    $qo->jpscontextid = $existentctx->id;
-                } else {
-                    // Clone the context with new uuid.
-                    $jpscontextobj->uuid = jpscontext::generate_uuid();
-                    $jpscontext->id = null; // Store new.
-                    $jpscontextobj = jpscontextmanager::store_context($jpscontextobj);
-                    $qo->jpscontextid = $id;
-                }
-                $op->jpscontextid = "LO QUE SE CREE";
-                // $jpscontextservice = new jps_context_service();
-                // $jpscontext = $jpscontextservice->find_or_create_context($jpscontextobj);
-                // $question->options->jpscontextid = $jpscontext->id;
+                $jpscontextobj = jpscontextmanager::store_context($jpscontextobj, null);
+                $qo->jpscontextid = $jpscontextobj->id;
             }
         }
         return $qo;

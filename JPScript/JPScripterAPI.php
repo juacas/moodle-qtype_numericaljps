@@ -44,7 +44,11 @@ class JPScripterInterpreter {
         $this->parser = new Parser($this->lexer);
         $this->ast = $this->parser->parseProgram();
     }
-
+    /**
+     * Adapter to allow JpscriptIDE to run scripts on the server.
+     * @param object $context
+     * @return object
+     */
     public function runScript(object $context): object {
         $globals = $context->vars ?? [];
         $output = [];

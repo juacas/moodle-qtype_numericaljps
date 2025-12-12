@@ -63,7 +63,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
     async function saveContext(ctx) {
         const calls = Ajax.call([{
             methodname: 'qtype_numericaljps_save_jpscontext',
-            args: { context: JSON.stringify(ctx), courseid: courseid }
+        args: { context: ctx.toJSON(), courseid: courseid }
         }]);
         window.console.log('Saving JPScript context via AJAX...', ctx);
         return calls[0]
@@ -74,7 +74,39 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                     + (err && err.message ? err.message : err), 'Cerrar');
             });
     }
-
+    /**
+     * Runner function to execute the scripts.
+     * runnerFunction is provided to run the JPScript context.
+     *  Input: jpscontext with script and input_vars.
+     *  Output: jpscontext with output_vars, output_console, output_plots updated.
+     *  On error:
+     *  {
+     *    'terminated' => true,
+     *    'reason' => 'Exception',
+     *    'error' => $e->getMessage(),
+     *    'type' => get_class($e),
+     *  }
+     * @param {jpscontext} jpscontext jpscontext to run.
+     * @returns {Promise} Promise that resolves when the context
+     */
+    async function runJPScript(jpscontext) {
+        const calls = Ajax.call([{
+            methodname: 'qtype_numericaljps_run_jpscontext',
+            args: { context: jpscontext.toJSON(), courseid: courseid }
+        }]);
+        window.console.log('Running JPScript via AJAX...', jpscontext);
+        return calls[0].then((resultjson) => {
+                window.console.log('JPScript run completed.', resultjson);
+                const ctx = JSON.parse(resultjson);
+                return ctx;
+            });
+    }
+    /**
+     * Initializes the JPScript editor in this window.
+     * @param {string} dataholderid The id of the div holding the initial jpscontext data.
+     * @param {string} controller The URL of the executor endpoint. .
+     * @param {number} courseidparam The course id where this is running.
+     */
     const init = (dataholderid, controller, courseidparam) => {
         courseid = courseidparam;
         const dataholder = el(dataholderid);
@@ -98,12 +130,13 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         };
         /**
          * Save the context and update parent selector.
-         * @param {*} finalCtx The context to save.
-         * @param {*} action The action that triggered the callback (save, exit, save_exit, dirty).
+         * @param {jpscontext} finalCtx The context to save.
+         * @param {*} action The action that triggered the callback (save, exit, dirty).
+         *
          */
         const IDEcallback = (finalCtx, action) => {
-            const exit = (action === 'exit' || action === 'save_exit');
-            const save = (action === 'save' || action === 'save_exit');
+            const exit = (action === 'exit');
+            const save = (action === 'save');
             const dirty = (action === 'dirty');
             if (dirty) {
                 window.console.log('JPScript context modified.', finalCtx);
@@ -129,6 +162,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                         // Desactiva el guard hasta nueva modificación.
                         disableCloseGuard();
                         IDE.showToast('JPScript guardado.', 'success', 1000);
+                        return savedCtx;
                     })
                     .catch((err) => {
                         // Keep window open to allow retry.
@@ -153,8 +187,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         };
 
         try {
-            IDE.init(jpscontext, controller, IDEcallback);
-            // IDE.setIDECallback(IDEcallback);
+            IDE.init(jpscontext, runJPScript, IDEcallback);
         } catch (e) {
             Notification.alert('Error', 'No se pudo iniciar el editor JPScript: ' + (e && e.message ? e.message : e), '');
         }

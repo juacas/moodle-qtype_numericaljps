@@ -20,11 +20,7 @@
  * @copyright  2010 onwards Eloy Lafuente (stronk7) {@link http://stronk7.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-
-
 defined('MOODLE_INTERNAL') || die();
-
-
 /**
  * restore plugin class that provides the necessary information
  * needed to restore one numericaljps qtype plugin
@@ -33,14 +29,12 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
-
     /**
      * Returns the paths to be handled by the plugin at question level
      */
     protected function define_question_plugin_structure() {
 
         $paths = array();
-
         // This qtype uses question_answers, add them.
         $this->add_question_question_answers($paths);
 
@@ -106,7 +100,6 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
             $this->set_mapping('question_numerical_option', $oldid, $newitemid);
         }
     }
-    #[\Override]
     public static function convert_backup_to_questiondata(array $backupdata): \stdClass {
         $questiondata = parent::convert_backup_to_questiondata($backupdata);
         foreach ($backupdata['plugin_qtype_numericaljps_question']['numericaljps_records']['numericaljps_record'] as $record) {

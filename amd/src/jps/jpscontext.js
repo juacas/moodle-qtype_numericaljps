@@ -1,0 +1,150 @@
+/**
+ * JPScript Context - manages input/output structures and serialization.
+ * Mirrors the PHP jpscontext class for consistency across server/client.
+ */
+define([], () => {
+  'use strict';
+
+  /**
+   * JPScript Context class.
+   * Represents a complete JPScript execution context with script, variables, and outputs.
+   */
+  class jpscontext {
+    constructor(data = {}) {
+      this.ctx_id = data.ctx_id ?? null;
+      this.name = data.name ?? '';
+      this.context_version = data.context_version ?? 1;
+      this.last_run = data.last_run ?? null;
+      this.script = data.script ?? '';
+      this.input_vars = data.input_vars ?? {};
+      this.output_vars = data.output_vars ?? {};
+      this.output_console = data.output_console ?? [];
+      this.output_plots = data.output_plots ?? [];
+      this.runtimeinfo = data.runtimeinfo ?? {};
+    }
+
+    /**
+     * Create jpscontext from JSON string.
+     * @param {string} jsonStr
+     * @returns {jpscontext}
+     */
+    static fromJSON(jsonStr) {
+      try {
+        const data = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+        return new jpscontext(data);
+      } catch (e) {
+        window.console.warn('Invalid JSON for jpscontext: ' + e.message);
+        return new jpscontext();
+      }
+    }
+
+    /**
+     * Create jpscontext from plain object.
+     * @param {object} obj
+     * @returns {jpscontext}
+     */
+    static fromObject(obj) {
+      return new jpscontext(obj);
+    }
+
+    /**
+     * Serialize to JSON string.
+     * @returns {string}
+     */
+    toJSON() {
+      return JSON.stringify(this.toObject());
+    }
+
+    /**
+     * Convert to plain object (for transmission/storage).
+     * @returns {object}
+     */
+    toObject() {
+      return {
+        ctx_id: this.ctx_id,
+        name: this.name,
+        context_version: this.context_version,
+        last_run: this.last_run,
+        script: this.script,
+        input_vars: this.input_vars,
+        output_vars: this.output_vars,
+        output_console: this.output_console,
+        output_plots: this.output_plots,
+        runtimeinfo: this.runtimeinfo
+      };
+    }
+
+    /**
+     * Deep copy of this context.
+     * @returns {jpscontext}
+     */
+    clone() {
+      return new jpscontext(JSON.parse(JSON.stringify(this.toObject())));
+    }
+
+    /**
+     * Merge another context into this one (shallow override).
+     * @param {jpscontext|object} other
+     * @returns {jpscontext} this (for chaining)
+     */
+    merge(other) {
+      if (other instanceof jpscontext) {
+        other = other.toObject();
+      }
+      Object.assign(this, other);
+      return this;
+    }
+
+    /**
+     * Check if context has been modified since last save.
+     * @param {jpscontext|object} other - The baseline to compare against.
+     * @returns {boolean}
+     */
+    isDifferentFrom(other) {
+      if (!other) {
+        return true;
+      }
+      const otherObj = other instanceof jpscontext ? other.toObject() : other;
+      const thisStr = JSON.stringify(this.toObject());
+      const otherStr = JSON.stringify(otherObj);
+      return thisStr !== otherStr;
+    }
+
+    /**
+     * Reset output-related fields (preserve script and inputs).
+     * @returns {jpscontext} this
+     */
+    clearOutputs() {
+      this.output_vars = {};
+      this.output_console = [];
+      this.output_plots = [];
+      this.last_run = null;
+      return this;
+    }
+
+    /**
+     * Validate script is non-empty.
+     * @returns {boolean}
+     */
+    isValid() {
+      return typeof this.script === 'string' && this.script.trim().length > 0;
+    }
+
+    /**
+     * Get a summary string for logging/UI.
+     * @returns {string}
+     */
+    toString() {
+      const lines = [
+        `[jpscontext id=${this.ctx_id} v${this.context_version}]`,
+        `name: "${this.name}"`,
+        `script length: ${(this.script || '').length} chars`,
+        `input vars: ${Object.keys(this.input_vars).length}`,
+        `output vars: ${Object.keys(this.output_vars).length}`
+      ];
+      return lines.join(' | ');
+    }
+  }
+
+  return jpscontext;
+});

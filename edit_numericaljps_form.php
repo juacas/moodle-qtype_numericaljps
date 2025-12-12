@@ -62,7 +62,13 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $this->add_unit_fields($mform);
         $this->add_interactive_settings();
     }
+    /**
+     * Add a JPScript context selector to the form.
+     * @param moodleform $mform The form being built.
+     * @param context $context The context where the question is being edited.
+     */
     public static function add_jpscontext_selector_form($mform, $context) {
+        global $OUTPUT;
         global $USER;
          // Obtener courseid desde el contexto (si existe).
         $courseid = 0;
@@ -84,7 +90,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $selectcontext = $mform->createElement(
             'select',
             'jpscontextid',
-            get_string('jpscontext_select', 'qtype_numericaljps'),
+            null, //get_string('jpscontext_select', 'qtype_numericaljps'),
             $options
         );
 
@@ -93,14 +99,13 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             '/question/type/numericaljps/jpseditor.php',
             ['courseid' => $courseid]
         );
-
         $newbutton = $mform->createElement(
             'button',
             'newjpscontext',
             get_string('create') . ' ' . get_string('jpscontext_new', 'qtype_numericaljps'),
             [
-                'type' => 'button',
                 'data-editor-url' => $editorurl->out(false),
+                'disabled' => 'disabled',
             ]
         );
         $editbutton = $mform->createElement(
@@ -108,8 +113,8 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'editjpscontext',
             get_string('jpscontext_openeditor', 'qtype_numericaljps'),
             [
-                'type' => 'button',
                 'data-editor-url' => $editorurl->out(false),
+                'disabled' => 'disabled',
             ]
         );
         // Botón para eliminar el contexto seleccionado (con confirmación + AJAX).
@@ -118,9 +123,17 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'deletejpscontext',
             get_string('delete'),
             [
-                'type' => 'button',
                 'class' => 'btn btn-danger',
+                'disabled' => 'disabled',
             ]
+        );
+
+        $buttonsgroup = $mform->addGroup(
+            [$selectcontext, $newbutton, $editbutton, $deletebutton],
+            'jpscontextgroup',
+            get_string('jpscontext_select', 'qtype_numericaljps'),
+            null,
+            false
         );
         // Button to query variables from the selected context.
         $getvarsbutton = $mform->createElement(
@@ -128,17 +141,25 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'getvarsfromjpscontext',
             get_string('jpscontext_getvariables', 'qtype_numericaljps'),
             [
-                'type' => 'button',
-                'class' => 'btn btn-secondary',
+                'class' => 'flex-nowarp',
+                'disabled' => 'disabled',
             ]
         );
 
-        $buttonsgroup = $mform->addGroup(
-            [$selectcontext, $newbutton, $editbutton, $deletebutton, $getvarsbutton],
-            'jpscontextgroup',
-            get_string('jpscontext_select', 'qtype_numericaljps'),
-            null,
-            false
+        $htmldiv = $mform->createElement(
+            'html',
+            '<div id="jpscontextoutputdiv" title="Var names">' .
+            '</div>'
+        );
+        $varsgroup = $mform->addGroup(
+            elements: [$getvarsbutton, $htmldiv],
+            name: 'jpscontextvarsgroup',
+            groupLabel: get_string('jpscontext_getvariables', 'qtype_numericaljps'),
+            separator: null,
+            appendName: false,
+            attributes: [
+                'class' => 'd-flex flex-nowrap align-items-left gap-2',
+            ],
         );
         $mform->registerNoSubmitButton('newjpscontext');
         $mform->registerNoSubmitButton('editjpscontext');
@@ -146,13 +167,13 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $mform->registerNoSubmitButton('getvarsfromjpscontext');
 
         $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
-        global $OUTPUT;
         $buttonsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_openeditor', 'qtype_numericaljps');
-        // DIV to place messages in the form like list of vars.
-        $mform->addElement('html', '<div id="jpscontextoutputdiv"></div>');
+        $varsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_getvariables', 'qtype_numericaljps');
+
 
         // JS AMD para manejar selección/creación y acciones de New/Delete.
         global $PAGE;
+        $PAGE->requires->css('/question/type/numericaljps/css/contextselector.css');
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
             'buttonid' => 'id_editjpscontext',
             'selectid' => 'id_jpscontextid',

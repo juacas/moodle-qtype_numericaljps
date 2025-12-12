@@ -1,0 +1,17 @@
+/* Badges for var names */
+
+.badgejpsvariable {
+    color: #263548;
+    background-color: #ccd9ea;
+    font-weight: bold;
+    padding: 8px;
+    text-transform: none;
+}
+
+.badgejpsfunction {
+    background-color: #d5ffbc;
+    color: #089400;
+    font-weight: bold;
+    padding: 8px;
+    text-transform: none;
+}

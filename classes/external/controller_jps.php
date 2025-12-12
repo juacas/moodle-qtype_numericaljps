@@ -21,11 +21,14 @@ namespace qtype_numericaljps\external;
 
 use core_external\external_api;
 use core_external\external_function_parameters;
+use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_description;
 use core_external\external_value;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
+use qtype_numericaljps\jpscripter;
+use core\context\system;
 use context_course;
 
 /**
@@ -123,6 +126,9 @@ class controller_jps extends external_api {
     }
     /**
      * Save jpscontext into database.
+     * Increase version count.
+     * If a context with same UUID and version exists, reuse it instead of creating a new one.
+     * If not, create a new context with a new UUID.
      * @param int $courseid
      * @param string $jpscontextjson
      * @return string jpscontext as JSON string
@@ -181,29 +187,25 @@ class controller_jps extends external_api {
         return new external_function_parameters(
             [
             'context' => new external_value(PARAM_RAW, 'jpscontext as string'),
-            'courseid' => new external_value(PARAM_INT, 'Course id'),
+            'courseid' => new external_value(PARAM_INT, 'Course id',VALUE_OPTIONAL, null, NULL_ALLOWED),
             ]
         );
     }
     /**
      * Runs a context using local JPScript engine.
      *
-     * @param string $context
+     * @param string $context jpscontext as JSON string
      * @param int $courseid
      * @return string jpscontext as JSON string
      */
     public static function run_jpscontext(string $context, int $courseid): string {
         self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $context, 'courseid' => $courseid]);
+        $context = context_course::instance($courseid);
+        self::validate_context($context);
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
 
-        $ctx = jpscontext::from_array($context);
-        $ctx->lastrun = time();
-        $ctx->version = (int)($ctx->version ?? 0);
-
-        [$outvars, $outlines] = self::run_engine($ctx->script, (array)$ctx->inputvars);
-        $ctx->outputvars = $outvars;
-        $ctx->output = $outlines;
-
+        $ctx = jpscontext::from_json($context);
+        $ctx = self::run_engine($ctx);
         return $ctx->to_json();
     }
     /**
@@ -231,16 +233,16 @@ class controller_jps extends external_api {
      */
     public static function run_jpscontextid(string $id, int $courseid): string {
         self::validate_parameters(self::run_jpscontextid_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        $context = context_course::instance($courseid);
+        self::validate_context($context);
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
 
         $ctx = jpscontextmanager::get_context_by_id((int)$id);
-        
+
         $ctx->lastrun = time();
         $ctx->version = (int)($ctx->version ?? 0);
 
-        [$outvars, $outlines] = self::run_engine($ctx->script, (array)$ctx->inputvars);
-        $ctx->outputvars = $outvars;
-        $ctx->output = $outlines;
+        $ctx = self::run_engine($ctx);
 
         return $ctx->to_json();
     }
@@ -251,20 +253,79 @@ class controller_jps extends external_api {
     public static function run_jpscontextid_returns(): external_description {
         return new external_value(PARAM_RAW, 'jpscontext as JSON string');
     }
+
     /**
-     *  Replace with real JS engine or API invocation.
-     * @param string $script
-     * @param array $inputvars
-     * @return array{array, array}
+     * Input parameters description.
      */
-    protected static function run_engine(string $script, array $inputvars): array {
-        $outvars = $inputvars;
-        $outvars['_executed'] = true;
-        $outlines = [
-            'JPScript executed',
-            'Length: ' . strlen($script),
-            'Inputs: ' . count($inputvars),
-        ];
-        return [$outvars, $outlines];
+    public static function get_output_varnames_parameters(): external_function_parameters {
+        return new external_function_parameters(
+            [
+                'context' => new external_value(PARAM_RAW, 'jpscontext as JSON string or context id'),
+                'courseid' => new external_value(PARAM_INT, 'Course id',VALUE_OPTIONAL, null, NULL_ALLOWED),
+            ]
+        );
+    }
+
+    /**
+     * Get a list of output variable names for a given context.
+     * @param string $jpscontextjson
+     * @return array of output variable names
+     */
+    public static function get_output_varnames(string $jpscontext, int $courseid): array {
+        self::validate_parameters(
+            self::get_output_varnames_parameters(),
+            ['context' => $jpscontext, 'courseid' => $courseid]
+        );
+        $context = context_course::instance($courseid);
+        self::validate_context($context);
+        require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
+
+        if (is_numeric($jpscontext)) {
+            $ctx = jpscontextmanager::get_context_by_id((int)$jpscontext);
+        } else {
+            $ctx = jpscontext::from_json($jpscontext);
+        }
+        $ctx = self::run_engine($ctx);
+        $vars = jpscontext::plain_vars('', $ctx->outputvars);
+        $functions = $ctx->outputplots ?? [];
+        return ['vars' => array_keys($vars), 'plotdefs' => array_keys($functions)];
+    }
+    /**
+     * Return an array of strings.
+     * @return external_description
+     */
+    public static function get_output_varnames_returns(): external_description {
+        $arrayvars = new external_multiple_structure(
+            new external_value(PARAM_RAW, 'Variable name', VALUE_REQUIRED, null, NULL_NOT_ALLOWED),
+            'List of output variable names',
+            VALUE_DEFAULT,
+            []
+        );
+        $arrayfunctions = new external_multiple_structure(
+            new external_value(PARAM_RAW, 'Variable name', VALUE_REQUIRED, null, NULL_NOT_ALLOWED),
+            'List of output variable names',
+            VALUE_DEFAULT,
+            []
+        );
+        return new external_single_structure(
+            [
+                'vars' => $arrayvars,
+                'plotdefs' => $arrayfunctions,
+            ],
+            'Output variable names and plot function names'
+        );
+    }
+
+    /**
+     * Execute a context and fill output and runtime information.
+     * @param jpscontext $ctx
+     * @return jpscontext
+     */
+    protected static function run_engine(jpscontext $ctx): jpscontext {
+            $ctx->version = (int)($ctx->version ?? 0);
+            // Create a scripter and run.
+            $interp = new jpscripter($ctx);
+            $ctx = $interp->run_script();
+            return $ctx;
     }
 }
