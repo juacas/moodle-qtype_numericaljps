@@ -1,17 +1,41 @@
 /* Badges for var names */
 
-.badgejpsvariable {
-    color: #263548;
-    background-color: #ccd9ea;
-    font-weight: bold;
-    padding: 8px;
-    text-transform: none;
-}
-
 .badgejpsfunction {
     background-color: #d5ffbc;
     color: #089400;
     font-weight: bold;
     padding: 8px;
     text-transform: none;
+    margin: 5px;
+    font-size: small;
+    border: solid 1px #094206;
+}
+.badgejpsvariable {
+    color: #263548;
+    background-color: #ccd9ea;
+    font-weight: bold;
+    font-size: small;
+    padding: 8px;
+    text-transform: none;
+    margin: 5px;
+    border: solid 1px #112139;
+}
+
+.badge-insertable {
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.badge-insertable:hover {
+    transform: scale(1.05);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.badge-inserted {
+    animation: badge-flash 0.3s ease;
+}
+
+@keyframes badge-flash {
+    0% { background-color: #28a745; }
+    100% { background-color: inherit; }
 }

@@ -64,7 +64,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
     }
     /**
      * Add a JPScript context selector to the form.
-     * @param moodleform $mform The form being built.
+     * @param HTML_QuickForm $mform The form being built.
      * @param context $context The context where the question is being edited.
      */
     public static function add_jpscontext_selector_form($mform, $context) {
@@ -135,32 +135,10 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             null,
             false
         );
-        // Button to query variables from the selected context.
-        $getvarsbutton = $mform->createElement(
-            'button',
-            'getvarsfromjpscontext',
-            get_string('jpscontext_getvariables', 'qtype_numericaljps'),
-            [
-                'class' => 'flex-nowarp',
-                'disabled' => 'disabled',
-            ]
-        );
 
-        $htmldiv = $mform->createElement(
-            'html',
-            '<div id="jpscontextoutputdiv" title="Var names">' .
-            '</div>'
-        );
-        $varsgroup = $mform->addGroup(
-            elements: [$getvarsbutton, $htmldiv],
-            name: 'jpscontextvarsgroup',
-            groupLabel: get_string('jpscontext_getvariables', 'qtype_numericaljps'),
-            separator: null,
-            appendName: false,
-            attributes: [
-                'class' => 'd-flex flex-nowrap align-items-left gap-2',
-            ],
-        );
+        self::add_variable_inspector($mform, 'id_questiontext', 'status');
+        self::add_variable_inspector($mform, 'id_generalfeedback', null);
+
         $mform->registerNoSubmitButton('newjpscontext');
         $mform->registerNoSubmitButton('editjpscontext');
         $mform->registerNoSubmitButton('deletejpscontext');
@@ -168,8 +146,6 @@ class qtype_numericaljps_edit_form extends question_edit_form {
 
         $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
         $buttonsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_openeditor', 'qtype_numericaljps');
-        $varsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_getvariables', 'qtype_numericaljps');
-
 
         // JS AMD para manejar selección/creación y acciones de New/Delete.
         global $PAGE;
@@ -179,11 +155,60 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'selectid' => 'id_jpscontextid',
             'newbtnid' => 'id_newjpscontext',
             'deletebtnid' => 'id_deletejpscontext',
-            'getvarsbtnid' => 'id_getvarsfromjpscontext',
-            'jpscontextoutputdivid' => 'jpscontextoutputdiv',
             'courseid' => $courseid,
         ]);
     }
+    /**
+     * Insert in a form a new section for the var inspector.
+     * @param HTML_QuickForm $mform
+     * @param mixed $beforeelement
+     * @return void
+     */
+    protected static function add_variable_inspector(
+        HTML_QuickForm $mform,
+        string $editorid,
+        ?string $beforeelement
+    ): void {
+        global $OUTPUT;
+        // Area to show variables from selected context.
+        $htmldiv2 = '
+        <div class="mb-3 row  fitem    ">
+            <div class="col-md-3 col-form-label d-flex pb-0 pe-md-0">
+                <label id="id_status_label" class="d-inline word-break " for="id_status">' .
+                get_string('jpscontext_getvariables', 'qtype_numericaljps') .
+                '</label>'.
+                '<div class="form-label-addon d-flex align-items-center align-self-start">' .
+                $OUTPUT->help_icon('jpscontext_getvariables', 'qtype_numericaljps') .
+                '</div>
+            </div>
+            <div class="col-md-9 d-flex flex-wrap align-items-start felement">
+                <div data-jpsvarinspector="id_questiontext" title="Var names"
+                    class="mb-3 row d-flex flex-nowrap align-items-left gap-2" >
+                </div>
+            </div>
+        </div>
+        ';
+        if ($beforeelement === null) {
+            $mform->addElement('html', $htmldiv2);
+        } else {
+            $mform->insertElementBefore(
+                $mform->createElement(
+                    'html',
+                    $htmldiv2
+                ),
+                $beforeelement
+            );
+        }
+    }
+    /**
+     * Summary of get_per_answer_fields
+     * @param mixed $mform
+     * @param mixed $label
+     * @param mixed $gradeoptions
+     * @param mixed $repeatedoptions
+     * @param mixed $answersoption
+     * @return array
+     */
     protected function get_per_answer_fields(
         $mform,
         $label,

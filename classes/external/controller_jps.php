@@ -288,7 +288,15 @@ class controller_jps extends external_api {
         $ctx = self::run_engine($ctx);
         $vars = jpscontext::plain_vars('', $ctx->outputvars);
         $functions = $ctx->outputplots ?? [];
-        return ['vars' => array_keys($vars), 'plotdefs' => array_keys($functions)];
+        // Extract names only.
+        $functionnames = array_map(function ($f) {
+            if (isset($f['name'])) {
+                return $f['name'];
+            }
+            return null;
+        }, $functions);
+        $functionnames = array_filter($functionnames);
+        return ['vars' => array_keys($vars), 'plotdefs' => $functionnames];
     }
     /**
      * Return an array of strings.

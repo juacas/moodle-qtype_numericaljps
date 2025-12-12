@@ -68,24 +68,25 @@ class jpscripter {
             'vars' => $this->context->inputvars,
         ];
         $interp = new \JPScripterInterpreter($script);
-
         $result = $interp->runScript($env);
         // Timer end.
         $this->endTime = time();
         $this->executionTimeMs = ($this->endTime - $this->startTime) * 1000;
         // Build a new jpscontext with updated vars.
         $ctx = $this->context;
-        // Move output plots if any.
-        $vars = $result->vars;
-        $tipo = gettype($vars->plotdefs);
-        if (isset($vars->plotdefs) && is_array($vars->plotdefs)) {
-            // Ensure plotdefs is an array.
-            $vars->plotdefs = array_values($vars->plotdefs);
-            $ctx->outputplots = $vars->plotdefs;
-            unset($vars->plotdefs);
+        $outputvars = [];
+        $plotdefs = [];
+        foreach ($result->vars as $varname => $value) {
+            if ($varname === 'plotdefs') {
+                $plotdefs = $value;
+            } else {
+                $outputvars[$varname] = $value;
+            }
         }
+        $ctx->outputvars = $outputvars;
+        $ctx->outputplots = $plotdefs;
 
-        $ctx->outputvars = $result->vars;
+
         $ctx->outputconsole = $result->output;
         $ctx->lastrun = $this->endTime;
         $ctx->runtimeinfo = (object)[

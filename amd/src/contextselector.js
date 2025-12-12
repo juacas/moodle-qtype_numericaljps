@@ -13,14 +13,21 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, Ajax) {
+define(['jquery', 'core/notification', 'core/ajax'], function($, notification, Ajax) {
     'use strict';
+
     const el = (id) => document.getElementById(id);
+
+    // Cache for variable data: { ctxid: { vars: [...], plotdefs: {...}, html: '...' } }
+    const varsCache = {};
+
+    // Pending requests: { ctxid: Promise }
+    const pendingRequests = {};
+
     /**
-     *
-     * @param {*} url
-     * @param {*} onResult
-     * @returns
+     * Open editor in a new window.
+     * @param {string} url
+     * @param {Function} onResult
      */
     function openEditor(url, onResult) {
         const w = window.open(url, '_blank');
@@ -30,112 +37,509 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
         }
         w.applyContextResult = onResult;
     }
+
+    /**
+     * Get TinyMCE editor instance for a given textarea id.
+     * Checks both TinyMCE 4/5 API and Moodle's editor_tinymce.
+     * @param {string} textareaId - ID of the original textarea.
+     * @returns {object|null} TinyMCE editor instance or null.
+     */
+    function getTinyMCEEditor(textareaId) {
+        // Check TinyMCE 4/5/6 global API.
+        if (typeof window.tinymce !== 'undefined' && window.tinymce.get) {
+            const editor = window.tinymce.get(textareaId);
+            if (editor) {
+                return editor;
+            }
+        }
+
+        // Check older tinyMCE global (capital MCE).
+        if (typeof window.tinyMCE !== 'undefined' && window.tinyMCE.get) {
+            const editor = window.tinyMCE.get(textareaId);
+            if (editor) {
+                return editor;
+            }
+        }
+
+        // Check if there's an iframe with id = textareaId + '_ifr' (TinyMCE convention).
+        const iframe = document.getElementById(textareaId + '_ifr');
+        if (iframe) {
+            // Try to get editor from tinymce by searching all editors.
+            if (typeof window.tinymce !== 'undefined' && window.tinymce.editors) {
+                for (const editorInstance of window.tinymce.editors) {
+                    if (editorInstance.id === textareaId || editorInstance.targetElm?.id === textareaId) {
+                        return editorInstance;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Insert text at cursor position in an editor element.
+     * Supports TinyMCE, textarea, input, and contenteditable.
+     * @param {HTMLElement|string} editor - Editor element or its ID.
+     * @param {string} text - Text to insert.
+     * @returns {boolean} True if insertion was successful.
+     */
+    function insertAtCursor(editor, text) {
+        // If editor is a string (ID), get the element.
+        if (typeof editor === 'string') {
+            editor = document.getElementById(editor);
+        }
+
+        if (!editor) {
+            return false;
+        }
+
+        const editorId = editor.id || '';
+
+        // 1. Check TinyMCE first (it takes over textareas).
+        const tinyEditor = getTinyMCEEditor(editorId);
+        if (tinyEditor) {
+            try {
+                // Focus the editor first.
+                tinyEditor.focus();
+                // Insert content at cursor position.
+                tinyEditor.insertContent(text);
+                // Trigger change event for Moodle form handling.
+                tinyEditor.fire('change');
+                return true;
+            } catch (e) {
+                window.console.warn('TinyMCE insertContent failed:', e);
+                // Fall through to try other methods.
+            }
+        }
+
+        // 2. Check for TinyMCE iframe directly (fallback).
+        const iframe = document.getElementById(editorId + '_ifr');
+        if (iframe && iframe.contentDocument) {
+            try {
+                const iframeDoc = iframe.contentDocument;
+                const iframeBody = iframeDoc.body;
+                if (iframeBody && iframeBody.isContentEditable) {
+                    iframeDoc.defaultView.focus();
+                    iframeBody.focus();
+                    const selection = iframeDoc.defaultView.getSelection();
+                    if (selection && selection.rangeCount > 0) {
+                        const range = selection.getRangeAt(0);
+                        range.deleteContents();
+                        range.insertNode(iframeDoc.createTextNode(text));
+                        range.collapse(false);
+                        // Trigger input event.
+                        iframeBody.dispatchEvent(new Event('input', {bubbles: true}));
+                        return true;
+                    }
+                }
+            } catch (e) {
+                window.console.warn('TinyMCE iframe insertion failed:', e);
+            }
+        }
+
+        // 3. For input/textarea elements (when TinyMCE is not active).
+        if (editor.tagName === 'INPUT' || editor.tagName === 'TEXTAREA') {
+            const start = editor.selectionStart || 0;
+            const end = editor.selectionEnd || 0;
+            const value = editor.value;
+            editor.value = value.substring(0, start) + text + value.substring(end);
+            // Move cursor after inserted text.
+            editor.selectionStart = editor.selectionEnd = start + text.length;
+            editor.focus();
+            // Trigger input event for any listeners.
+            editor.dispatchEvent(new Event('input', {bubbles: true}));
+            editor.dispatchEvent(new Event('change', {bubbles: true}));
+            return true;
+        }
+
+        // 4. For contenteditable elements.
+        if (editor.isContentEditable) {
+            editor.focus();
+            const selection = window.getSelection();
+            if (selection && selection.rangeCount > 0) {
+                const range = selection.getRangeAt(0);
+                range.deleteContents();
+                range.insertNode(document.createTextNode(text));
+                range.collapse(false);
+            } else {
+                editor.textContent += text;
+            }
+            editor.dispatchEvent(new Event('input', {bubbles: true}));
+            return true;
+        }
+
+        // 5. Fallback: append to value or textContent.
+        if ('value' in editor) {
+            editor.value += text;
+            editor.dispatchEvent(new Event('change', {bubbles: true}));
+            return true;
+        } else {
+            editor.textContent += text;
+            return true;
+        }
+    }
+
+    /**
+     * Fetch variables for a context (with caching and request deduplication).
+     * @param {string} ctxid
+     * @param {number} courseid
+     * @returns {Promise<{vars: Array, plotdefs: object}>}
+     */
+    function fetchVarsData(ctxid, courseid) {
+        // Return cached data if available.
+        if (varsCache[ctxid]) {
+            return Promise.resolve(varsCache[ctxid]);
+        }
+
+        // Return pending request if one exists.
+        if (pendingRequests[ctxid]) {
+            return pendingRequests[ctxid];
+        }
+
+        // Create new request.
+        const promise = new Promise((resolve, reject) => {
+            const callvars = Ajax.call([{
+                methodname: 'qtype_numericaljps_get_output_varnames',
+                args: {context: String(ctxid), courseid: courseid}
+            }]);
+
+            callvars[0].then((data) => {
+                const cacheEntry = {
+                    vars: data.vars,
+                    plotdefs: data.plotdefs
+                };
+
+                // Store in cache.
+                varsCache[ctxid] = cacheEntry;
+                delete pendingRequests[ctxid];
+
+                resolve(cacheEntry);
+            }).catch((err) => {
+                delete pendingRequests[ctxid];
+                reject(err);
+            });
+        });
+
+        pendingRequests[ctxid] = promise;
+        return promise;
+    }
+
+    /**
+     * Invalidate cache for a specific context (call after edit/delete).
+     * @param {string} ctxid
+     */
+    function invalidateCache(ctxid) {
+        if (ctxid) {
+            delete varsCache[ctxid];
+            delete pendingRequests[ctxid];
+        }
+    }
+
+    /**
+     * Clear all cached data.
+     */
+    function clearCache() {
+        Object.keys(varsCache).forEach((k) => delete varsCache[k]);
+        Object.keys(pendingRequests).forEach((k) => delete pendingRequests[k]);
+    }
+
+    /**
+     * Generate the insert button HTML for a badge.
+     * @param {string} varname - Variable name to insert.
+     * @param {string} targetEditorId - ID of target editor element.
+     * @returns {string} HTML string for insert button.
+     */
+    function generateInsertButton(varname, targetEditorId) {
+        if (!targetEditorId) {
+            return '';
+        }
+        return `<a type="button"
+            aria-controls="insert-[${varname}]"
+            class="badge-insert-btn"
+            data-target-editor="${targetEditorId}"
+            data-varname="${varname}"
+            title="Insertar {${varname}}">+</a>`;
+    }
+
+    /**
+     * Generate badges HTML with insert button for inserting into editor.
+     * @param {Array} names - Variable names.
+     * @param {string} classnames - CSS class for badges.
+     * @param {string|null} targetEditorId - ID of target editor element (null = no insertion).
+     * @returns {string} HTML string.
+     */
+    function generateBadgesFromNames(names, classnames, targetEditorId) {
+        if (!Array.isArray(names) || names.length === 0) {
+            return '';
+        }
+
+        // Build tree structure.
+        const tree = {};
+        names.forEach((name) => {
+            const parts = name.split('.');
+            let current = tree;
+            let nameid = '';
+            parts.forEach((part) => {
+                nameid += (nameid ? '.' : '') + part;
+                if (!current[nameid]) {
+                    current[nameid] = {};
+                }
+                current = current[nameid];
+            });
+        });
+
+        let badgeCounter = 0;
+
+        /**
+         * Recursive function to generate HTML from tree.
+         * @param {object} node
+         * @returns {string} html string
+         */
+        function generateCollapsibleTree(node) {
+            let result = '';
+            for (const key in node) {
+                const insertBtn = generateInsertButton(key, targetEditorId);
+
+                if (Object.keys(node[key]).length > 0) {
+                    // Has children, create collapsible badge.
+                    const collapseId = 'collapse-' + badgeCounter++;
+
+                    result += `
+                        <div class="badge badge-collapsible ${classnames}"
+                                style="margin-right: 12px; display: inline-flex; align-items: center;">
+                            <a data-toggle="collapse" href="#${collapseId}"
+                               role="button" aria-expanded="false" aria-controls="${collapseId}"
+                               style="text-decoration: none;">
+                                ${key} &#x25BC;
+                            </a>
+                            ${insertBtn}
+                            <div class="collapse" id="${collapseId}" style="margin-top: 12px; width: 100%;">
+                                ${generateCollapsibleTree(node[key])}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // Leaf node, create simple badge with insert button.
+                    result += `<span class="badge ${classnames}"
+                        style="margin-right: 12px; display: inline-flex; align-items: center;">
+                        ${key}${insertBtn}</span>`;
+                }
+            }
+            return result;
+        }
+
+        return generateCollapsibleTree(tree);
+    }
+
+    /**
+     * Generate function badges HTML with insert button.
+     * @param {object} plotdefs - Plot definitions.
+     * @param {string|null} targetEditorId - ID of target editor element.
+     * @returns {string} HTML string.
+     */
+    function generateFunctionBadges(plotdefs, targetEditorId) {
+        if (!plotdefs || Object.keys(plotdefs).length === 0) {
+            return '';
+        }
+
+        return Object.values(plotdefs).map((v) => {
+            const varname = `[plot-${v}]`;
+            const insertBtn = generateInsertButton(varname, targetEditorId);
+            return `<span class="badge badgejpsfunction"
+                style="margin-right: 12px; display: inline-flex; align-items: center;">
+                ${varname}${insertBtn}</span>`;
+        }).join(' ');
+    }
+
+    /**
+     * Attach click handlers to insert buttons in a container.
+     * @param {HTMLElement} container - Container with badges.
+     */
+    function attachBadgeClickHandlers(container) {
+        const buttons = container.querySelectorAll('.badge-insert-btn[data-varname]');
+        buttons.forEach((btn) => {
+            // Remove existing handler to avoid duplicates.
+            btn.removeEventListener('click', handleInsertButtonClick);
+            btn.addEventListener('click', handleInsertButtonClick);
+        });
+    }
+
+    /**
+     * Handle click on insert button to insert variable marker.
+     * @param {Event} e - Click event.
+     */
+    function handleInsertButtonClick(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const btn = e.currentTarget;
+        const varname = btn.dataset.varname;
+        const targetEditorId = btn.dataset.targetEditor;
+
+        if (!varname || !targetEditorId) {
+            return;
+        }
+
+        // Insert variable marker: {varname}
+        const marker = `[${varname}]`;
+        // eslint-disable-next-line no-unused-vars
+        const success = insertAtCursor(targetEditorId, marker);
+
+        // Visual feedback.
+        if (success) {
+            btn.classList.add('badge-insert-success');
+            setTimeout(() => {
+                btn.classList.remove('badge-insert-success');
+            }, 300);
+        } else {
+            btn.classList.add('badge-insert-error');
+            setTimeout(() => {
+                btn.classList.remove('badge-insert-error');
+            }, 300);
+            window.console.warn('Failed to insert into editor:', targetEditorId);
+        }
+    }
+
+    /**
+     * Init inspector of variables.
+     * Create a div to show the variables of the selected context.
+     * All inspectors share cached data for the same ctxid.
+     * @param {string} selectid id of dom element of the contextid selector.
+     * @param {number} courseid id of the course where contexts are managed.
+     */
+    function initVarInspector(selectid, courseid) {
+        const ATTR_INSPECTOR = "data-jpsvarinspector";
+        const selectEl = document.getElementById(selectid);
+        const outputDivs = document.querySelectorAll(`[${ATTR_INSPECTOR}]`);
+
+        if (!outputDivs.length || !selectEl) {
+            return;
+        }
+
+        // Collect all inspector instances for batch update.
+        const inspectors = [];
+
+        outputDivs.forEach((containerDiv) => {
+            // Evita doble inicialización del mismo contenedor.
+            if (containerDiv.dataset.jpsInspectorInitialized) {
+                return;
+            }
+            containerDiv.dataset.jpsInspectorInitialized = 'true';
+
+            // Get target editor id from attribute (optional).
+            const targetEditorId = containerDiv.getAttribute(ATTR_INSPECTOR) || null;
+
+            // Add output area.
+            const outputDiv = document.createElement('div');
+            outputDiv.innerText = 'Variables ...';
+            outputDiv.style.marginBottom = '8px';
+            containerDiv.appendChild(outputDiv);
+
+            // Store inspector instance.
+            inspectors.push({
+                container: containerDiv,
+                output: outputDiv,
+                targetEditorId: targetEditorId
+            });
+        });
+
+        /**
+         * Update all inspector outputs with current selection.
+         */
+        function updateAllInspectors() {
+            const ctxid = selectEl.value;
+
+            if (!ctxid || ctxid === 'new') {
+                inspectors.forEach((insp) => {
+                    insp.output.innerHTML = '<em>Seleccione un contexto para ver las variables.</em>';
+                });
+                return;
+            }
+
+            // Show loading in all inspectors.
+            inspectors.forEach((insp) => {
+                insp.output.innerHTML = 'Loading...';
+            });
+
+            // Single fetch for all inspectors.
+            fetchVarsData(ctxid, courseid)
+                .then((data) => {
+                    inspectors.forEach((insp) => {
+                        // Generate HTML with target editor id.
+                        const varnames1 = generateBadgesFromNames(
+                            data.vars,
+                            'badgejpsvariable',
+                            insp.targetEditorId
+                        );
+                        const functionnames = generateFunctionBadges(
+                            data.plotdefs,
+                            insp.targetEditorId
+                        );
+
+                        insp.output.innerHTML = '<div>' + varnames1 + '</div>' +
+                            '<div>' + functionnames + '</div>';
+                        insp.output.parentElement.classList.remove('flex-wrap');
+                        insp.output.parentElement.classList.add('flex-nowrap');
+
+                        // Attach click handlers to insert buttons.
+                        attachBadgeClickHandlers(insp.output);
+                    });
+                })
+                .catch((err) => {
+                    inspectors.forEach((insp) => {
+                        insp.output.innerHTML = 'Error loading variables.';
+                    });
+                    window.console.warn('Error fetching vars:', err);
+                });
+        }
+
+        // Actualizar automáticamente cuando cambie el selector.
+        selectEl.addEventListener('change', () => {
+            updateAllInspectors();
+        });
+
+        // Carga inicial si hay un contexto seleccionado.
+        if (selectEl.value && selectEl.value !== 'new') {
+            updateAllInspectors();
+        }
+    }
+
     /**
      * Bind to buttons and selector to open the JPS editor and handle context selection.
      * @param {string} buttonid id of dom element of the editor open button
      * @param {string} selectid id of dom element of the context selector
      * @param {string} newbtnid id of dom element of the new context button
      * @param {string} deletebtnid id of dom element of the delete context button.
-     * @param {string} getvarsbtnid id of dom element of the get variables button.
-     * @param {string} outputdivid id of dom element of the output div for messages.
      * @param {number} courseid id of the course where contexts are managed
      */
-    function init(buttonid, selectid, newbtnid, deletebtnid, getvarsbtnid, outputdivid,courseid) {
+    function init(buttonid, selectid, newbtnid, deletebtnid, courseid) {
         const editorBtn = el(buttonid);
         const selectEl = el(selectid);
         const newBtn = el(newbtnid);
         const delBtn = el(deletebtnid);
         const editorUrl = editorBtn ? editorBtn.getAttribute('data-editor-url') : null;
-        const getVarsBtn = el(getvarsbtnid);
-        // Get variables from selected context and fill hidden input.
-        if (getVarsBtn) {
-            // Enable button.
-            getVarsBtn.disabled = false;
-            getVarsBtn.onclick = function (e) {
-                e.preventDefault();
-                const ctxid = selectEl.value;
-                if (!ctxid) {
-                    notification.alert('Aviso', 'Seleccione un JPScript para obtener sus variables.', 'OK');
-                    return;
-                }
-                getVarsBtn.disabled = true;
-                const hiddenEl = $('#' + outputdivid)[0];
-                // Show loading message.
-                hiddenEl.innerHTML = 'Loading...';
-                const callvars = Ajax.call([{
-                    methodname: 'qtype_numericaljps_get_output_varnames',
-                    args: { context: String(selectEl.value ), courseid: courseid }
-                }]);
-                callvars[0].then((data) => {
-                    if (hiddenEl !== null) {
-                        // Render var names surrounded by [].
-                        let varnames = Object.values(data.vars)
-                            .map((v) => `<span class="badge badgejpsvariable">[${v}]</span>`).join(' ');
-                        // Get functions names too.
-                        let functionnames = Object.keys(data.plotdefs || {}).map(
-                            (v) => {
-                                if (!data.plotdefs[v].name) { return null; }
-                                return `<span class="badge badgejpsfunction">[plot-${data.plotdefs[v].name}]</span>`;
-                            }
-                        ).join(' ');
 
-                        hiddenEl.innerHTML = '<div>' + varnames + '</div>' +
-                                             '<div>' + functionnames + '</div>';
-                        // Change class flex-warp to flex-nowrap from parent div.
-                        hiddenEl.parentElement.classList.remove('flex-wrap');
-                        hiddenEl.parentElement.classList.add('flex-nowrap');
-                    }
-                    notification.addNotification({ message: 'Variables obtenidas del script.', type: 'success' });
-                }).catch((err) => {
-                    hiddenEl.innerHTML = 'Error loading variables.';
-                    notification.alert( 'Error', err.message || err, 'OK' );
-                });
+        // Enable var inspectors.
+        initVarInspector(selectid, courseid);
 
-
-                // const calls = Ajax.call([{
-                //     methodname: 'qtype_numericaljps_run_jpscontextid',
-                //     args: { id: String(ctxid), courseid: courseid }
-                // }]);
-                // calls[0].then((resultjson) => {
-                //     if (hiddenEl !== null) {
-                //         const ctx = JSON.parse(resultjson);
-                //         const vars = ctx.output_vars || {};
-                //         // Render var names surrounded by [].
-                //         let varnames = Object.keys(vars).
-                //              map((v) => `<span class="badge badgejpsvariable">[${v}]</span>`).join(' ');
-                //         // Get functions names too.
-                //         let functionnames = Object.keys(vars.plotdefs || {}).map(
-                //             (v) => {
-                //                 if (!vars.plotdefs[v].name) { return null; }
-                //                 return `<span class="badge badgejpsfunction">[plot-${vars.plotdefs[v].name}]</span>`;
-                //             }
-                //         ).join(' ');
-
-                //         hiddenEl.innerHTML = '<div>' + varnames + '</div>' +
-                //                              '<div>' + functionnames + '</div>';
-                //         // Change class flex-warp to flex-nowrap from parent div.
-                //         hiddenEl.parentElement.classList.remove('flex-wrap');
-                //         hiddenEl.parentElement.classList.add('flex-nowrap');
-                //     }
-                //     notification.addNotification({ message: 'Variables obtenidas del script.', type: 'success' });
-                // }).catch((err) => {
-                //     hiddenEl.innerHTML = 'Error loading variables.';
-                //     notification.alert( 'Error', err.message || err, 'OK' );
-                // });
-                getVarsBtn.disabled = false;
-            };
-        }
         /**
          * Fill the selector and hidden input with the given context data.
-         * @param {*} ctx
-         * @returns
+         * @param {object} ctx
          */
         function applyResult(ctx) {
-            if (!ctx || typeof ctx !== 'object' || !ctx.ctx_id) { return; }
-            if (!selectEl) { return; }
+            if (!ctx || typeof ctx !== 'object' || !ctx.ctx_id) {
+                return;
+            }
+            if (!selectEl) {
+                return;
+            }
 
             const id = String(ctx.ctx_id || '');
             const label = `${ctx.name || 'Context'}${ctx.context_version ? ' (v' + ctx.context_version + ')' : ''}`;
+
+            // Invalidate cache for this context since it was edited.
+            invalidateCache(id);
 
             let $opt = selectEl.querySelector(`option[value="${id}"]`);
             if ($opt === null) {
@@ -147,15 +551,19 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                 $opt.text = label;
             }
             selectEl.value = id;
+
+            // Trigger change to update inspectors.
+            selectEl.dispatchEvent(new Event('change'));
         }
+
         applyResult(null); // Inicializa el hidden input.
+
         // Open editor on button click.
         if (editorBtn && editorUrl) {
             editorBtn.disabled = false;
-            editorBtn.onclick = function (e) {
+            editorBtn.onclick = function(e) {
                 e.preventDefault();
                 const url = $(this).data('editor-url');
-                // Add cjpscontextid to url.
                 const contextid = selectEl.value;
                 if (contextid) {
                     const openEditorUrl = new URL(url, window.location.origin);
@@ -166,10 +574,11 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                 }
             };
         }
+
         // New button acts like selecting "new" and opens editor.
         if (newBtn) {
             newBtn.disabled = false;
-            newBtn.onclick = function (e) {
+            newBtn.onclick = function(e) {
                 e.preventDefault();
                 const url = $(this).data('editor-url');
                 const openEditorUrl = new URL(url, window.location.origin);
@@ -181,17 +590,17 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
         // Delete button with confirmation + AJAX call.
         if (delBtn) {
             delBtn.disabled = false;
-            delBtn.onclick = function (e) {
+            delBtn.onclick = function(e) {
                 e.preventDefault();
                 let ctxid = selectEl ? selectEl.value : null;
                 doDelete(ctxid, courseid);
             };
         }
+
         /**
          * Delete the given context via AJAX call and update the selector.
-         * @param {*} contextId
-         * @param {*} courseid
-         * @returns
+         * @param {string} contextId
+         * @param {number} courseid
          */
         function doDelete(contextId, courseid) {
             if (!contextId || contextId === 'new') {
@@ -199,30 +608,41 @@ define(['jquery', 'core/notification', 'core/ajax'], function ($, notification, 
                 return;
             }
             const ok = window.confirm('¿Seguro que quieres borrar este script? Esta acción no se puede deshacer.');
-            if (!ok) { return; }
+            if (!ok) {
+                return;
+            }
 
             const calls = Ajax.call([{
-                methodname: 'qtype_numericaljps_delete_jpscontext', // Implementar servicio en server-side.
-                args: { id: String(contextId), courseid: courseid }
+                methodname: 'qtype_numericaljps_delete_jpscontext',
+                args: {id: String(contextId), courseid: courseid}
             }]);
 
             calls[0].then(() => {
+                // Invalidate cache for deleted context.
+                invalidateCache(contextId);
+
                 // Remove option from selector.
                 const sel = el(selectid);
                 if (sel) {
                     const opt = sel.querySelector(`option[value="${contextId}"]`);
-                    if (opt) { opt.remove(); }
+                    if (opt) {
+                        opt.remove();
+                    }
+                    // Trigger change to update inspectors.
+                    sel.dispatchEvent(new Event('change'));
                 }
-                notification.addNotification({ message: 'Script borrado', type: 'success' });
+                notification.addNotification({message: 'Script borrado', type: 'success'});
             }).catch((err) => {
-                notification.alert( 'Error', err.message || err, 'OK' );
+                notification.alert('Error', err.message || err, 'OK');
             });
         }
-
     }
 
-
     return {
-        init: init
+        init: init,
+        initVarInspector: initVarInspector,
+        invalidateCache: invalidateCache,
+        clearCache: clearCache,
+        insertAtCursor: insertAtCursor
     };
 });
