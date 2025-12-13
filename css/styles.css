@@ -185,7 +185,7 @@ body#jpsEditorBody.light #consolePanel h2 {
 #jpsEditorBody #inputVarsTable th,
 #jpsEditorBody #inputVarsTable td {
     border: 1px solid var(--border);
-    padding: 4px;
+    padding: 0px;
     color: inherit;
 }
 
@@ -200,7 +200,7 @@ body#jpsEditorBody.light #consolePanel h2 {
     background: var(--bg);
     color: inherit;
     border: 1px solid var(--border);
-    padding: 2px 4px;
+    padding: 0px 0px;
     font-size: 12px;
     font-family: monospace;
 }

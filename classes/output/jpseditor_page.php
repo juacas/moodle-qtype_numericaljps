@@ -8,6 +8,7 @@ use templatable;
 use renderer_base;
 use moodle_url;
 use qtype_numericaljps\jpscontext;
+use qtype_numericaljps\jpscontextmanager;
 
 /**
  * Page class for the JPS Context Editor.
@@ -21,6 +22,8 @@ class jpseditor_page implements renderable, templatable {
     protected $baseurl;
     /** @var jpscontext */
     protected $jpscontext;
+    /** @var array initial variables */
+    protected $initialvars;
     /**
      * Constructor.
      * @param int $courseid
@@ -28,25 +31,23 @@ class jpseditor_page implements renderable, templatable {
      */
     public function __construct(int $courseid = 0, string $jpscontextid = 'new') {
         global $DB;
+        global $USER;
+        
         $this->courseid = $courseid;
         $this->baseurl = new moodle_url('/question/type/numericaljps');
         // Get the jpscontext data if needed (for existing contexts).
-        $jpscontextrecord = $DB->get_record('qtype_jps_context', ['id' => $jpscontextid], '*', IGNORE_MISSING);
-        $this->jpscontext = new jpscontext();
-
-        if ($jpscontextrecord) {
-            $this->jpscontext->load_json($jpscontextrecord->contextjson);
-            // Ensure json fields match db.
-            $this->jpscontext->id = $jpscontextrecord->id;
-            $this->jpscontext->version = $jpscontextrecord->version;
-            $this->jpscontext->name = $jpscontextrecord->name;
-        } else {
+        if ($jpscontextid === 'new') {
+            $this->jpscontext = new jpscontext();
             $this->jpscontext->id = null;
             $this->jpscontext->name = "new jpscript 🫢";
             $this->jpscontext->script = "// Write your JPScript code here\n" .
                 "test_var = 42;\n".
                 "print('Hello, JPScript! test_var=' + test_var);\n";
+        } else {
+            $this->jpscontext = jpscontextmanager::get_context_by_id($jpscontextid, false, $USER->id);
         }
+        // Test initial vars.
+        jpscontextmanager::add_default_initial_vars($this->jpscontext, null, $USER);
     }
     /**
      * Summary of export_for_template
@@ -58,7 +59,7 @@ class jpseditor_page implements renderable, templatable {
             'courseid' => $this->courseid,
             'baseurl' => $this->baseurl->out(false),
             'jpscontext' => $this->jpscontext,
-            'jpscontextjsonb64' => self::encodeURIComponent($this->jpscontext->to_json()),
+            'jpscontextjsonenc' => self::encodeURIComponent($this->jpscontext->to_json()),
         ];
     }
     /**

@@ -108,11 +108,17 @@ class jpscontextmanager {
      *
      * @param int $id The id of the context to retrieve.
      * @param bool $countuse If true, count uses of the context.
+     * @param int $userid The user id to restrict context retrieval.
      * @return jpscontext|null The retrieved context or null if not found.
      */
-    public static function get_context_by_id(int $id, bool $countuse = false): ?jpscontext {
+    public static function get_context_by_id(int $id, bool $countuse = false, $userid = 0): ?jpscontext {
         global $DB;
-        $record = $DB->get_record('qtype_jps_context', ['id' => $id], '*', IGNORE_MISSING);
+
+        $conditions = ['id' => $id];
+        if ($userid > 0) {
+            $conditions['userid'] = $userid;
+        }
+        $record = $DB->get_record('qtype_jps_context', $conditions, '*', IGNORE_MISSING);
         if (!$record) {
             return null;
         }
@@ -239,5 +245,48 @@ class jpscontextmanager {
     public static function unmap_question_from_jpscontext(int $questionid): void {
         global $DB;
         $DB->delete_records('qtype_jps_context_map', ['questionid' => $questionid]);
+    }
+    /**
+     * Add default initial vars to jpscontext.
+     * @param jpscontext $jpscontext The jpscontext to add vars to.
+     * @param question_attempt_step|null $step The question attempt step.
+     * @param mixed $user The user object.
+     * @return jpscontext The updated jpscontext.
+     */
+    public static function add_default_initial_vars(jpscontext $jpscontext, ?\question_attempt_step $step, $user = null): jpscontext {
+        $vars = [];
+        if ($step) {
+            global $DB;
+            $vars['attemptstepid'] = $step->get_id() !== null ? (int)$step->get_id() : 0;
+            $vars['questionid'] = (int)$step->get_question()->id;
+            // Usageid is not directly available from step, get it from DB.
+            $usages = $DB->get_records(
+                'question_attempts',
+                ['questionid' => $step->get_question()->id],
+                'id DESC',
+                'questionusageid',
+                0,
+                1
+            );
+            $usageid = $usages ? array_key_first($usages) : 0;
+            // Get usageid for this question.
+            $stepvars['attemptid'] = $usageid ?? 0;
+        } else {
+            $vars['attemptstepid'] = 0;
+            $vars['questionid'] = 0;
+            $vars['attemptid'] = 0;
+        }
+        // User data.
+        if ($user) {
+            $vars['sesskey'] = $user->sesskey;
+            $vars['firstname'] = $user->firstname;
+            $vars['lastname'] = $user->lastname;
+        }
+
+        // Inject vars into context input_vars.
+        foreach ($vars as $varname => $value) {
+            $jpscontext->inputvars[$varname] = $value;
+        }
+        return $jpscontext;
     }
 }

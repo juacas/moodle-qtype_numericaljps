@@ -114,10 +114,9 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             Notification.alert('Error', 'No se encontró el contexto inicial del editor JPScript.', '');
             return;
         }
-        const data = dataholder.getAttribute('data-jpscontext');
+        const jpsContextData = dataholder.getAttribute('data-jpscontext');
         // Decode jpscontext data into UTF-8 string.
-        const jpsContextparam = JSON.parse(decodeURIComponent(data));
-
+        const jpsContextparam = JSON.parse(decodeURIComponent(jpsContextData));
         const jpscontext = jpsContextparam || {
             ctx_id: null,
             name: 'Nuevo contexto',

@@ -37,14 +37,18 @@ define('varsManager', [], function () {
    * @param {string} value
    */
   function addVarRow(tbody, name = '', value = '') {
+    const strvalue = JSON.stringify(value, null, 2);
     const tr = document.createElement('tr');
     const tdName = document.createElement('td');
     const tdType = document.createElement('td');
     const tdValue = document.createElement('td');
     const tdDel = document.createElement('td');
     const inName = document.createElement('input'); inName.value = name;
-    const inType = document.createElement('input'); inType.value = inferType(value);
-    const inVal = document.createElement('input'); inVal.value = value;
+    const inType = document.createElement('input');
+    inType.value = inferType(strvalue);
+    const inVal = document.createElement('input');
+    inVal.value = strvalue;
+
     const del = document.createElement('button');
       del.textContent = 'x';
       del.className = 'deleteBtn';

@@ -442,7 +442,7 @@ define('jpscriptIDE', [
       const inputVars =  context.input_vars || {};
       el('inputVarsBody').innerHTML = '';
       const names = Object.keys(inputVars);
-      names.forEach(n => vars.addVarRow(el('inputVarsBody'), n, String(inputVars[n])));
+      names.forEach(n => vars.addVarRow(el('inputVarsBody'), n, inputVars[n]));
     }
     /**
      * Setup action buttons and their handlers.

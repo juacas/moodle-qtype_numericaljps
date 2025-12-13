@@ -28,6 +28,7 @@ use core_external\external_value;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 use qtype_numericaljps\jpscripter;
+use qtype_numericaljps\qtype_numericaljps_question;
 use core\context\system;
 use context_course;
 
@@ -194,17 +195,17 @@ class controller_jps extends external_api {
     /**
      * Runs a context using local JPScript engine.
      *
-     * @param string $context jpscontext as JSON string
+     * @param string $jpscontext jpscontext as JSON string
      * @param int $courseid
      * @return string jpscontext as JSON string
      */
-    public static function run_jpscontext(string $context, int $courseid): string {
+    public static function run_jpscontext(string $jpscontext, int $courseid): string {
         self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $context, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
 
-        $ctx = jpscontext::from_json($context);
+        $ctx = jpscontext::from_json($jpscontext);
         $ctx = self::run_engine($ctx);
         return $ctx->to_json();
     }
@@ -222,6 +223,7 @@ class controller_jps extends external_api {
         return new external_function_parameters([
             'id' => new external_value(PARAM_RAW, 'Context id'),
             'courseid' => new external_value(PARAM_INT, 'Course id'),
+            'doinputvars' => new external_value(PARAM_BOOL, 'If true, also run input variable assignments', VALUE_OPTIONAL, false),
         ]);
     }
     /**
@@ -229,16 +231,20 @@ class controller_jps extends external_api {
      * Requires permission and only ctx owned by user.
      * @param string $id
      * @param int $courseid
+     * @param bool $doinputvars If true, also run input variable assignments.
      * @return string
      */
-    public static function run_jpscontextid(string $id, int $courseid): string {
+    public static function run_jpscontextid(string $id, int $courseid, bool $doinputvars = false): string {
         self::validate_parameters(self::run_jpscontextid_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
-
-        $ctx = jpscontextmanager::get_context_by_id((int)$id);
-
+        // Restrict to current user.
+        global $USER;
+        $ctx = jpscontextmanager::get_context_by_id((int)$id, false, $USER->id);
+        if ($doinputvars) {
+            qtype_numericaljps_question::add_default_initial_vars($ctx, null, $USER);
+        }
         $ctx->lastrun = time();
         $ctx->version = (int)($ctx->version ?? 0);
 
@@ -272,6 +278,7 @@ class controller_jps extends external_api {
      * @return array of output variable names
      */
     public static function get_output_varnames(string $jpscontext, int $courseid): array {
+        global $USER;
         self::validate_parameters(
             self::get_output_varnames_parameters(),
             ['context' => $jpscontext, 'courseid' => $courseid]
@@ -281,10 +288,13 @@ class controller_jps extends external_api {
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
 
         if (is_numeric($jpscontext)) {
-            $ctx = jpscontextmanager::get_context_by_id((int)$jpscontext);
+            $ctx = jpscontextmanager::get_context_by_id((int)$jpscontext, false, $USER->id);
         } else {
             $ctx = jpscontext::from_json($jpscontext);
         }
+        // Inject initial_vars to simulate a run.
+        jpscontextmanager::add_default_initial_vars($ctx, null, $USER);
+
         $ctx = self::run_engine($ctx);
         $vars = jpscontext::plain_vars('', $ctx->outputvars);
         $functions = $ctx->outputplots ?? [];

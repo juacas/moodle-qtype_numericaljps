@@ -74,6 +74,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
     /**
      * Utility: compute variables using a shared var generator.
+     * If version of jpscontext is less than minversion, do not run and return null.
+     *
+     * @param qtype_numericaljps_question $question
      * @param question_attempt_step $step
      * @param mixed $variant
      * @param int $minversion minimum version of jpscontext to run.
@@ -93,35 +96,14 @@ class qtype_numericaljps_question extends question_graded_automatically {
             return null;
         }
         // Gather attempt-related vars.
-        $stepvars = [];
-        if ($step) {
-            $stepvars['attemptstepid'] = $step->get_id() !== null ? (int)$step->get_id() : 0;
-            $stepvars['questionid'] = (int)$question->id;
-            $stepvars['userid'] = (int)$step->get_user_id();
-            // Usageid is not directly available from step, get it from DB.
-            $usages = $DB->get_records(
-                'question_attempts',
-                ['questionid' => $question->id],
-                'id DESC',
-                'questionusageid',
-                0,
-                1
-            );
-            $usageid = $usages ? array_key_first($usages) : 0;
-            // Get usageid for this question.
-            $stepvars['attemptid'] = $usageid ?? 0;
-        }
-
-        // Inject vars into context input_vars.
-        foreach ($stepvars as $varname => $value) {
-            $jpscontext->inputvars[$varname] = $value;
-        }
-
+        $user = core_user::get_user($step->get_user_id());
+        $jpscontext = jpscontextmanager::add_default_initial_vars($jpscontext, $step, $user);
         // Run script.
         $scripter = new qtype_numericaljps\jpscripter($jpscontext);
         $scripter->run_script();
         return $scripter->get_context();
     }
+
     /**
      * Get variables from question_attempt_step state.
      * @param mixed $step
@@ -151,7 +133,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         if ($executedctx !== null) {
             // No context executed.
             $this->vars = $executedctx->outputvars ?? [];
-            $this->runversion = $executedctx->version + 1 ?? 0;
+            $this->runversion = $executedctx->version ?? 0;
             $step->set_qt_var('_jps_version', (int) $this->runversion);
             $step->set_qt_var('_jps_vars', json_encode($this->vars));
         } else {
@@ -159,20 +141,31 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         self::apply_placeholders_to_question($this, $this->vars);
     }
+    /**
+     * Apply attempt state to question.
+     * Get vars from step and apply to question text.
+     */
     public function apply_attempt_state(question_attempt_step $step) {
         [$point, $separator] = explode('$', $step->get_qt_var('_separators'));
-                $this->ap->set_characters($point, $separator);
+        $this->ap->set_characters($point, $separator);
+        // Restore variables from step for consistent rendering.
+        $vars = $this->get_step_vars($step);
         // Check jpscontext version and compute again if needed.
+        // TODO: Revisar el ciclo de vida. ¿Como se reevaluan las preguntas?
+        //  ¿Se deben recalcular en algunos casos?
+        // Ejemplo: Durante una prueba se detecta un error, se cambia el script
+        //  y se quiere que las mismas preguntas ya iniciadas usen el nuevo script.
+        // ¿se debe permitir esto?
         $stepversion = (int)$step->get_qt_var('_jps_version');
-        $runctx = self::compute_attempt_variables($this, $step, null, $stepversion);
+        $runctx = self::compute_attempt_variables($this, $step, null, $stepversion + 1);
         if ($runctx !== null) {
             // Update vars only if script was run.
             $this->vars = $runctx->outputvars ?? [];
             // $step->set_qt_var('_jps_vars', json_encode($this->vars));
-            $this->runversion = $runctx->version + 1 ?? 0;
+            $this->runversion = $runctx->version ?? 0;
+            $step->set_qt_var('_jps_version', (int) $this->runversion);
+            $step->set_qt_var('_jps_vars', json_encode($this->vars));
         }
-        // Restore variables from step for consistent rendering.
-        $vars = $this->get_step_vars($step);
         self::apply_placeholders_to_question($this, $vars);
     }
     /**

@@ -22,12 +22,12 @@
 
 <!-- Loading spinner overlay -->
 <div id="jpsLoading" class="loading-overlay" aria-live="polite" aria-busy="true">
-    <div><img src="JPScript/JPScriptLogo_small.png" alt="JPScript Logo"></div>
+    <div><img src="JPScript/JPScriptLogo_small_notext.png" alt="JPScript Logo"></div>
     <div class="spinner"></div>
     <div class="loading-text">{{#str}} loading_jpscript_editor, qtype_numericaljps {{/str}}</div>
 </div>
 
-<div id="app" data-jpscontext='{{jpscontextjsonb64}}'>
+<div id="app" data-jpscontext="{{jpscontextjsonenc}}">
     <div id="topGroup">
         <div id="editorPane">
             <div id="editorTitle" class="panel-heading"
