@@ -39,3 +39,21 @@
     0% { background-color: #28a745; }
     100% { background-color: inherit; }
 }
+
+.badge-insert-btn {
+    transition: background-color 0.2s ease;
+    color: white;
+    background-color: #008196;
+    border-radius: 6px;
+    padding: 1px;
+    border-color: #a1a4d5;
+}
+
+.badge-insert-btn:hover {
+    background-color: #218838 !important;
+}
+
+.badge-insert-btn:active {
+    background-color: #1e7e34 !important;
+}
+

@@ -136,8 +136,8 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             false
         );
 
-        self::add_variable_inspector($mform, 'id_questiontext', 'status');
-        self::add_variable_inspector($mform, 'id_generalfeedback', null);
+        // self::add_variable_inspector($mform, 'id_questiontext', 'status');
+        // self::add_variable_inspector($mform, 'id_generalfeedback', null);
 
         $mform->registerNoSubmitButton('newjpscontext');
         $mform->registerNoSubmitButton('editjpscontext');
@@ -157,6 +157,12 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'deletebtnid' => 'id_deletejpscontext',
             'courseid' => $courseid,
         ]);
+
+        // Añadir inspectors automáticamente a todos los campos editor del formulario.
+        $PAGE->requires->js_call_amd(
+            'qtype_numericaljps/contextselector',
+            'addVarInspectorsToAllEditors'
+        );
     }
     /**
      * Insert in a form a new section for the var inspector.
@@ -182,7 +188,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                 '</div>
             </div>
             <div class="col-md-9 d-flex flex-wrap align-items-start felement">
-                <div data-jpsvarinspector="id_questiontext" title="Var names"
+                <div data-jpsvarinspector="' . $editorid . '" title="Var names"
                     class="mb-3 row d-flex flex-nowrap align-items-left gap-2" >
                 </div>
             </div>

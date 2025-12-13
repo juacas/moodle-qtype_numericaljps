@@ -79,9 +79,11 @@ class jpscripter {
         foreach ($result->vars as $varname => $value) {
             if ($varname === 'plotdefs') {
                 $plotdefs = $value;
-            } else {
-                $outputvars[$varname] = $value;
             }
+            // JPC Use separated outputplots?
+            //  else {
+                $outputvars[$varname] = $value;
+            // }
         }
         $ctx->outputvars = $outputvars;
         $ctx->outputplots = $plotdefs;

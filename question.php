@@ -178,9 +178,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
     /**
      * Replaces all placeholders in different parts of the question.
      * @param array $vars
-     * @return string
+     * @return void
      */
-    public static function apply_placeholders_to_question($question,array $vars) {
+    public static function apply_placeholders_to_question($question, array $vars) {
         // Subtitute placeholders in text fragments and answers.
         $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars);
         $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars);
@@ -193,9 +193,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         foreach ($question->hints as $hint) {
             $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars);
         }
-        // Insert plots in any at marks $plot[plotname].
-        $question->questiontext = self::insert_mathplot_widgets($question->questiontext, $vars);
-    }
+           }
     /**
      * Insert mathPlotWidget.
      * Plots are defined in var 'plotdefs' as an array of plot definitions.
@@ -269,6 +267,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         // Replace all placeholders in text.
         $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
+         // Insert plots in any at marks $plot[plotname].
+        $text = self::insert_mathplot_widgets($text, $vars);
+
         return $text;
     }
 
@@ -322,22 +323,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         return html_writer::table($table);
     }
-    /**
-     * Apply placeholders to fragments.
-     * @param array $fragments
-     * @param array $vars
-     * @return array
-     */
-    protected function apply_placeholders_to_fragments(array $fragments, array $vars): array {
-        if (empty($vars) || empty($fragments)) {
-            return $fragments;
-        }
-        $replaced = [];
-        foreach ($fragments as $frag) {
-            $replaced[] = $this->apply_placeholders_to_text((string)$frag, $vars);
-        }
-        return $replaced;
-    }
+
     public function summarise_response(array $response) {
         if (isset($response['answer'])) {
             $resp = $response['answer'];

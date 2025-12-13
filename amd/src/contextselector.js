@@ -24,6 +24,13 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
     // Pending requests: { ctxid: Promise }
     const pendingRequests = {};
 
+    // Store select element id for inspector updates.
+    let globalSelectId = null;
+    let globalCourseId = null;
+
+    // List of all inspectors for batch updates.
+    const allInspectors = [];
+
     /**
      * Open editor in a new window.
      * @param {string} url
@@ -254,12 +261,12 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         if (!targetEditorId) {
             return '';
         }
-        return `<a type="button"
+        return `<button type="button"
             aria-controls="insert-[${varname}]"
             class="badge-insert-btn"
             data-target-editor="${targetEditorId}"
             data-varname="${varname}"
-            title="Insertar {${varname}}">+</a>`;
+            title="Insertar {${varname}}">+</button>`;
     }
 
     /**
@@ -344,7 +351,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         }
 
         return Object.values(plotdefs).map((v) => {
-            const varname = `[plot-${v}]`;
+            const varname = `plot-${v}`;
             const insertBtn = generateInsertButton(varname, targetEditorId);
             return `<span class="badge badgejpsfunction"
                 style="margin-right: 12px; display: inline-flex; align-items: center;">
@@ -383,7 +390,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
 
         // Insert variable marker: {varname}
         const marker = `[${varname}]`;
-        // eslint-disable-next-line no-unused-vars
         const success = insertAtCursor(targetEditorId, marker);
 
         // Visual feedback.
@@ -402,6 +408,211 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
     }
 
     /**
+     * Update all registered inspectors with current context selection.
+     */
+    function updateAllInspectors() {
+        if (!globalSelectId) {
+            return;
+        }
+
+        const selectEl = document.getElementById(globalSelectId);
+        if (!selectEl) {
+            return;
+        }
+
+        const ctxid = selectEl.value;
+
+        if (!ctxid || ctxid === 'new') {
+            allInspectors.forEach((insp) => {
+                insp.output.innerHTML = '<em>Seleccione un contexto para ver las variables.</em>';
+            });
+            return;
+        }
+
+        // Show loading in all inspectors.
+        allInspectors.forEach((insp) => {
+            insp.output.innerHTML = 'Loading...';
+        });
+
+        // Single fetch for all inspectors.
+        fetchVarsData(ctxid, globalCourseId)
+            .then((data) => {
+                allInspectors.forEach((insp) => {
+                    // Generate HTML with target editor id.
+                    const varnames1 = generateBadgesFromNames(
+                        data.vars,
+                        'badgejpsvariable',
+                        insp.targetEditorId
+                    );
+                    const functionnames = generateFunctionBadges(
+                        data.plotdefs,
+                        insp.targetEditorId
+                    );
+
+                    insp.output.innerHTML = '<div>' + varnames1 + '</div>' +
+                        '<div>' + functionnames + '</div>';
+                    insp.output.parentElement.classList.remove('flex-wrap');
+                    insp.output.parentElement.classList.add('flex-nowrap');
+
+                    // Attach click handlers to insert buttons.
+                    attachBadgeClickHandlers(insp.output);
+                });
+            })
+            .catch((err) => {
+                allInspectors.forEach((insp) => {
+                    insp.output.innerHTML = 'Error loading variables.';
+                });
+                window.console.warn('Error fetching vars:', err);
+            });
+    }
+
+    /**
+     * Create and insert a VarInspector after a textarea's form row.
+     * @param {string} textareaId - ID of the textarea element.
+     * @returns {object|null} Inspector object or null if already exists or textarea not found.
+     */
+    function addVarInspectorForTextarea(textareaId) {
+        const textarea = document.getElementById(textareaId);
+        if (!textarea) {
+            window.console.warn('Textarea not found:', textareaId);
+            return null;
+        }
+
+        // Check if inspector already exists for this textarea.
+        const existingInspector = allInspectors.find((insp) => insp.targetEditorId === textareaId);
+        if (existingInspector) {
+            return existingInspector;
+        }
+
+        // Find the parent fitem row (Moodle form structure).
+        let fitemRow = textarea.closest('.fitem');
+        if (!fitemRow) {
+            // Try alternative: parent with class containing 'row'.
+            fitemRow = textarea.closest('.row');
+        }
+        if (!fitemRow) {
+            // Fallback: use textarea's parent.
+            fitemRow = textarea.parentElement;
+        }
+
+        // Create inspector container.
+        const inspectorDiv = document.createElement('div');
+        inspectorDiv.className = 'jps-varinspector-row mb-2 ps-md-3';
+        inspectorDiv.setAttribute('data-jpsvarinspector', textareaId);
+        inspectorDiv.setAttribute('data-jps-inspector-initialized', 'true');
+
+        // Create inner structure matching Moodle form layout.
+        const innerRow = document.createElement('div');
+        innerRow.className = 'row';
+
+        // Empty label column for alignment.
+        const labelCol = document.createElement('div');
+        labelCol.className = 'col-md-3';
+        innerRow.appendChild(labelCol);
+
+        // Content column.
+        const contentCol = document.createElement('div');
+        contentCol.className = 'col-md-9';
+
+        // Create collapsible header.
+        const headerDiv = document.createElement('div');
+        headerDiv.className = 'd-flex align-items-center';
+        headerDiv.innerHTML = `
+            <button type="button" class="btn btn-sm btn-link p-0 me-2 jps-inspector-toggle"
+                    data-bs-toggle="collapse" data-target="#jps-vars-${textareaId}"
+                    aria-expanded="false" aria-controls="jps-vars-${textareaId}"
+                    title="Mostrar/ocultar variables">
+                <i class="fa fa-code"></i> Variables
+            </button>
+        `;
+        contentCol.appendChild(headerDiv);
+
+        // Create output div (collapsible).
+        const outputDiv = document.createElement('div');
+        outputDiv.id = `jps-vars-${textareaId}`;
+        outputDiv.className = 'collapse jps-inspector-output mt-1';
+        outputDiv.style.fontSize = '0.85em';
+        outputDiv.innerHTML = '<em>Variables...</em>';
+        contentCol.appendChild(outputDiv);
+
+        innerRow.appendChild(contentCol);
+        inspectorDiv.appendChild(innerRow);
+
+        // Insert after the fitem row.
+        fitemRow.insertAdjacentElement('afterend', inspectorDiv);
+
+        // Setup toggle button (Bootstrap 4 fallback).
+        const toggleBtn = headerDiv.querySelector('.jps-inspector-toggle');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const target = document.getElementById(`jps-vars-${textareaId}`);
+                if (target) {
+                    target.classList.toggle('show');
+                    const isExpanded = target.classList.contains('show');
+                    toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+                }
+            });
+        }
+
+        // Create inspector instance.
+        const inspector = {
+            container: inspectorDiv,
+            output: outputDiv,
+            targetEditorId: textareaId
+        };
+
+        // Register inspector.
+        allInspectors.push(inspector);
+
+        // Update with current data if available.
+        if (globalSelectId) {
+            const selectEl = document.getElementById(globalSelectId);
+            if (selectEl && selectEl.value && selectEl.value !== 'new') {
+                // Fetch and update just this inspector.
+                fetchVarsData(selectEl.value, globalCourseId)
+                    .then((data) => {
+                        const varnames1 = generateBadgesFromNames(
+                            data.vars,
+                            'badgejpsvariable',
+                            textareaId
+                        );
+                        const functionnames = generateFunctionBadges(
+                            data.plotdefs,
+                            textareaId
+                        );
+
+                        outputDiv.innerHTML = '<div>' + varnames1 + '</div>' +
+                            '<div>' + functionnames + '</div>';
+
+                        attachBadgeClickHandlers(outputDiv);
+                    })
+                    .catch(() => {
+                        outputDiv.innerHTML = 'Error loading variables.';
+                    });
+            }
+        }
+
+        return inspector;
+    }
+
+    /**
+     * Find all textareas in editor fields and add VarInspectors after them.
+     * Looks for textareas inside elements with data-fieldtype="editor".
+     */
+    function addVarInspectorsToAllEditors() {
+        // Find all editor fields in the form.
+        const editorFields = document.querySelectorAll('[data-fieldtype="editor"]');
+
+        editorFields.forEach((field) => {
+            const textarea = field.querySelector('textarea');
+            if (textarea && textarea.id) {
+                addVarInspectorForTextarea(textarea.id);
+            }
+        });
+    }
+
+    /**
      * Init inspector of variables.
      * Create a div to show the variables of the selected context.
      * All inspectors share cached data for the same ctxid.
@@ -413,13 +624,15 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         const selectEl = document.getElementById(selectid);
         const outputDivs = document.querySelectorAll(`[${ATTR_INSPECTOR}]`);
 
-        if (!outputDivs.length || !selectEl) {
+        // Store global references for dynamic inspector creation.
+        globalSelectId = selectid;
+        globalCourseId = courseid;
+
+        if (!selectEl) {
             return;
         }
 
-        // Collect all inspector instances for batch update.
-        const inspectors = [];
-
+        // Initialize existing inspectors from HTML.
         outputDivs.forEach((containerDiv) => {
             // Evita doble inicialización del mismo contenedor.
             if (containerDiv.dataset.jpsInspectorInitialized) {
@@ -437,62 +650,12 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             containerDiv.appendChild(outputDiv);
 
             // Store inspector instance.
-            inspectors.push({
+            allInspectors.push({
                 container: containerDiv,
                 output: outputDiv,
                 targetEditorId: targetEditorId
             });
         });
-
-        /**
-         * Update all inspector outputs with current selection.
-         */
-        function updateAllInspectors() {
-            const ctxid = selectEl.value;
-
-            if (!ctxid || ctxid === 'new') {
-                inspectors.forEach((insp) => {
-                    insp.output.innerHTML = '<em>Seleccione un contexto para ver las variables.</em>';
-                });
-                return;
-            }
-
-            // Show loading in all inspectors.
-            inspectors.forEach((insp) => {
-                insp.output.innerHTML = 'Loading...';
-            });
-
-            // Single fetch for all inspectors.
-            fetchVarsData(ctxid, courseid)
-                .then((data) => {
-                    inspectors.forEach((insp) => {
-                        // Generate HTML with target editor id.
-                        const varnames1 = generateBadgesFromNames(
-                            data.vars,
-                            'badgejpsvariable',
-                            insp.targetEditorId
-                        );
-                        const functionnames = generateFunctionBadges(
-                            data.plotdefs,
-                            insp.targetEditorId
-                        );
-
-                        insp.output.innerHTML = '<div>' + varnames1 + '</div>' +
-                            '<div>' + functionnames + '</div>';
-                        insp.output.parentElement.classList.remove('flex-wrap');
-                        insp.output.parentElement.classList.add('flex-nowrap');
-
-                        // Attach click handlers to insert buttons.
-                        attachBadgeClickHandlers(insp.output);
-                    });
-                })
-                .catch((err) => {
-                    inspectors.forEach((insp) => {
-                        insp.output.innerHTML = 'Error loading variables.';
-                    });
-                    window.console.warn('Error fetching vars:', err);
-                });
-        }
 
         // Actualizar automáticamente cuando cambie el selector.
         selectEl.addEventListener('change', () => {
@@ -643,6 +806,9 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         initVarInspector: initVarInspector,
         invalidateCache: invalidateCache,
         clearCache: clearCache,
-        insertAtCursor: insertAtCursor
+        insertAtCursor: insertAtCursor,
+        addVarInspectorForTextarea: addVarInspectorForTextarea,
+        addVarInspectorsToAllEditors: addVarInspectorsToAllEditors,
+        updateAllInspectors: updateAllInspectors
     };
 });
