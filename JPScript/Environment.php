@@ -41,6 +41,10 @@ class Environment {
         $this->scopes[0][$name] = $value;
     }
 
+    public function unsetGlobal(string $name): void {
+        unset($this->scopes[0][$name]);
+    }
+
     public function getGlobal(string $name) {
         return $this->scopes[0][$name] ?? null;
     }

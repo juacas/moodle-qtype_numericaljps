@@ -358,6 +358,7 @@ class Lexer {
             'func', 'function' => 'FUNC',
             'return' => 'RETURN',
             'global' => 'GLOBAL',
+            'unset' => 'UNSET',
             'print' => 'IDENT',
             'halt' => 'IDENT',
             'true' => 'TRUE',

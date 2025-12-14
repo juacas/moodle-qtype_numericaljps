@@ -33,17 +33,18 @@ class jpscontextmanager {
      * Store a jpscontext object.
      *
      * @param jpscontext $ctx The context to store.
+     * @param mixed $user The user object.
      * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
      * @return jpscontext The stored context with updated id and version..
      */
-    public static function save_update_context(jpscontext $ctx, ?int $courseid): jpscontext {
+    public static function save_update_context(jpscontext $ctx, $user, ?int $courseid): jpscontext {
         global $DB, $USER;
 
         // Increment version on each save.
         $ctx->version = (int)($ctx->version ?? 0) + 1;
         $record = (object)[
             'uuid' => $ctx->uuid ?? '',
-            'userid' => $USER->id,
+            'userid' => $user->id ?? $USER->id,
             'name' => $ctx->name ?? '',
             'courseid' => $courseid,
             'version' => (int)($ctx->version ?? 1),
@@ -56,9 +57,9 @@ class jpscontextmanager {
             if (!empty($ctx->id)) {
                 $record->id = (int)$ctx->id;
                 $record->timemodified = time();
-                $DB->update_record('qtype_jps_context', $record);
+                $DB->update_record('qtype_numericaljps_context', $record);
             } else {
-                $ctx->id = (string)$DB->insert_record('qtype_jps_context', $record);
+                $ctx->id = (string)$DB->insert_record('qtype_numericaljps_context', $record);
             }
 
             return $ctx;
@@ -83,10 +84,10 @@ class jpscontextmanager {
      * It is used to avoid duplication when importing/exporting questions with contexts.
      * @param jpscontext $ctx The context to store.
      * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
-     * @return jpscontext The stored context with ctx_id of the db.
+     * @return jpscontext The stored context with ctx->id of the db.
      */
-    public static function store_context(jpscontext $ctx, ?int $courseid): jpscontext {
-        global $DB, $USER;
+    public static function store_context(jpscontext $ctx, $user, ?int $courseid): jpscontext {
+        global $DB;
         // Use UUID to avoid context duplication.Create new context. Detect name conflicts and use sufix.
         $existentctx = self::get_context_by_uuid($ctx->uuid);
         if ($existentctx && $existentctx->version == $ctx->version) {
@@ -99,7 +100,7 @@ class jpscontextmanager {
                 $ctx->uuid = jpscontext::uuidv4();
             }
             $ctx->id = null; // Store new.
-            $ctx = self::save_update_context($ctx, $courseid);
+            $ctx = self::save_update_context($ctx, $user, $courseid);
             return $ctx;
         }
     }
@@ -118,7 +119,7 @@ class jpscontextmanager {
         if ($userid > 0) {
             $conditions['userid'] = $userid;
         }
-        $record = $DB->get_record('qtype_jps_context', $conditions, '*', IGNORE_MISSING);
+        $record = $DB->get_record('qtype_numericaljps_context', $conditions, '*', IGNORE_MISSING);
         if (!$record) {
             return null;
         }
@@ -128,7 +129,7 @@ class jpscontextmanager {
         $context->version = $record->version;
         if ($countuse) {
             global $DB;
-            $context->usecount = $DB->count_records('qtype_jps_context_map', ['contextid' => $record->id]);
+            $context->usecount = $DB->count_records('qtype_numericaljps_context_map', ['contextid' => $record->id]);
         }
         return $context;
     }
@@ -141,7 +142,7 @@ class jpscontextmanager {
      */
     public static function get_context_by_uuid(string $uuid, bool $countuse = false): ?jpscontext {
         global $DB;
-        $record = $DB->get_record('qtype_jps_context', ['uuid' => $uuid], '*', IGNORE_MISSING);
+        $record = $DB->get_record('qtype_numericaljps_context', ['uuid' => $uuid], '*', IGNORE_MISSING);
         if (!$record) {
             return null;
         }
@@ -152,7 +153,7 @@ class jpscontextmanager {
         $context->version = $record->version;
         if ($countuse) {
             global $DB;
-            $context->usecount = $DB->count_records('qtype_jps_context_map', ['contextid' => $record->id]);
+            $context->usecount = $DB->count_records('qtype_numericaljps_context_map', ['contextid' => $record->id]);
         }
         return $context;
     }
@@ -168,8 +169,8 @@ class jpscontextmanager {
     public static function get_contexts_by_user_course(int $userid, ?int $courseid, bool $countuse = false): array {
         global $DB;
         $contexts = [];
-        $recordscourse = $DB->get_records('qtype_jps_context', conditions: ['userid' => $userid, 'courseid' => $courseid]);
-        $records = $DB->get_records('qtype_jps_context', conditions: ['userid' => $userid, 'courseid' => null]);
+        $recordscourse = $DB->get_records('qtype_numericaljps_context', conditions: ['userid' => $userid, 'courseid' => $courseid]);
+        $records = $DB->get_records('qtype_numericaljps_context', conditions: ['userid' => $userid, 'courseid' => null]);
         $records = array_merge($recordscourse, $records);
         foreach ($records as $record) {
             $context = jpscontext::from_json($record->contextjson);
@@ -178,7 +179,7 @@ class jpscontextmanager {
             $context->version = $record->version;
 
             if ($countuse) {
-                $context->usecount = $DB->count_records('qtype_jps_context_map', ['contextid' => $record->id]);
+                $context->usecount = $DB->count_records('qtype_numericaljps_context_map', ['contextid' => $record->id]);
             }
             $contexts[] = $context;
         }
@@ -206,7 +207,7 @@ class jpscontextmanager {
                 $usecount
             );
         }
-        $DB->delete_records('qtype_jps_context', ['id' => $id]);
+        $DB->delete_records('qtype_numericaljps_context', ['id' => $id]);
         return true;
     }
     /**
@@ -223,18 +224,18 @@ class jpscontextmanager {
             return;
         }
         // Check if mapping exists.
-        $existing = $DB->get_record('qtype_jps_context_map', ['questionid' => $questionid], '*', IGNORE_MISSING);
+        $existing = $DB->get_record('qtype_numericaljps_context_map', ['questionid' => $questionid], '*', IGNORE_MISSING);
         if ($existing) {
             // Update existing mapping.
             $existing->contextid = $jpscontextid;
-            $DB->update_record('qtype_jps_context_map', $existing);
+            $DB->update_record('qtype_numericaljps_context_map', $existing);
         } else {
             // Create new mapping.
             $record = (object)[
                 'questionid' => $questionid,
                 'contextid' => $jpscontextid,
             ];
-            $DB->insert_record('qtype_jps_context_map', $record);
+            $DB->insert_record('qtype_numericaljps_context_map', $record);
         }
     }
     /**
@@ -244,25 +245,30 @@ class jpscontextmanager {
      */
     public static function unmap_question_from_jpscontext(int $questionid): void {
         global $DB;
-        $DB->delete_records('qtype_jps_context_map', ['questionid' => $questionid]);
+        $DB->delete_records('qtype_numericaljps_context_map', ['questionid' => $questionid]);
     }
     /**
      * Add default initial vars to jpscontext.
      * @param jpscontext $jpscontext The jpscontext to add vars to.
-     * @param question_attempt_step|null $step The question attempt step.
+     * @param \question_attempt_step|null $step The question attempt step.
      * @param mixed $user The user object.
      * @return jpscontext The updated jpscontext.
      */
-    public static function add_default_initial_vars(jpscontext $jpscontext, ?\question_attempt_step $step, $user = null): jpscontext {
+    public static function add_default_initial_vars(
+        jpscontext $jpscontext,
+        ?\question_attempt_step $step,
+        $question = null,
+        $user = null
+    ): jpscontext {
         $vars = [];
-        if ($step) {
+        if ($step && $question) {
             global $DB;
             $vars['attemptstepid'] = $step->get_id() !== null ? (int)$step->get_id() : 0;
-            $vars['questionid'] = (int)$step->get_question()->id;
+            $vars['questionid'] = (int)$question->id;
             // Usageid is not directly available from step, get it from DB.
             $usages = $DB->get_records(
                 'question_attempts',
-                ['questionid' => $step->get_question()->id],
+                ['questionid' => $question->id],
                 'id DESC',
                 'questionusageid',
                 0,
@@ -270,7 +276,7 @@ class jpscontextmanager {
             );
             $usageid = $usages ? array_key_first($usages) : 0;
             // Get usageid for this question.
-            $stepvars['attemptid'] = $usageid ?? 0;
+            $vars['attemptid'] = $usageid ?? 0;
         } else {
             $vars['attemptstepid'] = 0;
             $vars['questionid'] = 0;
@@ -278,7 +284,6 @@ class jpscontextmanager {
         }
         // User data.
         if ($user) {
-            $vars['sesskey'] = $user->sesskey;
             $vars['firstname'] = $user->firstname;
             $vars['lastname'] = $user->lastname;
         }

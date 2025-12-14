@@ -97,7 +97,12 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         // Gather attempt-related vars.
         $user = core_user::get_user($step->get_user_id());
-        $jpscontext = jpscontextmanager::add_default_initial_vars($jpscontext, $step, $user);
+        $jpscontext = jpscontextmanager::add_default_initial_vars(
+            jpscontext: $jpscontext,
+            step: $step,
+            question: $question,
+            user: $user
+        );
         // Run script.
         $scripter = new qtype_numericaljps\jpscripter($jpscontext);
         $scripter->run_script();

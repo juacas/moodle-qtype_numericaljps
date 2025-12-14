@@ -332,7 +332,7 @@ class qtype_numericaljps extends question_type {
         if (!empty($result->notice)) {
             return $result;
         }
-        // Save jpscontextid in qtype_jps_context_map if needed.
+        // Save jpscontextid in qtype_numericaljps_context_map if needed.
         $jpscontextid = $question->jpscontextid;
         jpscontextmanager::map_question_to_jpscontext($question->id, $jpscontextid);
         return true;
@@ -357,6 +357,7 @@ class qtype_numericaljps extends question_type {
      * @return mixed The question object with the jpscontextid set, or null if parsing.
      */
     public function import_from_xml($data, $question, qformat_xml $format, $extra = null) {
+        global $USER;
         $qo = $format->import_numerical($data);
         $qo->qtype = 'numericaljps';
 
@@ -364,7 +365,7 @@ class qtype_numericaljps extends question_type {
         if ($jpscontextdata) {
             $jpscontextobj = jpscontext::from_json($jpscontextdata);
             if ($jpscontextobj) {
-                $jpscontextobj = jpscontextmanager::store_context($jpscontextobj, null);
+                $jpscontextobj = jpscontextmanager::store_context(ctx: $jpscontextobj, user: $USER, courseid: null);
                 $qo->jpscontextid = $jpscontextobj->id;
             }
         }

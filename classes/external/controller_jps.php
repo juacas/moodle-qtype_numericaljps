@@ -135,12 +135,13 @@ class controller_jps extends external_api {
      * @return string jpscontext as JSON string
      */
     public static function save_jpscontext(int $courseid, string $jpscontextjson): string {
+        global $USER;
         self::validate_parameters(self::save_jpscontext_parameters(), ['courseid' => $courseid, 'context' => $jpscontextjson]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
         $jpscontext = jpscontext::from_json($jpscontextjson);
-        $jpscontext = jpscontextmanager::store_context($jpscontext, $courseid);
+        $jpscontext = jpscontextmanager::store_context(ctx: $jpscontext, user: $USER, courseid: $courseid);
         return $jpscontext->to_json();
     }
     /**
@@ -243,7 +244,10 @@ class controller_jps extends external_api {
         global $USER;
         $ctx = jpscontextmanager::get_context_by_id((int)$id, false, $USER->id);
         if ($doinputvars) {
-            qtype_numericaljps_question::add_default_initial_vars($ctx, null, $USER);
+            jpscontextmanager::add_default_initial_vars(
+                jpscontext: $ctx,
+                user: $USER
+            );
         }
         $ctx->lastrun = time();
         $ctx->version = (int)($ctx->version ?? 0);
@@ -293,7 +297,12 @@ class controller_jps extends external_api {
             $ctx = jpscontext::from_json($jpscontext);
         }
         // Inject initial_vars to simulate a run.
-        jpscontextmanager::add_default_initial_vars($ctx, null, $USER);
+        jpscontextmanager::add_default_initial_vars(
+            jpscontext: $ctx,
+            step: null,
+            question: null,
+            user: $USER
+        );
 
         $ctx = self::run_engine($ctx);
         $vars = jpscontext::plain_vars('', $ctx->outputvars);

@@ -32,7 +32,7 @@ class jpseditor_page implements renderable, templatable {
     public function __construct(int $courseid = 0, string $jpscontextid = 'new') {
         global $DB;
         global $USER;
-        
+
         $this->courseid = $courseid;
         $this->baseurl = new moodle_url('/question/type/numericaljps');
         // Get the jpscontext data if needed (for existing contexts).
@@ -47,7 +47,12 @@ class jpseditor_page implements renderable, templatable {
             $this->jpscontext = jpscontextmanager::get_context_by_id($jpscontextid, false, $USER->id);
         }
         // Test initial vars.
-        jpscontextmanager::add_default_initial_vars($this->jpscontext, null, $USER);
+        jpscontextmanager::add_default_initial_vars(
+            jpscontext: $this->jpscontext,
+            step: null,
+            question: null,
+            user: $USER
+        );
     }
     /**
      * Summary of export_for_template

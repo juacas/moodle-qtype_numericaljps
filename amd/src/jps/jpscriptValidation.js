@@ -6,7 +6,7 @@
 
 define('jpscriptValidation', [], function(){
   'use strict';
-  const KEYWORDS = ['func','function','global','return','if','else','while','for','foreach','print','halt'];
+  const KEYWORDS = ['func','function','global','return','if','else','while','for','foreach','print','halt','unset'];
   /**
    * Tokenize the given code into an array of tokens.
    * @param {*} code

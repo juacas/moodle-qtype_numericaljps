@@ -40,6 +40,7 @@ class Parser {
             case 'FUNC':   return $this->parseFunction();
             case 'RETURN': return $this->parseReturn();
             case 'GLOBAL': return $this->parseGlobalStmt();
+            case 'UNSET':  return $this->parseUnset();
             default:
                 $expr = $this->parseExpression();
                 $this->consume('SEMI');
@@ -262,6 +263,27 @@ class Parser {
         $this->consume('SEMI');
         return [
             'type' => 'globalDecl',
+            'name' => $name,
+            'line' => $line,
+            'col'  => $col
+        ];
+    }
+
+    private function parseUnset(): array {
+        $tokUnset = $this->current;
+        $this->consume('UNSET');
+        if ($this->current->type !== 'IDENT') {
+            throw new RuntimeException(
+                "Se esperaba nombre de variable después de 'unset' en línea {$tokUnset->line}, columna {$tokUnset->col}"
+            );
+        }
+        $name = $this->current->value;
+        $line = $this->current->line;
+        $col  = $this->current->col;
+        $this->advance();
+        $this->consume('SEMI');
+        return [
+            'type' => 'unset',
             'name' => $name,
             'line' => $line,
             'col'  => $col

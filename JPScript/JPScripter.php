@@ -297,6 +297,10 @@ class JPScripter {
                 $this->handleGlobalDecl($node);
                 break;
 
+            case 'unset':
+                $this->env->unsetGlobal($node['name']);
+                break;
+
             default:
                 throw new RuntimeException("Tipo de sentencia no soportado: {$node['type']}");
         }

@@ -51,13 +51,13 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
         $this->add_question_numericaljps_options($pluginwrapper);
 
         // Now create the qtype own structures.
-        $numericaljpsrecords = new backup_nested_element('numericaljps_records');
+        // $numericaljpsrecords = new backup_nested_element('numericaljps_records');
         $numericaljpsrecord = new backup_nested_element('numericaljps_record', ['id'], [
             'answer', 'tolerance']);
 
         // Now the own qtype tree.
-        $pluginwrapper->add_child($numericaljpsrecords);
-        $numericaljpsrecords->add_child($numericaljpsrecord);
+        $pluginwrapper->add_child($numericaljpsrecord);
+        // $numericaljpsrecords->add_child($numericaljpsrecord);
 
         // Set source to populate the data.
         $numericaljpsrecord->set_source_table(
@@ -83,27 +83,19 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
         }
 
         // Define the elements
-        $options = new backup_nested_element('numericaljps_options');
-        $option = new backup_nested_element(
+        $numericaljpsoption = new backup_nested_element(
             'numericaljps_option',
             ['id'],
             [
-            'showunits',
-            'unitsleft',
-            'unitgradingtype',
-            'unitpenalty',
-            'jpscontextid',
+                'showunits',
+                'unitsleft',
+                'unitgradingtype',
+                'unitpenalty',
+                'jpscontextid',
             ]
         );
-        // Define jpscontext mapping elements that link questions to jps contexts
-        $jpscontextmapentry = new backup_nested_element(
-            'jpscontext_map_entry',
-            ['id'],
-            [
-            'questionid',
-            'contextid',
-            ]
-        );
+
+        // jpscontext con todos sus campos
         $jpscontext = new backup_nested_element(
             'jpscontext',
             ['id'],
@@ -120,16 +112,22 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
         );
 
         // Build the tree
-        $element->add_child($options);
-        $options->add_child($option);
-        $jpscontextmapentry->add_child($jpscontext);
-        $element->add_child($jpscontextmapentry);
+        $element->add_child($numericaljpsoption);
+        $numericaljpsoption->add_child($jpscontext);
 
         // Set the sources
-        $option->set_source_table('question_numericaljps_options', ['questionid' => backup::VAR_PARENTID]);
-        $jpscontextmapentry->set_source_table('qtype_jps_context_map', ['questionid' => backup::VAR_PARENTID]);
-        $jpscontext->set_source_table('qtype_jps_context', ['id' => backup::VAR_PARENTID]);
+        $numericaljpsoption->set_source_table(
+            'question_numericaljps_options',
+            ['questionid' => backup::VAR_PARENTID]
+        );
 
-        // don't need to annotate ids nor files
+        // jpscontext se obtiene de qtype_numericaljps_context
+        $jpscontext->set_source_table(
+            'qtype_numericaljps_context',
+            ['id' => '../jpscontextid']
+        );
+
+        // Annotate para que el restore pueda mapear correctamente
+        $numericaljpsoption->annotate_ids('qtype_numericaljps_context', 'jpscontextid');
     }
 }
