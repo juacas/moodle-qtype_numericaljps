@@ -165,7 +165,7 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
             $user = $USER;
         }
         // Create jpscontext from data.
-        $jpscontext = jpscontext::from_array((array)$data);
+        $jpscontext = jpscontext::from_json($data->contextjson);
         // Store jpscontext.
         $jpscontext = jpscontextmanager::store_context(
             $jpscontext,

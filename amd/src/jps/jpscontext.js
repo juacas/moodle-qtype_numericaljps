@@ -12,6 +12,7 @@ define([], () => {
   class jpscontext {
     constructor(data = {}) {
       this.ctx_id = data.ctx_id ?? null;
+      this.uuid = data.uuid ?? null;
       this.name = data.name ?? '';
       this.context_version = data.context_version ?? 1;
       this.last_run = data.last_run ?? null;
@@ -63,6 +64,7 @@ define([], () => {
       return {
         ctx_id: this.ctx_id,
         name: this.name,
+        uuid: this.uuid,
         context_version: this.context_version,
         last_run: this.last_run,
         script: this.script,
@@ -136,7 +138,7 @@ define([], () => {
      */
     toString() {
       const lines = [
-        `[jpscontext id=${this.ctx_id} v${this.context_version}]`,
+        `[jpscontext id=${this.ctx_id} v${this.context_version} uuid=${this.uuid} ]`,
         `name: "${this.name}"`,
         `script length: ${(this.script || '').length} chars`,
         `input vars: ${Object.keys(this.input_vars).length}`,

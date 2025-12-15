@@ -129,7 +129,7 @@ define('jpscriptIDE', [
         return errors.length === 0;
       }
       // Mark dirty on content change.
-      editor.onDidChangeModelContent(() => { run(); markDirty(); });
+      editor.onDidChangeModelContent(() => { run(); checkDirty(); });
       run();
       return run;
     }
@@ -411,7 +411,7 @@ define('jpscriptIDE', [
         data.script = originalCode; // Restore original code to remove bp calls.
         activejpscontext.merge(data);
         lastSteps = data.runtimeinfo.steps || 0;
-        markDirty();
+        checkDirty();
         // Render and update context outputs (affect dirty flag).
         renderResult(activejpscontext);
 
@@ -455,7 +455,11 @@ define('jpscriptIDE', [
       const nameInput = el('jpsContextName');
       if (nameInput !== null) {
         // nameInput.value = activejpscontext.name || '';
-        nameInput.addEventListener('input', () => { activejpscontext.name = nameInput.value; markDirty(); });
+        nameInput.addEventListener(
+          'input',
+          () => {
+            checkDirty();
+          });
       }
       const exitBtn = el('exitBtn');
       if (exitBtn !== null) {
@@ -465,7 +469,7 @@ define('jpscriptIDE', [
 
       // Callback to sync jpscontext.inputvars with user edits and mark dirty
       const updateContextInputVars = () => {
-        activejpscontext.input_vars = vars.collectVars(el('inputVarsBody')); markDirty();
+        activejpscontext.input_vars = vars.collectVars(el('inputVarsBody')); checkDirty();
       };
 
       el('inputVarsBody').addEventListener('input', updateContextInputVars);
@@ -473,9 +477,9 @@ define('jpscriptIDE', [
 
       el('addVarBtn').onclick = () => {
         if (hasEmptyVarRow()) { appendConsoleLine('Cannot add variable: fill empty name first.'); return; }
-        vars.addVarRow(el('inputVarsBody'), '', ''); updateContextInputVars(); markDirty();
+        vars.addVarRow(el('inputVarsBody'), '', ''); updateContextInputVars(); checkDirty();
       };
-      el('clearVarsBtn').onclick = () => { el('inputVarsBody').innerHTML = ''; updateContextInputVars(); markDirty(); };
+      el('clearVarsBtn').onclick = () => { el('inputVarsBody').innerHTML = ''; updateContextInputVars(); checkDirty(); };
 
       el('sampleBtn').onclick = () => {
         // Load sample script from URL.
@@ -494,7 +498,7 @@ define('jpscriptIDE', [
             stopDebugSession();
             runValidation();
             el('console').textContent = '';
-            markDirty();
+            checkDirty();
         }).catch(err => { appendConsoleLine('Error loading sample script: ' + err.message); });
       };
 
@@ -671,6 +675,13 @@ define('jpscriptIDE', [
       const nameInput = el('jpsContextName');
       if (nameInput && typeof activejpscontext.name === 'string') {
         nameInput.value = activejpscontext.name;
+      }
+      // Render uuid if present.
+      const uuidSpan = el('jpscontext_uuid_badge');
+      if (uuidSpan && typeof activejpscontext.uuid === 'string') {
+        uuidSpan.textContent = 'UUID: ' + activejpscontext.uuid;
+      } else if (uuidSpan) {
+        uuidSpan.textContent = 'UUID Will be assigned on first save.';
       }
       // Render input vars.
       renderInputVars(activejpscontext);
@@ -889,7 +900,7 @@ define('jpscriptIDE', [
      * Compare savedcontext and jpscontext.
      * If different, mark the current context as modified and refresh Save buttons.
      */
-    function markDirty() {
+    function checkDirty() {
       // Activa el guard de cierre al iniciar.
       updateContext();
       if (!compareContexts(savedcontext, activejpscontext)) {
@@ -910,7 +921,7 @@ define('jpscriptIDE', [
     function compareContexts(ctx1, ctx2) {
       if (!ctx1 || !ctx2) {return false;}
       // Compare only relevant fields.
-      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'output_vars', 'output_console', 'output_plots'];
+      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'name'];
       for (const key of keys) {
         const val1 = ctx1[key];
         const val2 = ctx2[key];

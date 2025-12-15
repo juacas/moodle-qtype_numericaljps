@@ -525,6 +525,18 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
                 <i class="fa fa-code"></i> Variables
             </button>
         `;
+        // Add button to refresh variables.
+        const refreshBtn = document.createElement('button');
+        refreshBtn.type = 'button';
+        refreshBtn.className = 'btn btn-sm btn-link p-0 me-2';
+        refreshBtn.title = 'Refresh variables';
+        refreshBtn.innerHTML = '<i class="fa fa-sync"></i>';
+        refreshBtn.addEventListener('click', () => {
+            clearCache();
+            updateAllInspectors();
+        });
+        headerDiv.appendChild(refreshBtn);
+
         contentCol.appendChild(headerDiv);
 
         // Create output div (collapsible).

@@ -201,7 +201,7 @@ class controller_jps extends external_api {
      * @return string jpscontext as JSON string
      */
     public static function run_jpscontext(string $jpscontext, int $courseid): string {
-        self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $context, 'courseid' => $courseid]);
+        self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $jpscontext, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
         require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
@@ -306,16 +306,16 @@ class controller_jps extends external_api {
 
         $ctx = self::run_engine($ctx);
         $vars = jpscontext::plain_vars('', $ctx->outputvars);
-        $functions = $ctx->outputplots ?? [];
+        $plots = $ctx->outputplots ?? [];
         // Extract names only.
-        $functionnames = array_map(function ($f) {
-            if (isset($f['name'])) {
-                return $f['name'];
+        $plotnames =[];
+        foreach ($plots as $name => $f) {
+            $plotname = $name ? $name : $f['name'] ?? null;
+            if ($plotname) {
+                $plotnames[] = $plotname;
             }
-            return null;
-        }, $functions);
-        $functionnames = array_filter($functionnames);
-        return ['vars' => array_keys($vars), 'plotdefs' => $functionnames];
+        };
+        return ['vars' => array_keys($vars), 'plotdefs' => $plotnames];
     }
     /**
      * Return an array of strings.

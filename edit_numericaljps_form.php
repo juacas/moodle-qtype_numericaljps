@@ -84,7 +84,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $jpscontexts = jpscontextmanager::get_contexts_by_user_course($USER->id, $courseid, true);
         foreach ($jpscontexts as $jpsctx) {
             $options[$jpsctx->id] = format_string($jpsctx->name) .
-                ' (v' . $jpsctx->version . ' ' . $jpsctx->usecount . ' uses.)';
+                ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version . ' ' . $jpsctx->usecount . ' uses.)';
         }
         // Button group.
         $selectcontext = $mform->createElement(

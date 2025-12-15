@@ -201,13 +201,14 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param mixed $vars
      * @return string
      */
-    public static function insert_mathplot_widgets($text, $vars): string {
+    public static function apply_mathplot_widgets($text, $vars): string {
         if (isset($vars['plotdefs'])) {
-            foreach ($vars['plotdefs'] as $plotdef) {
-                if (!isset($plotdef['name'])) {
+            foreach ($vars['plotdefs'] as $name => $plotdef) {
+                if (!isset($name) && !isset($plotdef['name'])) {
                     continue;
                 }
-                $plotname = $plotdef['name'];
+                $plotname = $name ? $name : $plotdef['name'];
+
                 $text = self::insert_plot_in_text(
                     $text,
                     $plotname,
@@ -266,7 +267,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // Replace all placeholders in text.
         $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
          // Insert plots in any at marks $plot[plotname].
-        $text = self::insert_mathplot_widgets($text, $vars);
+        $text = self::apply_mathplot_widgets($text, $vars);
 
         return $text;
     }
