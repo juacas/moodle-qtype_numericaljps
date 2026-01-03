@@ -76,7 +76,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * Utility: compute variables using a shared var generator.
      * If version of jpscontext is less than minversion, do not run and return null.
      *
-     * @param qtype_numericaljps_question $question
+     * @param stdClass $question
      * @param question_attempt_step $step
      * @param mixed $variant
      * @param int $minversion minimum version of jpscontext to run.
@@ -141,6 +141,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $this->runversion = $executedctx->version ?? 0;
             $step->set_qt_var('_jps_version', (int) $this->runversion);
             $step->set_qt_var('_jps_vars', json_encode($this->vars));
+            $step->set_qt_var('_jpscontextid', (int) $this->jpscontextid);
         } else {
             $this->vars = $this->get_step_vars($step);
         }
@@ -161,17 +162,43 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // Ejemplo: Durante una prueba se detecta un error, se cambia el script
         //  y se quiere que las mismas preguntas ya iniciadas usen el nuevo script.
         // ¿se debe permitir esto?
+        // TODO: Si se recomputa hay que guardar los nuevos vars en el step. ¿Es legal?
         $stepversion = (int)$step->get_qt_var('_jps_version');
-        $runctx = self::compute_attempt_variables($this, $step, null, $stepversion + 1);
+        $runctx = null; // self::compute_attempt_variables($this, $step, null, $stepversion + 1);
         if ($runctx !== null) {
             // Update vars only if script was run.
             $this->vars = $runctx->outputvars ?? [];
+            $vars = $this->vars;
             // $step->set_qt_var('_jps_vars', json_encode($this->vars));
             $this->runversion = $runctx->version ?? 0;
-            $step->set_qt_var('_jps_version', (int) $this->runversion);
-            $step->set_qt_var('_jps_vars', json_encode($this->vars));
+            // Read only property.
+            // $step->set_qt_var('_jps_version', (int) $this->runversion);
+            // $step->set_qt_var('_jps_vars', json_encode($this->vars));
         }
         self::apply_placeholders_to_question($this, $vars);
+    }
+    public function update_attempt_state_data_for_new_version(
+            question_attempt_step $oldstep, question_definition $oldquestion) {
+        $result = parent::update_attempt_state_data_for_new_version($oldstep, $oldquestion);
+        // Compute variables again for new version (if needed).
+        $oldversion = $oldstep->get_qt_var('_jps_version');
+        $oldjpscontextid = $oldstep->get_qt_var('_jpscontextid');
+        if (
+            $oldjpscontextid != $this->jpscontextid ||
+            (int)$oldversion < (int)$this->runversion
+        ) {
+            // Context changed or version increased, recompute vars.
+            $executedctx = self::compute_attempt_variables($this, $oldstep, null, (int)$this->runversion);
+            if ($executedctx !== null) {
+                // No context executed.
+                $vars = $executedctx->outputvars ?? [];
+                $this->runversion = $executedctx->version ?? 0;
+                $result['_jps_version'] = (int) $this->runversion;
+                $result['_jps_vars'] = json_encode($vars);
+                $result['_jpscontextid'] = (int) $this->jpscontextid;
+            }
+        }
+        return $result;
     }
     /**
      * Replaces all placeholders in different parts of the question.

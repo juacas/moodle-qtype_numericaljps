@@ -95,6 +95,22 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
             ]
         );
 
+        // Build the tree
+        $element->add_child($numericaljpsoption);
+        // Set the sources
+        $numericaljpsoption->set_source_table(
+            'question_numericaljps_options',
+            ['questionid' => backup::VAR_PARENTID]
+        );
+
+        self::add_jpscontext_element($numericaljpsoption);
+    }
+    /**
+     * Adds the jpscontext element to the question backup structure
+     *
+     * @param backup_nested_element $questionelement The question options element to add the jpscontext to
+     */
+    public static function add_jpscontext_element(backup_nested_element $questionelement) {
         // jpscontext con todos sus campos
         $jpscontext = new backup_nested_element(
             'jpscontext',
@@ -110,24 +126,13 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
                 'timemodified',
             ]
         );
-
-        // Build the tree
-        $element->add_child($numericaljpsoption);
-        $numericaljpsoption->add_child($jpscontext);
-
-        // Set the sources
-        $numericaljpsoption->set_source_table(
-            'question_numericaljps_options',
-            ['questionid' => backup::VAR_PARENTID]
-        );
-
+        $questionelement->add_child($jpscontext);
         // jpscontext se obtiene de qtype_numericaljps_context
         $jpscontext->set_source_table(
             'qtype_numericaljps_context',
             ['id' => '../jpscontextid']
         );
-
-        // Annotate para que el restore pueda mapear correctamente
-        $numericaljpsoption->annotate_ids('qtype_numericaljps_context', 'jpscontextid');
+        // Annotate para que el restore pueda mapear correctamente.
+        $questionelement->annotate_ids('qtype_numericaljps_context', 'jpscontextid');
     }
 }

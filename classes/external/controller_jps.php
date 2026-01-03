@@ -127,9 +127,14 @@ class controller_jps extends external_api {
     }
     /**
      * Save jpscontext into database.
-     * Increase version count.
-     * If a context with same UUID and version exists, reuse it instead of creating a new one.
-     * If not, create a new context with a new UUID.
+     * Store context incrementing version if needed, matching by UUID and version.
+     *
+     * Update incremental:
+     *  - If a context with same UUID and version exists, store a new version.
+     * Store new:
+     *  - If a context with same UUID and greater version exists, store a new $ctx with new UUID..
+     *  - If a context with same UUID but lower version exists, store a new context with new UUID.
+     *
      * @param int $courseid
      * @param string $jpscontextjson
      * @return string jpscontext as JSON string

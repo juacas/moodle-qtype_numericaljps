@@ -118,7 +118,7 @@ class jpscripter {
      */
     public static function include_jpscripter_resources($page) {
         global $CFG;
-        // Configure paths for Monaco using Moodle's RequireJS, then require the editor main.
+        // Configure paths for d3 and math using Moodle's RequireJS.
         $page->requires->js_init_code("
             (function() {
                 if (typeof requirejs !== 'function' || !requirejs.config) {

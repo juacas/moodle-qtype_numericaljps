@@ -39,9 +39,12 @@ class jpscontextmanager {
      */
     public static function save_update_context(jpscontext $ctx, $user, ?int $courseid): jpscontext {
         global $DB, $USER;
-
         // Increment version on each save.
         $ctx->version = (int)($ctx->version ?? 0) + 1;
+        // Ensure has uuid.
+        if (empty($ctx->uuid)) {
+            $ctx->uuid = jpscontext::uuidv4();
+        }
         $record = (object)[
             'uuid' => $ctx->uuid ?? '',
             'userid' => $user->id ?? $USER->id,
@@ -78,9 +81,14 @@ class jpscontextmanager {
         }
     }
     /**
-     * Store context without incrementing version, matching by UUID and version.
-     * If a context with same UUID and version exists, reuse it instead of creating a new one.
-     * If not, create a new context with a new UUID.
+     * Store context incrementing version if needed, matching by UUID and version.
+     *
+     * Update incremental:
+     *  - If a context with same UUID and version exists, store a new version.
+     * Store new:
+     *  - If a context with same UUID and greater version exists, store a new $ctx with new UUID..
+     *  - If a context with same UUID but lower version exists, store a new context with new UUID.
+     *
      * It is used to avoid duplication when importing/exporting questions with contexts.
      * @param jpscontext $ctx The context to store.
      * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
@@ -88,21 +96,20 @@ class jpscontextmanager {
      */
     public static function store_context(jpscontext $ctx, $user, ?int $courseid): jpscontext {
         global $DB;
-        // Use UUID to avoid context duplication.Create new context. Detect name conflicts and use sufix.
+        // Use UUID to avoid context duplication. Create new context. Detect name-UUID conflicts and use sufix.
         $existentctx = self::get_context_by_uuid($ctx->uuid);
-        if ($existentctx && $existentctx->version == $ctx->version) {
-            // Don't create a new context if the same version already exists.
-            return $existentctx;
-        } else {
-            if ($existentctx) {
-                // If a context with same UUID but different version exists, we need to create a new one.
-                // So we clone the context with new uuid.
-                $ctx->uuid = jpscontext::uuidv4();
-            }
+        if ($existentctx && $existentctx->version != $ctx->version) {
+            // If a context with same UUID but different version exists, we need to create a new one.
+            // So we clone the context with new uuid.
+            $ctx->uuid = null;
             $ctx->id = null; // Store new.
-            $ctx = self::save_update_context($ctx, $user, $courseid);
-            return $ctx;
+            // If name conflict, add sufix.
+            if ($existentctx->name === $ctx->name) {
+                $ctx->name .= ' (' . date('Y-m-d H:i:s') . ')';
+            }
         }
+        $ctx = self::save_update_context($ctx, $user, $courseid);
+        return $ctx;
     }
     /**
      * Retrieve a jpscontext object by id.
@@ -140,8 +147,11 @@ class jpscontextmanager {
      * @param bool $countuse If true, count uses of the context.
      * @return jpscontext|null The retrieved context or null if not found.
      */
-    public static function get_context_by_uuid(string $uuid, bool $countuse = false): ?jpscontext {
+    public static function get_context_by_uuid(?string $uuid, bool $countuse = false): ?jpscontext {
         global $DB;
+        if (!$uuid) {
+            return null;
+        }
         $record = $DB->get_record('qtype_numericaljps_context', ['uuid' => $uuid], '*', IGNORE_MISSING);
         if (!$record) {
             return null;
@@ -265,16 +275,18 @@ class jpscontextmanager {
             global $DB;
             $vars['attemptstepid'] = $step->get_id() !== null ? (int)$step->get_id() : 0;
             $vars['questionid'] = (int)$question->id;
-            // Usageid is not directly available from step, get it from DB.
-            $usages = $DB->get_records(
-                'question_attempts',
-                ['questionid' => $question->id],
-                'id DESC',
-                'questionusageid',
-                0,
-                1
-            );
-            $usageid = $usages ? array_key_first($usages) : 0;
+            // A partir del step id, obtener el usage_id (attemptid).
+            $stepid = $step->get_id();
+            if ($stepid) {
+                $record = $DB->get_record_sql(
+                    'SELECT qa.questionusageid
+                    FROM {question_attempt_steps} qas
+                    JOIN {question_attempts} qa ON qa.id = qas.questionattemptid
+                    WHERE qas.id = ?',
+                    [$stepid]
+                );
+                $usageid = $record ? $record->questionusageid : 0;
+            }
             // Get usageid for this question.
             $vars['attemptid'] = $usageid ?? 0;
         } else {

@@ -22,6 +22,7 @@
  * @copyright  2025 onwards Juan Pablo de Castro
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+use core\check\performance\debugging;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 
@@ -166,6 +167,12 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         }
         // Create jpscontext from data.
         $jpscontext = jpscontext::from_json($data->contextjson);
+        if ($jpscontext->uuid !== $uuid) {
+            // Ensure the UUID is the one from backup.
+            debugging('UUID mismatch in jpscontext during restore.', DEBUG_DEVELOPER);
+            $jpscontext->uuid = $uuid;
+        }
+        // Check for existing context with same UUID.
         // Store jpscontext.
         $jpscontext = jpscontextmanager::store_context(
             $jpscontext,

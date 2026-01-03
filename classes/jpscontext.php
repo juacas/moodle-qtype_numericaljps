@@ -73,8 +73,7 @@ class jpscontext {
      */
     public function __construct() {
         $this->id = null;
-        // Create a new UUID.
-        $this->uuid = self::uuidv4();
+        $this->uuid = null;
         $this->name = '';
         $this->version = 0;
         $this->lastrun = 0;
@@ -110,7 +109,7 @@ class jpscontext {
     public function load_json(string $json) {
         $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         $this->id = $data['ctx_id'] ?? null;
-        $this->uuid = isset($data['uuid']) ? $data['uuid'] : self::uuidv4();
+        $this->uuid = isset($data['uuid']) ? $data['uuid'] : null;
         $this->name = $data['name'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
