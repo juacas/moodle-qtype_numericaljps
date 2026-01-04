@@ -31,20 +31,32 @@ use qtype_numericaljps\jpscontext;
 class jpscontextmanager {
     /**
      * Store a jpscontext object.
+     * Ignores $ctx->version and timestamps, always store as new version.
+     * If context with same UUID exists, increment version.
+     * If not, store with new uuid as version 1.
      *
      * @param jpscontext $ctx The context to store.
      * @param mixed $user The user object.
      * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
      * @return jpscontext The stored context with updated id and version..
      */
-    public static function save_update_context(jpscontext $ctx, $user, ?int $courseid): jpscontext {
+    public static function store_as_new_version(jpscontext $ctx, $user, ?int $courseid): jpscontext {
         global $DB, $USER;
-        // Increment version on each save.
-        $ctx->version = (int)($ctx->version ?? 0) + 1;
         // Ensure has uuid.
         if (empty($ctx->uuid)) {
             $ctx->uuid = jpscontext::uuidv4();
         }
+        $existingctx = self::get_context_by_uuid($ctx->uuid);
+        if ($existingctx) {
+            $ctx->id = $existingctx->id;
+            // Increment version.
+            $ctx->version = $existingctx->version + 1;
+        } else {
+            $ctx->id = null;
+            $ctx->version = 1;
+            $ctx->timecreated = time();
+        }
+
         $record = (object)[
             'uuid' => $ctx->uuid ?? '',
             'userid' => $user->id ?? $USER->id,
@@ -52,14 +64,13 @@ class jpscontextmanager {
             'courseid' => $courseid,
             'version' => (int)($ctx->version ?? 1),
             'contextjson' => $ctx->to_json(),
-            'timecreated' => time(),
+            'timecreated' => $ctx->timecreated ?? time(),
             'timemodified' => time(),
         ];
 
         try {
             if (!empty($ctx->id)) {
                 $record->id = (int)$ctx->id;
-                $record->timemodified = time();
                 $DB->update_record('qtype_numericaljps_context', $record);
             } else {
                 $ctx->id = (string)$DB->insert_record('qtype_numericaljps_context', $record);
@@ -81,35 +92,25 @@ class jpscontextmanager {
         }
     }
     /**
-     * Store context incrementing version if needed, matching by UUID and version.
-     *
-     * Update incremental:
-     *  - If a context with same UUID and version exists, store a new version.
-     * Store new:
-     *  - If a context with same UUID and greater version exists, store a new $ctx with new UUID..
-     *  - If a context with same UUID but lower version exists, store a new context with new UUID.
-     *
-     * It is used to avoid duplication when importing/exporting questions with contexts.
-     * @param jpscontext $ctx The context to store.
-     * @param int|null $courseid The course id the context is associated with. Used for listing contexts.
-     * @return jpscontext The stored context with ctx->id of the db.
+     * If context with same UUID exists, and its version is equal or higher,
+     * return it. Otherwise, store the new context as a new version.
+     * @param jpscontext $ctx
+     * @param mixed $user
+     * @param mixed $courseid
+     * @return jpscontext
      */
-    public static function store_context(jpscontext $ctx, $user, ?int $courseid): jpscontext {
-        global $DB;
-        // Use UUID to avoid context duplication. Create new context. Detect name-UUID conflicts and use sufix.
-        $existentctx = self::get_context_by_uuid($ctx->uuid);
-        if ($existentctx && $existentctx->version != $ctx->version) {
-            // If a context with same UUID but different version exists, we need to create a new one.
-            // So we clone the context with new uuid.
-            $ctx->uuid = null;
-            $ctx->id = null; // Store new.
-            // If name conflict, add sufix.
-            if ($existentctx->name === $ctx->name) {
-                $ctx->name .= ' (' . date('Y-m-d H:i:s') . ')';
-            }
+    public static function get_or_store_context(
+        jpscontext $ctx,
+        $user,
+        ?int $courseid
+    ): jpscontext {
+
+        $existingctx = self::get_context_by_uuid($ctx->uuid);
+        if ($existingctx && $existingctx->version >= $ctx->version) {
+            return $existingctx;
         }
-        $ctx = self::save_update_context($ctx, $user, $courseid);
-        return $ctx;
+        // Store as new version.
+        return self::store_as_new_version($ctx, $user, $courseid);
     }
     /**
      * Retrieve a jpscontext object by id.
@@ -203,7 +204,7 @@ class jpscontextmanager {
      */
     public static function delete_context_by_id(int $id): bool {
         global $DB;
-        $ctx = jpscontextmanager::get_context_by_id($id, true);
+        $ctx = self::get_context_by_id($id, true);
         if (!$ctx) {
             return false;
         }
@@ -296,6 +297,7 @@ class jpscontextmanager {
         }
         // User data.
         if ($user) {
+            $vars['userid'] = (int)$user->id;
             $vars['firstname'] = $user->firstname;
             $vars['lastname'] = $user->lastname;
         }

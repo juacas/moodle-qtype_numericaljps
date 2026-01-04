@@ -156,6 +156,7 @@ class renderer extends qtype_renderer {
                 ['class' => 'validationerror']
             );
         }
+        // Load jscript resources for plotting.
         jpscripter::include_jpscripter_resources($this->page);
 
         return $result;

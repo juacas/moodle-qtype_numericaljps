@@ -137,7 +137,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $executedctx = self::compute_attempt_variables($this, $step, $variant, 0);
         if ($executedctx !== null) {
             // No context executed.
-            $this->vars = $executedctx->outputvars ?? [];
+            $this->vars = $executedctx->get_outputvars();
             $this->runversion = $executedctx->version ?? 0;
             $step->set_qt_var('_jps_version', (int) $this->runversion);
             $step->set_qt_var('_jps_vars', json_encode($this->vars));
@@ -167,7 +167,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $runctx = null; // self::compute_attempt_variables($this, $step, null, $stepversion + 1);
         if ($runctx !== null) {
             // Update vars only if script was run.
-            $this->vars = $runctx->outputvars ?? [];
+            $this->vars = $runctx->get_outputvars();
             $vars = $this->vars;
             // $step->set_qt_var('_jps_vars', json_encode($this->vars));
             $this->runversion = $runctx->version ?? 0;
@@ -191,7 +191,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $executedctx = self::compute_attempt_variables($this, $oldstep, null, (int)$this->runversion);
             if ($executedctx !== null) {
                 // No context executed.
-                $vars = $executedctx->outputvars ?? [];
+                $vars = $executedctx->get_outputvars();;
                 $this->runversion = $executedctx->version ?? 0;
                 $result['_jps_version'] = (int) $this->runversion;
                 $result['_jps_vars'] = json_encode($vars);
@@ -225,24 +225,18 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * Each plot definition must have a 'name' field.
      * Placeholders in text are of the form $plot[plotname].
      * @param mixed $text
-     * @param mixed $vars
+     * @param array<mixed> $plots
      * @return string
      */
-    public static function apply_mathplot_widgets($text, $vars): string {
-        if (isset($vars['plotdefs'])) {
-            foreach ($vars['plotdefs'] as $name => $plotdef) {
-                if (!isset($name) && !isset($plotdef['name'])) {
-                    continue;
-                }
-                $plotname = $name ? $name : $plotdef['name'];
-
-                $text = self::insert_plot_in_text(
-                    $text,
-                    $plotname,
-                    $plotdef
-                );
-            }
+    public static function apply_mathplot_widgets($text, $plots): string {
+        foreach ($plots as $plotname => $plotdef) {
+            $text = self::insert_plot_in_text(
+                $text,
+                $plotname,
+                $plotdef
+            );
         }
+
         return $text;
     }
     /**
@@ -294,7 +288,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // Replace all placeholders in text.
         $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
          // Insert plots in any at marks $plot[plotname].
-        $text = self::apply_mathplot_widgets($text, $vars);
+        $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars));
 
         return $text;
     }
@@ -398,8 +392,13 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else if ($this->unitdisplay == qtype_numericaljps::UNITINPUT) {
             $response = $this->ap->add_unit($response);
         }
-        // Add list of vars to te summary.
-        $response .= ' ( Vars in context = ' . implode(', ', array_keys($this->vars)) . ' )';
+        // Add list of vars and values to the summary. Convert arrays/objects to strings.
+        $response .= ' ( Vars in context = ' . implode(', ', array_map(
+            fn($k, $v) => "$k=" .
+            (is_array($v) ? json_encode($v) : (is_object($v) ? json_encode(get_object_vars($v)) : strval($v))),
+            array_keys($this->vars),
+            $this->vars
+        )) . ' )';
 
         return $response;
     }

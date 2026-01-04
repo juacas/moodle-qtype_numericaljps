@@ -17,7 +17,6 @@
 declare(strict_types=1);
 
 namespace qtype_numericaljps\external;
-//require_once($CFG->dirroot . '/question/type/numericaljps/classes/jpscontextmanager.php');
 
 use core_external\external_api;
 use core_external\external_function_parameters;
@@ -127,14 +126,8 @@ class controller_jps extends external_api {
     }
     /**
      * Save jpscontext into database.
-     * Store context incrementing version if needed, matching by UUID and version.
-     *
-     * Update incremental:
-     *  - If a context with same UUID and version exists, store a new version.
-     * Store new:
-     *  - If a context with same UUID and greater version exists, store a new $ctx with new UUID..
-     *  - If a context with same UUID but lower version exists, store a new context with new UUID.
-     *
+     * Store context incrementing version, matching by UUID.
+     * If no existing context with same UUID, store as version 1.
      * @param int $courseid
      * @param string $jpscontextjson
      * @return string jpscontext as JSON string
@@ -146,7 +139,7 @@ class controller_jps extends external_api {
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
         $jpscontext = jpscontext::from_json($jpscontextjson);
-        $jpscontext = jpscontextmanager::store_context(ctx: $jpscontext, user: $USER, courseid: $courseid);
+        $jpscontext = jpscontextmanager::store_as_new_version(ctx: $jpscontext, user: $USER, courseid: $courseid);
         return $jpscontext->to_json();
     }
     /**
@@ -194,7 +187,7 @@ class controller_jps extends external_api {
         return new external_function_parameters(
             [
             'context' => new external_value(PARAM_RAW, 'jpscontext as string'),
-            'courseid' => new external_value(PARAM_INT, 'Course id',VALUE_OPTIONAL, null, NULL_ALLOWED),
+            'courseid' => new external_value(PARAM_INT, 'Course id', VALUE_OPTIONAL, null, NULL_ALLOWED),
             ]
         );
     }
@@ -209,7 +202,7 @@ class controller_jps extends external_api {
         self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $jpscontext, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
-        require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
+        require_capability('qtype/numericaljps:execjpscripts', system::instance());
 
         $ctx = jpscontext::from_json($jpscontext);
         $ctx = self::run_engine($ctx);
@@ -244,13 +237,15 @@ class controller_jps extends external_api {
         self::validate_parameters(self::run_jpscontextid_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
-        require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
+        require_capability('qtype/numericaljps:execjpscripts', system::instance());
         // Restrict to current user.
         global $USER;
         $ctx = jpscontextmanager::get_context_by_id((int)$id, false, $USER->id);
         if ($doinputvars) {
             jpscontextmanager::add_default_initial_vars(
                 jpscontext: $ctx,
+                step: null,
+                question: null,
                 user: $USER
             );
         }
@@ -276,7 +271,7 @@ class controller_jps extends external_api {
         return new external_function_parameters(
             [
                 'context' => new external_value(PARAM_RAW, 'jpscontext as JSON string or context id'),
-                'courseid' => new external_value(PARAM_INT, 'Course id',VALUE_OPTIONAL, null, NULL_ALLOWED),
+                'courseid' => new external_value(PARAM_INT, 'Course id', VALUE_OPTIONAL, null, NULL_ALLOWED),
             ]
         );
     }
@@ -294,7 +289,7 @@ class controller_jps extends external_api {
         );
         $context = context_course::instance($courseid);
         self::validate_context($context);
-        require_capability('qtype/numericaljps:execjpscripts', \core\context\system::instance());
+        require_capability('qtype/numericaljps:execjpscripts', system::instance());
 
         if (is_numeric($jpscontext)) {
             $ctx = jpscontextmanager::get_context_by_id((int)$jpscontext, false, $USER->id);
@@ -310,10 +305,10 @@ class controller_jps extends external_api {
         );
 
         $ctx = self::run_engine($ctx);
-        $vars = jpscontext::plain_vars('', $ctx->outputvars);
-        $plots = $ctx->outputplots ?? [];
+        $vars = jpscontext::plain_vars('', $ctx->get_outputvars());
+        $plots = $ctx->get_plots();
         // Extract names only.
-        $plotnames =[];
+        $plotnames = [];
         foreach ($plots as $name => $f) {
             $plotname = $name ? $name : $f['name'] ?? null;
             if ($plotname) {

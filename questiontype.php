@@ -421,7 +421,7 @@ class qtype_numericaljps extends question_type {
         $question->unitsleft = $questiondata->options->unitsleft;
         $question->ap = $this->make_answer_processor($questiondata->options->units, $questiondata->options->unitsleft);
         // Load JPScript context.
-        $question->jpscontextid = $questiondata->jpscontextid;
+        $question->jpscontextid = $questiondata->options->jpscontextid;
     }
 
     public function initialise_numericaljps_answers(question_definition $question, $questiondata) {

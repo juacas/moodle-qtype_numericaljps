@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
+defined('MOODLE_INTERNAL') || die();
 global $CFG;
 // Carga la clase como librería.
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
@@ -75,19 +76,11 @@ class jpscripter {
         // Build a new jpscontext with updated vars.
         $ctx = $this->context;
         $outputvars = [];
-        $plotdefs = [];
+        // Transform vars structure into array. Some values may be object properties.
         foreach ($result->vars as $varname => $value) {
-            if ($varname === 'plotdefs') {
-                $plotdefs = $value;
-            }
-            // JPC Use separated outputplots?
-            //  else {
-                $outputvars[$varname] = $value;
-            // }
+            $outputvars[$varname] = $value;
         }
         $ctx->outputvars = $outputvars;
-        $ctx->outputplots = $plotdefs;
-
 
         $ctx->outputconsole = $result->output;
         $ctx->lastrun = $this->endTime;
@@ -125,7 +118,7 @@ class jpscripter {
                     console.error('RequireJS not available on this page.');
                     return;
                 }
-                // Point 'vs' to the Monaco distribution under your plugin.
+                // Point 'd3' 'math' to the distribution under my plugin.
                 requirejs.config({
                     paths: {
                         d3: '{$CFG->wwwroot}/question/type/numericaljps/javascript/d3.min',

@@ -106,7 +106,7 @@ class jpscontext {
      * @param string $json
      * @return jpscontext
      */
-    public function load_json(string $json) {
+    public function load_json(string $json): void {
         $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         $this->id = $data['ctx_id'] ?? null;
         $this->uuid = isset($data['uuid']) ? $data['uuid'] : null;
@@ -161,8 +161,8 @@ class jpscontext {
      */
     public static function uuidv4() {
         $data = random_bytes(16);
-        $data[6] = chr(ord($data[6]) & 0x0f | 0x40); // set version to 0100
-        $data[8] = chr(ord($data[8]) & 0x3f | 0x80); // set bits 6-7 to 10
+        $data[6] = chr(ord($data[6]) & 0x0f | 0x40); // Set version to 0100.
+        $data[8] = chr(ord($data[8]) & 0x3f | 0x80); // Set bits 6-7 to 10.
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
     }
     /**
@@ -185,5 +185,38 @@ class jpscontext {
             $plain[$basename ? $basename . '.' . $key : $key] = $value;
         }
         return $plain;
+    }
+    /**
+     * Get plot definitions from context.
+     * Curently stored in outputvars['plotdefs'].
+     * @return array
+     */
+    public function get_plots(): array {
+        return $this->outputvars['plotdefs'] ?? [];
+    }
+    /**
+     * Extract plots from outputvars ensuring neme=>plot structure.
+     * @param mixed $vars
+     * @return array
+     */
+    public static function extract_plots($vars): array {
+        $plots = [];
+        if (isset($vars['plotdefs']) && is_array($vars['plotdefs'])) {
+            foreach ($vars['plotdefs'] as $name => $plotdef) {
+                if (!isset($name) && !isset($plotdef['name'])) {
+                    continue;
+                }
+                $plotname = !is_numeric($name) ? $name : ($plotdef['name'] ?? $name);
+                $plots[$plotname] = $plotdef;
+            }
+        }
+        return $plots;
+    }
+    /**
+     * Get output variables.
+     * @return array
+     */
+    public function get_outputvars(): array {
+        return $this->outputvars;
     }
 }

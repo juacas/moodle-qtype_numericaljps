@@ -26,8 +26,6 @@ use core\check\performance\debugging;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Restore plugin class that provides the necessary information
  * needed to restore one numericaljps qtype plugin.
@@ -174,7 +172,7 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         }
         // Check for existing context with same UUID.
         // Store jpscontext.
-        $jpscontext = jpscontextmanager::store_context(
+        $jpscontext = jpscontextmanager::get_or_store_context(
             $jpscontext,
             $user,
             $this->task->get_courseid()
