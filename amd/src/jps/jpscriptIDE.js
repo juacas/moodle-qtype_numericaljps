@@ -853,6 +853,7 @@ define('jpscriptIDE', [
       setIDECallback(callbacks);
       // Set initial context.
       setContext(initialjpscontext);
+      hideLoading();
     }
     /**
      * Setup the Split.js panes.
@@ -885,8 +886,8 @@ define('jpscriptIDE', [
      * Show the loading spinner.
      */
     function showLoading() {
-      const el = document.getElementById('jpsLoading');
-      if (el) { el.classList.remove('hide'); }
+     const el = document.getElementById('jpsLoading');
+     if (el) { el.classList.remove('hide'); }
     }
     /**
      * Hide the loading spinner.
