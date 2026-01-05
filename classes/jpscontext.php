@@ -192,7 +192,7 @@ class jpscontext {
      * @return array
      */
     public function get_plots(): array {
-        return $this->outputvars['plotdefs'] ?? [];
+        return self::extract_plots($this->outputvars ?? []);
     }
     /**
      * Extract plots from outputvars ensuring neme=>plot structure.

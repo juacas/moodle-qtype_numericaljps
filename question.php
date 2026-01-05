@@ -318,23 +318,36 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         if ($isarrayofarrays) {
             // Each entry is a row.
-            foreach ($vector as $rowdata) {
+            foreach ($vector as $rowname => $rowdata) {
                 $row = new html_table_row();
-                foreach ($rowdata as $celldata) {
+                foreach ($rowdata as $cellname => $celldata) {
                     if (is_array($celldata)) {
-                        $celldata = $this->render_vector_as_table($celldata);
+                        $celldata = self::render_vector_as_table($celldata);
+                    }
+                    if (!is_numeric($cellname)) {
+                        $celldata = $cellname . ': ' . $celldata;
                     }
                     $cell = new html_table_cell(htmlspecialchars((string)$celldata));
                     $row->cells[] = $cell;
+                }
+                if (!is_numeric($rowname)) {
+                    // Add row name as first cell.
+                    $row->cells = array_merge(
+                        [new html_table_cell(html_writer::tag('strong', htmlspecialchars((string)$rowname)))],
+                        $row->cells
+                    );
                 }
                 $table->data[] = $row;
             }
         } else {
             // Single row with each entry as a cell.
             $row = new html_table_row();
-            foreach ($vector as $celldata) {
+            foreach ($vector as $cellname => $celldata) {
                 if (is_array($celldata)) {
                     $celldata = self::render_vector_as_table($celldata);
+                }
+                if (!is_numeric($cellname)) {
+                    $celldata = $cellname . ': ' . $celldata;
                 }
                 $cell = new html_table_cell($celldata);
                 $row->cells[] = $cell;
@@ -343,7 +356,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         return html_writer::table($table);
     }
-
+    /**
+     * Produce a plain text summary of a response.
+     * @param array $response
+     * @return string|null
+     */
     public function summarise_response(array $response) {
         if (isset($response['answer'])) {
             $resp = $response['answer'];
@@ -357,7 +374,12 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
         return $resp;
     }
-
+    /**
+     * If possible, construct a response that could have lead to the given response summary. This is basically the opposite of summarise_response() but it is intended only to be used for testing.
+     * @param $summary: a string, which might have come from summarise_response
+     * @return a response that could have lead to that.
+     * @throws coding_exception
+     */
     public function un_summarise_response(string $summary) {
         if ($this->has_separate_unit_field()) {
             throw new coding_exception('Sorry, but at the moment un_summarise_response cannot handle the
@@ -372,7 +394,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
     }
 
-        /**
+    /**
      * Generate a brief, plain-text, summary of the correct answer to this question.
      * This is used by various reports, and can also be useful when testing.
      * This method will return null if such a summary is not possible, or
@@ -392,28 +414,46 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else if ($this->unitdisplay == qtype_numericaljps::UNITINPUT) {
             $response = $this->ap->add_unit($response);
         }
-        // Add list of vars and values to the summary. Convert arrays/objects to strings.
-        $response .= ' ( Vars in context = ' . implode(', ', array_map(
-            fn($k, $v) => "$k=" .
-            (is_array($v) ? json_encode($v) : (is_object($v) ? json_encode(get_object_vars($v)) : strval($v))),
-            array_keys($this->vars),
-            $this->vars
-        )) . ' )';
+        // Add list of vars and values to the summary. Convert arrays/objects to strings. Exclude plotdefs.
+        $reportvars = array_filter(
+            $this->vars,
+            fn($k) => $k !== 'plotdefs',
+            ARRAY_FILTER_USE_KEY
+        );
+        $response .= ' ( Vars in context = ' .
+            implode(
+                ', ',
+                array_map(
+                    fn($k, $v) => "$k=" . (is_array($v) ? json_encode($v) : ($v instanceof \Complex ? strval($v): (is_object($v) ? json_encode(get_object_vars($v)) : strval($v)))),
+                    array_keys($reportvars),
+                    $reportvars
+                )
+            ) .
+        ' )';
 
         return $response;
     }
-
+    /**
+     * Use by many of the behaviours to determine whether the student has provided enough of an answer for the question to be graded automatically, or whether it must be considered aborted.
+     * @param $response: responses, as returned by {@link question_attempt_step::get_qt_data()}.
+     * @return bool whether this response can be graded.
+     */
     public function is_gradable_response(array $response) {
         return array_key_exists('answer', $response) &&
                 ($response['answer'] || $response['answer'] === '0' || $response['answer'] === 0);
     }
-
+    /**
+     * Used by many of the behaviours, to work out whether the student's response to the question
+     * is complete. That is, whether the question attempt should move to the COMPLETE or INCOMPLETE state.
+     * @param $response: responses, as returned by {@link question_attempt_step::get_qt_data()}.
+     * @return bool whether this response is a complete answer to this question.
+     */
     public function is_complete_response(array $response) {
         if (!$this->is_gradable_response($response)) {
             return false;
         }
 
-        list($value, $unit) = $this->ap->apply_units($response['answer']);
+        [$value, $unit] = $this->ap->apply_units($response['answer']);
         if (is_null($value)) {
             return false;
         }
@@ -431,13 +471,17 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         return true;
     }
-
+    /**
+     * In situations where is_gradable_response() returns false, this method should generate a description of what the problem is.
+     * @param array $response
+     * @return string
+     */
     public function get_validation_error(array $response) {
         if (!$this->is_gradable_response($response)) {
             return get_string('pleaseenterananswer', 'qtype_numericaljps');
         }
 
-        list($value, $unit) = $this->ap->apply_units($response['answer']);
+        [$value, $unit] = $this->ap->apply_units($response['answer']);
         if (is_null($value)) {
             return get_string('invalidnumber', 'qtype_numericaljps');
         }
@@ -457,7 +501,13 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
         return '';
     }
-
+    /**
+     * Use by many of the behaviours to determine whether the student's response has changed.
+     * This is normally used to determine that a new set of responses can safely be discarded.
+     * @param $prevresponse: the responses previously recorded for this question, as returned by {@link question_attempt_step::get_qt_data()}
+     * @param $newresponse: the new responses, in the same format.
+     * @return bool the two sets of responses are the same - that is whether the new set of responses can safely be discarded.
+     */
     public function is_same_response(array $prevresponse, array $newresponse) {
         if (!question_utils::arrays_same_at_key_missing_is_blank(
                 $prevresponse, $newresponse, 'answer')) {
@@ -471,7 +521,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
         return true;
     }
-
+    /**
+     * What data would need to be submitted to get this question correct. If there is more than one correct answer, this method should just return one possibility.
+     * If it is not possible to compute a correct response, this method should return null.
+     * @return array|array{answer: array|string}
+     */
     public function get_correct_response() {
         $answer = $this->get_correct_answer();
         if (!$answer) {

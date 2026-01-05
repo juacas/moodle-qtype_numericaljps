@@ -810,6 +810,7 @@ define('jpscriptIDE', [
         window.console.error('Split AMD module failed');
         return;
       }
+      showLoading();
       // Store runner function.
       runnerFunction = runnerFunctionParam;
       // Try to load capabilities from controller.

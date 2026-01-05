@@ -158,54 +158,13 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'courseid' => $courseid,
         ]);
 
-        // Añadir inspectors automáticamente a todos los campos editor del formulario.
+        // Add variables inspectors automatically to all editor fields in the form.
         $PAGE->requires->js_call_amd(
             'qtype_numericaljps/contextselector',
             'addVarInspectorsToAllEditors'
         );
     }
-    /**
-     * Insert in a form a new section for the var inspector.
-     * @param HTML_QuickForm $mform
-     * @param mixed $beforeelement
-     * @return void
-     */
-    protected static function add_variable_inspector(
-        HTML_QuickForm $mform,
-        string $editorid,
-        ?string $beforeelement
-    ): void {
-        global $OUTPUT;
-        // Area to show variables from selected context.
-        $htmldiv2 = '
-        <div class="mb-3 row  fitem    ">
-            <div class="col-md-3 col-form-label d-flex pb-0 pe-md-0">
-                <label id="id_status_label" class="d-inline word-break " for="id_status">' .
-                get_string('jpscontext_getvariables', 'qtype_numericaljps') .
-                '</label>'.
-                '<div class="form-label-addon d-flex align-items-center align-self-start">' .
-                $OUTPUT->help_icon('jpscontext_getvariables', 'qtype_numericaljps') .
-                '</div>
-            </div>
-            <div class="col-md-9 d-flex flex-wrap align-items-start felement">
-                <div data-jpsvarinspector="' . $editorid . '" title="Var names"
-                    class="mb-3 row d-flex flex-nowrap align-items-left gap-2" >
-                </div>
-            </div>
-        </div>
-        ';
-        if ($beforeelement === null) {
-            $mform->addElement('html', $htmldiv2);
-        } else {
-            $mform->insertElementBefore(
-                $mform->createElement(
-                    'html',
-                    $htmldiv2
-                ),
-                $beforeelement
-            );
-        }
-    }
+
     /**
      * Summary of get_per_answer_fields
      * @param mixed $mform

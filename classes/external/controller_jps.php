@@ -27,7 +27,7 @@ use core_external\external_value;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 use qtype_numericaljps\jpscripter;
-use qtype_numericaljps\qtype_numericaljps_question;
+use Complex;
 use core\context\system;
 use context_course;
 
@@ -308,28 +308,55 @@ class controller_jps extends external_api {
         $vars = jpscontext::plain_vars('', $ctx->get_outputvars());
         $plots = $ctx->get_plots();
         // Extract names only.
-        $plotnames = [];
-        foreach ($plots as $name => $f) {
-            $plotname = $name ? $name : $f['name'] ?? null;
-            if ($plotname) {
-                $plotnames[] = $plotname;
+        $plotnames = array_keys($plots);
+        // Return variable names and types.
+        $vartypes = [];
+        foreach ($vars as $varname => $varvalue) {
+            // Determine type.
+            if (is_array($varvalue)) {
+                // If any key is string, it's an object.
+                foreach ($varvalue as $key => $value) {
+                    if (!is_int($key)) {
+                        $vartypes[] = ['name' => $varname, 'type' => 'object'];
+                        continue 2;
+                    }
+                }
+                $vartypes[] = ['name' => $varname, 'type' => 'array'];
+                continue;
             }
-        };
-        return ['vars' => array_keys($vars), 'plotdefs' => $plotnames];
+            if ($varvalue instanceof Complex) {
+                $vartypes[] = ['name' => $varname, 'type' => 'complex'];
+                continue;
+            }
+            if (is_numeric($varvalue)) {
+                $vartypes[] = ['name' => $varname, 'type' => 'real'];
+                continue;
+            }
+            $vartypes[] = ['name' => $varname, 'type' => gettype($varvalue)];
+        }
+        return ['vars' => $vartypes, 'plotdefs' => $plotnames];
     }
     /**
-     * Return an array of strings.
+     * Return one associative array name=>type and one array of strings.
      * @return external_description
      */
     public static function get_output_varnames_returns(): external_description {
+        // name=>type array of variable names with types.
         $arrayvars = new external_multiple_structure(
-            new external_value(PARAM_RAW, 'Variable name', VALUE_REQUIRED, null, NULL_NOT_ALLOWED),
-            'List of output variable names',
+            new external_single_structure(
+                [
+                    'name' => new external_value(PARAM_RAW, 'Variable name', VALUE_REQUIRED, null, NULL_NOT_ALLOWED),
+                    'type' => new external_value(PARAM_RAW, 'Variable type', VALUE_REQUIRED, null, NULL_NOT_ALLOWED),
+                ],
+                'Variable name and type'
+            ),
+            'List of output variable names with types',
             VALUE_DEFAULT,
             []
         );
+        // Array of plot function names.
         $arrayfunctions = new external_multiple_structure(
-            new external_value(PARAM_RAW, 'Variable name', VALUE_REQUIRED, null, NULL_NOT_ALLOWED),
+            new external_value(PARAM_RAW, 'Function names', VALUE_REQUIRED, null, NULL_NOT_ALLOWED),
             'List of output variable names',
             VALUE_DEFAULT,
             []

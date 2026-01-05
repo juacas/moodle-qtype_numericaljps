@@ -271,29 +271,31 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
 
     /**
      * Generate badges HTML with insert button for inserting into editor.
-     * @param {Array} names - Variable names.
+     * @param {Array} vars - Object with {name, type} attributes.
      * @param {string} classnames - CSS class for badges.
      * @param {string|null} targetEditorId - ID of target editor element (null = no insertion).
      * @returns {string} HTML string.
      */
-    function generateBadgesFromNames(names, classnames, targetEditorId) {
-        if (!Array.isArray(names) || names.length === 0) {
+    function generateVariableBadges(vars, classnames, targetEditorId) {
+        if (!Array.isArray(vars) || vars.length === 0) {
             return '';
         }
-
         // Build tree structure.
         const tree = {};
-        names.forEach((name) => {
-            const parts = name.split('.');
+        vars.forEach((variable) => {
+            const parts = variable.name.split('.');
             let current = tree;
             let nameid = '';
             parts.forEach((part) => {
                 nameid += (nameid ? '.' : '') + part;
                 if (!current[nameid]) {
+                    // Store type at this level.
                     current[nameid] = {};
                 }
                 current = current[nameid];
             });
+            // Store variable type at leaf.
+            current['__type__'] = variable.type;
         });
 
         let badgeCounter = 0;
@@ -305,10 +307,41 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
          */
         function generateCollapsibleTree(node) {
             let result = '';
+
             for (const key in node) {
+                if (key === '__type__') {
+                    continue;
+                }
+                const varType = node[key]['__type__'] || 'var';
+                // Type decoration using fa icons.
+                let typeIcon = '';
+                switch (varType) {
+                    case 'array':
+                        typeIcon = '<i class="fa fa-table-cells" aria-hidden="true"></i> ';
+                        break;
+                    case 'complex':
+                        typeIcon = '<i class="fa fa-square-root-variable" aria-hidden="true"></i> ';
+                        break;
+                    case 'real':
+                    case 'double':
+                    case 'integer':
+                        typeIcon = '<i class="fa fa-hashtag" aria-hidden="true"></i> ';
+                        break;
+                    case 'string':
+                        typeIcon = '<i class="fa fa-spell-check" aria-hidden="true"></i> ';
+                        break;
+                    case 'boolean':
+                        typeIcon = '<i class="fa fa-toggle-on" aria-hidden="true"></i> ';
+                        break;
+                    case 'object':
+                        typeIcon = '<i class="fa fa-cube" aria-hidden="true"></i> ';
+                        break;
+                    default:
+                        typeIcon = '<i class="fa fa-question" aria-hidden="true"></i> ';
+                }
                 const insertBtn = generateInsertButton(key, targetEditorId);
 
-                if (Object.keys(node[key]).length > 0) {
+                if (Object.keys(node[key]).length > 1) {
                     // Has children, create collapsible badge.
                     const collapseId = 'collapse-' + badgeCounter++;
 
@@ -318,7 +351,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
                             <a data-toggle="collapse" href="#${collapseId}"
                                role="button" aria-expanded="false" aria-controls="${collapseId}"
                                style="text-decoration: none;">
-                                ${key} &#x25BC;
+                                ${typeIcon} ${key} &#x25BC;
                             </a>
                             ${insertBtn}
                             <div class="collapse" id="${collapseId}" style="margin-top: 12px; width: 100%;">
@@ -330,7 +363,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
                     // Leaf node, create simple badge with insert button.
                     result += `<span class="badge ${classnames}"
                         style="margin-right: 12px; display: inline-flex; align-items: center;">
-                        ${key}${insertBtn}</span>`;
+                        ${typeIcon} ${key}${insertBtn}</span>`;
                 }
             }
             return result;
@@ -353,9 +386,11 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         return Object.values(plotdefs).map((v) => {
             const varname = `plot-${v}`;
             const insertBtn = generateInsertButton(varname, targetEditorId);
+            const graphIcon = `<i class="fa fa-chart-line" aria-hidden="true"></i>`;
+            // Function badge with insert button and graph icon.
             return `<span class="badge badgejpsfunction"
                 style="margin-right: 12px; display: inline-flex; align-items: center;">
-                ${varname}${insertBtn}</span>`;
+                ${graphIcon} ${varname}${insertBtn}</span>`;
         }).join(' ');
     }
 
@@ -439,7 +474,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             .then((data) => {
                 allInspectors.forEach((insp) => {
                     // Generate HTML with target editor id.
-                    const varnames1 = generateBadgesFromNames(
+                    const varnames1 = generateVariableBadges(
                         data.vars,
                         'badgejpsvariable',
                         insp.targetEditorId
@@ -584,7 +619,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
                 // Fetch and update just this inspector.
                 fetchVarsData(selectEl.value, globalCourseId)
                     .then((data) => {
-                        const varnames1 = generateBadgesFromNames(
+                        const varnames1 = generateVariableBadges(
                             data.vars,
                             'badgejpsvariable',
                             textareaId
