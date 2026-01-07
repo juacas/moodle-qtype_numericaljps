@@ -1,5 +1,5 @@
 // mathPlotWidget.js
-define(['d3', 'math'], function (d3, math) {
+define(['d3', 'mathjs'], function (d3, math) {
     'use strict';
     /**
      * MathPlotWidget class for rendering 2D plots with D3.js

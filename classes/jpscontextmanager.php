@@ -175,14 +175,27 @@ class jpscontextmanager {
      * @param int $userid The user id.
      * @param int|null $courseid The course id.
      * @param bool $countuse If true, count uses of each context.
+     * @param int $selected ctxid currently selected in the form. May not be of $userid nor $courseid.
      * @return array List of contexts with optional use count.
      */
-    public static function get_contexts_by_user_course(int $userid, ?int $courseid, bool $countuse = false): array {
+    public static function get_contexts_by_user_course(int $userid, ?int $courseid, bool $countuse = false, $selected = null): array {
         global $DB;
         $contexts = [];
-        $recordscourse = $DB->get_records('qtype_numericaljps_context', conditions: ['userid' => $userid, 'courseid' => $courseid]);
-        $records = $DB->get_records('qtype_numericaljps_context', conditions: ['userid' => $userid, 'courseid' => null]);
-        $records = array_merge($recordscourse, $records);
+        $recordscourse = $DB->get_records('qtype_numericaljps_context', conditions: ['courseid' => $courseid]);
+        $recordsuser = $DB->get_records('qtype_numericaljps_context', conditions: ['userid' => $userid]);
+        $records = array_merge($recordscourse, $recordsuser);
+        // If selected context is not in the list, add it.
+        if ($selected !== null && !isset($records[$selected])) {
+            $selectedctx = self::get_context_by_id($selected);
+            if ($selectedctx) {
+                $records[$selectedctx->id] = (object)[
+                    'id' => $selectedctx->id,
+                    'name' => $selectedctx->name,
+                    'version' => $selectedctx->version,
+                    'contextjson' => $selectedctx->to_json(),
+                ];
+            }
+        }
         foreach ($records as $record) {
             $context = jpscontext::from_json($record->contextjson);
             $context->id = $record->id;

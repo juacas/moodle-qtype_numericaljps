@@ -50,7 +50,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
     protected function definition_inner($mform) {
         global $DB;
 
-        self::add_jpscontext_selector_form($mform, $this->context);
+        self::add_jpscontext_selector_form($this->question, $mform, $this->context);
         // Respuestas y opciones estándar.
         $this->add_per_answer_fields(
             $mform,
@@ -64,10 +64,11 @@ class qtype_numericaljps_edit_form extends question_edit_form {
     }
     /**
      * Add a JPScript context selector to the form.
+     * @param $question The question being edited.
      * @param HTML_QuickForm $mform The form being built.
      * @param context $context The context where the question is being edited.
      */
-    public static function add_jpscontext_selector_form($mform, $context) {
+    public static function add_jpscontext_selector_form($question, $mform, $context) {
         global $OUTPUT;
         global $USER;
          // Obtener courseid desde el contexto (si existe).
@@ -81,7 +82,12 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         // Selector de contextos JPScript (filtrados por courseid si la tabla dispone de ese campo,
         // en caso contrario se listan los del usuario).
         $options = [];
-        $jpscontexts = jpscontextmanager::get_contexts_by_user_course($USER->id, $courseid, true);
+        // Get current jpscontextid to include it in the list even if it does not belong to the course.
+        $currentjpscontextid = null;
+        if ($question && isset($question->options->jpscontextid)) {
+            $currentjpscontextid = $question->options->jpscontextid;
+        }
+        $jpscontexts = jpscontextmanager::get_contexts_by_user_course($USER->id, $courseid, true, $currentjpscontextid );
         foreach ($jpscontexts as $jpsctx) {
             $options[$jpsctx->id] = format_string($jpsctx->name) .
                 ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version . ' ' . $jpsctx->usecount . ' uses.)';
@@ -90,7 +96,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $selectcontext = $mform->createElement(
             'select',
             'jpscontextid',
-            null, //get_string('jpscontext_select', 'qtype_numericaljps'),
+            null,
             $options
         );
 

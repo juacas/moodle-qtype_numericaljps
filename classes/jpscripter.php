@@ -122,7 +122,7 @@ class jpscripter {
                 requirejs.config({
                     paths: {
                         d3: '{$CFG->wwwroot}/question/type/numericaljps/javascript/d3.min',
-                        math: '{$CFG->wwwroot}/question/type/numericaljps/javascript/math.min'
+                        mathjs: '{$CFG->wwwroot}/question/type/numericaljps/javascript/math.min'
                     }
                 });
             })();

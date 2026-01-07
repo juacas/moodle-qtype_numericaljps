@@ -732,7 +732,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
 
         // Enable var inspectors.
         initVarInspector(selectid, courseid);
-
+        // loadJPSContexts(selectid, courseid);
         /**
          * Fill the selector and hidden input with the given context data.
          * @param {object} ctx
@@ -848,6 +848,50 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         }
     }
 
+    /**
+     * Load JPS contexts via external service and populate the select element.
+     * Expects an object parameter with `selectid` and `courseid` keys when called via js_call_amd.
+     * @param {int} selectId - ID of the select element to populate.
+     * @param {int} courseid - Course ID for context filtering.
+     */
+    function loadJPSContexts(selectId, courseid) {
+        const selectEl = document.getElementById(selectId);
+        const selected = selectEl ? selectEl.value : null;
+
+        const calls = Ajax.call([{
+            methodname: 'qtype_numericaljps_get_jpscontexts',
+            args: {courseid: courseid, selected: selected}
+        }]);
+
+        calls[0].then((data) => {
+            if (!selectEl) {
+                return;
+            }
+            // Remember previously selected value.
+            const prev = selected;
+
+            // Clear current options.
+            selectEl.innerHTML = '';
+
+            // Populate with returned contexts.
+            data.forEach((item) => {
+                const opt = document.createElement('option');
+                opt.value = String(item.id);
+                opt.text = item.label || item.name || String(item.id);
+                selectEl.add(opt);
+            });
+
+            // Restore previous selection if present.
+            if (prev) {
+                selectEl.value = prev;
+            }
+            // Trigger change so inspectors and buttons update.
+            selectEl.dispatchEvent(new Event('change'));
+        }).catch((err) => {
+            window.console.warn('Error loading JPS contexts:', err);
+        });
+    }
+
     return {
         init: init,
         initVarInspector: initVarInspector,
@@ -856,6 +900,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         insertAtCursor: insertAtCursor,
         addVarInspectorForTextarea: addVarInspectorForTextarea,
         addVarInspectorsToAllEditors: addVarInspectorsToAllEditors,
-        updateAllInspectors: updateAllInspectors
+        updateAllInspectors: updateAllInspectors,
+        loadJPSContexts: loadJPSContexts
     };
 });

@@ -112,6 +112,58 @@ class controller_jps extends external_api {
     public static function load_jpscontext_returns(): external_description {
         return new external_value(PARAM_RAW, 'jpscontext as JSON string');
     }
+
+    /**
+     * Parameters for listing available jpscontexts for user/course.
+     * @return \core_external\external_function_parameters
+     */
+    public static function get_jpscontexts_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'courseid' => new external_value(PARAM_INT, 'Course id', VALUE_OPTIONAL, null, NULL_ALLOWED),
+            'selected' => new external_value(PARAM_ALPHANUM, 'Selected context id to include in list', VALUE_OPTIONAL, null, NULL_ALLOWED),
+        ]);
+    }
+
+    /**
+     * Return list of contexts available to the current user for the given course.
+     * Each item contains id and a human readable label already formatted.
+     * @param int|null $courseid
+     * @param int|null $selected
+     * @return array
+     */
+    public static function get_jpscontexts($courseid = null, $selected = null): array {
+        global $USER;
+        self::validate_parameters(self::get_jpscontexts_parameters(), ['courseid' => $courseid, 'selected' => $selected]);
+        $courseid = $courseid === null ? null : (int)$courseid;
+        $context = $courseid ? context_course::instance($courseid) : context_course::instance(SITEID);
+        self::validate_context($context);
+        require_capability('qtype/numericaljps:managecontexts', $context);
+
+        $selectedid = $selected === null ? null : (int)$selected;
+        $jpscontexts = jpscontextmanager::get_contexts_by_user_course((int) $USER->id, (int) $courseid, true, $selectedid);
+
+        $result = [];
+        foreach ($jpscontexts as $jpsctx) {
+            $label = format_string($jpsctx->name) . ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version . ' ' . ($jpsctx->usecount ?? 0) . ' uses.)';
+            $result[] = ['id' => (string)$jpsctx->id, 'label' => $label];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Return description for get_jpscontexts.
+     * @return \core_external\external_description
+     */
+    public static function get_jpscontexts_returns(): external_description {
+        return new external_multiple_structure(
+            new external_single_structure([
+                'id' => new external_value(PARAM_RAW, 'Context id'),
+                'label' => new external_value(PARAM_RAW, 'Formatted label'),
+            ]),
+            'List of contexts'
+        );
+    }
     /**
      * Parameter for saving context into database.
      * @return \core_external\external_function_parameters

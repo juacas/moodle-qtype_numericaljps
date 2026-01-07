@@ -79,16 +79,26 @@ $functions = [
         'capabilities' => 'qtype/numericaljps:execjpscripts',
         'ajax'        => true,
     ],
+    'qtype_numericaljps_get_jpscontexts' => [
+        'classname'   => qtype_numericaljps\external\controller_jps::class,
+        'methodname'  => 'get_jpscontexts',
+        'description' => 'Get the list of jpscontexts for a user and course.',
+        'type'        => 'read',
+        'capabilities' => 'qtype/numericaljps:managecontexts',
+        'ajax'        => true,
+    ],
 ];
 
 $services = [
     'qtype_numericaljps_service' => [
         'functions' => [
-            'qtype_numericaljps_run_jpscript',
             'qtype_numericaljps_save_jpscontext',
             'qtype_numericaljps_load_jpscontext',
             'qtype_numericaljps_delete_jpscontext',
             'qtype_numericaljps_run_jpscontextid',
+            'qtype_numericaljps_run_jpscontext',
+            'qtype_numericaljps_get_output_varnames',
+            'qtype_numericaljps_get_jpscontexts',
         ],
         'restrictedusers' => 0,
         'enabled' => 1,
