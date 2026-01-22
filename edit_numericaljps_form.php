@@ -40,8 +40,9 @@ use qtype_numericaljps\jpscontextmanager;
 class qtype_numericaljps_edit_form extends question_edit_form {
     /** @var int we always show at least this many sets of unit fields. */
     const UNITS_MIN_REPEATS = 1;
+    /** @var int how many extra unit fields to add each time the user clicks 'add more'. */
     const UNITS_TO_ADD = 2;
-
+    /** @var mixed ap */
     protected $ap = null;
     /**
      * Form definition inner.
@@ -196,12 +197,13 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         );
 
         $tolerance = $mform->createElement(
-            'float',
+            'text',
             'tolerance',
             get_string('answererror', 'qtype_numericaljps'),
-            ['size' => 15]
+            ['size' => 3]
         );
         $repeatedoptions['tolerance']['default'] = 0;
+        $repeatedoptions['tolerance']['type'] = PARAM_RAW_TRIMMED;
         $elements = $repeated[0]->getElements();
         $elements[0]->setSize(15);
         array_splice($elements, 1, 0, [$tolerance]);
@@ -384,7 +386,11 @@ class qtype_numericaljps_edit_form extends question_edit_form {
 
         return $grouparray;
     }
-
+    /**
+     * Preprocess question data.
+     * @param mixed $question
+     * @return object
+     */
     protected function data_preprocessing($question) {
         $question = parent::data_preprocessing($question);
         $question = $this->data_preprocessing_answers($question);
@@ -393,7 +399,12 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $question = $this->data_preprocessing_unit_options($question);
         return $question;
     }
-
+    /**
+     * Preprocess answer data
+     * @param mixed $question
+     * @param mixed $withanswerfiles
+     * @return object
+     */
     protected function data_preprocessing_answers($question, $withanswerfiles = false) {
         $question = parent::data_preprocessing_answers($question, $withanswerfiles);
         if (empty($question->options->answers)) {
@@ -460,7 +471,12 @@ class qtype_numericaljps_edit_form extends question_edit_form {
 
         return $question;
     }
-
+    /**
+     * Validate form data.
+     * @param mixed $data
+     * @param mixed $files
+     * @return array
+     */
     public function validation($data, $files) {
         $errors = parent::validation($data, $files);
         $errors = $this->validate_answers($data, $errors);
@@ -489,6 +505,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
                 if ($data['fraction'][$key] == 1) {
                     $maxgrade = true;
                 }
+                // JPC: Add tolerance format validation: number followed by optional % or g.
                 if ($answer !== '*' && $data['tolerance'][$key] === false) {
                     $errors['answeroptions[' . $key . ']'] =
                             get_string(
@@ -526,7 +543,8 @@ class qtype_numericaljps_edit_form extends question_edit_form {
     }
 
     /**
-     * @return string erre describing what an answer should be.
+     * Get the message to show when an invalid answer is found.
+     * @return string error describing what an answer should be.
      */
     protected function valid_answer_message($answer) {
         return get_string('answermustbenumberorstar', 'qtype_numericaljps', $answer);

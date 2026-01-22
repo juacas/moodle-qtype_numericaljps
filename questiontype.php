@@ -237,12 +237,22 @@ class qtype_numericaljps extends question_type {
             if (trim($question->tolerance[$key]) == '') {
                 $options->tolerance = '';
             } else {
-                $options->tolerance = $this->apply_unit($question->tolerance[$key],
-                        $units, !empty($question->unitsleft));
-                if ($options->tolerance === false) {
+                // Validate the tolerance.
+                $tolerancespec = $question->tolerance[$key];
+                if (str_ends_with($tolerancespec, '%')) {
+                    $tolerancespec = rtrim($tolerancespec, '%');
+                } else if (str_ends_with($tolerancespec, 'g')) {
+                    $tolerancespec = rtrim($tolerancespec, 'g');
+                }
+                $tolerancespec = $this->apply_unit(
+                    $tolerancespec,
+                    $units,
+                    !empty($question->unitsleft)
+                );
+                if ($tolerancespec === false) {
                     $result->notice = get_string('invalidnumerictolerance', 'qtype_numericaljps');
                 }
-                $options->tolerance = (string)$options->tolerance;
+                $options->tolerance = (string)$question->tolerance[$key];
             }
             if (isset($options->id)) {
                 $DB->update_record('question_numericaljps', $options);

@@ -1,7 +1,4 @@
 <?php
-
-use qtype_numericaljps\jpscontext;
-use qtype_numericaljps\jpscontextmanager;
 // This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
@@ -18,15 +15,15 @@ use qtype_numericaljps\jpscontextmanager;
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * numericaljps question definition class.
+ * Numericaljps question definition class.
  *
- * @package    qtype
+ * @package    qtype_numericaljps
  * @subpackage numericaljps
  * @copyright  2009 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-
-
+use qtype_numericaljps\jpscontext;
+use qtype_numericaljps\jpscontextmanager;
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/question/type/questionbase.php');
@@ -49,9 +46,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public $unitgradingtype;
     /** @var number the penalty for a missing or unrecognised unit. */
     public $unitpenalty;
-    /** @var boolean whether the units come before or after the number */
+    /** @var bool whether the units come before or after the number */
     public $unitsleft;
-    /** @var boolean whether to show the units in the question text */
+    /** @var bool whether to show the units in the question text */
     public $showunits;
     /** @var int jpscontextid and vars. */
     public $jpscontextid = null;
@@ -61,7 +58,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public $ap;
 
     public function get_expected_data() {
-        $expected = array('answer' => PARAM_RAW_TRIMMED);
+        $expected = ['answer' => PARAM_RAW_TRIMMED];
         if ($this->has_separate_unit_field()) {
             $expected['unit'] = PARAM_RAW_TRIMMED;
         }
@@ -158,9 +155,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $vars = $this->get_step_vars($step);
         // Check jpscontext version and compute again if needed.
         // TODO: Revisar el ciclo de vida. ¿Como se reevaluan las preguntas?
-        //  ¿Se deben recalcular en algunos casos?
+        // ¿Se deben recalcular en algunos casos?
         // Ejemplo: Durante una prueba se detecta un error, se cambia el script
-        //  y se quiere que las mismas preguntas ya iniciadas usen el nuevo script.
+        // y se quiere que las mismas preguntas ya iniciadas usen el nuevo script.
         // ¿se debe permitir esto?
         // TODO: Si se recomputa hay que guardar los nuevos vars en el step. ¿Es legal?
         $stepversion = (int)$step->get_qt_var('_jps_version');
@@ -178,7 +175,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
         self::apply_placeholders_to_question($this, $vars);
     }
     public function update_attempt_state_data_for_new_version(
-            question_attempt_step $oldstep, question_definition $oldquestion) {
+        question_attempt_step $oldstep,
+        question_definition $oldquestion
+    ) {
         $result = parent::update_attempt_state_data_for_new_version($oldstep, $oldquestion);
         // Compute variables again for new version (if needed).
         $oldversion = $oldstep->get_qt_var('_jps_version');
@@ -191,7 +190,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $executedctx = self::compute_attempt_variables($this, $oldstep, null, (int)$this->runversion);
             if ($executedctx !== null) {
                 // No context executed.
-                $vars = $executedctx->get_outputvars();;
+                $vars = $executedctx->get_outputvars();
+                ;
                 $this->runversion = $executedctx->version ?? 0;
                 $result['_jps_version'] = (int) $this->runversion;
                 $result['_jps_vars'] = json_encode($vars);
@@ -206,10 +206,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @return void
      */
     public static function apply_placeholders_to_question($question, array $vars) {
-        // Subtitute placeholders in text fragments and answers.
+        // Subtitute placeholders in texts and answers.
         $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars);
         $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars);
-        // $this->textfragments = $this->apply_placeholders_to_fragments($this->textfragments, $this->vars);
         foreach ($question->answers as $answer) {
             $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars);
             $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars);
@@ -218,7 +217,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         foreach ($question->hints as $hint) {
             $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars);
         }
-           }
+    }
     /**
      * Insert mathPlotWidget.
      * Plots are defined in var 'plotdefs' as an array of plot definitions.
@@ -236,7 +235,6 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 $plotdef
             );
         }
-
         return $text;
     }
     /**
@@ -260,7 +258,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * Retrieved 2025-12-04, License - CC BY-SA 3.0
      */
     public static function encodeURIComponent($str) { // phpcs:ignore
-        $revert = ['%21'=>'!', '%2A'=>'*', '%27'=>"'", '%28'=>'(', '%29'=>')'];
+        $revert = ['%21' => '!', '%2A' => '*', '%27' => "'", '%28' => '(', '%29' => ')'];
         return strtr(rawurlencode($str), $revert);
     }
     /**
@@ -283,7 +281,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 // Render as a table.
                 $value = self::render_vector_as_table($value);
             }
-            $placeholders['[' . $varname . "]" ] = $value;
+            $placeholders['[' . $varname . "]"] = $value;
         }
         // Replace all placeholders in text.
         $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
@@ -424,7 +422,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             implode(
                 ', ',
                 array_map(
-                    fn($k, $v) => "$k=" . (is_array($v) ? json_encode($v) : ($v instanceof \Complex ? strval($v): (is_object($v) ? json_encode(get_object_vars($v)) : strval($v)))),
+                    fn($k, $v) => "$k=" . (is_array($v) ? json_encode($v) : ($v instanceof \Complex ? strval($v) : (is_object($v) ? json_encode(get_object_vars($v)) : strval($v)))),
                     array_keys($reportvars),
                     $reportvars
                 )
@@ -434,7 +432,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
         return $response;
     }
     /**
-     * Use by many of the behaviours to determine whether the student has provided enough of an answer for the question to be graded automatically, or whether it must be considered aborted.
+     * Use by many of the behaviours to determine whether the student has provided enough of an answer
+     * for the question to be graded automatically, or whether it must be considered aborted.
      * @param $response: responses, as returned by {@link question_attempt_step::get_qt_data()}.
      * @return bool whether this response can be graded.
      */
@@ -495,8 +494,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
 
         if ($this->ap->contains_thousands_seaparator($response['answer'])) {
-            return get_string('pleaseenteranswerwithoutthousandssep', 'qtype_numericaljps',
-                    $this->ap->get_separator());
+            return get_string(
+                'pleaseenteranswerwithoutthousandssep',
+                'qtype_numericaljps',
+                $this->ap->get_separator()
+            );
         }
 
         return '';
@@ -509,14 +511,22 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @return bool the two sets of responses are the same - that is whether the new set of responses can safely be discarded.
      */
     public function is_same_response(array $prevresponse, array $newresponse) {
-        if (!question_utils::arrays_same_at_key_missing_is_blank(
-                $prevresponse, $newresponse, 'answer')) {
+        if (
+            !question_utils::arrays_same_at_key_missing_is_blank(
+                $prevresponse,
+                $newresponse,
+                'answer'
+            )
+        ) {
             return false;
         }
 
         if ($this->has_separate_unit_field()) {
             return question_utils::arrays_same_at_key_missing_is_blank(
-                $prevresponse, $newresponse, 'unit');
+                $prevresponse,
+                $newresponse,
+                'unit'
+            );
         }
 
         return true;
@@ -529,10 +539,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public function get_correct_response() {
         $answer = $this->get_correct_answer();
         if (!$answer) {
-            return array();
+            return [];
         }
 
-        $response = array('answer' => str_replace('.', $this->ap->get_point(), $answer->answer));
+        $response = ['answer' => str_replace('.', $this->ap->get_point(), $answer->answer)];
 
         if ($this->has_separate_unit_field()) {
             $response['unit'] = $this->ap->get_default_unit();
@@ -552,7 +562,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @return question_answer|null the matching answer.
      */
     public function get_matching_answer($value, $multiplier) {
-        if (is_null($value)
+        if (
+            is_null($value)
             || $value === ''
             || !(is_numeric($value) || Complex::parse($value, false) instanceof Complex === true )
         ) {
@@ -643,10 +654,14 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $fraction = $this->apply_unit_penalty($answer->fraction, $unitisright);
         return [$fraction, question_state::graded_state_for_fraction($fraction)];
     }
-
+    /**
+     * Categorise the student's response according to the categories defined by get_possible_responses.
+     * @param $response: a response, as might be passed to {@link grade_response()}.
+     * @return subpartid => {@link question_classified_response} objects. returns an empty array if no analysis is possible.
+     */
     public function classify_response(array $response) {
         if (!$this->is_gradable_response(response: $response)) {
-            return array($this->id => question_classified_response::no_response());
+            return [$this->id => question_classified_response::no_response()];
         }
 
         if ($this->has_separate_unit_field()) {
@@ -654,7 +669,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else {
             $selectedunit = null;
         }
-        list($value, $unit, $multiplier) = $this->ap->apply_units($response['answer'], $selectedunit);
+        [$value, $unit, $multiplier] = $this->ap->apply_units($response['answer'], $selectedunit);
         /** @var qtype_numericaljps_answer $ans */
         $ans = $this->get_matching_answer($value, $multiplier);
 
@@ -665,20 +680,28 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
         if ($value === null) {
             // Invalid response shown as no response (but show actual response).
-            return array($this->id => new question_classified_response(null, $resp, 0));
+            return [$this->id => new question_classified_response(null, $resp, 0)];
         } else if (!$ans) {
             // Does not match any answer.
-            return array($this->id => new question_classified_response(0, $resp, 0));
+            return [$this->id => new question_classified_response(0, $resp, 0)];
         }
 
         $unitisright = $this->is_unit_right($ans, $value, $multiplier);
         return [
-            $this->id => new question_classified_response($ans->id, $resp, $this->apply_unit_penalty($ans->fraction, $unitisright))
+            $this->id => new question_classified_response($ans->id, $resp, $this->apply_unit_penalty($ans->fraction, $unitisright)),
         ];
     }
-
-    public function check_file_access($qa, $options, $component, $filearea, $args,
-            $forcedownload) {
+    /**
+     * Checks whether the users is allow to be served a particular file.
+     * @param $qa: the question attempt being displayed.
+     * @param $options: the options that control display of the question.
+     * @param mixed $component
+     * @param mixed $filearea
+     * @param mixed $args
+     * @param mixed $forcedownload
+     * @return bool
+     */
+    public function check_file_access($qa, $options, $component, $filearea, $args, $forcedownload) {
         if ($component == 'question' && $filearea == 'answerfeedback') {
             $currentanswer = $qa->get_last_qt_var('answer');
             if ($this->has_separate_unit_field()) {
@@ -686,18 +709,24 @@ class qtype_numericaljps_question extends question_graded_automatically {
             } else {
                 $selectedunit = null;
             }
-            list($value, $unit, $multiplier) = $this->ap->apply_units(
-                    $currentanswer, $selectedunit);
+            [$value, $unit, $multiplier] = $this->ap->apply_units(
+                $currentanswer,
+                $selectedunit
+            );
             $answer = $this->get_matching_answer($value, $multiplier);
             $answerid = reset($args); // Itemid is answer id.
             return $options->feedback && $answer && $answerid == $answer->id;
-
         } else if ($component == 'question' && $filearea == 'hint') {
             return $this->check_hint_file_access($qa, $options, $args);
-
         } else {
-            return parent::check_file_access($qa, $options, $component, $filearea,
-                    $args, $forcedownload);
+            return parent::check_file_access(
+                $qa,
+                $options,
+                $component,
+                $filearea,
+                $args,
+                $forcedownload
+            );
         }
     }
 
@@ -733,14 +762,33 @@ class qtype_numericaljps_question extends question_graded_automatically {
 class qtype_numericaljps_answer extends question_answer {
     /** @var float allowable margin of error. */
     public $tolerance;
-    /** @var integer|string see {@link get_tolerance_interval()} for the meaning of this value. */
+    /** @var int|string see {@link get_tolerance_interval()} for the meaning of this value. */
     public $tolerancetype = 2;
-
+    // Constants for tolerancetype.
+    public const TOLERANCETYPE_RELATIVE = 1;
+    public const TOLERANCETYPE_NOMINAL = 2;
+    public const TOLERANCETYPE_GEOMETRIC = 3;
+    /**
+     * Model an answer.
+     * @param mixed $id
+     * @param mixed $answer
+     * @param mixed $fraction
+     * @param mixed $feedback
+     * @param mixed $feedbackformat
+     * @param mixed $tolerance
+     */
     public function __construct($id, $answer, $fraction, $feedback, $feedbackformat, $tolerance) {
         parent::__construct($id, $answer, $fraction, $feedback, $feedbackformat);
-        $this->tolerance = abs((float)$tolerance);
-    }
 
+        $this->tolerance = $tolerance;
+    }
+    /**
+     * Given a reference value, return the tolerance interval
+     * as an array with two elements: [min, max].
+     * @param number $referencevalue
+     * @return array{number, number}
+     * @throws coding_exception
+     */
     public function get_tolerance_interval($referencevalue): array {
         if ($referencevalue === '*') {
             throw new coding_exception('Cannot work out tolerance interval for answer *.');
@@ -751,20 +799,33 @@ class qtype_numericaljps_answer extends question_answer {
         // Smallest number that, when added to 1, is different from 1.
         $epsilon = pow(10, -1 * ini_get('precision'));
 
+        if (str_ends_with($this->tolerance, '%')) {
+            $this->tolerancetype = self::TOLERANCETYPE_RELATIVE;
+            $tolerance = abs((float)substr($this->tolerance, 0, -1) / 100.0);
+        } else if (str_ends_with($this->tolerance, 'g')) {
+            $this->tolerancetype = self::TOLERANCETYPE_GEOMETRIC;
+            $tolerance = abs((float)substr($this->tolerance, 0, -1) / 100.0);
+        } else {
+            $this->tolerancetype = self::TOLERANCETYPE_NOMINAL;
+            $tolerance = abs((float)$this->tolerance);
+        }
         // We need to add a tiny fraction depending on the set precision to make
         // the comparison work correctly, otherwise seemingly equal values can
         // yield false. See MDL-3225.
-        $tolerance = abs($this->tolerance) + $epsilon;
+        $tolerance = abs($tolerance) + $epsilon;
 
         switch ($this->tolerancetype) {
-            case 1: case 'relative':
+            case 1:
+            case 'relative':
                 $range = abs($referencevalue) * $tolerance;
                 return [$referencevalue - $range, $referencevalue + $range];
 
-            case 2: case 'nominal':
-                $tolerance = $this->tolerance + $epsilon * max(abs($this->tolerance), abs($referencevalue), $epsilon);
+            case 2:
+            case 'nominal':
+                $tolerance = $tolerance + $epsilon * max(abs($tolerance), abs($referencevalue), $epsilon);
                 return [$referencevalue - $tolerance, $referencevalue + $tolerance];
-            case 3: case 'geometric':
+            case 3:
+            case 'geometric':
                 $quotient = 1 + abs($tolerance);
                 if ($referencevalue < 0) {
                     return [$referencevalue * $quotient, $referencevalue / $quotient];
