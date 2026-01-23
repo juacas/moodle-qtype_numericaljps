@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="question/type/numericaljps/db" VERSION="20250101" COMMENT="XMLDB file for Moodle question/type/numericaljps">
+<XMLDB PATH="question/type/numericaljps/db" VERSION="20260123" COMMENT="XMLDB file for Moodle question/type/numericaljps"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
+>
   <TABLES>
-
-    <TABLE NAME="question_numericaljps" COMMENT="Options for numericaljps questions.">
+    <TABLE NAME="question_numericaljps_answer" COMMENT="Options for numericaljps answers.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="question" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
-        <FIELD NAME="answer" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
-        <FIELD NAME="tolerance" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="0.0" COMMENT="Allowed error when matching a response to this answer."/>
+        <FIELD NAME="question" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="answer" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="tolerance" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="0.0" SEQUENCE="false" COMMENT="Allowed error when matching a response to this answer."/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -17,16 +19,15 @@
         <INDEX NAME="answeridx" UNIQUE="false" FIELDS="answer"/>
       </INDEXES>
     </TABLE>
-
     <TABLE NAME="question_numericaljps_options" COMMENT="Options for questions of type numericaljps. Also used by calculated.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
-        <FIELD NAME="showunits" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="3 not used; 0 optional; 1 required/penalty."/>
-        <FIELD NAME="unitsleft" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="Display unit at left (e.g. $1.00)."/>
-        <FIELD NAME="unitgradingtype" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" COMMENT="0 no penalty; 1 fraction response grade; 2 fraction total grade."/>
-        <FIELD NAME="unitpenalty" TYPE="number" LENGTH="12" DECIMALS="7" NOTNULL="true" DEFAULT="0.1" COMMENT="Penalty for wrong unit when graded."/>
-        <FIELD NAME="jpscontextid" TYPE="int" LENGTH="10" NOTNULL="false" DEFAULT="0" COMMENT="FK to qtype_numericaljps_context.id"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="showunits" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="3 not used; 0 optional; 1 required/penalty."/>
+        <FIELD NAME="unitsleft" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Display unit at left (e.g. $1.00)."/>
+        <FIELD NAME="unitgradingtype" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 no penalty; 1 fraction response grade; 2 fraction total grade."/>
+        <FIELD NAME="unitpenalty" TYPE="number" LENGTH="12" NOTNULL="true" DEFAULT="0.1" SEQUENCE="false" DECIMALS="7" COMMENT="Penalty for wrong unit when graded."/>
+        <FIELD NAME="jpscontextid" TYPE="int" LENGTH="10" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="FK to qtype_numericaljps_context.id"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -34,13 +35,12 @@
         <KEY NAME="jpscontextfk" TYPE="foreign" FIELDS="jpscontextid" REFTABLE="qtype_numericaljps_context" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
-
     <TABLE NAME="question_numericaljps_units" COMMENT="Optional unit options for numericaljps. Also used by calculated.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="question" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" COMMENT="FK to question.id"/>
-        <FIELD NAME="multiplier" TYPE="number" LENGTH="38" DECIMALS="19" NOTNULL="true" DEFAULT="1.00000000000000000000" COMMENT="Multiplier for this unit."/>
-        <FIELD NAME="unit" TYPE="char" LENGTH="50" NOTNULL="true" COMMENT="Unit label (e.g. m, kg)."/>
+        <FIELD NAME="question" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="FK to question.id"/>
+        <FIELD NAME="multiplier" TYPE="number" LENGTH="38" NOTNULL="true" DEFAULT="1.00000000000000000000" SEQUENCE="false" DECIMALS="19" COMMENT="Multiplier for this unit."/>
+        <FIELD NAME="unit" TYPE="char" LENGTH="50" NOTNULL="true" SEQUENCE="false" COMMENT="Unit label (e.g. m, kg)."/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -50,18 +50,17 @@
         <INDEX NAME="question_unit_uq" UNIQUE="true" FIELDS="question, unit" COMMENT="Ensure only one unit name per question."/>
       </INDEXES>
     </TABLE>
-
     <TABLE NAME="qtype_numericaljps_context" COMMENT="Per-user JPScript context storage">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" COMMENT="Reasonably unique UUID for context deduplication"/>
-        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
-        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="false"/>
-        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" COMMENT="User label"/>
-        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="1"/>
-        <FIELD NAME="contextjson" TYPE="text" NOTNULL="true" COMMENT="JSON: {input_vars, script, version, ...}"/>
-        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
-        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="uuid" TYPE="char" LENGTH="36" NOTNULL="true" SEQUENCE="false" COMMENT="Reasonably unique UUID for context deduplication"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="User label"/>
+        <FIELD NAME="version" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
+        <FIELD NAME="contextjson" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON: {input_vars, script, version, ...}"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -71,12 +70,11 @@
         <INDEX NAME="courseid_idx" UNIQUE="false" FIELDS="courseid"/>
       </INDEXES>
     </TABLE>
-
     <TABLE NAME="qtype_numericaljps_context_map" COMMENT="Map JPS contexts to questions">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="contextid" TYPE="int" LENGTH="10" NOTNULL="true"/>
-        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="contextid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

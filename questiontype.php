@@ -77,7 +77,7 @@ class qtype_numericaljps extends question_type {
         if (!$question->options->answers = $DB->get_records_sql(
                                 "SELECT a.*, n.tolerance " .
                                 "FROM {question_answers} a, " .
-                                "     {question_numericaljps} n " .
+                                "     {question_numericaljps_answer} n " .
                                 "WHERE a.question = ? " .
                                 "    AND   a.id = n.answer " .
                                 "ORDER BY a.id ASC", array($question->id))) {
@@ -184,7 +184,7 @@ class qtype_numericaljps extends question_type {
         // Get old versions of the objects.
         $oldanswers = $DB->get_records('question_answers',
                 array('question' => $question->id), 'id ASC');
-        $oldoptions = $DB->get_records('question_numericaljps',
+        $oldoptions = $DB->get_records('question_numericaljps_answer',
                 array('question' => $question->id), 'answer ASC');
 
         // Save the units.
@@ -255,9 +255,9 @@ class qtype_numericaljps extends question_type {
                 $options->tolerance = (string)$question->tolerance[$key];
             }
             if (isset($options->id)) {
-                $DB->update_record('question_numericaljps', $options);
+                $DB->update_record('question_numericaljps_answer', $options);
             } else {
-                $DB->insert_record('question_numericaljps', $options);
+                $DB->insert_record('question_numericaljps_answer', $options);
             }
         }
 
@@ -268,7 +268,7 @@ class qtype_numericaljps extends question_type {
             $DB->delete_records('question_answers', array('id' => $oldanswer->id));
         }
         foreach ($oldoptions as $oldoption) {
-            $DB->delete_records('question_numericaljps', array('id' => $oldoption->id));
+            $DB->delete_records('question_numericaljps_answer', array('id' => $oldoption->id));
         }
 
         $result = $this->save_numericaljps_options($question);
@@ -464,7 +464,7 @@ class qtype_numericaljps extends question_type {
 
     public function delete_question($questionid, $contextid) {
         global $DB;
-        $DB->delete_records('question_numericaljps', array('question' => $questionid));
+        $DB->delete_records('question_numericaljps_answer', array('question' => $questionid));
         $DB->delete_records('question_numericaljps_options', array('questionid' => $questionid));
         $DB->delete_records('question_numericaljps_units', array('question' => $questionid));
         jpscontextmanager::unmap_question_from_jpscontext($questionid);
