@@ -61,7 +61,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
 
         // Set source to populate the data.
         $numericaljpsrecord->set_source_table(
-            'question_numericaljps',
+            'question_numericaljps_answer',
             ['question' => backup::VAR_PARENTID]
         );
 

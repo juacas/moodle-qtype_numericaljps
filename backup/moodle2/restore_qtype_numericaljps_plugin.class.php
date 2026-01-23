@@ -83,13 +83,13 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         $questioncreated = (bool)$this->get_mappingid('question_created', $oldquestionid);
 
         // If the question has been created by restore, we need to create its
-        // question_numericaljps too.
+        // question_numericaljps_answer too.
         if ($questioncreated) {
             // Adjust some columns.
             $data->question = $newquestionid;
             $data->answer = $this->get_mappingid('question_answer', $data->answer);
             // Insert record.
-            $DB->insert_record('question_numericaljps', $data);
+            $DB->insert_record('question_numericaljps_answer', $data);
         }
     }
 
