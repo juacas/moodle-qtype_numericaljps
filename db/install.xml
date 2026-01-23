@@ -31,7 +31,7 @@
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-        <KEY NAME="questionfk" TYPE="foreign" FIELDS="question" REFTABLE="question" REFFIELDS="id"/>
+        <KEY NAME="questionfk" TYPE="foreign" FIELDS="questionid" REFTABLE="question" REFFIELDS="id"/>
         <KEY NAME="jpscontextfk" TYPE="foreign" FIELDS="jpscontextid" REFTABLE="qtype_numericaljps_context" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
