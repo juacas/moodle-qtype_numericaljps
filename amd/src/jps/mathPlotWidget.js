@@ -61,11 +61,30 @@ define(['d3', 'mathjs'], function (d3, math) {
         if (Array.isArray(axesOpts.gridTickSize)) { this.opts.gridTickSize = axesOpts.gridTickSize.slice(); }
         this._initSvg();
         this._setupZoom();
+        // Observe container size changes when using auto sizing
+        var self = this;
+        this._resizeScheduled = false;
+        if (typeof ResizeObserver !== 'undefined') {
+            this._resizeObserver = new ResizeObserver(function () {
+                if (self.opts.width === 'auto' || self.opts.height === 'auto') {
+                    if (!self._resizeScheduled) {
+                        self._resizeScheduled = true;
+                        requestAnimationFrame(function () {
+                            self._resizeScheduled = false;
+                            try { self.render(); } catch (e) { /* swallow errors during resize */ }
+                        });
+                    }
+                }
+            });
+            var node = this.container.node();
+            if (node) { this._resizeObserver.observe(node); }
+        }
         this.render();
     }
 
     MathPlotWidget.prototype._initSvg = function () {
-        this.svg = this.container.append('svg');
+        this.svg = this.container.append('svg')
+            .style('display', 'block');
 
         this.defs = this.svg.append('defs');
         this.clipId = 'mpw-clip-' + Math.random().toString(36).slice(2);
@@ -104,10 +123,13 @@ define(['d3', 'mathjs'], function (d3, math) {
         var w = this.opts.width;
         var h = this.opts.height;
 
-        if (w === 'auto') {
+        var widthAuto = (w === 'auto');
+        var heightAuto = (h === 'auto');
+
+        if (widthAuto) {
             w = containerNode ? containerNode.getBoundingClientRect().width : 600;
         }
-        if (h === 'auto') {
+        if (heightAuto) {
             h = containerNode ? containerNode.getBoundingClientRect().height : 400;
         }
 
@@ -129,6 +151,18 @@ define(['d3', 'mathjs'], function (d3, math) {
         this.svg
             .attr('width', this.width)
             .attr('height', this.height);
+
+        // If user requested auto sizing, prefer CSS 100% so the SVG follows container
+        if (widthAuto) {
+            this.svg.style('width', '100%');
+        } else {
+            this.svg.style('width', null);
+        }
+        if (heightAuto) {
+            this.svg.style('height', '100%');
+        } else {
+            this.svg.style('height', null);
+        }
 
         this.gPlot.attr('transform', 'translate(' + this.opts.margin.left + ',' + this.opts.margin.top + ')');
     };
