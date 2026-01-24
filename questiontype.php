@@ -503,8 +503,12 @@ class qtype_numericaljps extends question_type {
         }
     }
     /**
-     * This method can't return possible responses because they are calculated per case.
-     * TODO: Research if we can return something useful here.
+     * Return possible responses for the question.
+     * 
+     * For simple numeric answers without JPScript variables, we can return
+     * the answer value with units and tolerance intervals. This helps with
+     * question analysis and reporting.
+     * 
      * @param mixed $questiondata
      * @return array<question_possible_response[]>
      */
@@ -514,35 +518,38 @@ class qtype_numericaljps extends question_type {
         $unit = $this->get_default_numericaljps_unit($questiondata);
 
         $starfound = false;
-        // foreach ($questiondata->options->answers as $aid => $answer) {
-        //     $responseclass = $answer->answer;
+        foreach ($questiondata->options->answers as $aid => $answer) {
+            $responseclass = $answer->answer;
 
-        //     if ($responseclass === '*') {
-        //         $starfound = true;
-        //     } else {
-        //         $responseclass = $this->add_unit($questiondata, $responseclass, $unit);
+            if ($responseclass === '*') {
+                $starfound = true;
+            } else {
+                $responseclass = $this->add_unit($questiondata, $responseclass, $unit);
 
-        //         $ans = new qtype_numericaljps_answer(
-        //             $answer->id,
-        //             $answer->answer,
-        //             $answer->fraction,
-        //             $answer->feedback,
-        //             $answer->feedbackformat,
-        //             $answer->tolerance
-        //         );
-        //         [$min, $max] = $ans->get_tolerance_interval();
-        //         if ($min->getIm() == 0 && $max->getIm() == 0) {
-        //             $responseclass .= " ({$min->getReal()}..{$max->getReal()})";
-        //         } else {
-        //             $responseclass .= " ({$min->getReal()}..{$max->getReal()} + {$min->getIm()}i..{$max->getIm()}i)";
-        //         }
-        //     }
+                $ans = new qtype_numericaljps_answer(
+                    $answer->id,
+                    $answer->answer,
+                    $answer->fraction,
+                    $answer->feedback,
+                    $answer->feedbackformat,
+                    $answer->tolerance
+                );
+                $toleranceinterval = $ans->get_tolerance_interval();
+                if ($toleranceinterval !== false) {
+                    [$min, $max] = $toleranceinterval;
+                    if ($min->getIm() == 0 && $max->getIm() == 0) {
+                        $responseclass .= " ({$min->getReal()}..{$max->getReal()})";
+                    } else {
+                        $responseclass .= " ({$min->getReal()}..{$max->getReal()} + {$min->getIm()}i..{$max->getIm()}i)";
+                    }
+                }
+            }
 
-        //     $responses[$aid] = new question_possible_response(
-        //         $responseclass,
-        //         $answer->fraction
-        //     );
-        // }
+            $responses[$aid] = new question_possible_response(
+                $responseclass,
+                $answer->fraction
+            );
+        }
 
         if (!$starfound) {
             $responses[0] = new question_possible_response(
