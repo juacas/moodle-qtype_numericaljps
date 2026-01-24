@@ -69,6 +69,14 @@ class jpscontext {
      * @var array optional. Runtime information from last execution. */
     public $runtimeinfo = null;
     /**
+     * @var int Timestamp first creation.
+     */
+    public $timecreated;
+    /**
+     * @var int Timestamp last modified.
+     */
+    public $timemodified;
+    /**
      * Constructor. Empty context.
      */
     public function __construct() {
