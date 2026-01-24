@@ -505,7 +505,7 @@ class qtype_numericaljps extends question_type {
     /**
      * Get all the possible responses for this question.
      * @param mixed $questiondata
-     * @return array<question_possible_response[]>
+     * @return array<int, question_possible_response[]>
      */
     public function get_possible_responses($questiondata) {
         $responses = array();
