@@ -2,12 +2,12 @@
 require.config({
     paths: {
         'd3': 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min',
-        'mathjs': 'https://cdnjs.cloudflare.com/ajax/libs/mathjs/13.0.2/math.min',
+        'math': 'https://cdnjs.cloudflare.com/ajax/libs/mathjs/13.0.2/math.min',
         'mathPlotWidget': './mathPlotWidget'
     },
     shim: {
         d3: { exports: 'd3' },
-        mathjs: { exports: 'math' }
+        math: { exports: 'math' }
     }
 });
 

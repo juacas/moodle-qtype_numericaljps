@@ -9,15 +9,15 @@ define([], function() {
         }
         configured = true;
 
-        if (typeof requirejs !== 'function' || !requirejs.config) {
+        if (typeof require !== 'function' || !require.config) {
             return;
         }
 
         var wwwroot = (window.M && M.cfg && M.cfg.wwwroot) ? M.cfg.wwwroot : '';
-        requirejs.config({
+        require.config({
             paths: {
                 d3: wwwroot + '/question/type/numericaljps/javascript/d3.min',
-                mathjs: wwwroot + '/question/type/numericaljps/javascript/math.min'
+                math: wwwroot + '/question/type/numericaljps/javascript/math.min'
             }
         });
     };

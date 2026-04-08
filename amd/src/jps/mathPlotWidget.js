@@ -1,5 +1,5 @@
 // mathPlotWidget.js
-define(['d3', 'mathjs'], function (d3, math) {
+define(['d3', 'math'], function (d3, math) {
     'use strict';
     /**
      * MathPlotWidget class for rendering 2D plots with D3.js
@@ -11,6 +11,7 @@ define(['d3', 'mathjs'], function (d3, math) {
         this.opts = Object.assign({
             width: 600,
             height: 400,
+            backgroundColor: '#fff',
             margin: { top: 20, right: 30, bottom: 40, left: 50 },
             xDomain: null,
             yDomain: null,
@@ -150,7 +151,8 @@ define(['d3', 'mathjs'], function (d3, math) {
 
         this.svg
             .attr('width', this.width)
-            .attr('height', this.height);
+            .attr('height', this.height)
+            .style('background-color', this.opts.backgroundColor || '#fff');
 
         // If user requested auto sizing, prefer CSS 100% so the SVG follows container
         if (widthAuto) {
