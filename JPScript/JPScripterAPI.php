@@ -90,6 +90,7 @@ class JPScripterInterpreter {
                 'steps' => isset($this->interp) ? $this->interp->getStepCount() : 0,
                 'output' => $output ?? [],
                 'terminated' => true,
+                'error' => $e->getMessage(),
                 'line'       => $this->getCurrentLine(),
                 'col'        => $this->getCurrentCol(),
             ];
@@ -100,12 +101,14 @@ class JPScripterInterpreter {
      * Get the linenumber of the current execution point.
      */
     public function getCurrentLine(): int {
-        return $this->interp->getLastLine();
+        // If interp is not set, we are likely in the constructor before execution starts, so return -1 to indicate no line.
+        return $this->interp ? $this->interp->getLastLine() : -1;
     }
     /**
      * Get the column number of the current execution point.
      */
     public function getCurrentCol(): int {
-        return $this->interp->getLastCol();
+        // If interp is not set, we are likely in the constructor before execution starts, so return -1 to indicate no column.
+        return $this->interp ? $this->interp->getLastCol() : -1;
     }
 }

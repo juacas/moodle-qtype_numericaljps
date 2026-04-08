@@ -1,12 +1,13 @@
 <?php
 
 use PHP_CodeSniffer\Tests\Core\File\GetMemberPropertiesTest;
-require_once 'Environment.php';
-require_once 'ReturnException.php';
-require_once 'HaltException.php';
-require_once 'Lexer.php';
-require_once 'Parser.php';
-require_once 'Complex.php';
+require_once('Environment.php');
+require_once('ReturnException.php');
+require_once('HaltException.php');
+require_once('Lexer.php');
+require_once('Parser.php');
+require_once('Complex.php');
+require_once('BuiltinFunctions.php');
 
 const JPSCRIPTER_VERSION = '1.0.0';
 const JPSCRIPTER_BUILD_DATE = '2025-12-10';
@@ -40,8 +41,32 @@ class JPScripter {
 
     /** @var array<string,array{extension?:?string,functions:array<string,mixed>}> */
     private array $extensionAdapters = [
-        '' => [
-            'extension' => 'standard',
+        'builtin' => [
+            'prefix' => '',
+            'functions' => [
+                'print' => ['name' => 'print', 'extension' => 'builtin'],
+                'info' => ['name' => 'info', 'extension' => 'builtin'],
+                'sample' => ['name' => 'sample', 'extension' => 'builtin'],
+                'halt' => ['name' => 'halt', 'extension' => 'builtin'],
+                'toPoints' => ['method' => 'BuiltinFunctions::to_points'],
+                'fromPoints' => ['method' => 'BuiltinFunctions::from_points'],
+                'str' => ['method' => 'BuiltinFunctions::to_string'],
+                'toString' => ['method' => 'BuiltinFunctions::to_string'],
+                'toNumber' => ['method' => 'BuiltinFunctions::to_number'],
+                'min' => ['method' => 'BuiltinFunctions::min'],
+                'max' => ['method' => 'BuiltinFunctions::max'],
+                'round' => ['method' => 'BuiltinFunctions::round'],
+                'vec.sum' => ['method' => 'BuiltinFunctions::vec_sum'],
+                'vec.dot' => ['method' => 'BuiltinFunctions::vec_dot'],
+                'vec.flip' => ['method' => 'BuiltinFunctions::vec_flip'],
+                'vec.transpose' => ['method' => 'BuiltinFunctions::vec_flip'],
+                'array' => ['method' => 'BuiltinFunctions::array'],
+                'len' => ['name' => 'count', 'extension' => 'standard'],
+                'range' => ['method' => 'BuiltinFunctions::range'],
+            ],
+        ],
+        'basicmath' => [
+            'prefix' => '',
             'functions' => [
                 'intdiv' => ['name' => 'intdiv', 'extension' => 'standard'],
                 'abs' => ['method' => 'Complex::absOp'],
@@ -73,6 +98,7 @@ class JPScripter {
         ],
         'str' => [
             'extension' => 'standard',
+            'prefix' => 'str',
             'functions' => [
                 'len' => ['name' => 'strlen', 'extension' => 'core'],
                 'strpos' => 'strpos',
@@ -105,6 +131,7 @@ class JPScripter {
         ],
         'date' => [
             'extension' => 'date',
+            'prefix' => 'date',
             'functions' => [
                 'date' => 'date',
                 'time' => 'time',
@@ -115,6 +142,7 @@ class JPScripter {
         ],
         'math' => [
             'extension' => 'standard',
+            'prefix' => 'math',
             'functions' => [
                 'intdiv' => 'intdiv',
                 'sin' => 'sin',
@@ -141,6 +169,8 @@ class JPScripter {
         $this->env      = $env;
         $this->output   =& $output;
         $this->maxSteps  = $maxSteps;
+        // Pre-build callable function cache for extensions.
+        $this->buildExtensionFunctionCache();
     }
     public function getLastEvalResult() {
         return $this->lastEvalResult;
@@ -210,13 +240,13 @@ class JPScripter {
             // Increment/Decrement as statements
             case 'increment':
                 $current = $this->evalExpr($node['target']);
-                $newValue = $this->toNumber($current) + 1;
+                $newValue = self::toNumber($current) + 1;
                 $this->assignTarget($node['target'], $newValue);
                 break;
 
             case 'decrement':
                 $current = $this->evalExpr($node['target']);
-                $newValue = $this->toNumber($current) - 1;
+                $newValue = self::toNumber($current) - 1;
                 $this->assignTarget($node['target'], $newValue);
                 break;
 
@@ -232,7 +262,7 @@ class JPScripter {
 
             case 'if':
                 $cond = $this->evalExpr($node['cond']);
-                if ($this->isTruthy($cond)) {
+                if (self::isTruthy($cond)) {
                     $this->execStmt($node['then']);
                 } elseif ($node['else'] !== null) {
                     $this->execStmt($node['else']);
@@ -240,7 +270,7 @@ class JPScripter {
                 break;
 
             case 'while':
-                while ($this->isTruthy($this->evalExpr($node['cond']))) {
+                while (self::isTruthy($this->evalExpr($node['cond']))) {
                     $this->step();
                     $this->execStmt($node['body']);
                 }
@@ -254,7 +284,7 @@ class JPScripter {
                 while (true) {
                     if ($node['cond'] !== null) {
                         $cond = $this->evalExpr($node['cond']);
-                        if (!$this->isTruthy($cond)) break;
+                        if (!self::isTruthy($cond)) break;
                     }
                     $this->step();
                     $this->execStmt($node['body']);
@@ -359,7 +389,7 @@ class JPScripter {
         if ($target['type'] === 'index') {
             $arrVal = $this->evalExpr($target['array']);
             $idxVal = $this->evalExpr($target['index']);
-            $idx    = (int)$this->toNumber($idxVal);
+            $idx    = (int)self::toNumber($idxVal);
             if (!is_array($arrVal)) {
                 $arrVal = [];
             }
@@ -413,14 +443,14 @@ class JPScripter {
             // NEW: Increment/Decrement as expressions
             case 'increment':
                 $current = $this->evalExpr($node['target']);
-                $newValue = $this->toNumber($current) + 1;
+                $newValue = self::toNumber($current) + 1;
                 $this->assignTarget($node['target'], Complex::create($newValue, 0));
                 // Prefix returns new value, postfix returns old
                 return $node['prefix'] ? $newValue : $current;
 
             case 'decrement':
                 $current = $this->evalExpr($node['target']);
-                $newValue = $this->toNumber($current) - 1;
+                $newValue = self::toNumber($current) - 1;
                 $this->assignTarget($node['target'], Complex::create($newValue, 0));
                 // Prefix returns new value, postfix returns old
                 return $node['prefix'] ? $newValue : $current;
@@ -443,7 +473,7 @@ class JPScripter {
             case 'unary':
                 $val = $this->evalExpr($node['expr']);
                 if ($node['op'] === '!') {
-                    return !$this->isTruthy($val);
+                    return !self::isTruthy($val);
                 }
                 if ($node['op'] === '-') {
                     if (is_array($val)) {
@@ -461,19 +491,19 @@ class JPScripter {
                 $op = $node['op'];
                 if ($op === '&&') {
                     $left = $this->evalExpr($node['left']);
-                    if (!$this->isTruthy($left)) {
+                    if (!self::isTruthy($left)) {
                         return false;
                     }
                     $right = $this->evalExpr($node['right']);
-                    return $this->isTruthy($right);
+                    return self::isTruthy($right);
                 }
                 if ($op === '||') {
                     $left = $this->evalExpr($node['left']);
-                    if ($this->isTruthy($left)) {
+                    if (self::isTruthy($left)) {
                         return true;
                     }
                     $right = $this->evalExpr($node['right']);
-                    return $this->isTruthy($right);
+                    return self::isTruthy($right);
                 }
                 $left  = $this->evalExpr($node['left']);
                 $right = $this->evalExpr($node['right']);
@@ -490,12 +520,12 @@ class JPScripter {
             case 'prop':
                 $obj = $this->evalExpr($node['object']);
                 $name = $node['name'];
-                if (is_array($obj) && array_key_exists($name,$obj)) return $obj[$name];
+                if (is_array($obj) && array_key_exists($name, $obj)) return $obj[$name];
                 return null;
             case 'index':
                 $arr  = $this->evalExpr($node['array']);
                 $idxV = $this->evalExpr($node['index']);
-                $idx  = (int)$this->toNumber($idxV);
+                $idx  = (int)self::toNumber($idxV);
                 if (!is_array($arr)) {
                     return null;
                 }
@@ -548,7 +578,7 @@ class JPScripter {
         switch ($op) {
             case '+':
                 if (is_string($left) || is_string($right)) {
-                    return $this->toString($left) . $this->toString($right);
+                    return self::toString($left) . self::toString($right);
                 }
                 if (is_array($left) && is_array($right) && count($left) === count($right)) {
                     $result = [];
@@ -575,15 +605,15 @@ class JPScripter {
                 return Complex::div($left, $right);
             case '==': return Complex::areEqual($left, $right);
             case '!=': return !Complex::areEqual($left, $right);
-            case '<':  return $this->toNumber($left) <  $this->toNumber($right);
-            case '<=': return $this->toNumber($left) <= $this->toNumber($right);
-            case '>':  return $this->toNumber($left) >  $this->toNumber($right);
-            case '>=': return $this->toNumber($left) >= $this->toNumber($right);
+            case '<':  return self::toNumber($left) <  self::toNumber($right);
+            case '<=': return self::toNumber($left) <= self::toNumber($right);
+            case '>':  return self::toNumber($left) >  self::toNumber($right);
+            case '>=': return self::toNumber($left) >= self::toNumber($right);
         }
         throw new RuntimeException("Operador binario no soportado: $op");
     }
 
-    private function isTruthy($v): bool {
+    public static function isTruthy($v): bool {
         // FIX: asegurar evaluación booleana consistente
         if ($v === null) return false;
         if (is_bool($v)) return $v;
@@ -593,11 +623,11 @@ class JPScripter {
         return (bool)$v;
     }
 
-    private function toNumber($v): float|array {
+    public static function toNumber($v): float|array {
         if (is_array($v)) {
             $result = [];
             foreach ($v as $key => $elem) {
-                $result[$key] = $this->toNumber($elem);
+                $result[$key] = self::toNumber($elem);
             }
             return $result;
         }
@@ -609,14 +639,22 @@ class JPScripter {
         if (is_string($v) && is_numeric($v)) return 0 + $v;
         return 0.0;
     }
-
-    private function toString($v): string {
+    /**
+     * Cast to string. Mainly for printing messages.
+     * @param mixed $v
+     * @return bool|string
+     */
+    public static function toString($v): string {
         if (is_bool($v)) return $v ? 'true' : 'false';
         if ($v === null) return 'null';
         if (is_array($v)) return json_encode($v);
         return (string)$v;
     }
-
+    /**
+     * Call user-defined function.
+     * @param string $name
+     * @param array $args
+     */
     private function callUserFunction(string $name, array $args) {
         $fn      = $this->functions[$name];
         $params  = $fn['params'];
@@ -662,187 +700,57 @@ class JPScripter {
              */
             case 'print':
                 foreach ($args as $a) {
-                    $this->output[] = $this->toString($a);
+                    $this->output[] = self::toString($a);
                 }
                 return null;
             case 'info':
                 $section = $args[0] ?? '';
                 return $this->getMetadata($section);
             /**
-             * Convert from paired array to array of objects {x:val1, y:val2}
+             * sample(array, function): evaluates the function for each element of the array and returns an array of results.
+             * Each element is passed as argument to the function.
+             * Function is a user defined callable or a builtin function.
              */
-            case 'toPoints':
-                $arrX = $args[0] ?? [];
-                $arrY = $args[1] ?? [];
-                if (!is_array($arrX)) $arrX = [];
-                if (!is_array($arrY)) $arrY = [];
-                $len = min(count($arrX), count($arrY));
+            case 'sample':
+                $arr = $args[0] ?? [];
+                $fnName = $args[1] ?? null;
+                if (!is_array($arr)) {
+                    throw new RuntimeException("sample() espera un array como primer argumento");
+                }
+                if (!is_string($fnName)) {
+                    throw new RuntimeException("sample() espera un nombre de función como segundo argumento");
+                }
                 $result = [];
-                for ($i=0; $i<$len; $i++) {
-                    $result[] = ['x' => $arrX[$i], 'y' => $arrY[$i]];
+                foreach ($arr as $elem) {
+                    $args = is_array($elem) ? $elem : [$elem];
+                    $result[] = $this->callBuiltin($fnName, $args);
                 }
                 return $result;
-            /**
-             * Convert from array of objects {x:val1, y:val2} to two paired array.
-             */
-            case 'fromPoints':
-                $objArr = $args[0] ?? [];
-                if (!is_array($objArr)) $objArr = [];
-                $arrX = [];
-                $arrY = [];
-                foreach ($objArr as $obj) {
-                    if (is_array($obj) && array_key_exists('x',$obj) && array_key_exists('y',$obj)) {
-                        $arrX[] = $obj['x'];
-                        $arrY[] = $obj['y'];
-                    } else {
-                        throw new RuntimeException("fromPoints() espera un array de objetos con propiedades 'x' y 'y'. Se encontró un elemento inválido: " . $this->toString($obj));
-                    }
-                }
-                return ['x_data' => $arrX, 'y_data' => $arrY];
-            case 'str':
-            case 'toString':
-                return $this->toString($args[0] ?? null);
-            case 'toNumber':
-                return $this->toNumber($args[0] ?? 0);
-            case 'min':
-                $args = $this->toNumber($args);
-                return min(...$args);
-            case 'max':
-                $args = $this->toNumber($args);
-                return max(...$args);
-            case 'round':
-                $num = $args[0] ?? 0;
-                $precision = isset($args[1]) ? (int)$this->toNumber($args[1]) : 0;
-                if (is_array($num)) {
-                    $result = [];
-                    foreach ($num as $n) {
-                        $result[] = $this->callBuiltin('round', [$n, $precision]);
-                    }
-                    return $result;
-                } else {
-                    return Complex::round($num, $precision);
-                }
-            /**
-             * Sum vector or matrix elements.
-             * Vector: array of numbers.
-             * Matrix: array of arrays of numbers (rows).
-             */
-            case 'vec.sum':
-                $arr = $args[0] ?? [];
-                if (!is_array($arr)) {
-                    throw new RuntimeException("sum() espera un array como argumento");
-                }
-                $total = Complex::create(0,0);
-                foreach ($arr as $v) {
-                    if (is_array($v)) {
-                        // fila de matriz
-                        foreach ($v as $vv) {
-                            $total = Complex::add($total, $vv);
-                        }
-                        continue;
-                    } else {
-                        // elemento de vector
-                        $total = Complex::add($total, $v);
-                    }
-                }
-                return $total;
-            /**
-             * Inner product of a vector or a matrix with itself or another one.
-             * Vector: array of numbers (rows).
-             * Matrix: array of arrays of numbers (rows).
-             * Returns resulting matrix, a number y dimension is 1x1
-             */
-            case 'vec.dot':
-                $arrA = $args[0] ?? null;
-                $arrB = $args[1] ?? null;
-                if (!is_array($arrA) || !is_array($arrB)) {
-                    throw new RuntimeException("dot(A,B) esperan dos arrays ");
-                }
-                $matrixA = [];
-                $matrixB = [];
-                // If any of the arrays is a vector, convert to single-row matrix.
-                if (array_keys($arrA) === range(0, count($arrA) - 1) && !is_array($arrA[0])) {
-                    // arrayA is a vector
-                    $matrixA[] = $arrA;
-                } else {
-                    $matrixA = $arrA;
-                }
-                if (array_keys($arrB) === range(0, count($arrB) - 1) && !is_array($arrB[0])) {
-                    // arrayB is a vector
-                    $matrixB[] = $arrB;
-                } else {
-                    $matrixB = $arrB;
-                }
-                // Validate dimensions
-                $rowsA = count($matrixA);
-                $colsA = count($matrixA[0]);
-                $rowsB = count($matrixB);
-                $colsB = count($matrixB[0]);
-                if ($colsA !== $rowsB) {
-                    throw new RuntimeException("dot() dimensiones incompatibles: ({$rowsA}x{$colsA}) · ({$rowsB}x{$colsB})");
-                }
-                // Compute product
-                $result = [];
-                for ($i = 0; $i < $rowsA; $i++) {
-                    $resultRow = [];
-                    for ($j = 0; $j < $colsB; $j++) {
-                        $sum = Complex::create(0,0);
-                        for ($k = 0; $k < $colsA; $k++) {
-                            $sum = Complex::add($sum, Complex::mult($matrixA[$i][$k] , $matrixB[$k][$j] ) );
-                        }
-                        $resultRow[] = $sum;
-                    }
-                    $result[] = $resultRow;
-                }
-                // If result is 1x1, return single number
-                if (count($result) === 1 && count($result[0]) === 1) {
-                    return $result[0][0];
-                }
-                return $result;
-            /**
-             * Traspose a vector or matrix.
-             * Vector: array of numbers.
-             * Matrix: array of arrays of numbers (rows).
-             */
-            case 'vec.flip':
-            case 'vec.transpose':
-                $arr = $args[0] ?? [];
-                if (!is_array($arr)) {
-                    throw new RuntimeException("transpose() espera un array como argumento");
-                }
-                $matrix = [];
-                // If the array is a vector, convert to single-row matrix.
-                if (array_keys($arr) === range(0, count($arr) - 1) && !is_array($arr[0])) {
-                    // array is a vector
-                    $matrix[] = $arr;
-                } else {
-                    $matrix = $arr;
-                }
 
-                return $this->transposeMatrix($matrix);
-            case 'array':
-                return $args;
+            /**
+             * Halt execution immediately by throwing a HaltExecution exception with optional message. Used for debugging or to implement stop conditions in scripts.
+            */
             case 'halt':
-                $msg = isset($args[0]) ? $this->toString($args[0]) : null;
+                $msg = isset($args[0]) ? self::toString($args[0]) : null;
                 throw new HaltExecution($msg);
             /**
              * Breakpoint: throws HaltExecution if step count exceeds given minimum.
              * Used for debugging by the frontend.
              */
             case 'bp':
-                $minsteps = isset($args[0]) ? (int)$this->toNumber($args[0]) : 0;
+                $minsteps = isset($args[0]) ? (int)self::toNumber($args[0]) : 0;
                 if ($this->steps > $minsteps) {
                     throw new HaltExecution('BP Reached');
                 }
                 return null;
             default:
                 $handled = false;
-                $result = $this->invokeDynamicIntrinsic($name, $args, $handled);
+                $result = $this->invokeInstalledFunction($name, $args, $handled);
                 if ($handled) {
                     return $result;
                 }
         }
-        throw new RuntimeException("Función no definida: $name");
+        throw new RuntimeException(message: "Función no definida: $name");
     }
     /**
      * Builtin function help to get metadata from JPScripter.
@@ -857,8 +765,7 @@ class JPScripter {
                 $exts = [];
                 foreach ($this->extensionAdapters as $alias => $config) {
                     $exts[] = [
-                        'alias' => $alias,
-                        'extension' => $config['extension'] ?? null,
+                        'pack' => $alias,
                         'function_count' => count($config['functions'] ?? []),
                     ];
                 }
@@ -876,94 +783,28 @@ class JPScripter {
     }
     /**
      * Builtin function to return an array of function names available.
-     * Names are in the form 'alias.method' or just 'method' for core functions.
+     * Names are in the form 'prefix.method' or just 'method' for core functions.
      * Get functions from all registered extensions and builtins.
      * Returns array of strings.
      * @return array<string>
      */
     public function getAvailableFunctionNames(): array {
-        $names = [];
-        foreach ($this->extensionAdapters as $aliasKey => $config) {
-            $alias = $aliasKey;
-            if ($alias === 'core') {
-                $alias = '';
-            }
-            $functions = $config['functions'] ?? [];
-            foreach ($functions as $label => $entry) {
-                if (is_string($entry)) {
-                    $fnName = $entry;
-                } elseif (is_array($entry)) {
-                    if (isset($entry['method'])) {
-                        [$className, $methodName] = explode('::', $entry['method'], 2);
-                        $fnName = $methodName;
-                    } else {
-                        $fnName = $entry['name'] ?? $entry['function'] ?? $label;
-                    }
-                } else {
-                    continue;
-                }
-                if ($alias !== '') {
-                    $names[] = "{$alias}.{$fnName}";
-                } else {
-                    $names[] = $fnName;
-                }
-            }
-        }
-        return $names;
+        return $this->extensionFunctionCache['functions'] ? array_keys($this->extensionFunctionCache['functions']) : [];
     }
-    /**
-     * Builtin function to transpose a matrix (array of arrays).
-     */
-    private function transposeMatrix(array $matrix): array {
-        $rows = count($matrix);
-        if ($rows === 0) {
-            return [];
-        }
-        $cols = count($matrix[0]);
-        $transposed = [];
-        for ($j = 0; $j < $cols; $j++) {
-            $newRow = [];
-            for ($i = 0; $i < $rows; $i++) {
-                $newRow[] = $matrix[$i][$j] ?? 0;
-            }
-            $transposed[] = $newRow;
-        }
-        return $transposed;
-    }
-    private function invokeDynamicIntrinsic(string $name, array $args, bool &$handled) {
+
+    private function invokeInstalledFunction(string $name, array $args, bool &$handled) {
         $handled = false;
-
-        $alias = '';
-        $method = $name;
-
-        if (strpos($name, '.') !== false) {
-            [$alias, $method] = explode('.', $name, 2);
-        }
-
-        return $this->invokeExtensionAlias($alias, $method, $args, $handled);
-    }
-
-    private function invokeExtensionAlias(string $alias, string $method, array $args, bool &$handled) {
-        $handled = false;
-        $aliasKey = strtolower($alias);
-
-        if (!array_key_exists($aliasKey, $this->extensionAdapters)) {
-            return null;
-        }
-
-        $config = $this->extensionAdapters[$aliasKey];
-        $cache = $this->extensionFunctionCache[$aliasKey] ?? $this->buildExtensionFunctionCache($aliasKey, $config);
-        $methodKey = strtolower($method);
-
-        if (!isset($cache[$methodKey])) {
-            if ($aliasKey === '') {
-                return null;
-            }
+        // Check if function exists as user-defined in context.
+        if (array_key_exists($name, $this->functions)) {
             $handled = true;
-            throw new RuntimeException("Función '{$method}' no disponible en extensión '{$alias}'");
+            return $this->callUserFunction($name, $args);
+        }
+
+        if (!array_key_exists($name, $this->extensionFunctionCache['functions'] ?? [])) {
+            throw new RuntimeException("Función '{$name}' no disponible.");
         }
         $handled = true;
-        $method = $cache[$methodKey];
+        $method = $this->extensionFunctionCache['functions'][$name];
         /** @var \ReflectionFunction $method */
         $params = $method->getParameters();
         // Convert Complex arguments to php types if needed.
@@ -1000,15 +841,37 @@ class JPScripter {
             // Convert Complex to number.
             if ($numericdetected) {
                 if ($args[$i] instanceof \Complex) {
-                    $args[$i] = $this->toNumber($args[$i]);
+                    $args[$i] = self::toNumber($args[$i]);
                 }
             }
         }
         $callable = $method->getClosure();
         return $callable(...$args);
     }
-
-    private function buildExtensionFunctionCache(string $aliasKey, array $config): array {
+    /**
+     * Build a function cache for all extensions in extensionAdapters.
+     * Cache maps lowercase function names (with prefix if applicable) to their ReflectionFunction or ReflectionMethod objects.
+     * @param string $aliasKey
+     * @param array $config
+     * @throws RuntimeException
+     * @return array<ReflectionFunction|ReflectionMethod>
+     */
+    private function buildExtensionFunctionCache(): void {
+        foreach ($this->extensionAdapters as $alias => $config) {
+            $extensionfunctioncache = $this->buildExtensionFunctionCacheForAlias($alias, $config);
+            // Adds functions with prefix to the global cache for direct access.
+            $prefix = $config['prefix'] ?? '';
+            foreach ($extensionfunctioncache as $labelKey => $ref) {
+                if ($prefix !== '') {
+                    $functionname = $prefix . '.' . $labelKey;
+                } else {
+                    $functionname = $labelKey;
+                }
+                $this->extensionFunctionCache['functions'][$functionname] = $ref;
+            }
+        }
+    }
+    private function buildExtensionFunctionCacheForAlias(string $aliasKey, array $config): array {
         $cache = [];
         $functions = $config['functions'] ?? [];
         $defaultExtension = $config['extension'] ?? null;
@@ -1022,7 +885,7 @@ class JPScripter {
 
             if (is_string($entry)) {
                 $fnName = $entry;
-            } elseif (is_array($entry)) {
+            } else if (is_array($entry)) {
                 if (isset($entry['method'])) {
                     // Método estático en una clase.
                     [$className, $methodName] = explode('::', $entry['method'], 2);
@@ -1041,7 +904,7 @@ class JPScripter {
                 continue;
             }
 
-            if ($fnName !== null) {
+            if ($fnName !== null && $expectedExtension !== 'builtin') {
                 $ref = $this->createVerifiedReflection($fnName, $expectedExtension);
             }
 
@@ -1049,8 +912,7 @@ class JPScripter {
                 continue;
             }
 
-            $labelKey = strtolower($label);
-            $cache[$labelKey] = $ref;
+            $cache[$label] = $ref;
 
             if ($fnName !== null) {
                 $cache[strtolower($fnName)] = $ref;
@@ -1096,8 +958,8 @@ class JPScripter {
         }
 
         if (is_array($value)) {
-            $real = $this->toNumber($value['real'] ?? $value[0] ?? 0);
-            $imag = $this->toNumber($value['imag'] ?? $value[1] ?? 0);
+            $real = self::toNumber($value['real'] ?? $value[0] ?? 0);
+            $imag = self::toNumber($value['imag'] ?? $value[1] ?? 0);
             return new \Complex($real, $imag);
         }
 
@@ -1107,6 +969,6 @@ class JPScripter {
                 return $parsed;
             }
         }
-        return new \Complex($this->toNumber($value), 0.0);
+        return new \Complex(self::toNumber($value), 0.0);
     }
 }
