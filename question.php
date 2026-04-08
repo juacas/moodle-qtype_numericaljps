@@ -783,13 +783,28 @@ class qtype_numericaljps_answer extends question_answer {
         $this->tolerance = $tolerance;
     }
     /**
+     * Calculate interval with Complex.
+     * @return array{Complex, Complex}|false
+     */
+    public function get_tolerance_interval(): array {
+        $answervalue = Complex::parse((string)$this->answer, false);
+        if (! $answervalue instanceof Complex) {
+            return false;
+        }
+        // Check real part.
+        [$minr, $maxr] = $this->get_tolerance_interval_real($answervalue->getReal());
+        // Check imaginary part.
+        [$mini, $maxi] = $this->get_tolerance_interval_real($answervalue->getIm());
+        return [new Complex($minr, $mini), new Complex($maxr, $maxi)];
+    }
+    /**
      * Given a reference value, return the tolerance interval
      * as an array with two elements: [min, max].
      * @param number $referencevalue
      * @return array{number, number}
      * @throws coding_exception
      */
-    public function get_tolerance_interval($referencevalue): array {
+    public function get_tolerance_interval_real($referencevalue): array {
         if ($referencevalue === '*') {
             throw new coding_exception('Cannot work out tolerance interval for answer *.');
         }
@@ -850,13 +865,12 @@ class qtype_numericaljps_answer extends question_answer {
             return false;
         }
         // Check real part.
-        [$minr, $maxr] = $this->get_tolerance_interval($answervalue->getReal());
-        if (!($minr <= $value->getReal() && $value->getReal() <= $maxr)) {
+        [$min, $max] = $this->get_tolerance_interval($answervalue);
+        if (!($min->getReal() <= $value->getReal() && $value->getReal() <= $max->getReal())) {
             return false;
         }
         // Check imaginary part.
-        [$mini, $maxi] = $this->get_tolerance_interval($answervalue->getIm());
-        if (!($mini <= $value->getIm() && $value->getIm() <= $maxi)) {
+        if (!($min->getIm() <= $value->getIm() && $value->getIm() <= $max->getIm())) {
             return false;
         }
         return true;

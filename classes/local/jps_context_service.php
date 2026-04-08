@@ -1,5 +1,4 @@
 <?php
-<?php
 namespace qtype_numericaljps\local;
 
 defined('MOODLE_INTERNAL') || die();
