@@ -110,25 +110,8 @@ class jpscripter {
      * @return void
      */
     public static function include_jpscripter_resources($page) {
-        global $CFG;
-        // Configure paths for d3 and math using Moodle's RequireJS.
-        $page->requires->js_init_code("
-            (function() {
-                if (typeof requirejs !== 'function' || !requirejs.config) {
-                    console.error('RequireJS not available on this page.');
-                    return;
-                }
-                // Point 'd3' 'math' to the distribution under my plugin.
-                requirejs.config({
-                    paths: {
-                        d3: '{$CFG->wwwroot}/question/type/numericaljps/javascript/d3.min',
-                        mathjs: '{$CFG->wwwroot}/question/type/numericaljps/javascript/math.min'
-                    }
-                });
-            })();
-        ");
         $page->requires->js_call_amd(
-            'qtype_numericaljps/init_mathplotwidgets',
+            'qtype_numericaljps/init_mathplotwidgets_local',
             'init'
         );
     }
