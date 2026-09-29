@@ -275,35 +275,36 @@ class jpscontextmanager {
      * Add default initial vars to jpscontext.
      * @param jpscontext $jpscontext The jpscontext to add vars to.
      * @param \question_attempt_step|null $step The question attempt step.
+     * @param mixed $question The question definition.
      * @param mixed $user The user object.
+     * @param int|null $questionusageid Persisted question usage ID, when it is already known.
      * @return jpscontext The updated jpscontext.
      */
     public static function add_default_initial_vars(
         jpscontext $jpscontext,
         ?\question_attempt_step $step,
         $question = null,
-        $user = null
+        $user = null,
+        ?int $questionusageid = null
     ): jpscontext {
         $vars = [];
         if ($step && $question) {
             global $DB;
             $vars['attemptstepid'] = $step->get_id() !== null ? (int)$step->get_id() : 0;
             $vars['questionid'] = (int)$question->id;
-            // A partir del step id, obtener el usage_id (attemptid).
-            $stepid = $step->get_id();
-            $usageid = 0;
-            if ($stepid) {
-                $record = $DB->get_record_sql(
+            // The first step has no database ID while start_attempt() runs. A quiz
+            // usage gets its final ID only after all its questions have started.
+            $usageid = $questionusageid ?? 0;
+            if (!$usageid && $step->get_id()) {
+                $usageid = (int)$DB->get_field_sql(
                     'SELECT qa.questionusageid
-                    FROM {question_attempt_steps} qas
-                    JOIN {question_attempts} qa ON qa.id = qas.questionattemptid
-                    WHERE qas.id = ?',
-                    [$stepid]
+                       FROM {question_attempt_steps} qas
+                       JOIN {question_attempts} qa ON qa.id = qas.questionattemptid
+                      WHERE qas.id = ?',
+                    [$step->get_id()]
                 );
-                $usageid = $record ? $record->questionusageid : 0;
             }
-            // Get usageid for this question.
-            $vars['attemptid'] = $usageid;
+            $vars['attemptid'] = (int)$usageid;
         } else {
             $vars['attemptstepid'] = 0;
             $vars['questionid'] = 0;
