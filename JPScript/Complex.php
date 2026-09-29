@@ -223,29 +223,34 @@ class Complex implements JsonSerializable {
      */
     public static function parse($str, $launchexception = true): Complex|false {
         $str = trim($str);
-        // $pattern = '/^([+-]?[\d\.]+)?([+-]?[\d\.]*)i?$/i';
-        $pattern = '/^\s*([+-]?[\d\.]+)?\s*([+-]?\s*[\d\.]*)i?$/i';
+        $number = '(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?';
+
+        // Parse real values separately so scientific notation is not mistaken
+        // for the imaginary component of a complex number.
+        if (preg_match('/^[+-]?' . $number . '$/', $str)) {
+            return new Complex((float)$str, 0.0);
+        }
+
+        // Parse a+bi, a-bi, bi, +i and -i. The optional real part is kept
+        // separate from the signed imaginary part to preserve the sign.
+        $pattern = '/^\s*([+-]?' . $number . ')?\s*([+-]?(?:' . $number . ')?)i\s*$/i';
         if (preg_match($pattern, $str, $matches)) {
-            $real = 0.0;
-            $imag = 0.0;
-            if (isset($matches[1]) && $matches[1] !== '') {
-                $real = floatval($matches[1]);
-            }
-            if (isset($matches[2]) && $matches[2] !== '') {
-                $imagStr = $matches[2];
-                if ($imagStr == '+' || $imagStr == '-') {
-                    $imagStr .= '1';
-                }
-                $imag = floatval($imagStr);
+            $real = ($matches[1] ?? '') === '' ? 0.0 : (float)$matches[1];
+            $imagstr = $matches[2] ?? '';
+            if ($imagstr === '' || $imagstr === '+') {
+                $imag = 1.0;
+            } else if ($imagstr === '-') {
+                $imag = -1.0;
+            } else {
+                $imag = (float)$imagstr;
             }
             return new Complex($real, $imag);
-        } else {
-            if ($launchexception) {
-                throw new Complex_Exception('Invalid complex number format: ' . $str);
-            } else {
-                return false;
-            }
         }
+
+        if ($launchexception) {
+            throw new Complex_Exception('Invalid complex number format: ' . $str);
+        }
+        return false;
     }
     /**
      * Round to given precision.

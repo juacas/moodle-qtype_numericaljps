@@ -22,7 +22,6 @@
  * @copyright  2025 onwards Juan Pablo de Castro
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-use core\check\performance\debugging;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 
@@ -54,14 +53,32 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         $elepath = $this->get_pathfor('/numericaljps_record');
         $paths[] = new restore_path_element($elename, $elepath);
 
+        // Backups created before 2025-12-14 wrapped these records in
+        // numericaljps_records and used the old table name. The XML format
+        // is part of the backup API, so keep accepting those files too.
+        $elename = 'numericaljps_record_legacy';
+        $elepath = $this->get_pathfor('/numericaljps_records/numericaljps_record');
+        $paths[] = new restore_path_element($elename, $elepath);
+
         // Add numericaljps_option path.
         $elename = 'numericaljps_option';
         $elepath = $this->get_pathfor('/numericaljps_option');
         $paths[] = new restore_path_element($elename, $elepath);
 
+        // Old backups used numericaljps_options/numericaljps_option.
+        $elename = 'numericaljps_option_legacy';
+        $elepath = $this->get_pathfor('/numericaljps_options/numericaljps_option');
+        $paths[] = new restore_path_element($elename, $elepath);
+
         // Add jpscontext path (child of numericaljps_option).
         $elename = 'jpscontext';
         $elepath = $this->get_pathfor('/numericaljps_option/jpscontext');
+        $paths[] = new restore_path_element($elename, $elepath);
+
+        // The first context backup format stored this node next to the
+        // options node, under jpscontext_map_entry.
+        $elename = 'jpscontext_legacy';
+        $elepath = $this->get_pathfor('/jpscontext_map_entry/jpscontext');
         $paths[] = new restore_path_element($elename, $elepath);
 
         return $paths;
@@ -91,6 +108,15 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
             // Insert record.
             $DB->insert_record('question_numericaljps_answer', $data);
         }
+    }
+
+    /**
+     * Process a record from the pre-2025 backup format.
+     *
+     * @param array|object $data Element data.
+     */
+    public function process_numericaljps_record_legacy($data) {
+        $this->process_numericaljps_record($data);
     }
 
     /**
@@ -136,6 +162,15 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
     }
 
     /**
+     * Process an option from the pre-2025 backup format.
+     *
+     * @param array|object $data Element data.
+     */
+    public function process_numericaljps_option_legacy($data) {
+        $this->process_numericaljps_option($data);
+    }
+
+    /**
      * Process the jpscontext element.
      * Handles deduplication by UUID - if a context with the same UUID exists, reuse it.
      *
@@ -146,7 +181,7 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
 
         $data = (object)$data;
         $oldid = $data->id ?? 0;
-        $uuid = $data->uuid ?? '';
+        $uuid = trim((string)($data->uuid ?? ''));
 
         // Detect if the question is created or mapped.
         $oldquestionid   = $this->get_old_parentid('question');
@@ -157,18 +192,39 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
             return;
         }
         // Get userid mapping.
-        $userid = $this->get_mappingid('user', $data->userid);
-        if ($userid) {
-            $user = core_user::get_user($userid);
-        } else {
-            $user = $USER;
+        $userid = !empty($data->userid) ? $this->get_mappingid('user', $data->userid) : false;
+        $user = $userid ? core_user::get_user($userid) : $USER;
+
+        // contextjson is the canonical representation. Some older backups
+        // did not include uuid as a separate field, so never overwrite a
+        // valid UUID from the JSON with an empty XML field.
+        $contextjson = trim((string)($data->contextjson ?? ''));
+        if ($contextjson === '') {
+            return;
         }
-        // Create jpscontext from data.
-        $jpscontext = jpscontext::from_json($data->contextjson);
-        if ($jpscontext->uuid !== $uuid) {
+        try {
+            $jpscontext = jpscontext::from_json($contextjson);
+        } catch (\JsonException $exception) {
+            throw new restore_step_exception(
+                'restore_qtype_numericaljps_invalid_context',
+                $exception->getMessage()
+            );
+        }
+        if ($uuid !== '' && $jpscontext->uuid !== $uuid) {
             // Ensure the UUID is the one from backup.
             debugging('UUID mismatch in jpscontext during restore.', DEBUG_DEVELOPER);
             $jpscontext->uuid = $uuid;
+        }
+        if (empty($jpscontext->uuid)) {
+            $jpscontext->uuid = $uuid ?: jpscontext::uuidv4();
+        }
+        // The scalar fields are included for compatibility with backups
+        // whose JSON was produced by an older plugin version.
+        if (isset($data->name)) {
+            $jpscontext->name = $data->name;
+        }
+        if (isset($data->version)) {
+            $jpscontext->version = (int)$data->version;
         }
         // Check for existing context with same UUID.
         // Store jpscontext.
@@ -186,18 +242,46 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
     }
 
     /**
+     * Process a context from the first backup format.
+     *
+     * @param array|object $data Element data.
+     */
+    public function process_jpscontext_legacy($data) {
+        $this->process_jpscontext($data);
+    }
+
+    /**
      * Update the numericaljps_option record with the correct jpscontextid.
      *
      * @param int $questionid The new question ID.
      * @param int $contextid The new context ID.
      */
-    private function update_option_jpscontextid(int $questionid, int $contextid): void {
+    protected function update_option_jpscontextid(
+        int $questionid,
+        int $contextid,
+        string $table = 'question_numericaljps_options',
+        string $questionfield = 'questionid'
+    ): void {
         global $DB;
 
-        $option = $DB->get_record('question_numericaljps_options', ['questionid' => $questionid]);
-        if ($option && (int)$option->jpscontextid === 0) {
+        $option = $DB->get_record($table, [$questionfield => $questionid]);
+        if (!$option) {
+            if ($table !== 'question_numericaljps_options') {
+                return;
+            }
+            // Very old backups did not contain the options node. Create the
+            // same defaults used by qtype_numericaljps for such questions.
+            $DB->insert_record('question_numericaljps_options', (object)[
+                'questionid' => $questionid,
+                'showunits' => 0,
+                'unitsleft' => 0,
+                'unitgradingtype' => 0,
+                'unitpenalty' => 0.1,
+                'jpscontextid' => $contextid,
+            ]);
+        } else if ((int)$option->jpscontextid === 0) {
             $option->jpscontextid = $contextid;
-            $DB->update_record('question_numericaljps_options', $option);
+            $DB->update_record($table, $option);
         }
     }
 
@@ -237,25 +321,110 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
      * @return stdClass The question data.
      */
     public static function convert_backup_to_questiondata(array $backupdata): \stdClass {
+        $pluginname = 'plugin_qtype_numericaljps_question';
+        $plugindata = $backupdata[$pluginname] ?? [];
+
+        // The current format stores the option directly. Older backups used
+        // a numericaljps_options wrapper. Add the option to the same shape
+        // expected by restore_qtype_plugin before converting the rest.
+        if (!isset($plugindata['numericaljps']) && isset($plugindata['numericaljps_option'])) {
+            $option = self::first_backup_record($plugindata['numericaljps_option']);
+            if ($option !== null) {
+                $plugindata['numericaljps'] = [$option];
+                $backupdata[$pluginname] = $plugindata;
+            }
+        } else if (!isset($plugindata['numericaljps']) && isset($plugindata['numericaljps_options'])) {
+            $options = $plugindata['numericaljps_options']['numericaljps_option'] ?? null;
+            $option = self::first_backup_record($options);
+            if ($option !== null) {
+                $plugindata['numericaljps'] = [$option];
+                $backupdata[$pluginname] = $plugindata;
+            }
+        }
+
         $questiondata = parent::convert_backup_to_questiondata($backupdata);
 
+        // Keep the option fields for the identity hash and for the question
+        // data used by qtype_numericaljps when restoring across sites.
+        $option = null;
+        if (isset($plugindata['numericaljps_option'])) {
+            $option = self::first_backup_record($plugindata['numericaljps_option']);
+        } else if (isset($plugindata['numericaljps_options']['numericaljps_option'])) {
+            $option = self::first_backup_record($plugindata['numericaljps_options']['numericaljps_option']);
+        }
+        if ($option !== null) {
+            $questiondata->options = (object)array_merge(
+                (array)$questiondata->options,
+                $option
+            );
+        }
+
         // Process numericaljps_record data.
-        if (isset($backupdata['plugin_qtype_numericaljps_question']['numericaljps_record'])) {
-            $records = $backupdata['plugin_qtype_numericaljps_question']['numericaljps_record'];
-            // Handle both single record and multiple records.
-            if (isset($records['answer'])) {
-                $records = [$records];
+        $records = $plugindata['numericaljps_record'] ?? null;
+        if ($records === null && isset($plugindata['numericaljps_records']['numericaljps_record'])) {
+            $records = $plugindata['numericaljps_records']['numericaljps_record'];
+        }
+        foreach (self::backup_records($records) as $record) {
+            if (!isset($questiondata->options->answers)) {
+                break;
             }
-            foreach ($records as $record) {
-                foreach ($questiondata->options->answers as &$answer) {
-                    if ($answer->id == $record['answer']) {
-                        $answer->tolerance = $record['tolerance'];
-                        continue 2;
-                    }
+            foreach ($questiondata->options->answers as &$answer) {
+                if (isset($record['answer']) && $answer->id == $record['answer']) {
+                    $answer->tolerance = $record['tolerance'] ?? 0;
+                    continue 2;
                 }
             }
         }
 
+        // Backups produced without qtype-specific answer records are valid;
+        // use the same default as the core numerical question type.
+        foreach ($questiondata->options->answers ?? [] as &$answer) {
+            if (!isset($answer->tolerance)) {
+                $answer->tolerance = 0;
+            }
+        }
+
         return $questiondata;
+    }
+
+    /**
+     * Return one backup record from either the single-record or list shape.
+     *
+     * @param mixed $records Backup records.
+     * @return array|null
+     */
+    private static function first_backup_record($records): ?array {
+        $records = self::backup_records($records);
+        return $records[0] ?? null;
+    }
+
+    /**
+     * Normalise Moodle's XML parser output for repeated elements.
+     *
+     * @param mixed $records Backup records.
+     * @return array<int, array>
+     */
+    private static function backup_records($records): array {
+        if (!is_array($records) || $records === []) {
+            return [];
+        }
+        if (array_key_exists('id', $records) || array_key_exists('answer', $records)
+                || array_key_exists('questionid', $records)) {
+            return [$records];
+        }
+        return array_values(array_filter($records, 'is_array'));
+    }
+
+    /**
+     * Exclude database-only IDs from cross-site question identity matching.
+     *
+     * @return array<string>
+     */
+    protected function define_excluded_identity_hash_fields(): array {
+        return [
+            '/options/id',
+            '/options/questionid',
+            '/options/jpscontextid',
+        ];
     }
 }

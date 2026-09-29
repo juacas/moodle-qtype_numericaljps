@@ -293,13 +293,18 @@ class qtype_numericaljps extends question_type {
         global $DB;
         $result = new stdClass();
 
+        // Questions created through the form or imported from Moodle XML do
+        // not necessarily have a JPS context. Keep the database value
+        // explicit instead of reading an undefined property.
+        $jpscontextid = (int)($question->jpscontextid ?? 0);
+
         $update = true;
         $options = $DB->get_record('question_numericaljps_options',
                 conditions: ['questionid' => $question->id]);
         if (!$options) {
             $options = new stdClass();
             $options->questionid = $question->id;
-            $options->jpscontextid = $question->jpscontextid;
+            $options->jpscontextid = $jpscontextid;
             $options->id = $DB->insert_record('question_numericaljps_options', $options);
         }
 
@@ -309,7 +314,7 @@ class qtype_numericaljps extends question_type {
             // Either an old question or a close question type.
             $options->unitpenalty = 1;
         }
-        $options->jpscontextid = $question->jpscontextid;
+        $options->jpscontextid = $jpscontextid;
         $options->unitgradingtype = 0;
         if (isset($question->unitrole)) {
             // Saving the editing form.
@@ -343,8 +348,11 @@ class qtype_numericaljps extends question_type {
             return $result;
         }
         // Save jpscontextid in qtype_numericaljps_context_map if needed.
-        $jpscontextid = $question->jpscontextid;
-        jpscontextmanager::map_question_to_jpscontext($question->id, $jpscontextid);
+        if ($jpscontextid > 0) {
+            jpscontextmanager::map_question_to_jpscontext($question->id, $jpscontextid);
+        } else {
+            jpscontextmanager::unmap_question_from_jpscontext($question->id);
+        }
         return true;
     }
     /**
@@ -375,7 +383,11 @@ class qtype_numericaljps extends question_type {
         if ($jpscontextdata) {
             $jpscontextobj = jpscontext::from_json($jpscontextdata);
             if ($jpscontextobj) {
-                $jpscontextobj = jpscontextmanager::store_context(ctx: $jpscontextobj, user: $USER, courseid: null);
+                $jpscontextobj = jpscontextmanager::get_or_store_context(
+                    ctx: $jpscontextobj,
+                    user: $USER,
+                    courseid: null
+                );
                 $qo->jpscontextid = $jpscontextobj->id;
             }
         }
@@ -730,12 +742,12 @@ class qtype_numericaljps_answer_processor {
      * default unit, by using the given unit multiplier.
      *
      * @param string $response a value, optionally with a unit.
-     * @return array(numeric, string, multiplier, complexvalue) the value with the unit stripped, and normalised
+     * @return array(numeric|string, string, multiplier) the value with the unit stripped, and normalised
      *      by the unit multiplier, if any, and the unit string, for reference.
      */
     public function apply_units($response, $separateunit = null): array {
         if ($response === null || trim($response) === '') {
-            return [null, null, null, null];
+            return [null, null, null];
         }
 
         // Strip spaces (which may be thousands separators) and change other forms
@@ -751,30 +763,23 @@ class qtype_numericaljps_answer_processor {
         } else {
             $response = str_replace([$this->thousandssep, $this->decsep, ','], ['', '.', '.'], $response);
         }
-        // Try to parse Complex number.
-        try {
-            $complex = Complex::parse($response);
-                $numberstring = (string)$complex;
-                $unit = null;
-                $multiplier = 1.0;
-                return [$numberstring, $unit, $multiplier, $complex];
-        } catch (Exception $e) {
-            // Not a complex number, continue.
-            $complex = null;
-        }
         $placeholder = $this->get_placeholder($response);
         if ($placeholder) {
             $numberstring = $placeholder;
         } else {
-            // If it is not a variable reference parse number now.
-            $regex = '[+-]?(?:\d+(?:\\.\d*)?|\\.\d+)(?:e[-+]?\d+)?';
+            // Parse real and complex values. Keep the public return shape used by
+            // Moodle's numerical answer processor (three values); callers that
+            // need the Complex object can parse the first value themselves.
+            $realpart = '(?:\d+(?:\\.\d*)?|\\.\d+)(?:e[+-]?\d+)?';
+            $complexregex = '[+-]?(?:(?:' . $realpart . ')(?:[+-](?:' . $realpart . ')?i)?|(?:' . $realpart . ')?i)';
+            $regex = $complexregex;
             if ($this->unitsbefore) {
                 $regex = "/{$regex}$/";
             } else {
                 $regex = "/^{$regex}/";
             }
             if (!preg_match($regex, $response, $matches)) {
-                return [null, null, null, null];
+                return [null, null, null];
             }
             $numberstring = $matches[0];
         }
@@ -795,9 +800,14 @@ class qtype_numericaljps_answer_processor {
         } else {
             $multiplier = null;
         }
-        // JPSCRIPT: numberstring can be a reference to a variable.
+        // Convert real values to numbers for compatibility with the core
+        // numerical question type. Complex values remain strings so their
+        // imaginary component is not silently discarded.
         $complexvalue = Complex::parse($numberstring, false);
-        return [$numberstring, $unit, $multiplier, $complexvalue ? $complexvalue : null];
+        if ($complexvalue instanceof Complex && $complexvalue->getIm() == 0.0) {
+            $numberstring = $complexvalue->getReal();
+        }
+        return [$numberstring, $unit, $multiplier];
     }
 
     /**

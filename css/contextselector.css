@@ -21,6 +21,34 @@
     border: solid 1px #112139;
 }
 
+.badge-collapsible {
+    flex-wrap: wrap;
+}
+
+.badge-collapse-toggle {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+}
+
+.badge-collapse-toggle[aria-expanded="true"] .badge-collapse-arrow {
+    display: inline-block;
+    transform: rotate(180deg);
+}
+
+.jps-cloze-vars {
+    margin: 0.25rem 0 0 0.5rem;
+}
+
+.jps-cloze-vars-output {
+    font-size: 0.85em;
+    max-height: 12rem;
+    overflow: auto;
+}
+
 .badge-insertable {
     cursor: pointer;
     transition: transform 0.1s ease, box-shadow 0.1s ease;
@@ -56,4 +84,3 @@
 .badge-insert-btn:active {
     background-color: #1e7e34 !important;
 }
-

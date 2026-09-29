@@ -329,6 +329,12 @@ final class answerprocessor_test extends \advanced_testcase {
         $this->assertEquals($expected, $ap->apply_units($params));
     }
 
+    public function test_apply_units_complex_value_and_unit(): void {
+        $ap = new qtype_numericaljps_answer_processor(['m' => 1], false, '.', ',');
+
+        $this->assertSame(['3+4i', 'm', 1], $ap->apply_units('3+4i m'));
+    }
+
     /**
      * Data provider for apply_units with currency values.
      *

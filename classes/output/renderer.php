@@ -73,10 +73,11 @@ class renderer extends qtype_renderer {
 
         $feedbackimg = '';
         if ($options->correctness) {
-            [$value, $unit, $multiplier, $complexvalue] = $question->ap->apply_units(
+            [$value, $unit, $multiplier] = $question->ap->apply_units(
                 $currentanswer,
                 $selectedunit
             );
+            $complexvalue = \Complex::parse((string)$value, false);
             $answer = $question->get_matching_answer($complexvalue, $multiplier);
             if ($answer) {
                 $unitisright = $question->is_unit_right($answer, $complexvalue, $multiplier);
@@ -170,8 +171,9 @@ class renderer extends qtype_renderer {
         } else {
             $selectedunit = null;
         }
-        list($value, $unit, $multiplier, $complexvalue) = $question->ap->apply_units(
+        list($value, $unit, $multiplier) = $question->ap->apply_units(
                 $qa->get_last_qt_var('answer'), $selectedunit);
+        $complexvalue = \Complex::parse((string)$value, false);
         $answer = $question->get_matching_answer($complexvalue, $multiplier);
 
         if ($answer && $answer->feedback) {
@@ -203,4 +205,3 @@ class renderer extends qtype_renderer {
         return get_string('correctansweris', 'qtype_shortanswer', $response);
     }
 }
-

@@ -149,7 +149,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * Get vars from step and apply to question text.
      */
     public function apply_attempt_state(question_attempt_step $step) {
-        [$point, $separator] = explode('$', $step->get_qt_var('_separators'));
+        $separators = explode('$', (string)$step->get_qt_var('_separators'), 2);
+        $point = $separators[0] ?? $this->ap->get_point();
+        $separator = $separators[1] ?? $this->ap->get_separator();
         $this->ap->set_characters($point, $separator);
         // Restore variables from step for consistent rendering.
         $vars = $this->get_step_vars($step);
@@ -639,10 +641,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else {
             $selectedunit = null;
         }
-        [$value, $unit, $multiplier, $complex] = $this->ap->apply_units(
+        [$value, $unit, $multiplier] = $this->ap->apply_units(
             $response['answer'],
             $selectedunit
         );
+        $complex = $this->to_complex_value($value);
 
         /** @var qtype_numericaljps_answer $answer */
         $answer = $this->get_matching_answer($complex, $multiplier);
@@ -670,8 +673,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $selectedunit = null;
         }
         [$value, $unit, $multiplier] = $this->ap->apply_units($response['answer'], $selectedunit);
+        $complex = $this->to_complex_value($value);
         /** @var qtype_numericaljps_answer $ans */
-        $ans = $this->get_matching_answer($value, $multiplier);
+        $ans = $this->get_matching_answer($complex, $multiplier);
 
         $resp = $response['answer'];
         if ($this->has_separate_unit_field()) {
@@ -686,7 +690,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             return [$this->id => new question_classified_response(0, $resp, 0)];
         }
 
-        $unitisright = $this->is_unit_right($ans, $value, $multiplier);
+        $unitisright = $this->is_unit_right($ans, $complex, $multiplier);
         return [
             $this->id => new question_classified_response($ans->id, $resp, $this->apply_unit_penalty($ans->fraction, $unitisright)),
         ];
@@ -713,7 +717,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 $currentanswer,
                 $selectedunit
             );
-            $answer = $this->get_matching_answer($value, $multiplier);
+            $answer = $this->get_matching_answer($this->to_complex_value($value), $multiplier);
             $answerid = reset($args); // Itemid is answer id.
             return $options->feedback && $answer && $answerid == $answer->id;
         } else if ($component == 'question' && $filearea == 'hint') {
@@ -728,6 +732,24 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 $forcedownload
             );
         }
+    }
+
+    /**
+     * Convert the processor's backwards-compatible scalar/string result into
+     * the value used by complex-number grading.
+     *
+     * @param mixed $value
+     * @return Complex|null
+     */
+    protected function to_complex_value($value): ?Complex {
+        if ($value instanceof Complex) {
+            return $value;
+        }
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $complex = Complex::parse((string)$value, false);
+        return $complex instanceof Complex ? $complex : null;
     }
 
     /**
@@ -786,15 +808,20 @@ class qtype_numericaljps_answer extends question_answer {
      * Calculate interval with Complex.
      * @return array{Complex, Complex}|false
      */
-    public function get_tolerance_interval(): array {
+    public function get_tolerance_interval(): array|false {
         $answervalue = Complex::parse((string)$this->answer, false);
         if (! $answervalue instanceof Complex) {
             return false;
         }
         // Check real part.
         [$minr, $maxr] = $this->get_tolerance_interval_real($answervalue->getReal());
-        // Check imaginary part.
-        [$mini, $maxi] = $this->get_tolerance_interval_real($answervalue->getIm());
+        // A real answer has no imaginary tolerance. Otherwise apply the same
+        // tolerance rule independently to both components.
+        if ($answervalue->getIm() == 0.0) {
+            $mini = $maxi = 0.0;
+        } else {
+            [$mini, $maxi] = $this->get_tolerance_interval_real($answervalue->getIm());
+        }
         return [new Complex($minr, $mini), new Complex($maxr, $maxi)];
     }
     /**
@@ -814,14 +841,14 @@ class qtype_numericaljps_answer extends question_answer {
         // Smallest number that, when added to 1, is different from 1.
         $epsilon = pow(10, -1 * ini_get('precision'));
 
-        if (str_ends_with($this->tolerance, '%')) {
+        $tolerancevalue = (string)$this->tolerance;
+        if (str_ends_with($tolerancevalue, '%')) {
             $this->tolerancetype = self::TOLERANCETYPE_RELATIVE;
-            $tolerance = abs((float)substr($this->tolerance, 0, -1) / 100.0);
-        } else if (str_ends_with($this->tolerance, 'g')) {
+            $tolerance = abs((float)substr($tolerancevalue, 0, -1) / 100.0);
+        } else if (str_ends_with($tolerancevalue, 'g')) {
             $this->tolerancetype = self::TOLERANCETYPE_GEOMETRIC;
-            $tolerance = abs((float)substr($this->tolerance, 0, -1) / 100.0);
+            $tolerance = abs((float)substr($tolerancevalue, 0, -1) / 100.0);
         } else {
-            $this->tolerancetype = self::TOLERANCETYPE_NOMINAL;
             $tolerance = abs((float)$this->tolerance);
         }
         // We need to add a tiny fraction depending on the set precision to make
@@ -837,7 +864,11 @@ class qtype_numericaljps_answer extends question_answer {
 
             case 2:
             case 'nominal':
-                $tolerance = $tolerance + $epsilon * max(abs($tolerance), abs($referencevalue), $epsilon);
+                // Do not add epsilon itself to a nominal tolerance. At very
+                // small reference values that would widen a zero tolerance to
+                // roughly 1e-14 and accept clearly different answers.
+                $tolerance = abs((float)$this->tolerance) +
+                    $epsilon * max(abs((float)$this->tolerance), abs($referencevalue), $epsilon);
                 return [$referencevalue - $tolerance, $referencevalue + $tolerance];
             case 3:
             case 'geometric':
@@ -856,16 +887,29 @@ class qtype_numericaljps_answer extends question_answer {
      * @param Complex $value
      * @return bool
      */
-    public function within_tolerance(Complex $value) {
+    public function within_tolerance($value): bool {
         if ($this->answer === '*') {
             return true;
         }
         $answervalue = Complex::parse((string)$this->answer, false);
-        if (! $answervalue instanceof Complex || ! $value instanceof Complex) {
+        if (!$answervalue instanceof Complex) {
+            return false;
+        }
+        if (!$value instanceof Complex) {
+            if ($value === null || $value === '') {
+                return false;
+            }
+            $value = Complex::parse((string)$value, false);
+        }
+        if (!$value instanceof Complex) {
             return false;
         }
         // Check real part.
-        [$min, $max] = $this->get_tolerance_interval($answervalue);
+        $interval = $this->get_tolerance_interval();
+        if ($interval === false) {
+            return false;
+        }
+        [$min, $max] = $interval;
         if (!($min->getReal() <= $value->getReal() && $value->getReal() <= $max->getReal())) {
             return false;
         }

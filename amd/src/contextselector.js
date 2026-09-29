@@ -31,6 +31,9 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
     // List of all inspectors for batch updates.
     const allInspectors = [];
 
+    // Badges from different editors are rendered independently on the same page.
+    let badgeCollapseId = 0;
+
     /**
      * Open editor in a new window.
      * @param {string} url
@@ -298,8 +301,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             current['__type__'] = variable.type;
         });
 
-        let badgeCounter = 0;
-
         /**
          * Recursive function to generate HTML from tree.
          * @param {object} node
@@ -343,16 +344,15 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
 
                 if (Object.keys(node[key]).length > 1) {
                     // Has children, create collapsible badge.
-                    const collapseId = 'collapse-' + badgeCounter++;
+                    const collapseId = 'jps-variable-collapse-' + badgeCollapseId++;
 
                     result += `
                         <div class="badge badge-collapsible ${classnames}"
                                 style="margin-right: 12px; display: inline-flex; align-items: center;">
-                            <a data-toggle="collapse" href="#${collapseId}"
-                               role="button" aria-expanded="false" aria-controls="${collapseId}"
-                               style="text-decoration: none;">
-                                ${typeIcon} ${key} &#x25BC;
-                            </a>
+                            <button type="button" class="badge-collapse-toggle"
+                                    aria-expanded="false" aria-controls="${collapseId}">
+                                ${typeIcon} ${key} <span class="badge-collapse-arrow" aria-hidden="true">&#x25BC;</span>
+                            </button>
                             ${insertBtn}
                             <div class="collapse" id="${collapseId}" style="margin-top: 12px; width: 100%;">
                                 ${generateCollapsibleTree(node[key])}
@@ -405,6 +405,25 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             btn.removeEventListener('click', handleInsertButtonClick);
             btn.addEventListener('click', handleInsertButtonClick);
         });
+
+        container.querySelectorAll('.badge-collapse-toggle').forEach((btn) => {
+            btn.removeEventListener('click', handleBadgeCollapseClick);
+            btn.addEventListener('click', handleBadgeCollapseClick);
+        });
+    }
+
+    /**
+     * Expand or collapse the children belonging to the clicked variable badge.
+     * @param {Event} e - Click event.
+     */
+    function handleBadgeCollapseClick(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const button = e.currentTarget;
+        const children = button.closest('.badge-collapsible').querySelector('.collapse');
+        const expanded = children.classList.toggle('show');
+        button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     }
 
     /**
@@ -443,6 +462,85 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
     }
 
     /**
+     * Render the same variable and function badges for any editor field.
+     * @param {HTMLElement} output Badge container.
+     * @param {string} targetEditorId ID of the field receiving a selected variable.
+     * @param {object} data Variables returned for the selected JPS context.
+     */
+    function renderInspectorOutput(output, targetEditorId, data) {
+        const varnames = generateVariableBadges(data.vars, 'badgejpsvariable', targetEditorId);
+        const functionnames = generateFunctionBadges(data.plotdefs, targetEditorId);
+        output.innerHTML = '<div>' + varnames + '</div><div>' + functionnames + '</div>';
+        attachBadgeClickHandlers(output);
+    }
+
+    /**
+     * Load variables for an open Cloze answer inspector.
+     * @param {HTMLElement} output Badge container.
+     */
+    function updateClozeAnswerInspector(output) {
+        const selectEl = globalSelectId && document.getElementById(globalSelectId);
+        const ctxid = selectEl && selectEl.value;
+        if (!ctxid || ctxid === 'new') {
+            output.innerHTML = '<em>Seleccione un contexto para ver las variables.</em>';
+            return;
+        }
+
+        output.textContent = 'Loading...';
+        fetchVarsData(ctxid, globalCourseId).then((data) => {
+            // The modal can be rebuilt while the request is in progress.
+            if (output.isConnected && selectEl.value === ctxid) {
+                renderInspectorOutput(output, output.dataset.targetEditor, data);
+            }
+        }).catch((err) => {
+            if (output.isConnected && selectEl.value === ctxid) {
+                output.textContent = 'Error loading variables.';
+            }
+            window.console.warn('Error fetching vars:', err);
+        });
+    }
+
+    /**
+     * Add a variable inspector to each answer in the Cloze editor modal.
+     * Called again when the modal rebuilds its answer fields.
+     * @param {HTMLFormElement} form Cloze editor form.
+     */
+    function addVarInspectorsToClozeAnswers(form) {
+        form.querySelectorAll('input.tiny_cloze_answer').forEach((input) => {
+            if (!input.id || input.dataset.jpsVariablesAttached) {
+                return;
+            }
+            input.dataset.jpsVariablesAttached = 'true';
+
+            const container = document.createElement('div');
+            container.className = 'jps-cloze-vars';
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'btn btn-sm btn-link p-0 jps-cloze-vars-toggle';
+            toggle.textContent = '</>variables';
+            toggle.setAttribute('aria-expanded', 'false');
+
+            const output = document.createElement('div');
+            output.id = 'jps-vars-' + input.id;
+            output.className = 'collapse jps-inspector-output jps-cloze-vars-output mt-1';
+            output.dataset.targetEditor = input.id;
+            toggle.setAttribute('aria-controls', output.id);
+
+            toggle.addEventListener('click', (e) => {
+                e.preventDefault();
+                const expanded = output.classList.toggle('show');
+                toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                if (expanded) {
+                    updateClozeAnswerInspector(output);
+                }
+            });
+
+            container.append(toggle, output);
+            input.insertAdjacentElement('afterend', container);
+        });
+    }
+
+    /**
      * Update all registered inspectors with current context selection.
      */
     function updateAllInspectors() {
@@ -473,24 +571,9 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         fetchVarsData(ctxid, globalCourseId)
             .then((data) => {
                 allInspectors.forEach((insp) => {
-                    // Generate HTML with target editor id.
-                    const varnames1 = generateVariableBadges(
-                        data.vars,
-                        'badgejpsvariable',
-                        insp.targetEditorId
-                    );
-                    const functionnames = generateFunctionBadges(
-                        data.plotdefs,
-                        insp.targetEditorId
-                    );
-
-                    insp.output.innerHTML = '<div>' + varnames1 + '</div>' +
-                        '<div>' + functionnames + '</div>';
+                    renderInspectorOutput(insp.output, insp.targetEditorId, data);
                     insp.output.parentElement.classList.remove('flex-wrap');
                     insp.output.parentElement.classList.add('flex-nowrap');
-
-                    // Attach click handlers to insert buttons.
-                    attachBadgeClickHandlers(insp.output);
                 });
             })
             .catch((err) => {
@@ -554,7 +637,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         headerDiv.className = 'd-flex align-items-center';
         headerDiv.innerHTML = `
             <button type="button" class="btn btn-sm btn-link p-0 me-2 jps-inspector-toggle"
-                    data-bs-toggle="collapse" data-target="#jps-vars-${textareaId}"
                     aria-expanded="false" aria-controls="jps-vars-${textareaId}"
                     title="Mostrar/ocultar variables">
                 <i class="fa fa-code"></i> Variables
@@ -619,20 +701,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
                 // Fetch and update just this inspector.
                 fetchVarsData(selectEl.value, globalCourseId)
                     .then((data) => {
-                        const varnames1 = generateVariableBadges(
-                            data.vars,
-                            'badgejpsvariable',
-                            textareaId
-                        );
-                        const functionnames = generateFunctionBadges(
-                            data.plotdefs,
-                            textareaId
-                        );
-
-                        outputDiv.innerHTML = '<div>' + varnames1 + '</div>' +
-                            '<div>' + functionnames + '</div>';
-
-                        attachBadgeClickHandlers(outputDiv);
+                        renderInspectorOutput(outputDiv, textareaId, data);
                     })
                     .catch(() => {
                         outputDiv.innerHTML = 'Error loading variables.';
@@ -707,6 +776,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         // Actualizar automáticamente cuando cambie el selector.
         selectEl.addEventListener('change', () => {
             updateAllInspectors();
+            document.querySelectorAll('.jps-cloze-vars-output.show').forEach(updateClozeAnswerInspector);
         });
 
         // Carga inicial si hay un contexto seleccionado.
@@ -900,6 +970,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         insertAtCursor: insertAtCursor,
         addVarInspectorForTextarea: addVarInspectorForTextarea,
         addVarInspectorsToAllEditors: addVarInspectorsToAllEditors,
+        addVarInspectorsToClozeAnswers: addVarInspectorsToClozeAnswers,
         updateAllInspectors: updateAllInspectors,
         loadJPSContexts: loadJPSContexts
     };

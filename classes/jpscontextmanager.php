@@ -242,7 +242,7 @@ class jpscontextmanager {
      */
     public static function map_question_to_jpscontext(int $questionid, ?int $jpscontextid): void {
         global $DB;
-        if ($jpscontextid === null) {
+        if (empty($jpscontextid)) {
             // Unmap if null.
             self::unmap_question_from_jpscontext($questionid);
             return;
@@ -291,6 +291,7 @@ class jpscontextmanager {
             $vars['questionid'] = (int)$question->id;
             // A partir del step id, obtener el usage_id (attemptid).
             $stepid = $step->get_id();
+            $usageid = 0;
             if ($stepid) {
                 $record = $DB->get_record_sql(
                     'SELECT qa.questionusageid
@@ -302,7 +303,7 @@ class jpscontextmanager {
                 $usageid = $record ? $record->questionusageid : 0;
             }
             // Get usageid for this question.
-            $vars['attemptid'] = $usageid ?? 0;
+            $vars['attemptid'] = $usageid;
         } else {
             $vars['attemptstepid'] = 0;
             $vars['questionid'] = 0;

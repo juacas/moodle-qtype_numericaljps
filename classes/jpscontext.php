@@ -43,6 +43,10 @@ class jpscontext {
     public $version;
     /** @var int */
     public $lastrun;
+    /** @var int */
+    public $timecreated = 0;
+    /** @var int */
+    public $timemodified = 0;
     /** @var string */
     public $script;
     /** @var array */
