@@ -3,23 +3,18 @@ import ReactDOM from 'react-dom';
 import Plotly from 'plotly.js/dist/plotly';
 import PlotlyEditor from 'react-chart-editor';
 import 'react-chart-editor/lib/react-chart-editor.css';
+import {normalizeFigure} from './figure';
 
 function EditorHost({figure, onChange}) {
-  const initial = figure || {};
-  const [state, setState] = React.useState({
-    data: Array.isArray(initial.data) ? initial.data : [],
-    layout: initial.layout || {},
-    frames: Array.isArray(initial.frames) ? initial.frames : [],
-    config: initial.config || {}
-  });
+  const [state, setState] = React.useState(normalizeFigure(figure));
 
   const handleUpdate = (data, layout, frames) => {
-    const next = {
-      data: data || [],
-      layout: layout || {},
-      frames: frames || [],
-      config: state.config || {}
-    };
+    const next = normalizeFigure({
+      data,
+      layout,
+      frames,
+      config: state.config
+    });
     setState(next);
     if (typeof onChange === 'function') {
       onChange(next);
@@ -45,17 +40,12 @@ function mount(container, figure, onChange) {
     throw new Error('Chart editor container is required.');
   }
 
-  let current = {
-    data: Array.isArray(figure && figure.data) ? figure.data : [],
-    layout: (figure && figure.layout) || {},
-    frames: Array.isArray(figure && figure.frames) ? figure.frames : [],
-    config: (figure && figure.config) || {}
-  };
+  let current = normalizeFigure(figure);
 
   const update = (next) => {
-    current = next;
+    current = normalizeFigure(next);
     if (typeof onChange === 'function') {
-      onChange(next);
+      onChange(current);
     }
   };
 
