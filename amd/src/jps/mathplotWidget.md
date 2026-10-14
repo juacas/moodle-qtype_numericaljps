@@ -23,106 +23,6 @@ require(['mathPlotWidget'], function (MathPlotWidget) {
 });
 ```
 
-## Motores de representación
-
-Las definiciones incluidas en `plotdefs` pueden seleccionar el motor de representación mediante la propiedad `engine`.
-
-- Si `engine` no está definido, se utiliza `mathplot` para mantener compatibilidad con las definiciones existentes.
-- `engine: "mathplot"` utiliza `MathPlotWidget`.
-- `engine: "plotly"` utiliza Plotly.js.
-
-Ejemplo mínimo de una definición Plotly dentro de JPScript:
-
-```javascript
-plotdefs = [
-    {
-        name: "plotly-example",
-        engine: "plotly",
-        figure: {
-            data: [
-                {
-                    type: "scatter",
-                    mode: "lines+markers",
-                    x: [1, 2, 3, 4, 5],
-                    y: [2, 1, 4, 3, 5],
-                    name: "Serie A"
-                }
-            ],
-            layout: {
-                title: {
-                    text: "Ejemplo Plotly"
-                },
-                xaxis: {
-                    title: {
-                        text: "x"
-                    }
-                },
-                yaxis: {
-                    title: {
-                        text: "y"
-                    }
-                }
-            },
-            config: {
-                responsive: true,
-                displaylogo: false
-            }
-        }
-    }
-];
-```
-
-La estructura `figure` se corresponde directamente con el modelo de Plotly.js:
-
-```text
-figure.data    -> trazas Plotly
-figure.layout  -> layout Plotly
-figure.config  -> configuración del renderer
-```
-
-Esto permite combinar ambos motores en el mismo `plotdefs`:
-
-```javascript
-plotdefs = [
-    {
-        name: "legacy-mathplot",
-        width: "auto",
-        height: 250,
-        samples: [
-            {
-                x_data: [0, 1, 2, 3],
-                y_data: [0, 1, 4, 9],
-                style: {
-                    shape: "segment",
-                    color: "blue"
-                }
-            }
-        ]
-    },
-    {
-        name: "plotly-bars",
-        engine: "plotly",
-        figure: {
-            data: [
-                {
-                    type: "bar",
-                    x: ["A", "B", "C"],
-                    y: [4, 7, 3]
-                }
-            ],
-            layout: {
-                title: {
-                    text: "Barras con Plotly"
-                }
-            },
-            config: {
-                responsive: true
-            }
-        }
-    }
-];
-```
-
 ## Constructor
 
 ```javascript
@@ -259,26 +159,220 @@ Array unificado para puntos, segmentos y áreas:
 {
     samples: [
         {
+            // Formato 1: Array de objetos {x, y, label?}
             points: [
                 { x: 1, y: 2 },
-                { x: 2, y: 3, label: 'P1' }
+                { x: 2, y: 3, label: 'P1' }  // Etiqueta individual opcional
             ],
+
+            // Formato 2: Arrays separados (alternativo o adicional)
             x_data: [1, 2, 3],
             y_data: [2, 3, 1],
+
+            // Etiqueta opcional (fallback para puntos sin label)
             label: 'Serie 1',
+
+            // Estilo de visualización
             style: {
-                shape: 'circle',
-                color: 'steelblue',
-                fill: 'lightblue',
-                size: 5,
-                width: 2,
-                lineStyle: 'solid',
-                curveType: 'linear'
+                shape: 'circle',     // Ver "Shapes disponibles"
+                color: 'steelblue',  // Color de trazo/borde
+                fill: 'lightblue',   // Color de relleno (para segment: rellena área)
+                size: 5,             // Tamaño del punto
+                width: 2,            // Grosor de línea
+                lineStyle: 'solid',  // Ver "Line Styles"
+                curveType: 'linear'  // Ver "Curve Types" (solo para segment)
             }
         }
     ],
-    showPointLabels: true
+    showPointLabels: true        // Mostrar/ocultar etiquetas de puntos
 }
+```
+
+#### Shapes disponibles
+
+| Shape | Descripción | Parámetros usados | Comportamiento de `fill` |
+|-------|-------------|-------------------|--------------------------|
+| `circle` | Círculo | `size`, `color`, `fill` | Rellena el círculo |
+| `square` | Cuadrado | `size`, `color`, `fill` | Rellena el cuadrado |
+| `triangle` | Triángulo | `size`, `color`, `fill` | Rellena el triángulo |
+| `cross` | Cruz (+) | `size`, `color` | No usa fill |
+| `x` | Aspa (×) | `size`, `color` | No usa fill |
+| `sample` | Punto con línea vertical hasta eje X | `size`, `color`, `fill`, `width`, `lineStyle` | Rellena el punto |
+| `segment` | Línea/área conectando puntos | `color`, `width`, `lineStyle`, `curveType`, `fill` | **Rellena el área delimitada** |
+
+**Importante:** Para `shape: 'segment'`, el atributo `fill` rellena el área cerrada por la secuencia de puntos. Útil para polígonos, áreas bajo curvas, etc.
+
+#### Line Styles
+
+- `'solid'` o `''` - Línea continua (default)
+- `'dashed'` o `'--'` - Línea discontinua
+- `'dotted'` o `'..'` - Línea punteada
+- `'.-'` - Línea punto-raya
+
+#### Curve Types (solo para `shape: 'segment'`)
+
+| Tipo | Descripción | Uso recomendado |
+|------|-------------|-----------------|
+| `'linear'` | Líneas rectas entre puntos | Default, datos precisos |
+| `'basis'` | B-spline suave | Curvas decorativas (no pasa exactamente por puntos) |
+| `'cardinal'` | Cardinal spline | Curvas suaves |
+| `'catmull-rom'` | Catmull-Rom spline | Curvas muy suaves que pasan por todos los puntos |
+| `'monotone'` | Monotone cubic | Datos científicos (preserva monotonía) |
+| `'natural'` | Natural cubic spline | Interpolación natural |
+| `'step'` | Escalera centrada | Datos discretos |
+| `'step-before'` | Escalera antes | Datos discretos |
+| `'step-after'` | Escalera después | Datos discretos |
+
+### Funciones por Tramos
+
+```javascript
+{
+    piecewiseFunctions: [
+        {
+            expr: 'sin(x)',      // Expresión matemática (usa Math.js)
+            domain: [-5, 5],     // Dominio [min, max]
+            step: 0.1,           // Paso de muestreo (alternativo a samples)
+            samples: 100,        // Número de muestras (alternativo a step)
+            label: 'sin(x)',     // Etiqueta opcional
+            color: 'red',        // Color de la línea
+            width: 2             // Grosor de la línea
+        }
+    ]
+}
+```
+
+## Ejemplos de Uso
+
+### Ejemplo Básico
+
+```javascript
+var widget = new MathPlotWidget('#grafica', {
+    width: 800,
+    height: 600,
+    showGrid: true,
+    samples: [
+        {
+            points: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+            label: 'Línea',
+            style: { shape: 'segment', color: 'blue' }
+        }
+    ]
+});
+```
+
+### Geometría Precisa con Aspect Ratio
+
+```javascript
+var widget = new MathPlotWidget('#grafica', {
+    width: 'auto',
+    height: 'auto',
+    xDomain: [-5, 5],
+    yDomain: [-5, 5],
+    forceAspectRatio: true,  // Círculos se ven circulares
+    samples: [
+        {
+            // Círculo perfecto (20 segmentos)
+            points: Array.from({ length: 21 }, (_, i) => {
+                var angle = (i / 20) * 2 * Math.PI;
+                return {
+                    x: 3 * Math.cos(angle),
+                    y: 3 * Math.sin(angle)
+                };
+            }),
+            style: {
+                shape: 'segment',
+                color: 'blue',
+                fill: 'rgba(0, 0, 255, 0.2)',
+                width: 2
+            }
+        }
+    ]
+});
+```
+
+### Polígonos con Áreas Rellenas
+
+```javascript
+samples: [
+    {
+        // Triángulo relleno
+        points: [
+            { x: 0, y: 4 },
+            { x: -2, y: 0 },
+            { x: 2, y: 0 },
+            { x: 0, y: 4 }  // Cerrar el path
+        ],
+        label: 'Triangle',
+        style: {
+            shape: "segment",
+            color: "green",
+            fill: "rgba(144, 238, 144, 0.5)",  // Verde semitransparente
+            width: 2
+        }
+    },
+    {
+        // Cuadrado relleno
+        points: [
+            { x: -2, y: -2 },
+            { x: -2, y: 2 },
+            { x: 2, y: 2 },
+            { x: 2, y: -2 },
+            { x: -2, y: -2 }
+        ],
+        style: {
+            shape: "segment",
+            color: "darkblue",
+            fill: "rgba(173, 216, 230, 0.3)",
+            width: 2,
+            lineStyle: "dashed"
+        }
+    }
+]
+```
+
+### Puntos con Etiquetas Individuales
+
+```javascript
+samples: [
+    {
+        points: [
+            { x: -3, y: 1, label: 'A' },
+            { x: -1, y: 2, label: 'B' },
+            { x: 1, y: -1, label: 'C' },
+            { x: 3, y: 0 }  // Sin etiqueta individual
+        ],
+        label: 'Points',  // Fallback para puntos sin label
+        style: {
+            shape: 'circle',
+            size: 8,
+            color: 'black',
+            fill: 'orange'
+        }
+    }
+]
+```
+
+### Ejes con Estilo Arrow
+
+```javascript
+var widget = new MathPlotWidget('#grafica', {
+    width: 800,
+    height: 600,
+    xDomain: [-5, 5],
+    yDomain: [-5, 5],
+    forceAspectRatio: true,
+    axes: {
+        xLabel: 'x',
+        yLabel: 'f(x)',
+        style: 'arrow',              // Ejes con flechas
+        color: '#cf1313ff',          // Color rojo
+        width: 2,                    // Líneas gruesas
+        lineStyle: 'solid',
+        font: '14px Arial',
+        labelColor: '#cf1313ff'
+    },
+    samples: [/* ... */]
+});
 ```
 
 ## Métodos Públicos
@@ -298,7 +392,7 @@ widget.update({
 
 ### resize()
 
-Recalcula dimensiones y re-renderiza.
+Recalcula dimensiones y re-renderiza (útil cuando el contenedor cambia de tamaño):
 
 ```javascript
 widget.resize();
@@ -306,8 +400,25 @@ widget.resize();
 
 ## Notas Técnicas
 
-- Los datos se pueden especificar como `points: [{x, y, label?}]` o como `x_data: []` + `y_data: []`.
-- Si `engine` no está definido, el renderer utiliza `mathplot`.
-- Los gráficos Plotly se definen bajo `figure.data`, `figure.layout` y `figure.config`.
-- `autoScale: true` calcula automáticamente los dominios desde los datos del renderer MathPlot.
-- `forceAspectRatio: true` ajusta las dimensiones para mantener la relación de aspecto de los dominios.
+- Los datos se pueden especificar como `points: [{x, y, label?}]` o como `x_data: []` + `y_data: []`
+- Si se especifican ambos formatos, se concatenan todos los puntos
+- `autoScale: true` calcula automáticamente los dominios desde todos los datos (samples + functions)
+- `forceAspectRatio: true` ajusta las dimensiones para mantener la relación de aspecto de los dominios
+- En modo `axes.style: 'arrow'`:
+  - Los ejes se dibujan en X=0 e Y=0 dentro del área visible
+  - Incluye posicionamiento inteligente de etiquetas según la posición del eje
+  - Ejes, tics y etiquetas se recortan dentro del área de gráfica
+- En modo `axes.style: 'frame'`, los ejes se dibujan en los bordes del área de gráfica
+- `highlightAxes` resalta los ejes X=0 e Y=0 independientemente del estilo de ejes
+- El shape `'sample'` dibuja una línea vertical desde el punto hasta el eje X (y=0)
+- El shape `'segment'` conecta puntos con líneas y **rellena el área si se especifica `fill`**
+- Para polígonos cerrados, repite el primer punto al final del array
+- Las funciones matemáticas usan la sintaxis de Math.js (soporta sin, cos, tan, sqrt, pow, etc.)
+- El cursor readout muestra coordenadas en tiempo real con fondo blanco semitransparente
+- Las etiquetas de puntos tienen prioridad: `point.label` > `sample.label[index]` > `sample.label`
+
+## Compatibilidad
+
+- Navegadores modernos con soporte SVG
+- Requiere ES5+
+- Optimizado para visualización científica, educativa y geométrica
