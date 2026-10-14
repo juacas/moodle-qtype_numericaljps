@@ -1,4 +1,4 @@
-define(['qtype_numericaljps/jps/mathPlotWidget'], function(MathPlotWidget) {
+define(['qtype_numericaljps/jps/mathPlotWidgetLegacy'], function(MathPlotWidget) {
     'use strict';
 
     const render = function(container, definition) {
