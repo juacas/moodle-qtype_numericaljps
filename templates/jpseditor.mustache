@@ -34,9 +34,13 @@
             <div id="editorTitle" class="panel-heading"
                  style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span>Script (JPScript)</span>
-                <span class="script-actions">
+                <span class="script-actions" style="display:flex;align-items:center;gap:4px;">
                     <button id="addPlotBtn" class="icon-btn" title="Insert plot definition">＋📊</button>
-                    <button id="loadPlotBtn" class="icon-btn" title="Load a Plotly configuration from plotdefs">↻📊</button>
+                    <select id="plotSelect" title="Plotly definition" aria-label="Plotly definition"
+                            style="max-width:180px;min-width:110px;" disabled>
+                        <option value="">Plotly…</option>
+                    </select>
+                    <button id="loadPlotBtn" class="icon-btn" title="Load selected Plotly configuration from plotdefs">↻📊</button>
                     <button id="editPlotBtn" class="icon-btn" title="Edit the loaded Plotly configuration in Chart Editor" disabled>✎📊</button>
                     <button id="runBtn" class="icon-btn" title="Run script">▶</button>
                     <button id="continueBtn" class="icon-btn" title="Continue to next breakpoint" disabled>⏭</button>
