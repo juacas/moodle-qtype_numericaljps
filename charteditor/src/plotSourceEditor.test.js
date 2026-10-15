@@ -27,12 +27,32 @@ describe('plotSourceEditor', () => {
         expect(plot.engine).toBe('plotly');
     });
 
+    test('keeps the legacy default when engine is omitted', () => {
+        const source = `plotdefs = [
+            {name: "legacy", samples: []},
+            {name: "plotly", engine: "plotly", figure: {data: []}}
+        ];`;
+        const items = editor.locateItems(source);
+        expect(items.map(item => [item.name, item.engine])).toEqual([
+            ['legacy', 'mathplot'],
+            ['plotly', 'plotly']
+        ]);
+    });
+
     test('inserts a Plotly plot into an existing plotdefs array', () => {
         const source = 'plotdefs = [{name: "legacy", samples: []}];';
         const result = editor.insertPlot(source, 'plotly', 'visual');
         expect(result.source).toContain('name: "visual"');
         expect(result.source).toContain('engine: "plotly"');
         expect(editor.locateItems(result.source)).toHaveLength(2);
+    });
+
+    test('inserts a canonical Plotly definition when plotdefs does not exist', () => {
+        const result = editor.insertPlot('a = 1;', 'plotly', 'new-plot');
+        expect(result.name).toBe('new-plot');
+        expect(result.source).toContain('plotdefs = [');
+        expect(result.source).toContain('name: "new-plot"');
+        expect(result.source).toContain('engine: "plotly"');
     });
 
     test('preserves dynamic JPScript expressions when resolved value is unchanged', () => {
@@ -81,5 +101,43 @@ describe('plotSourceEditor', () => {
         expect(result).not.toContain('x: xvalues');
         expect(result).toContain('5');
         expect(result).toContain('6');
+    });
+
+    test('round-trips scatter3d while preserving symbolic coordinate arrays', () => {
+        const source = `plotdefs = [{
+            name: "three-d",
+            engine: "plotly",
+            figure: {
+                data: [{type: "scatter3d", mode: "markers", x: xs, y: ys, z: zs}],
+                layout: {scene: {aspectmode: "cube"}},
+                config: {responsive: true}
+            }
+        }];`;
+        const originalResolved = {
+            name: 'three-d',
+            engine: 'plotly',
+            figure: {
+                data: [{type: 'scatter3d', mode: 'markers', x: [1, 2], y: [3, 4], z: [5, 6]}],
+                layout: {scene: {aspectmode: 'cube'}},
+                config: {responsive: true}
+            }
+        };
+        const editedResolved = JSON.parse(JSON.stringify(originalResolved));
+        editedResolved.figure.data[0].marker = {size: 9};
+
+        const result = editor.replaceResolved(source, originalResolved, editedResolved);
+        expect(result).toContain('x: xs');
+        expect(result).toContain('y: ys');
+        expect(result).toContain('z: zs');
+        expect(result).toContain('marker');
+        expect(result).toContain('size: 9');
+    });
+
+    test('rejects ambiguous duplicate plot names', () => {
+        const source = `plotdefs = [
+            {name: "same", engine: "plotly", figure: {}},
+            {name: "same", engine: "plotly", figure: {}}
+        ];`;
+        expect(() => editor.locatePlot(source, 'same')).toThrow(/not unique/);
     });
 });
