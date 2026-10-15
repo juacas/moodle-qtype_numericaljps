@@ -1,12 +1,65 @@
 define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapter) {
     'use strict';
 
+    const PLOTLY_CDN_URL = 'https://cdn.plot.ly/plotly-2.27.0.min.js';
+    let plotlyPromise = null;
+
+    /**
+     * Load Plotly as a plain browser script instead of an AMD dependency.
+     * Moodle routes bare RequireJS module names through requirejs.php, so
+     * require(['plotly']) does not reliably resolve an external UMD bundle.
+     *
+     * @returns {Promise<Object>} window.Plotly
+     */
     const loadPlotly = function() {
-        return new Promise(function(resolve, reject) {
-            require(['plotly'], function(Plotly) {
-                resolve(Plotly);
-            }, reject);
+        if (window.Plotly) {
+            return Promise.resolve(window.Plotly);
+        }
+        if (plotlyPromise) {
+            return plotlyPromise;
+        }
+
+        plotlyPromise = new Promise(function(resolve, reject) {
+            let script = document.querySelector('script[data-jps-plotly-runtime="1"]');
+
+            const finish = function() {
+                if (window.Plotly) {
+                    resolve(window.Plotly);
+                } else {
+                    plotlyPromise = null;
+                    reject(new Error('Plotly script loaded but window.Plotly is not available.'));
+                }
+            };
+
+            if (script) {
+                if (script.dataset.loaded === '1') {
+                    finish();
+                    return;
+                }
+                script.addEventListener('load', finish, {once: true});
+                script.addEventListener('error', function() {
+                    plotlyPromise = null;
+                    reject(new Error('Unable to load Plotly runtime.'));
+                }, {once: true});
+                return;
+            }
+
+            script = document.createElement('script');
+            script.src = PLOTLY_CDN_URL;
+            script.async = true;
+            script.dataset.jpsPlotlyRuntime = '1';
+            script.addEventListener('load', function() {
+                script.dataset.loaded = '1';
+                finish();
+            }, {once: true});
+            script.addEventListener('error', function() {
+                plotlyPromise = null;
+                reject(new Error('Unable to load Plotly runtime from ' + PLOTLY_CDN_URL));
+            }, {once: true});
+            document.head.appendChild(script);
         });
+
+        return plotlyPromise;
     };
 
     const getFigure = function(definition) {
@@ -58,7 +111,6 @@ define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapt
                         nextFigure.config || {}
                     );
                 }).catch(function(error) {
-                    // Keep the plot usable even when the optional editor bundle has not been built.
                     console.error('Unable to open Plotly chart editor prototype.', error);
                 });
             };
@@ -95,6 +147,7 @@ define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapt
         render: render,
         destroy: destroy,
         getFigure: getFigure,
-        isJpsEditor: isJpsEditor
+        isJpsEditor: isJpsEditor,
+        loadPlotly: loadPlotly
     };
 });
