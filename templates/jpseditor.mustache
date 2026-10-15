@@ -36,7 +36,8 @@
                 <span>Script (JPScript)</span>
                 <span class="script-actions">
                     <button id="addPlotBtn" class="icon-btn" title="Insert plot definition">＋📊</button>
-                    <button id="editPlotBtn" class="icon-btn" title="Edit a Plotly definition from the script">✎📊</button>
+                    <button id="loadPlotBtn" class="icon-btn" title="Load a Plotly configuration from plotdefs">↻📊</button>
+                    <button id="editPlotBtn" class="icon-btn" title="Edit the loaded Plotly configuration in Chart Editor" disabled>✎📊</button>
                     <button id="runBtn" class="icon-btn" title="Run script">▶</button>
                     <button id="continueBtn" class="icon-btn" title="Continue to next breakpoint" disabled>⏭</button>
                     <button id="stopDebugBtn" class="icon-btn" title="Stop debug session" disabled>⏹</button>
@@ -120,8 +121,8 @@
     // Optional: fail-safe hide spinner after long delay
     setTimeout(function(){ var el = document.getElementById('jpsLoading'); if (el) { el.classList.add('hide'); } }, 20000);
     // Plot source/editor bridge is intentionally independent from the large IDE module.
-    // It accesses the active Monaco model and can therefore insert/update plotdefs without
-    // coupling the visual editor to jpscriptIDE internals.
+    // It accesses the active Monaco model and keeps the Plotly load/edit workflow separate
+    // from the JPScript execution controller.
     if (typeof require === 'function') {
         require(['qtype_numericaljps/jps/plotCodeController'], function(module) {
             if (module && typeof module.init === 'function') { module.init(); }
