@@ -1,4 +1,4 @@
-define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapter) {
+define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeController) {
     'use strict';
 
     const PLOTLY_CDN_URL = 'https://cdn.plot.ly/plotly-2.27.0.min.js';
@@ -77,7 +77,7 @@ define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapt
             editButton.type = 'button';
             editButton.className = 'btn btn-sm btn-outline-secondary';
             editButton.textContent = 'Edit Plotly';
-            editButton.title = 'Open the Plotly visual editor prototype';
+            editButton.title = 'Edit this Plotly definition and write changes back to JPScript';
             toolbar.appendChild(editButton);
 
             plotHost = document.createElement('div');
@@ -87,7 +87,7 @@ define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapt
             container.append(toolbar, plotHost);
 
             editButton.onclick = function() {
-                EditorAdapter.open(definition, function(nextFigure) {
+                PlotCodeController.editResolvedPlot(definition, undefined, function(nextFigure) {
                     definition.figure = nextFigure;
                     Plotly.react(
                         plotHost,
@@ -96,7 +96,8 @@ define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapt
                         nextFigure.config || {}
                     );
                 }).catch(function(error) {
-                    console.error('Unable to open Plotly chart editor prototype.', error);
+                    console.error('Unable to edit Plotly definition.', error);
+                    window.alert(error.message);
                 });
             };
         }
