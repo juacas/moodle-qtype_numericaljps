@@ -1,43 +1,8 @@
-define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeController) {
+define([
+    'qtype_numericaljps/jps/plotCodeController',
+    'qtype_numericaljps/jps/plotlyRuntime'
+], function(PlotCodeController, PlotlyRuntime) {
     'use strict';
-
-    const PLOTLY_CDN_URL = 'https://cdn.plot.ly/plotly-2.27.0.min.js';
-    let plotlyPromise = null;
-
-    const loadPlotly = function() {
-        if (window.JPSPlotlyRuntime && typeof window.JPSPlotlyRuntime.newPlot === 'function') {
-            return Promise.resolve(window.JPSPlotlyRuntime);
-        }
-        if (plotlyPromise) {
-            return plotlyPromise;
-        }
-
-        plotlyPromise = new Promise(function(resolve, reject) {
-            if (typeof require !== 'function') {
-                plotlyPromise = null;
-                reject(new Error('RequireJS is not available to load Plotly.'));
-                return;
-            }
-
-            require([PLOTLY_CDN_URL], function(Plotly) {
-                if (Plotly && typeof Plotly.newPlot === 'function') {
-                    // Shared runtime consumed by the Webpack Chart Editor bundle.
-                    // charteditor/webpack.config.js externalizes plotly.js/dist/plotly
-                    // as this global to avoid bundling Plotly twice.
-                    window.JPSPlotlyRuntime = Plotly;
-                    resolve(Plotly);
-                    return;
-                }
-                plotlyPromise = null;
-                reject(new Error('Plotly AMD module loaded but did not expose the expected API.'));
-            }, function(error) {
-                plotlyPromise = null;
-                reject(error);
-            });
-        });
-
-        return plotlyPromise;
-    };
 
     const getFigure = function(definition) {
         const figure = (definition && definition.figure) ? definition.figure : definition || {};
@@ -54,7 +19,7 @@ define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeControlle
     };
 
     const render = async function(container, definition) {
-        const Plotly = await loadPlotly();
+        const Plotly = await PlotlyRuntime.load();
         const figure = getFigure(definition);
         const plotHost = container;
 
@@ -87,7 +52,7 @@ define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeControlle
 
     const destroy = async function(container) {
         if (!container) { return; }
-        const Plotly = await loadPlotly();
+        const Plotly = await PlotlyRuntime.load();
         Plotly.purge(container);
     };
 
@@ -96,6 +61,6 @@ define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeControlle
         destroy: destroy,
         getFigure: getFigure,
         isJpsEditor: isJpsEditor,
-        loadPlotly: loadPlotly
+        loadPlotly: PlotlyRuntime.load
     };
 });
