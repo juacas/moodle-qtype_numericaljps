@@ -5,58 +5,43 @@ define(['qtype_numericaljps/jps/plotlyChartEditorAdapter'], function(EditorAdapt
     let plotlyPromise = null;
 
     /**
-     * Load Plotly as a plain browser script instead of an AMD dependency.
-     * Moodle routes bare RequireJS module names through requirejs.php, so
-     * require(['plotly']) does not reliably resolve an external UMD bundle.
+     * Load Plotly through RequireJS using the absolute CDN URL.
      *
-     * @returns {Promise<Object>} window.Plotly
+     * Plotly 2.x is a UMD bundle. In Moodle, RequireJS is already present, so the
+     * bundle detects define.amd and registers itself as an anonymous AMD module
+     * instead of assigning window.Plotly. Loading the script manually therefore
+     * leaves window.Plotly undefined.
+     *
+     * Using the absolute URL as the RequireJS module id lets RequireJS associate
+     * Plotly's anonymous define() with that URL, while avoiding Moodle's handling
+     * of the bare module name "plotly" through lib/requirejs.php.
+     *
+     * @returns {Promise<Object>} Plotly API object.
      */
     const loadPlotly = function() {
-        if (window.Plotly) {
-            return Promise.resolve(window.Plotly);
-        }
         if (plotlyPromise) {
             return plotlyPromise;
         }
 
         plotlyPromise = new Promise(function(resolve, reject) {
-            let script = document.querySelector('script[data-jps-plotly-runtime="1"]');
-
-            const finish = function() {
-                if (window.Plotly) {
-                    resolve(window.Plotly);
-                } else {
-                    plotlyPromise = null;
-                    reject(new Error('Plotly script loaded but window.Plotly is not available.'));
-                }
-            };
-
-            if (script) {
-                if (script.dataset.loaded === '1') {
-                    finish();
-                    return;
-                }
-                script.addEventListener('load', finish, {once: true});
-                script.addEventListener('error', function() {
-                    plotlyPromise = null;
-                    reject(new Error('Unable to load Plotly runtime.'));
-                }, {once: true});
+            if (typeof require !== 'function') {
+                plotlyPromise = null;
+                reject(new Error('RequireJS is not available to load Plotly.'));
                 return;
             }
 
-            script = document.createElement('script');
-            script.src = PLOTLY_CDN_URL;
-            script.async = true;
-            script.dataset.jpsPlotlyRuntime = '1';
-            script.addEventListener('load', function() {
-                script.dataset.loaded = '1';
-                finish();
-            }, {once: true});
-            script.addEventListener('error', function() {
+            require([PLOTLY_CDN_URL], function(Plotly) {
+                if (Plotly && typeof Plotly.newPlot === 'function') {
+                    resolve(Plotly);
+                    return;
+                }
+
                 plotlyPromise = null;
-                reject(new Error('Unable to load Plotly runtime from ' + PLOTLY_CDN_URL));
-            }, {once: true});
-            document.head.appendChild(script);
+                reject(new Error('Plotly AMD module loaded but did not expose the expected API.'));
+            }, function(error) {
+                plotlyPromise = null;
+                reject(error);
+            });
         });
 
         return plotlyPromise;
