@@ -165,7 +165,13 @@ define([], function() {
 
     function indent(level) { return '    '.repeat(level); }
     function keyText(key, rawKey) {
-        return rawKey && (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(rawKey) || /^['"]/.test(rawKey)) ? rawKey : JSON.stringify(key);
+        if (rawKey && (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(rawKey) || /^['"]/.test(rawKey))) {
+            return rawKey;
+        }
+        if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)) {
+            return key;
+        }
+        return JSON.stringify(key);
     }
     function plain(value, level) {
         if (Array.isArray(value)) {
