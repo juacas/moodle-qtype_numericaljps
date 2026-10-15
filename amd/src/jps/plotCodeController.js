@@ -5,6 +5,7 @@ define([
     'use strict';
 
     let initialized = false;
+    let loadedPlotName = null;
     const resolvedPlots = new Map();
 
     function getModel() {
@@ -33,6 +34,28 @@ define([
         return engine === 'mathplot' ? 'mathplot' : engine === 'plotly' ? 'plotly' : null;
     }
 
+    function getPlotlySourceItems() {
+        return SourceEditor.locateItems(getSource()).filter(function(item) {
+            return item.name && item.engine === 'plotly';
+        });
+    }
+
+    function updateButtons() {
+        const loadButton = document.getElementById('loadPlotBtn');
+        const editButton = document.getElementById('editPlotBtn');
+        if (loadButton) {
+            loadButton.title = loadedPlotName
+                ? 'Loaded Plotly definition: ' + loadedPlotName + '. Click to load another plot.'
+                : 'Load a Plotly configuration from plotdefs';
+        }
+        if (editButton) {
+            editButton.disabled = !loadedPlotName;
+            editButton.title = loadedPlotName
+                ? 'Edit "' + loadedPlotName + '" in Chart Editor'
+                : 'Load a Plotly configuration first';
+        }
+    }
+
     function askEngine() {
         const answer = window.prompt('Plot type: "mathplot" or "plotly"', 'plotly');
         if (answer === null) { return null; }
@@ -56,6 +79,25 @@ define([
         const duplicate = SourceEditor.locateItems(source).some(item => item.name === name);
         if (duplicate) {
             window.alert('A plot named "' + name + '" already exists.');
+            return null;
+        }
+        return name;
+    }
+
+    function choosePlotlyName(items) {
+        if (!items.length) {
+            window.alert('No named Plotly definitions found in plotdefs.');
+            return null;
+        }
+        if (items.length === 1) {
+            return items[0].name;
+        }
+        const choices = items.map(function(item) { return item.name; }).join('\n');
+        const answer = window.prompt('Plotly definition to load:\n' + choices, loadedPlotName || items[0].name);
+        if (answer === null) { return null; }
+        const name = answer.trim();
+        if (!items.some(function(item) { return item.name === name; })) {
+            window.alert('Plot "' + name + '" was not found in plotdefs.');
             return null;
         }
         return name;
@@ -101,6 +143,27 @@ define([
         return source.slice(0, figureStart) + rewrittenFigure + source.slice(figureEnd);
     }
 
+    function currentSourceTextFor(name) {
+        try {
+            return SourceEditor.locatePlot(getSource(), name).text;
+        } catch (ignore) {
+            return null;
+        }
+    }
+
+    function assertResolvedPlotIsCurrent(name, registered) {
+        if (!registered) {
+            throw new Error('Run the JPScript first. The editor needs output_vars.plotdefs to resolve variables and expressions.');
+        }
+        const currentText = currentSourceTextFor(name);
+        if (!currentText) {
+            throw new Error('Plot "' + name + '" is no longer present in plotdefs.');
+        }
+        if (registered.sourceText && registered.sourceText !== currentText) {
+            throw new Error('Plot "' + name + '" changed after the last Run. Run the JPScript again before loading it into Chart Editor.');
+        }
+    }
+
     async function insertNewPlot() {
         const engine = askEngine();
         if (!engine) { return; }
@@ -112,6 +175,8 @@ define([
         replaceModelText(inserted.source);
 
         if (engine === 'plotly') {
+            loadedPlotName = name;
+            updateButtons();
             const definition = {
                 name: name,
                 engine: 'plotly',
@@ -121,7 +186,11 @@ define([
                     config: {responsive: true, displaylogo: false}
                 }
             };
-            await editResolvedPlot(definition);
+            resolvedPlots.set(name, {
+                definition: definition,
+                onPreview: null,
+                sourceText: currentSourceTextFor(name)
+            });
         }
     }
 
@@ -143,7 +212,9 @@ define([
             replaceModelText(nextSource);
             resolvedDefinition.figure = nextFigure;
             if (resolvedDefinition.name && resolvedPlots.has(resolvedDefinition.name)) {
-                resolvedPlots.get(resolvedDefinition.name).definition = resolvedDefinition;
+                const registered = resolvedPlots.get(resolvedDefinition.name);
+                registered.definition = resolvedDefinition;
+                registered.sourceText = currentSourceTextFor(resolvedDefinition.name);
             }
             if (typeof onPreview === 'function') {
                 onPreview(nextFigure);
@@ -155,40 +226,46 @@ define([
         if (!definition || !definition.name) { return; }
         resolvedPlots.set(definition.name, {
             definition: definition,
-            onPreview: typeof onPreview === 'function' ? onPreview : null
+            onPreview: typeof onPreview === 'function' ? onPreview : null,
+            sourceText: currentSourceTextFor(definition.name)
         });
+        if (loadedPlotName === definition.name) {
+            updateButtons();
+        }
+    }
+
+    function loadPlotFromCode() {
+        const items = getPlotlySourceItems();
+        const name = choosePlotlyName(items);
+        if (!name) { return null; }
+        const registered = resolvedPlots.get(name);
+        assertResolvedPlotIsCurrent(name, registered);
+        loadedPlotName = name;
+        updateButtons();
+        return registered.definition;
+    }
+
+    async function editLoadedPlot() {
+        if (!loadedPlotName) {
+            window.alert('Load a Plotly configuration first.');
+            return;
+        }
+        const registered = resolvedPlots.get(loadedPlotName);
+        assertResolvedPlotIsCurrent(loadedPlotName, registered);
+        await editResolvedPlot(registered.definition, undefined, registered.onPreview);
     }
 
     async function editPlotFromCode() {
-        const items = SourceEditor.locateItems(getSource()).filter(item => item.name);
-        if (!items.length) {
-            window.alert('No named plot definitions found in plotdefs.');
-            return;
-        }
-        const choices = items.map(item => item.name + ' [' + item.engine + ']').join('\n');
-        const answer = window.prompt('Plot to edit:\n' + choices, items[0].name);
-        if (answer === null) { return; }
-        const name = answer.trim();
-        const sourceItem = items.find(item => item.name === name);
-        if (!sourceItem) {
-            window.alert('Plot "' + name + '" was not found in plotdefs.');
-            return;
-        }
-        if (sourceItem.engine !== 'plotly') {
-            window.alert('The visual Chart Editor is available only for Plotly definitions.');
-            return;
-        }
-        const registered = resolvedPlots.get(name);
-        if (!registered) {
-            window.alert('Run the JPScript first. The visual editor needs output_vars.plotdefs to resolve variables and expressions.');
-            return;
-        }
-        await editResolvedPlot(registered.definition, undefined, registered.onPreview);
+        const loaded = loadPlotFromCode();
+        if (!loaded) { return; }
+        await editLoadedPlot();
     }
 
     function init() {
         if (initialized) { return; }
         initialized = true;
+        updateButtons();
+
         const addButton = document.getElementById('addPlotBtn');
         if (addButton) {
             addButton.addEventListener('click', function() {
@@ -198,11 +275,24 @@ define([
                 });
             });
         }
+
+        const loadButton = document.getElementById('loadPlotBtn');
+        if (loadButton) {
+            loadButton.addEventListener('click', function() {
+                try {
+                    loadPlotFromCode();
+                } catch (error) {
+                    window.console.error('Unable to load Plotly configuration.', error);
+                    window.alert(error.message);
+                }
+            });
+        }
+
         const editButton = document.getElementById('editPlotBtn');
         if (editButton) {
             editButton.addEventListener('click', function() {
-                editPlotFromCode().catch(function(error) {
-                    window.console.error('Unable to edit plot from source.', error);
+                editLoadedPlot().catch(function(error) {
+                    window.console.error('Unable to edit Plotly configuration.', error);
                     window.alert(error.message);
                 });
             });
@@ -212,6 +302,8 @@ define([
     return {
         init: init,
         insertNewPlot: insertNewPlot,
+        loadPlotFromCode: loadPlotFromCode,
+        editLoadedPlot: editLoadedPlot,
         editResolvedPlot: editResolvedPlot,
         editPlotFromCode: editPlotFromCode,
         registerResolvedPlot: registerResolvedPlot,
