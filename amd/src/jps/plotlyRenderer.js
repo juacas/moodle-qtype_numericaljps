@@ -86,16 +86,20 @@ define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeControlle
             plotHost.style.minHeight = '300px';
             container.append(toolbar, plotHost);
 
+            const applyPreview = function(nextFigure) {
+                definition.figure = nextFigure;
+                Plotly.react(
+                    plotHost,
+                    nextFigure.data || [],
+                    nextFigure.layout || {},
+                    nextFigure.config || {}
+                );
+            };
+
+            PlotCodeController.registerResolvedPlot(definition, applyPreview);
+
             editButton.onclick = function() {
-                PlotCodeController.editResolvedPlot(definition, undefined, function(nextFigure) {
-                    definition.figure = nextFigure;
-                    Plotly.react(
-                        plotHost,
-                        nextFigure.data || [],
-                        nextFigure.layout || {},
-                        nextFigure.config || {}
-                    );
-                }).catch(function(error) {
+                PlotCodeController.editResolvedPlot(definition, undefined, applyPreview).catch(function(error) {
                     console.error('Unable to edit Plotly definition.', error);
                     window.alert(error.message);
                 });
