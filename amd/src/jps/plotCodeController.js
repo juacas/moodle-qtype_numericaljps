@@ -40,19 +40,53 @@ define([
         });
     }
 
+    function refreshPlotSelect(items) {
+        const select = document.getElementById('plotSelect');
+        if (!select) { return items || []; }
+        const plotItems = items || getPlotlySourceItems();
+        const preferred = loadedPlotName || select.value;
+
+        select.innerHTML = '';
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = plotItems.length ? 'Select Plotly…' : 'No Plotly';
+        select.appendChild(placeholder);
+
+        plotItems.forEach(function(item) {
+            const option = document.createElement('option');
+            option.value = item.name;
+            option.textContent = item.name;
+            select.appendChild(option);
+        });
+
+        select.disabled = plotItems.length === 0;
+        if (preferred && plotItems.some(function(item) { return item.name === preferred; })) {
+            select.value = preferred;
+        } else if (plotItems.length === 1) {
+            select.value = plotItems[0].name;
+        }
+        return plotItems;
+    }
+
     function updateButtons() {
         const loadButton = document.getElementById('loadPlotBtn');
         const editButton = document.getElementById('editPlotBtn');
+        const select = document.getElementById('plotSelect');
         if (loadButton) {
             loadButton.title = loadedPlotName
-                ? 'Loaded Plotly definition: ' + loadedPlotName + '. Click to load another plot.'
-                : 'Load a Plotly configuration from plotdefs';
+                ? 'Loaded Plotly definition: ' + loadedPlotName + '. Click to reload the selected plot.'
+                : 'Load selected Plotly configuration from plotdefs';
         }
         if (editButton) {
             editButton.disabled = !loadedPlotName;
             editButton.title = loadedPlotName
                 ? 'Edit "' + loadedPlotName + '" in Chart Editor'
                 : 'Load a Plotly configuration first';
+        }
+        if (select && loadedPlotName && Array.from(select.options).some(function(option) {
+            return option.value === loadedPlotName;
+        })) {
+            select.value = loadedPlotName;
         }
     }
 
@@ -85,22 +119,20 @@ define([
     }
 
     function choosePlotlyName(items) {
-        if (!items.length) {
+        const plotItems = refreshPlotSelect(items);
+        if (!plotItems.length) {
             window.alert('No named Plotly definitions found in plotdefs.');
             return null;
         }
-        if (items.length === 1) {
-            return items[0].name;
+        const select = document.getElementById('plotSelect');
+        if (select && select.value && plotItems.some(function(item) { return item.name === select.value; })) {
+            return select.value;
         }
-        const choices = items.map(function(item) { return item.name; }).join('\n');
-        const answer = window.prompt('Plotly definition to load:\n' + choices, loadedPlotName || items[0].name);
-        if (answer === null) { return null; }
-        const name = answer.trim();
-        if (!items.some(function(item) { return item.name === name; })) {
-            window.alert('Plot "' + name + '" was not found in plotdefs.');
-            return null;
+        if (plotItems.length === 1) {
+            return plotItems[0].name;
         }
-        return name;
+        window.alert('Select a Plotly definition in the toolbar before loading it.');
+        return null;
     }
 
     function rewriteFigureOnly(source, resolvedDefinition, nextFigure, index) {
@@ -176,7 +208,6 @@ define([
 
         if (engine === 'plotly') {
             loadedPlotName = name;
-            updateButtons();
             const definition = {
                 name: name,
                 engine: 'plotly',
@@ -191,6 +222,10 @@ define([
                 onPreview: null,
                 sourceText: currentSourceTextFor(name)
             });
+            refreshPlotSelect(getPlotlySourceItems());
+            const select = document.getElementById('plotSelect');
+            if (select) { select.value = name; }
+            updateButtons();
         }
     }
 
@@ -229,6 +264,9 @@ define([
             onPreview: typeof onPreview === 'function' ? onPreview : null,
             sourceText: currentSourceTextFor(definition.name)
         });
+        try {
+            refreshPlotSelect(getPlotlySourceItems());
+        } catch (ignore) {}
         if (loadedPlotName === definition.name) {
             updateButtons();
         }
@@ -276,6 +314,19 @@ define([
             });
         }
 
+        const select = document.getElementById('plotSelect');
+        if (select) {
+            select.addEventListener('focus', function() {
+                try { refreshPlotSelect(getPlotlySourceItems()); } catch (ignore) {}
+            });
+            select.addEventListener('change', function() {
+                if (select.value !== loadedPlotName) {
+                    loadedPlotName = null;
+                    updateButtons();
+                }
+            });
+        }
+
         const loadButton = document.getElementById('loadPlotBtn');
         if (loadButton) {
             loadButton.addEventListener('click', function() {
@@ -308,6 +359,7 @@ define([
         editPlotFromCode: editPlotFromCode,
         registerResolvedPlot: registerResolvedPlot,
         rewriteFigureOnly: rewriteFigureOnly,
+        refreshPlotSelect: refreshPlotSelect,
         getSource: getSource,
         replaceModelText: replaceModelText
     };
