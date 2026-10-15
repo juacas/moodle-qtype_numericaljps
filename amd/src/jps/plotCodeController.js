@@ -60,6 +60,46 @@ define([
         return name;
     }
 
+    function rewriteFigureOnly(source, resolvedDefinition, nextFigure, index) {
+        const loc = SourceEditor.locatePlot(source, resolvedDefinition && resolvedDefinition.name, index);
+        const ast = SourceEditor.parseObject(loc.text);
+        const figureEntry = ast.entries.find(entry => entry.key === 'figure');
+        if (!figureEntry) {
+            throw new Error('Plotly definition has no figure property in source.');
+        }
+
+        const rawFigure = loc.text.slice(figureEntry.node.start, figureEntry.node.end);
+        const syntheticSource = 'plotdefs = [{name: "__jps_plot__", figure: ' + rawFigure + '}];';
+        const syntheticOriginal = {
+            name: '__jps_plot__',
+            figure: resolvedDefinition.figure || {}
+        };
+        const syntheticEdited = {
+            name: '__jps_plot__',
+            figure: nextFigure || {}
+        };
+        const rewrittenSynthetic = SourceEditor.replaceResolved(
+            syntheticSource,
+            syntheticOriginal,
+            syntheticEdited,
+            0
+        );
+        const rewrittenLoc = SourceEditor.locatePlot(rewrittenSynthetic, '__jps_plot__', 0);
+        const rewrittenAst = SourceEditor.parseObject(rewrittenLoc.text);
+        const rewrittenFigureEntry = rewrittenAst.entries.find(entry => entry.key === 'figure');
+        if (!rewrittenFigureEntry) {
+            throw new Error('Unable to reconstruct Plotly figure after visual edit.');
+        }
+        const rewrittenFigure = rewrittenLoc.text.slice(
+            rewrittenFigureEntry.node.start,
+            rewrittenFigureEntry.node.end
+        );
+
+        const figureStart = loc.start + figureEntry.node.start;
+        const figureEnd = loc.start + figureEntry.node.end;
+        return source.slice(0, figureStart) + rewrittenFigure + source.slice(figureEnd);
+    }
+
     async function insertNewPlot() {
         const engine = askEngine();
         if (!engine) { return; }
@@ -90,18 +130,15 @@ define([
         }
 
         const sourceBefore = getSource();
-        // Validate that the definition can be located and parsed before opening the editor.
-        SourceEditor.locatePlot(sourceBefore, resolvedDefinition.name, index);
+        const located = SourceEditor.locatePlot(sourceBefore, resolvedDefinition.name, index);
+        const sourceAst = SourceEditor.parseObject(located.text);
+        if (!sourceAst.entries.some(entry => entry.key === 'figure')) {
+            throw new Error('Plotly definition has no figure property in source.');
+        }
 
         return ChartEditor.open(resolvedDefinition, function(nextFigure) {
             const currentSource = getSource();
-            const editedDefinition = Object.assign({}, resolvedDefinition, {figure: nextFigure});
-            const nextSource = SourceEditor.replaceResolved(
-                currentSource,
-                resolvedDefinition,
-                editedDefinition,
-                index
-            );
+            const nextSource = rewriteFigureOnly(currentSource, resolvedDefinition, nextFigure, index);
             replaceModelText(nextSource);
             if (typeof onPreview === 'function') {
                 onPreview(nextFigure);
@@ -127,6 +164,7 @@ define([
         init: init,
         insertNewPlot: insertNewPlot,
         editResolvedPlot: editResolvedPlot,
+        rewriteFigureOnly: rewriteFigureOnly,
         getSource: getSource,
         replaceModelText: replaceModelText
     };
