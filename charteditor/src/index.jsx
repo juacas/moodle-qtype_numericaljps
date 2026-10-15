@@ -27,6 +27,8 @@ function EditorHost({figure, onChange}) {
       layout={state.layout}
       frames={state.frames}
       config={state.config}
+      dataSources={{}}
+      dataSourceOptions={[]}
       plotly={Plotly}
       onUpdate={handleUpdate}
       useResizeHandler
