@@ -47,7 +47,7 @@ El editor se abre desde el selector de contextos de la pregunta y dispone de:
 | Plots | Mostrar los gráficos de `plotdefs` generados por la última ejecución, quitar uno del panel o limpiar el panel. |
 | Console (print) | Ver `print()`, errores y resumen de ejecución; ejecutar un comando breve y consultar el historial con ↑/↓. |
 
-Al pulsar `▶`, el IDE valida el código y lo envía al intérprete PHP del servidor. El resumen indica pasos, posición y resultado de la ejecución. Las variables de salida y los gráficos se actualizan tras ejecutar. La consola permite conservar o limpiar su contenido entre ejecuciones. El comando de consola se ejecuta con las variables disponibles como contexto, pero sirve para explorar: no reemplaza el script guardado.
+Al pulsar `▶`, el IDE valida el código y lo envía al intérprete PHP del servidor. El resumen indica pasos, posición y resultado de la ejecución. Las variables de salida y los gráficos se actualizan tras ejecutar. La consola permite conservar o limpiar su contenido entre ejecuciones. Su línea de comandos sugiere funciones y variables disponibles mientras se escribe; `↑` y `↓` recorren las sugerencias, `Tab` o `Enter` insertan la seleccionada y `Esc` cierra la lista. Sin la lista abierta, `Enter` ejecuta el comando. La salida sigue automáticamente el final de la consola si esta ya estaba allí; si se ha desplazado hacia arriba, conserva la posición. El comando de consola se ejecuta con las variables disponibles como contexto, pero sirve para explorar: no reemplaza el script guardado.
 
 Se pueden marcar puntos de interrupción en el margen del editor. `⏭` continúa hasta el siguiente punto y `⏹` termina la sesión de depuración. El botón del ejemplo carga [`sample.jps`](sample.jps) y sustituye el contenido actual del editor; guarde si desea conservarlo. **Ejecutar y guardar son acciones distintas**: compruebe el resultado y guarde el contexto antes de cerrar.
 
@@ -81,7 +81,17 @@ ultima = persona.notas[1];
 persona.notas[0] = 9;
 ```
 
-**Diferencia respecto al README antiguo:** la forma `obj = [clave=valor]` ya no es la sintaxis de objeto. Use `obj = {clave: valor};`; `[]` crea un array.
+Los índices de arrays empiezan en cero. Tanto un vector plano como una matriz de una sola fila o una sola columna permiten acceder directamente a sus elementos con un índice:
+
+```jps
+fila = [[3, 45, "e"]];
+columna = [[3], [45], ["e"]];
+a = fila[1];       // 45
+b = columna[1];    // 45
+c = fila[0][1];    // 45; también se admite el acceso matricial explícito
+```
+
+En una matriz con varias filas y columnas, `matriz[i]` devuelve la fila `i` y `matriz[i][j]` la celda. Un índice fuera de rango produce un error de ejecución; una celda existente cuyo valor sea `null` conserva ese valor.
 
 ### Control de flujo y funciones propias
 
@@ -114,22 +124,59 @@ resultado = doble(4);
 
 ### Funciones disponibles
 
-Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Las funciones con prefijo se llaman con punto, por ejemplo `str.upper("hola")`.
+Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Las funciones con prefijo se llaman con punto, por ejemplo `str.upper("hola")`. El anexo al final del README detalla los parámetros y aporta un ejemplo de cada función o grupo de alias.
 
 | Grupo | Funciones |
 | --- | --- |
 | Salida y control | `print(...)` escribe en la consola; `halt(mensaje)` termina; `info()` da metadatos, `info("functions")` enumera los nombres disponibles. `bp(pasos)` es una ayuda interna para los puntos de interrupción del IDE. |
 | Conversión y arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)` (alias `count`), `range(inicio, fin, paso)`, `sample(array, nombreFuncion)`. |
 | Matemáticas | `min(...)`, `max(...)`, `round(x, decimales)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)` (alias `rand`), `seedRandom(semilla)` (alias `srand`). |
-| Vectores y matrices | `vec.sum(v)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
-| Adjuntos (`data.`) | `load(nombre, omitirCabecera)`, `column(matriz, índice)`, `attribute(array, ruta)`. |
+| Vectores y matrices | `vec.sum(v)`, `vec.size(datos)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(datos,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
+| Adjuntos (`data.`) | `load(nombre, omitirCabecera)`, `column(matriz, índice)` (**Caducada**), `attribute(array, ruta)`, `loadNumber(nombre, columna, omitirCabecera)`, `loadAttribute(nombre, ruta)`. |
 | Cadenas (`str.`) | `len`, `strpos`, `stripos`, `strrpos`, `substr`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `explode`, `implode`, `join`, `replace`, `repeat`, `split`, `strcmp`, `strncmp`, `strcasecmp`, `substr_count`, `chunk_split`, `printf`, `intval`, `floatval`, `val`, `is_numeric`, `number_format`. |
 | Fechas (`date.`) | `date`, `time`, `getdate`, `strtotime`, `timestamp`. |
 | Matemáticas PHP (`math.`) | `intdiv`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sqrt`, `pow`, `log`, `exp`, `abs`, `random`, `seedRandom`. |
 
-`range()` incluye el extremo final cuando la progresión llega a él. `str.explode(separador, texto)` y `str.implode(separador, array)` siguen el orden de argumentos de PHP. Las funciones sin prefijo de números complejos operan con el tipo numérico de JPScript; el grupo `math.` expone funciones matemáticas de PHP. `sample(valores, "doble")` aplica una función indicada por su nombre a cada elemento. Para ver el catálogo efectivo en la instalación, ejecute `print(info("functions"));`.
+`range()` incluye el extremo final cuando la progresión llega a él. `str.explode(separador, texto)` y `str.implode(separador, array)` siguen el orden de argumentos de PHP. Las funciones sin prefijo de números complejos operan con el tipo numérico de JPScript; el grupo `math.` expone funciones matemáticas de PHP. `sample(valores, "doble")` aplica una función indicada por su nombre a cada elemento. Para ver el catálogo efectivo en la instalación, ejecute `print(info("functions"));`. `info("functionHelp")` devuelve la signatura, descripción, ejemplo y resultado de cada función; el IDE los muestra en el autocompletado. Los resultados de operaciones aleatorias o dependientes de la hora se indican como rangos o valores variables; los ejemplos con adjuntos indican el contenido supuesto del fichero.
 
 El registro también acepta alias de algunas funciones PHP, como `str.strlen`, `str.strtolower`, `str.strtoupper`, `str.str_replace`, `str.str_repeat`, `str.str_split`, `str.sprintf`, `str.strval`, `math.rand` y `math.srand`. `info("functions")` devuelve la lista completa de nombres registrados.
+
+### Números complejos, vectores y matrices
+
+Los números admiten parte imaginaria con el sufijo `i`. Se pueden combinar reales y complejos en expresiones y arrays. Las funciones matemáticas sin prefijo operan con números complejos; `real` e `imag` extraen componentes, `conj` calcula el conjugado, `abs` el módulo y `arg` el ángulo en radianes.
+
+```jps
+z = 3+4i;
+suma = z + (1-2i); // 4+2i
+modulo = abs(z);   // 5
+parteReal = real(z); // 3
+parteImaginaria = imag(z); // 4
+conjugado = conj(z); // 3-4i
+```
+
+En todas las funciones `vec.*`, un vector plano `[a, b, c, d]` representa una fila de 1×4, igual que la matriz `[[a, b, c, d]]`. Una columna de 4×1 se escribe `[[a], [b], [c], [d]]`, o se obtiene con `vec.transpose([a, b, c, d])`. La transposición intercambia filas y columnas; `vec.dot` realiza el producto matricial y exige que coincidan las dimensiones internas. Un resultado de 1×1 se devuelve como escalar.
+
+```jps
+fila = [1, 2, 3];
+columna = vec.transpose(fila); // [[1], [2], [3]]
+producto = vec.dot(fila, columna); // 14
+matriz = [[1, 2], [3, 4]];
+transpuesta = vec.transpose(matriz); // [[1, 3], [2, 4]]
+```
+
+`vec.size(datos)` devuelve `[filas, columnas]`: `vec.size([1, 2, 3])` y `vec.size([[1, 2, 3]])` dan `[1, 3]`; `vec.size([[1], [2], [3]])` da `[3, 1]`. El array vacío `[]` da `[0, 0]` y `[[]]` da `[1, 0]`. Una matriz con filas de distinta longitud produce un error.
+
+`vec.select(datos, rows, cols)` selecciona filas y columnas por sus índices, en el orden solicitado. `rows` es el segundo argumento y `cols` el tercero; cada uno acepta una lista de índices o `"*"` para todos. Ambos son opcionales y por defecto valen `"*"`. Los índices empiezan en cero y pueden repetirse. Una selección de una sola fila devuelve un vector plano; una selección de varias filas devuelve una matriz, incluso si tiene una sola columna. Así se conserva la orientación de la columna. `vec.select([a, b])` y `vec.select([[a, b]])` devuelven lo mismo.
+
+```jps
+m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+a = vec.select(m, [2, 0], [1, 2]); // [[8, 9], [2, 3]]
+b = vec.select(m, "*", [1]);       // [[2], [5], [8]]
+v = vec.select([10, 20, 30], [0], [2, 0]); // [30, 10]
+v2 = vec.select([[10, 20, 30]], [0], [2, 0]); // [30, 10]
+```
+
+Los índices deben ser enteros válidos; una matriz irregular produce un error.
 
 ### Gráficos
 
@@ -156,12 +203,13 @@ Inserte `[plot-parabola]` en el enunciado. El widget admite series `samples` con
 
 ## Adjuntos de datos CSV y JSON
 
-El botón 📎 de la barra del IDE abre el gestor de adjuntos. Los nombres aparecen a la izquierda y se pueden cambiar con doble clic. «Cargar» abre un fichero; «Crear nuevo» prepara uno vacío y sin tipo. El panel derecho permite editar el texto, pegar contenido y ver JSON con sangría o CSV en tabla. El formato se infiere del contenido pegado: JSON si empieza por `{` o `[`, CSV si tiene columnas separadas por comas o punto y coma. «Vaciar» limpia el editor y «Guardar» aplica el nombre y el contenido al adjunto; después debe guardarse también el contexto JPScript. Se admiten hasta 20 ficheros UTF-8, con un máximo de 256 KiB cada uno y 1 MiB en total. Los contextos anteriores tienen `files: {}`.
+El botón 📎 de la barra del IDE abre el gestor de adjuntos. Los nombres aparecen a la izquierda y se pueden cambiar con doble clic. «Cargar» abre un fichero; «Crear nuevo» prepara uno vacío y sin tipo. El panel derecho tiene las pestañas «Vista formateada» y «Código fuente». La primera usa Monaco para editar JSON con números de línea, plegado y validación, o una tabla editable para CSV con controles para añadir y borrar filas y columnas. La segunda permite pegar o editar el texto original. Las pestañas mantienen el mismo contenido sincronizado. El formato se infiere del contenido pegado: JSON si empieza por `{` o `[`, CSV si tiene columnas separadas por comas o punto y coma. «Vaciar» limpia el editor y «Guardar» aplica el nombre y el contenido al adjunto; después debe guardarse también el contexto JPScript. Se admiten hasta 20 ficheros UTF-8, con un máximo de 256 KiB cada uno y 1 MiB en total. Los contextos anteriores tienen `files: {}`.
 
 ```jps
 datos = data.load("medidas.csv", true); // true omite la primera fila de cabecera.
-xs = toNumber(data.column(datos, 0)); // Índices de columna desde 0.
-ys = toNumber(data.column(datos, 1));
+primerasColumnas = vec.select(datos, "*", [0, 1]); // Matriz con dos columnas.
+xs = data.loadNumber("medidas.csv", 0, true); // Vector numérico.
+ys = data.loadNumber("medidas.csv", 1, true);
 
 personas = data.load("personas.json");
 nombres = data.attribute(personas, "nombre");
@@ -172,7 +220,7 @@ xs = data.loadNumber("medidas.csv", 0, true);
 ciudades = data.loadAttribute("personas.json", "direccion.ciudad");
 ```
 
-`data.load(nombre)` devuelve una matriz de cadenas para CSV, o el valor decodificado para JSON. En CSV se respetan las comillas, separadores y saltos de línea dentro de celdas; las filas deben tener el mismo número de columnas. La primera fila se conserva salvo que se indique `true` como segundo argumento. `data.column(matriz, índice)` y `data.attribute(array, ruta)` devuelven vectores y señalan las filas o elementos que carecen del dato solicitado. Las funciones solo pueden leer adjuntos incluidos en el contexto; no acceden a rutas ni URL.
+`data.load(nombre)` devuelve una matriz de cadenas para CSV, o el valor decodificado para JSON. En CSV se respetan las comillas, separadores y saltos de línea dentro de celdas; las filas deben tener el mismo número de columnas. La primera fila se conserva salvo que se indique `true` como segundo argumento. **`data.column` está Caducada**: use `vec.select(matriz, "*", [índice])` para obtener una matriz de una columna; `data.column` devolvía un vector plano. `data.attribute(array, ruta)` devuelve un vector de atributos. Las funciones solo pueden leer adjuntos incluidos en el contexto; no acceden a rutas ni URL.
 
 `data.loadNumber(nombreCsv, columna, omitirCabecera?)` devuelve directamente una columna CSV convertida a números y señala los valores no numéricos. `data.loadAttribute(nombreJson, ruta)` extrae directamente un atributo de cada objeto del array JSON. Los índices de columna comienzan en cero; `omitirCabecera` es opcional y vale `false` por defecto.
 
@@ -193,5 +241,147 @@ La entrada es JSON con `script` o `scriptFile` y, opcionalmente, `context.vars` 
 - [`classes/jpscontext.php`](classes/jpscontext.php) y [`classes/jpscontextmanager.php`](classes/jpscontextmanager.php): datos y persistencia del contexto.
 - [`JPScript/Lexer.php`](JPScript/Lexer.php), [`JPScript/Parser.php`](JPScript/Parser.php) y [`JPScript/JPScripter.php`](JPScript/JPScripter.php): lenguaje y ejecución.
 - [`amd/src/jps/jpscriptIDE.js`](amd/src/jps/jpscriptIDE.js): interfaz del IDE.
+
+## Anexo: catálogo de funciones JPScript
+
+Este catálogo corresponde a los nombres devueltos por `info("functions")` en esta versión. Cada nombre separado por `/` es un alias disponible con los mismos parámetros. `?` marca un parámetro opcional, `...` admite varios valores y los índices de arrays empiezan en cero. Los ejemplos son fragmentos de JPScript; los de `data.*` presuponen adjuntos con los nombres indicados. Las funciones `str.*`, `date.*` y `math.*` delegan en las funciones PHP indicadas y pueden producir los mismos errores para argumentos inválidos.
+
+### Control y metadatos
+
+| Función | Parámetros y funcionamiento | Ejemplo |
+| --- | --- | --- |
+| `print` | `print(...valores)`: añade cada valor a la consola, convirtiéndolo en texto. | `print("Área", 12);` |
+| `info` | `info(sección?)`: sin argumento devuelve versión y recuentos; `"functions"` enumera funciones, `"functionHelp"` devuelve signaturas y documentación, y `"extensions"` enumera grupos. | `nombres = info("functions");` |
+| `sample` | `sample(array, nombreFunción)`: llama a la función indicada para cada elemento; si un elemento es un array, lo despliega como argumentos. | `raices = sample([1, 4], "sqrt");` |
+| `halt` | `halt(mensaje?)`: termina inmediatamente la ejecución con un motivo opcional. | `halt("fin");` |
+| `bp` | `bp(pasosMínimos?)`: detiene la ejecución si el contador de pasos supera el mínimo; lo usa el depurador. | `bp(20);` |
+
+### Conversión, arrays, vectores y matrices
+
+| Función | Parámetros y funcionamiento | Ejemplo |
+| --- | --- | --- |
+| `str` / `toString` | `(valor)`: convierte a texto; los arrays se codifican como JSON. | `texto = toString([1, 2]);` |
+| `toNumber` | `(valor)`: convierte números, booleanos y cadenas numéricas; sobre un array aplica la conversión recursivamente. Una cadena no numérica da `0`. | `valores = toNumber(["1.5", "2"]);` |
+| `array` | `(...valores)`: construye un array con los argumentos. | `v = array(2, 4, 6);` |
+| `len` / `count` | `(array, modo?)`: número de elementos; el modo opcional usa las constantes de recuento de PHP. | `n = len([4, 5, 6]);` |
+| `range` | `(inicio, fin?, paso?)`: progresión numérica que incluye el extremo final cuando se alcanza; con un solo argumento empieza en cero. | `v = range(1, 5, 2);` |
+| `min` | `(...valores)`: menor valor tras conversión numérica; admite los argumentos que acepta `min` de PHP. | `m = min(3, 8, 2);` |
+| `max` | `(...valores)`: mayor valor tras conversión numérica. | `m = max(3, 8, 2);` |
+| `round` | `(númeroOArray, decimales?)`: redondea un número complejo o cada elemento de un array; por defecto, cero decimales. | `r = round(3.14159, 2);` |
+| `toPoints` | `(xs, ys)`: empareja hasta la menor longitud de los dos arrays en objetos `{x, y}`. | `p = toPoints([1, 2], [3, 4]);` |
+| `fromPoints` | `(puntos)`: extrae `x_data` e `y_data` de un array de objetos con `x` e `y`. | `s = fromPoints([{x: 1, y: 3}]);` |
+| `vec.sum` | `(vectorOMatriz)`: suma todos los elementos numéricos, incluidas las filas de una matriz. | `s = vec.sum([[1, 2], [3, 4]]);` |
+| `vec.size` | `(datos)`: devuelve `[filas, columnas]` de un vector fila o una matriz rectangular. `[]` devuelve `[0, 0]`. | `dimensiones = vec.size([[1, 2], [3, 4]]);` |
+| `vec.dot` | `(a, b)`: producto matricial; los vectores se tratan como matrices de una fila. Exige dimensiones compatibles y devuelve un escalar para resultado 1×1. | `p = vec.dot([[1, 2]], [[3], [4]]);` |
+| `vec.flip` / `vec.transpose` | `(vectorOMatriz)`: transpone filas y columnas; un vector se trata como una fila. | `t = vec.transpose([[1, 2], [3, 4]]);` |
+| `vec.select` | `(datos, rows?, cols?)`: selecciona filas `rows` y columnas `cols`; `"*"` u omitir un eje selecciona todos sus índices. Un vector plano es una fila. Conserva orden y duplicados. Una sola fila se devuelve como vector; varias filas, incluso con una sola columna, se devuelven como matriz. | `s = vec.select([[1, 2], [3, 4]], "*", [1]);` |
+
+### Adjuntos de datos
+
+| Función | Parámetros y funcionamiento | Ejemplo |
+| --- | --- | --- |
+| `data.load` | `(nombre, omitirCabecera?)`: carga un CSV como matriz de cadenas o un JSON como valor decodificado. `true` como segundo argumento omite la primera fila del CSV; por defecto es `false`. | `filas = data.load("medidas.csv", true);` |
+| `data.column` **Caducada** | `(matriz, índice)`: extrae una columna como vector plano. Use `vec.select(matriz, "*", [índice])` para conservarla como matriz de una columna. | `columna = vec.select(filas, "*", [0]);` |
+| `data.attribute` | `(arrayObjetos, ruta)`: devuelve un vector con el atributo de cada objeto; una ruta con puntos accede a objetos anidados. | `nombres = data.attribute(personas, "nombre");` |
+| `data.loadNumber` | `(nombreCsv, columna, omitirCabecera?)`: carga directamente una columna CSV como vector numérico; falla ante un valor no numérico. | `xs = data.loadNumber("medidas.csv", 0, true);` |
+| `data.loadAttribute` | `(nombreJson, ruta)`: carga un array JSON y extrae directamente el atributo indicado de cada objeto. | `nombres = data.loadAttribute("personas.json", "nombre");` |
+
+### Matemáticas y números complejos
+
+Las funciones de esta tabla sin prefijo usan la implementación de números complejos de JPScript cuando corresponde. `log` es logaritmo decimal; `ln` es logaritmo natural.
+
+| Función | Parámetros y funcionamiento | Ejemplo |
+| --- | --- | --- |
+| `intdiv` | `(a, b)`: cociente entero de dos enteros; división por cero produce error. | `q = intdiv(7, 2);` |
+| `abs` | `(z)`: módulo de un número complejo. | `m = abs(3+4i);` |
+| `abs2` | `(z)`: cuadrado del módulo. | `m2 = abs2(3+4i);` |
+| `arg` | `(z)`: argumento o ángulo de `z`, en radianes. | `a = arg(1+1i);` |
+| `real` | `(z)`: componente real. | `r = real(3+4i);` |
+| `imag` | `(z)`: componente imaginaria. | `iPart = imag(3+4i);` |
+| `conj` | `(z)`: conjugado complejo. | `c = conj(3+4i);` |
+| `floor` | `(x)`: entero inferior mediante `floor` de PHP; requiere valor real. | `n = floor(2.9);` |
+| `ceil` | `(x)`: entero superior mediante `ceil` de PHP; requiere valor real. | `n = ceil(2.1);` |
+| `sin` | `(z)`: seno complejo. | `s = sin(1);` |
+| `cos` | `(z)`: coseno complejo. | `c = cos(1);` |
+| `tan` | `(z)`: tangente compleja. | `t = tan(1);` |
+| `asin` | `(z)`: arco seno complejo. | `a = asin(0.5);` |
+| `acos` | `(z)`: arco coseno complejo. | `a = acos(0.5);` |
+| `atan` | `(z)`: arco tangente compleja. | `a = atan(1);` |
+| `sqrt` | `(z)`: raíz cuadrada compleja principal. | `r = sqrt(-1);` |
+| `sinh` | `(z)`: seno hiperbólico complejo. | `s = sinh(1);` |
+| `cosh` | `(z)`: coseno hiperbólico complejo. | `c = cosh(1);` |
+| `tanh` | `(z)`: tangente hiperbólica compleja. | `t = tanh(1);` |
+| `pow` | `(base, exponente)`: potencia compleja. | `p = pow(2, 3);` |
+| `log` | `(z)`: logaritmo complejo en base 10. | `l = log(100);` |
+| `ln` | `(z)`: logaritmo complejo natural. | `l = ln(e);` |
+| `logbase` | `(z, base)`: logaritmo complejo de `z` en la base indicada. | `l = logbase(8, 2);` |
+| `exp` | `(z)`: exponencial compleja. | `v = exp(1);` |
+| `random` / `rand` | `(mínimo?, máximo?)`: entero aleatorio; con ambos límites, el intervalo es inclusivo. | `dado = random(1, 6);` |
+| `seedRandom` / `srand` | `(semilla?, modo?)`: inicializa el generador de `random`; devuelve `null`. | `seedRandom(42);` |
+
+### Cadenas (`str.*`)
+
+Estas funciones delegan en las operaciones de cadenas de PHP. Las longitudes y posiciones se miden en bytes, no en caracteres Unicode. Los alias largos nombran la función PHP correspondiente.
+
+| Función | Parámetros y funcionamiento | Ejemplo |
+| --- | --- | --- |
+| `str.len` / `str.strlen` | `(texto)`: longitud en bytes. | `n = str.len("hola");` |
+| `str.strpos` | `(texto, buscado, desde?)`: posición de la primera coincidencia, o `false`. | `p = str.strpos("casa", "sa");` |
+| `str.stripos` | `(texto, buscado, desde?)`: primera coincidencia sin distinguir mayúsculas, o `false`. | `p = str.stripos("Casa", "ca");` |
+| `str.strrpos` | `(texto, buscado, desde?)`: posición de la última coincidencia, o `false`. | `p = str.strrpos("banana", "an");` |
+| `str.substr` | `(texto, desde, longitud?)`: extrae un tramo por posición y longitud en bytes. | `s = str.substr("abcdef", 2, 3);` |
+| `str.lower` / `str.strtolower` | `(texto)`: convierte letras ASCII a minúsculas. | `s = str.lower("HOLA");` |
+| `str.upper` / `str.strtoupper` | `(texto)`: convierte letras ASCII a mayúsculas. | `s = str.upper("hola");` |
+| `str.trim` | `(texto, caracteres?)`: quita espacios, o los caracteres indicados, de ambos extremos. | `s = str.trim(" hola ");` |
+| `str.ltrim` | `(texto, caracteres?)`: quita caracteres del extremo izquierdo. | `s = str.ltrim("---hola", "-");` |
+| `str.rtrim` | `(texto, caracteres?)`: quita caracteres del extremo derecho. | `s = str.rtrim("hola---", "-");` |
+| `str.explode` | `(separador, texto, límite?)`: divide el texto en un array. | `partes = str.explode(",", "a,b,c");` |
+| `str.implode` / `str.join` | `(separador, array)`: une elementos con el separador. | `s = str.join("-", ["a", "b"]);` |
+| `str.replace` / `str.str_replace` | `(buscado, reemplazo, texto)`: sustituye todas las apariciones; buscado y reemplazo también pueden ser arrays. | `s = str.replace("a", "o", "casa");` |
+| `str.repeat` / `str.str_repeat` | `(texto, veces)`: repite una cadena. | `s = str.repeat("ab", 3);` |
+| `str.split` / `str.str_split` | `(texto, longitud?)`: divide en fragmentos de esa longitud en bytes; por defecto, uno. | `v = str.split("abcd", 2);` |
+| `str.strcmp` | `(a, b)`: comparación lexicográfica sensible a mayúsculas; resultado negativo, cero o positivo. | `c = str.strcmp("a", "b");` |
+| `str.strncmp` | `(a, b, longitud)`: compara solo los primeros bytes indicados. | `c = str.strncmp("abc", "abd", 2);` |
+| `str.strcasecmp` | `(a, b)`: compara sin distinguir mayúsculas. | `c = str.strcasecmp("Casa", "casa");` |
+| `str.substr_count` | `(texto, buscado, desde?, longitud?)`: cuenta apariciones en el tramo indicado. | `n = str.substr_count("banana", "an");` |
+| `str.chunk_split` | `(texto, longitud?, separador?)`: inserta un separador tras cada fragmento, incluido el último. | `s = str.chunk_split("abcd", 2, "-");` |
+| `str.printf` / `str.sprintf` | `(formato, ...valores)`: devuelve una cadena formateada; `str.printf` es alias de `sprintf` y no imprime. | `s = str.printf("Hola %s", "Ana");` |
+| `str.intval` | `(valor, base?)`: convierte a entero según PHP; para elegir base, pase una cadena. | `n = str.intval("ff", 16);` |
+| `str.floatval` | `(valor)`: convierte a número real según PHP. | `x = str.floatval("1.5");` |
+| `str.val` / `str.strval` | `(valor)`: convierte a cadena mediante PHP. | `s = str.val("texto");` |
+| `str.is_numeric` | `(valor)`: indica si el valor es numérico o una cadena numérica. | `ok = str.is_numeric("1.5");` |
+| `str.number_format` | `(número, decimales?, separadorDecimal?, separadorMiles?)`: devuelve texto con el formato numérico indicado. | `s = str.number_format(1234.5, 2, ",", ".");` |
+
+### Fechas (`date.*`)
+
+Las fechas usan la zona horaria del servidor PHP. Los timestamps se expresan en segundos desde la época Unix.
+
+| Función | Parámetros y funcionamiento | Ejemplo |
+| --- | --- | --- |
+| `date.date` | `(formato, timestamp?)`: formatea una fecha; sin timestamp usa la hora actual. | `s = date.date("Y-m-d", 0);` |
+| `date.time` / `date.timestamp` | `()`: timestamp actual en segundos. | `ahora = date.time();` |
+| `date.getdate` | `(timestamp?)`: devuelve un array con las partes de la fecha. | `partes = date.getdate(0);` |
+| `date.strtotime` | `(texto, timestampBase?)`: interpreta una fecha o expresión temporal y devuelve timestamp, o `false`. | `t = date.strtotime("2026-01-15");` |
+
+### Matemáticas PHP (`math.*`)
+
+Este grupo usa funciones matemáticas reales de PHP. A diferencia de `sin`, `sqrt`, `pow` o `log` sin prefijo, no hace cálculo complejo. `math.log` es natural por defecto y acepta una base opcional. `math.pow` recibe parámetros PHP sin conversión automática desde los literales numéricos complejos de JPScript; use cadenas numéricas o valores PHP de entrada.
+
+| Función | Parámetros y funcionamiento | Ejemplo |
+| --- | --- | --- |
+| `math.intdiv` | `(a, b)`: división entera de PHP. | `q = math.intdiv(7, 2);` |
+| `math.sin` | `(x)`: seno real, en radianes. | `s = math.sin(1);` |
+| `math.cos` | `(x)`: coseno real, en radianes. | `c = math.cos(1);` |
+| `math.tan` | `(x)`: tangente real, en radianes. | `t = math.tan(1);` |
+| `math.asin` | `(x)`: arco seno real. | `a = math.asin(0.5);` |
+| `math.acos` | `(x)`: arco coseno real. | `a = math.acos(0.5);` |
+| `math.atan` | `(x)`: arco tangente real. | `a = math.atan(1);` |
+| `math.sqrt` | `(x)`: raíz cuadrada real; un argumento negativo no da un número complejo. | `r = math.sqrt(9);` |
+| `math.pow` | `(base, exponente)`: potencia real de PHP; use cadenas numéricas si parte de literales JPScript. | `p = math.pow("2", "3");` |
+| `math.log` | `(x, base?)`: logaritmo natural o de la base indicada. | `l = math.log(8, 2);` |
+| `math.exp` | `(x)`: exponencial real. | `v = math.exp(1);` |
+| `math.abs` | `(x)`: valor absoluto real. | `v = math.abs(-3);` |
+| `math.random` / `math.rand` | `(mínimo?, máximo?)`: entero aleatorio de PHP, con límites inclusivos. | `dado = math.rand(1, 6);` |
+| `math.seedRandom` / `math.srand` | `(semilla?, modo?)`: inicializa el generador compartido con `random`. | `math.seedRandom(42);` |
 
 Licencia: GPL v3 o posterior, como el resto del plugin Moodle.

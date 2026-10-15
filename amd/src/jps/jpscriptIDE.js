@@ -141,7 +141,9 @@ define('jpscriptIDE', [
      */
     function appendConsoleLine(line) {
       const c = el('console');
+      const atBottom = c.scrollHeight - c.clientHeight - c.scrollTop <= 4;
       c.textContent = c.textContent ? c.textContent + '\n' + line : line;
+      if (atBottom) { c.scrollTop = c.scrollHeight; }
     }
 
     /**
@@ -449,8 +451,10 @@ define('jpscriptIDE', [
     /**
      * Setup action buttons and their handlers.
      * @param {*} runValidation
+     * @param {Array} functionList Built-in names supplied by the interpreter.
+     * @param {Object} functionHelp Built-in signatures and descriptions.
      */
-    function setupActions(runValidation) {
+    function setupActions(runValidation, functionList, functionHelp) {
       // Initialize input vars from jpscontext.inputvars
       renderInputVars(activejpscontext);
       // Context name input: sync with jpscontext and mark dirty on change
@@ -533,7 +537,175 @@ define('jpscriptIDE', [
        * Execute a command in the console.
        */
       const cmdInput = el('consoleCmd');
+      const completion = el('consoleCompletion');
+      const suggestions = el('consoleSuggestions');
+      const completionHelp = el('consoleCompletionHelp');
+      // The console panel clips overflow, so render the list at document level.
+      document.body.appendChild(completion);
+      let matches = [];
+      let selectedSuggestion = 0;
+      let completionStart = 0;
+      let completionEnd = 0;
+
+      /** Close the console completion list. */
+      function hideSuggestions() {
+        completion.hidden = true;
+        completionHelp.hidden = true;
+        cmdInput.setAttribute('aria-expanded', 'false');
+        cmdInput.removeAttribute('aria-activedescendant');
+        matches = [];
+      }
+
+      /** Place the list next to the command input inside the viewport. */
+      function positionSuggestions() {
+        const rect = cmdInput.getBoundingClientRect();
+        const above = rect.top - 8;
+        const below = window.innerHeight - rect.bottom - 8;
+        completion.style.maxHeight = '';
+        const contentHeight = completion.scrollHeight;
+        const placeAbove = below < contentHeight && above > below;
+        const height = Math.min(contentHeight, Math.max(0, placeAbove ? above : below));
+        completion.style.maxHeight = height + 'px';
+        completion.style.width = Math.min(rect.width, 520) + 'px';
+        completion.style.left = Math.max(8, rect.left) + 'px';
+        completion.style.top = (placeAbove ? rect.top - height - 4 : rect.bottom + 4) + 'px';
+      }
+
+      /** Show signature, description and example for the active completion. */
+      function updateCompletionHelp() {
+        const item = matches[selectedSuggestion];
+        completionHelp.replaceChildren();
+        if (!item || (!item.description && !item.example && !item.output)) {
+          completionHelp.hidden = true;
+          return;
+        }
+        const signature = document.createElement('strong');
+        signature.textContent = item.detail || item.name;
+        completionHelp.appendChild(signature);
+        if (item.description) {
+          const description = document.createElement('p');
+          description.textContent = item.description;
+          completionHelp.appendChild(description);
+        }
+        if (item.example) {
+          const example = document.createElement('pre');
+          example.textContent = item.example;
+          completionHelp.appendChild(example);
+        }
+        if (item.output) {
+          const resultLabel = document.createElement('strong');
+          resultLabel.textContent = 'Resultado';
+          completionHelp.appendChild(resultLabel);
+          const result = document.createElement('pre');
+          result.textContent = item.output;
+          completionHelp.appendChild(result);
+        }
+        completionHelp.hidden = false;
+      }
+
+      /**
+       * Insert the selected name at the caret.
+       * @param {number} index Suggestion index.
+       */
+      function chooseSuggestion(index) {
+        if (!matches[index]) { return; }
+        const name = matches[index].name;
+        cmdInput.value = cmdInput.value.slice(0, completionStart) + name + cmdInput.value.slice(completionEnd);
+        const caret = completionStart + name.length;
+        cmdInput.setSelectionRange(caret, caret);
+        hideSuggestions();
+        cmdInput.focus();
+      }
+
+      /**
+       * Highlight a suggestion and keep it visible.
+       * @param {number} index Suggestion index.
+       */
+      function selectSuggestion(index) {
+        selectedSuggestion = (index + matches.length) % matches.length;
+        Array.from(suggestions.children).forEach((node, i) => {
+          node.setAttribute('aria-selected', String(i === selectedSuggestion));
+        });
+        const node = suggestions.children[selectedSuggestion];
+        cmdInput.setAttribute('aria-activedescendant', node.id);
+        node.scrollIntoView({block: 'nearest'});
+        updateCompletionHelp();
+        positionSuggestions();
+      }
+
+      /** Suggest built-ins and names from the current context and script. */
+      function updateSuggestions() {
+        const caret = cmdInput.selectionStart;
+        if (caret !== cmdInput.selectionEnd) { hideSuggestions(); return; }
+        const before = cmdInput.value.slice(0, caret);
+        const token = /(?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*$|(?:[A-Za-z_]\w*\.)+$/.exec(before);
+        if (!token) { hideSuggestions(); return; }
+        const prefix = token[0];
+        completionStart = caret - prefix.length;
+        completionEnd = caret;
+        const available = new Map();
+        /**
+         * Add a matching candidate only once.
+         * @param {string} name Candidate name.
+         * @param {string} detail Signature or type.
+         * @param {string} description Help text.
+         * @param {string} example Usage example.
+         * @param {string} output Expected output for the example.
+         */
+        function add(name, detail = '', description = '', example = '', output = '') {
+          if (name.startsWith(prefix) && name !== prefix && !available.has(name)) {
+            available.set(name, {name, detail, description, example, output});
+          }
+        }
+        functionList.forEach(name => {
+          const help = functionHelp[name] || {};
+          add(name, help.signature || 'Función', help.description || '', help.example || '', help.output || '');
+        });
+        const context = activejpscontext || {};
+        [context.input_vars, context.output_vars, vars.collectVars(el('inputVarsBody'))].forEach(values => {
+          Object.keys(values || {}).forEach(name => {
+            add(name, 'Variable');
+            const value = values[name];
+            if (value && typeof value === 'object' && !Array.isArray(value)) {
+              Object.keys(value).forEach(key => add(name + '.' + key, 'Propiedad'));
+            }
+          });
+        });
+        const code = monacoEditor ? monacoEditor.getValue() : '';
+        for (const match of code.matchAll(/\b(?:func|function)\s+([A-Za-z_]\w*)\s*\(/g)) {
+          add(match[1], 'Función del script');
+        }
+        matches = Array.from(available.values()).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
+        suggestions.replaceChildren();
+        if (!matches.length) { hideSuggestions(); return; }
+        matches.forEach((item, index) => {
+          const option = document.createElement('div');
+          option.id = 'consoleSuggestion' + index;
+          option.setAttribute('role', 'option');
+          option.setAttribute('aria-selected', 'false');
+          option.textContent = item.name;
+          const detail = document.createElement('span');
+          detail.className = 'console-suggestion-detail';
+          detail.textContent = item.detail;
+          option.appendChild(detail);
+          option.addEventListener('mousedown', e => e.preventDefault());
+          option.addEventListener('mouseenter', () => selectSuggestion(index));
+          option.addEventListener('click', () => chooseSuggestion(index));
+          suggestions.appendChild(option);
+        });
+        completion.hidden = false;
+        cmdInput.setAttribute('aria-expanded', 'true');
+        selectSuggestion(0);
+      }
+
+      cmdInput.addEventListener('input', updateSuggestions);
+      cmdInput.addEventListener('click', updateSuggestions);
+      cmdInput.addEventListener('blur', hideSuggestions);
+      window.addEventListener('resize', () => {
+        if (!completion.hidden) { positionSuggestions(); }
+      });
       el('consoleExecBtn').onclick = async () => {
+        hideSuggestions();
         let cmd = cmdInput.value.trim();
         if (!cmd) {
           appendConsoleLine('Empty command.');
@@ -570,21 +742,32 @@ define('jpscriptIDE', [
       };
 
       cmdInput.onkeydown = (e) => {
-        if (e.key === 'Enter') { el('consoleExecBtn').click(); return; }
+        if (!completion.hidden && ['ArrowDown', 'ArrowUp', 'Tab', 'Enter', 'Escape'].includes(e.key)) {
+          e.preventDefault();
+          if (e.key === 'ArrowDown') { selectSuggestion(selectedSuggestion + 1); }
+          else if (e.key === 'ArrowUp') { selectSuggestion(selectedSuggestion - 1); }
+          else if (e.key === 'Escape') { hideSuggestions(); }
+          else { chooseSuggestion(selectedSuggestion); }
+          return;
+        }
+        if (e.key === 'Enter') { e.preventDefault(); el('consoleExecBtn').click(); return; }
         if (e.key === 'ArrowUp') {
           e.preventDefault();
           if (historyIndex > 0) {
             historyIndex--;
             cmdInput.value = commandHistory[historyIndex];
+            hideSuggestions();
           }
         } else if (e.key === 'ArrowDown') {
           e.preventDefault();
           if (historyIndex < commandHistory.length - 1) {
             historyIndex++;
             cmdInput.value = commandHistory[historyIndex];
+            hideSuggestions();
           } else {
             historyIndex = commandHistory.length;
             cmdInput.value = '';
+            hideSuggestions();
           }
         }
       };
@@ -822,28 +1005,30 @@ define('jpscriptIDE', [
       runnerFunction = runnerFunctionParam;
       // Try to load capabilities from controller.
       let functionlist = [];
+      let functionHelp = {};
       try {
         let payload = new jpscontext(
           {
-          script: "functions = info('functions');",
+          script: "functions = info('functions'); functionHelp = info('functionHelp');",
           input_vars: [],
         });
 
         let data = await runnerFunction(payload);
         window.console.log('Controller capabilities loaded.', data);
         functionlist = data.output_vars.functions || [];
+        functionHelp = data.output_vars.functionHelp || {};
       } catch (e) {
         window.console.error('Error connecting to controller: ' + e.message);
         throw new Error('Error connecting to controller: ' + e.message);
       }
       // Initialize the editor.
       let code = "";//activejpscontext.script || '';
-      monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint, functionlist);
+      monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint, functionlist, functionHelp);
       const runValidation = setupValidation(monacoEditor);
 
       setupSplits();
       // Setup buttons and actions
-      setupActions(runValidation);
+      setupActions(runValidation, functionlist, functionHelp);
       setupThemeToggle();
       updateDebugUI();
       lockPlotIfEditorAtMin();

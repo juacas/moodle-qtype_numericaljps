@@ -60,9 +60,11 @@ class JPScripter {
                 'max' => ['method' => 'BuiltinFunctions::max'],
                 'round' => ['method' => 'BuiltinFunctions::round'],
                 'vec.sum' => ['method' => 'BuiltinFunctions::vec_sum'],
+                'vec.size' => ['method' => 'BuiltinFunctions::vec_size'],
                 'vec.dot' => ['method' => 'BuiltinFunctions::vec_dot'],
                 'vec.flip' => ['method' => 'BuiltinFunctions::vec_flip'],
                 'vec.transpose' => ['method' => 'BuiltinFunctions::vec_flip'],
+                'vec.select' => ['method' => 'BuiltinFunctions::vec_select'],
                 'array' => ['method' => 'BuiltinFunctions::array'],
                 'len' => ['name' => 'count', 'extension' => 'standard'],
                 'range' => ['method' => 'BuiltinFunctions::range'],
@@ -374,7 +376,7 @@ class JPScripter {
         $ctx['globals'][$name] = true;
     }
 
-    private function assignTarget(array $target, $value): void {
+    private function assignTarget(array $target, $value, bool $preserveMatrix = false): void {
         if ($target['type'] === 'var') {
             $name = $target['name'];
 
@@ -397,15 +399,21 @@ class JPScripter {
         }
 
         if ($target['type'] === 'index') {
-            $arrVal = $this->evalExpr($target['array']);
-            $idxVal = $this->evalExpr($target['index']);
-            $idx    = (int)self::toNumber($idxVal);
+            $arrVal = $target['array']['type'] === 'index'
+                ? $this->evalIndex($target['array'], true) : $this->evalExpr($target['array']);
+            $idx = self::arrayIndex($this->evalExpr($target['index']));
             if (!is_array($arrVal)) {
                 $arrVal = [];
             }
-            $arrVal[$idx] = $value;
+            if (!$preserveMatrix && self::isSingleRowMatrix($arrVal)) {
+                $arrVal[0][$idx] = $value;
+            } else if (!$preserveMatrix && self::isSingleColumnMatrix($arrVal)) {
+                $arrVal[$idx] = [$value];
+            } else {
+                $arrVal[$idx] = $value;
+            }
             // reasignar array completo al target base
-            $this->assignTarget($target['array'], $arrVal);
+            $this->assignTarget($target['array'], $arrVal, true);
             return;
         }
 
@@ -426,6 +434,64 @@ class JPScripter {
             return;
         }
         throw new RuntimeException("Lado izquierdo de asignación no soportado");
+    }
+
+    /** Convert an array index to a nonnegative integer without truncating fractions. */
+    private static function arrayIndex($value): int {
+        if (!($value instanceof Complex) && !is_int($value) && !is_float($value) &&
+                !(is_string($value) && is_numeric($value))) {
+            throw new InvalidArgumentException('El índice del array debe ser un entero.');
+        }
+        try {
+            $number = self::toNumber($value);
+        } catch (Complex_Exception $e) {
+            throw new InvalidArgumentException('El índice del array debe ser real.', 0, $e);
+        }
+        if (!is_finite((float)$number) || $number < 0 || $number > PHP_INT_MAX ||
+                (float)$number !== (float)(int)$number) {
+            throw new OutOfRangeException('Índice del array fuera de rango.');
+        }
+        return (int)$number;
+    }
+
+    /** A matrix with exactly one row can be indexed as a flat vector. */
+    private static function isSingleRowMatrix(array $array): bool {
+        return array_is_list($array) && count($array) === 1 && is_array($array[0]) && array_is_list($array[0]);
+    }
+
+    /** A matrix with exactly one cell in each row can be indexed as a flat vector. */
+    private static function isSingleColumnMatrix(array $array): bool {
+        if (!array_is_list($array) || $array === []) {
+            return false;
+        }
+        foreach ($array as $row) {
+            if (!is_array($row) || !array_is_list($row) || count($row) !== 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Evaluate an index, retaining a matrix row for a following [index]. */
+    private function evalIndex(array $node, bool $preserveMatrix = false) {
+        $array = $node['array']['type'] === 'index'
+            ? $this->evalIndex($node['array'], true) : $this->evalExpr($node['array']);
+        $index = self::arrayIndex($this->evalExpr($node['index']));
+        if (!is_array($array)) {
+            throw new InvalidArgumentException('Solo se pueden indexar arrays.');
+        }
+        if (!$preserveMatrix && self::isSingleRowMatrix($array)) {
+            $array = $array[0];
+        } else if (!$preserveMatrix && self::isSingleColumnMatrix($array)) {
+            if (!array_key_exists($index, $array)) {
+                throw new OutOfRangeException("Índice $index fuera de rango.");
+            }
+            return $array[$index][0];
+        }
+        if (!array_key_exists($index, $array)) {
+            throw new OutOfRangeException("Índice $index fuera de rango.");
+        }
+        return $array[$index];
     }
 
     private function evalExpr(array $node) {
@@ -533,13 +599,7 @@ class JPScripter {
                 if (is_array($obj) && array_key_exists($name, $obj)) return $obj[$name];
                 return null;
             case 'index':
-                $arr  = $this->evalExpr($node['array']);
-                $idxV = $this->evalExpr($node['index']);
-                $idx  = (int)self::toNumber($idxV);
-                if (!is_array($arr)) {
-                    return null;
-                }
-                return $arr[$idx] ?? null;
+                return $this->evalIndex($node);
 
             case 'call':
                 $args = [];
@@ -714,6 +774,7 @@ class JPScripter {
                 }
                 return JPScriptDataFiles::load($this->dataFiles, $args[0], $args[1] ?? false);
             case 'data.column':
+                // Caducada: use vec.select(matrix, '*', [index]) for matrix selection.
                 return JPScriptDataFiles::column($args[0] ?? null,
                     self::requireColumnIndex($args[1] ?? null, 'data.column'));
             case 'data.attribute':
@@ -801,6 +862,9 @@ class JPScripter {
         switch ($section) {
             case 'functions':
                 return $this->getAvailableFunctionNames();
+            case 'functionHelp':
+                $help = json_decode(file_get_contents(__DIR__ . '/functionHelp.json'), true, 512, JSON_THROW_ON_ERROR);
+                return array_intersect_key($help, array_flip($this->getAvailableFunctionNames()));
             case 'extensions':
                 $exts = [];
                 foreach ($this->extensionAdapters as $alias => $config) {

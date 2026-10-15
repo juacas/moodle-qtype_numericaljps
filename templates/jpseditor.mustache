@@ -106,7 +106,15 @@
             </span>
         </h2>
         <div id="consoleToolbar">
-            <input id="consoleCmd" placeholder="Command (e.g. inc(); counter = counter + 1; print(counter);)" />
+            <div class="console-command-wrapper">
+                <input id="consoleCmd" type="text" autocomplete="off" aria-autocomplete="list"
+                    aria-controls="consoleSuggestions" aria-expanded="false"
+                    placeholder="Command (e.g. inc(); counter = counter + 1; print(counter);)" />
+                <div id="consoleCompletion" hidden>
+                    <div id="consoleSuggestions" role="listbox"></div>
+                    <div id="consoleCompletionHelp" role="status" aria-live="polite" hidden></div>
+                </div>
+            </div>
             <button id="consoleExecBtn" title="Execute command">Exec</button>
         </div>
         <div class="panel-body" style="display:flex; flex-direction:column; padding:0;">
