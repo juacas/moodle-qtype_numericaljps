@@ -5,6 +5,7 @@ define([
     'use strict';
 
     let initialized = false;
+    const resolvedPlots = new Map();
 
     function getModel() {
         if (!window.monaco || !monaco.editor || typeof monaco.editor.getModels !== 'function') {
@@ -140,20 +141,68 @@ define([
             const currentSource = getSource();
             const nextSource = rewriteFigureOnly(currentSource, resolvedDefinition, nextFigure, index);
             replaceModelText(nextSource);
+            resolvedDefinition.figure = nextFigure;
+            if (resolvedDefinition.name && resolvedPlots.has(resolvedDefinition.name)) {
+                resolvedPlots.get(resolvedDefinition.name).definition = resolvedDefinition;
+            }
             if (typeof onPreview === 'function') {
                 onPreview(nextFigure);
             }
         });
     }
 
+    function registerResolvedPlot(definition, onPreview) {
+        if (!definition || !definition.name) { return; }
+        resolvedPlots.set(definition.name, {
+            definition: definition,
+            onPreview: typeof onPreview === 'function' ? onPreview : null
+        });
+    }
+
+    async function editPlotFromCode() {
+        const items = SourceEditor.locateItems(getSource()).filter(item => item.name);
+        if (!items.length) {
+            window.alert('No named plot definitions found in plotdefs.');
+            return;
+        }
+        const choices = items.map(item => item.name + ' [' + item.engine + ']').join('\n');
+        const answer = window.prompt('Plot to edit:\n' + choices, items[0].name);
+        if (answer === null) { return; }
+        const name = answer.trim();
+        const sourceItem = items.find(item => item.name === name);
+        if (!sourceItem) {
+            window.alert('Plot "' + name + '" was not found in plotdefs.');
+            return;
+        }
+        if (sourceItem.engine !== 'plotly') {
+            window.alert('The visual Chart Editor is available only for Plotly definitions.');
+            return;
+        }
+        const registered = resolvedPlots.get(name);
+        if (!registered) {
+            window.alert('Run the JPScript first. The visual editor needs output_vars.plotdefs to resolve variables and expressions.');
+            return;
+        }
+        await editResolvedPlot(registered.definition, undefined, registered.onPreview);
+    }
+
     function init() {
         if (initialized) { return; }
         initialized = true;
-        const button = document.getElementById('addPlotBtn');
-        if (button) {
-            button.addEventListener('click', function() {
+        const addButton = document.getElementById('addPlotBtn');
+        if (addButton) {
+            addButton.addEventListener('click', function() {
                 insertNewPlot().catch(function(error) {
                     window.console.error('Unable to insert plot.', error);
+                    window.alert(error.message);
+                });
+            });
+        }
+        const editButton = document.getElementById('editPlotBtn');
+        if (editButton) {
+            editButton.addEventListener('click', function() {
+                editPlotFromCode().catch(function(error) {
+                    window.console.error('Unable to edit plot from source.', error);
                     window.alert(error.message);
                 });
             });
@@ -164,6 +213,8 @@ define([
         init: init,
         insertNewPlot: insertNewPlot,
         editResolvedPlot: editResolvedPlot,
+        editPlotFromCode: editPlotFromCode,
+        registerResolvedPlot: registerResolvedPlot,
         rewriteFigureOnly: rewriteFigureOnly,
         getSource: getSource,
         replaceModelText: replaceModelText
