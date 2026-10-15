@@ -1,5 +1,5 @@
 define([
-    'qtype_numericaljps/jps/mathPlotWidgetLegacy',
+    'qtype_numericaljps/jps/mathPlotWidgetSafe',
     'qtype_numericaljps/jps/plotlyRenderer'
 ], function(MathPlotWidgetLegacy, plotlyRenderer) {
     'use strict';
