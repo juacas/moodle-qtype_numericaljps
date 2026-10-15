@@ -5,6 +5,9 @@ define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeControlle
     let plotlyPromise = null;
 
     const loadPlotly = function() {
+        if (window.JPSPlotlyRuntime && typeof window.JPSPlotlyRuntime.newPlot === 'function') {
+            return Promise.resolve(window.JPSPlotlyRuntime);
+        }
         if (plotlyPromise) {
             return plotlyPromise;
         }
@@ -18,6 +21,10 @@ define(['qtype_numericaljps/jps/plotCodeController'], function(PlotCodeControlle
 
             require([PLOTLY_CDN_URL], function(Plotly) {
                 if (Plotly && typeof Plotly.newPlot === 'function') {
+                    // Shared runtime consumed by the Webpack Chart Editor bundle.
+                    // charteditor/webpack.config.js externalizes plotly.js/dist/plotly
+                    // as this global to avoid bundling Plotly twice.
+                    window.JPSPlotlyRuntime = Plotly;
                     resolve(Plotly);
                     return;
                 }
