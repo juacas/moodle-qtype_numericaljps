@@ -1,7 +1,5 @@
 # Codex technical context: Plotly integration in qtype_numericaljps
 
-Use this document as implementation context when working on the Plotly/Chart Editor integration from Codex in Visual Studio Code.
-
 Repository:
 
 ```text
@@ -20,45 +18,47 @@ Primary implementation reference:
 amd/src/jps/plotly.md
 ```
 
-## 1. Objective
+Read this document and `amd/src/jps/plotly.md` before modifying the Plotly integration.
 
-Extend the Moodle question type `qtype_numericaljps` with Plotly.js while preserving the historical MathPlot implementation and existing JPScript behavior.
+## Objective
 
-The target user workflow is:
+Add Plotly.js and a visual Chart Editor to the JPScript IDE without breaking the historical MathPlot/D3 path.
+
+Target workflow:
 
 ```text
 write JPScript
-    -> define plotdefs
-    -> Run on server
-    -> obtain output_vars.plotdefs
-    -> render MathPlot or Plotly
-    -> Load Plotly definition in IDE
-    -> edit visually in react-chart-editor
+    -> plotdefs
+    -> Run server-side
+    -> output_vars.plotdefs
+    -> render MathPlot/Plotly
+    -> select Plotly definition in IDE
+    -> Load
+    -> Edit in react-chart-editor
     -> Apply
-    -> update only figure in Monaco/JPScript
-    -> refresh preview
+    -> rewrite only figure in Monaco
+    -> update preview
     -> Run again
 ```
 
-The integration must preserve dynamic JPScript expressions whenever the visual edit does not change the resolved value they represent.
+Dynamic JPScript expressions must survive visual edits when their resolved values were not changed.
 
-## 2. Non-negotiable compatibility rules
+## Non-negotiable invariants
 
-Do not break these rules without an explicit migration plan.
-
-1. `plotdefs` remains the only plot definition collection.
+1. `plotdefs` remains the only plot collection.
 2. Missing `engine` means `mathplot`.
-3. Existing MathPlot definitions must continue working unchanged.
-4. JPScript execution stays server-side.
-5. Do not use `eval`, `new Function`, or a browser-side JPScript evaluator.
-6. Plotly editor dependencies must not be loaded during ordinary MathPlot/question rendering.
-7. Do not blindly serialize `output_vars.plotdefs` back to source. Resolved arrays may have originated from JPScript expressions.
-8. Moodle normally executes `amd/build/*.min.js`; source-only changes are insufficient for a browser test.
-9. Editable Plotly definitions should have unique `name` values.
+3. Existing MathPlot definitions must work unchanged.
+4. JPScript execution remains server-side.
+5. Do not use browser `eval` or `new Function` for JPScript.
+6. Do not serialize resolved `output_vars.plotdefs` blindly back to source.
+7. Plotly editor code must stay optional/lazy.
+8. Editable Plotly definitions should have unique `name` values.
+9. Moodle normally executes `amd/build/*.min.js`; source-only AMD changes are not enough for browser testing.
+10. Keep Plotly pinned to 2.27.0 while using `react-chart-editor 0.46.1`.
 
-## 3. Data model
+## Data model
 
-Legacy MathPlot definition:
+Legacy MathPlot:
 
 ```javascript
 {
@@ -69,7 +69,7 @@ Legacy MathPlot definition:
 }
 ```
 
-Plotly definition:
+Plotly:
 
 ```javascript
 {
@@ -86,50 +86,78 @@ Plotly definition:
 
 `frames` is optional.
 
-Do not introduce a second output variable such as `plotlydefs`.
+Do not add a separate variable such as `plotlydefs`.
 
-## 4. Main architecture
+## Runtime architecture
 
-### 4.1 Renderer dispatch
+### Dispatch
 
 ```text
 amd/src/jps/plotRenderer.js
 ```
 
-Responsibilities:
-
-- normalize engine,
-- default missing engine to `mathplot`,
-- lazy-load the correct renderer,
-- delegate `render` and `destroy`.
-
-Renderer mapping:
+Mapping:
 
 ```text
 mathplot -> qtype_numericaljps/jps/mathPlotRenderer
 plotly   -> qtype_numericaljps/jps/plotlyRenderer
 ```
 
-### 4.2 MathPlot compatibility layer
-
-Files:
+### MathPlot compatibility
 
 ```text
-amd/src/jps/mathPlotWidget.js
-amd/src/jps/mathPlotWidgetSafe.js
 amd/src/jps/mathPlotWidgetLegacy.js
+amd/src/jps/mathPlotWidgetSafe.js
+amd/src/jps/mathPlotWidget.js
 amd/src/jps/mathPlotRenderer.js
 ```
 
-`mathPlotWidgetLegacy.js` contains the old implementation.
+Responsibilities:
 
-`mathPlotWidget.js` is now a backwards-compatible facade because the existing IDE historically imports this module directly.
+- `mathPlotWidgetLegacy.js`: historical D3 implementation.
+- `mathPlotWidgetSafe.js`: protects `width:"auto"` from transient zero-size containers and negative SVG inner dimensions.
+- `mathPlotWidget.js`: backwards-compatible facade used by old IDE code.
+- `mathPlotRenderer.js`: generic renderer adapter.
 
-`mathPlotWidgetSafe.js` protects the legacy implementation from temporary zero-width/zero-height containers during IDE layout changes. Without the wrapper, `width: "auto"` can produce negative inner SVG dimensions after subtracting margins.
+Avoid invasive edits to `mathPlotWidgetLegacy.js`.
 
-Avoid modifying `mathPlotWidgetLegacy.js` unless fixing an actual legacy bug. Prefer wrappers/adapters around it.
+### Plotly runtime loader
 
-### 4.3 Plotly renderer
+```text
+amd/src/jps/plotlyRuntime.js
+```
+
+This module owns Plotly loading and is shared by both rendering and Chart Editor.
+
+Load order:
+
+```text
+1. window.JPSPlotlyRuntime if already available
+2. local vendored URL:
+   /question/type/numericaljps/javascript/plotly-2.27.0.min.js
+3. fallback CDN:
+   https://cdn.plot.ly/plotly-2.27.0.min.js
+```
+
+The loaded API is published as:
+
+```javascript
+window.JPSPlotlyRuntime
+```
+
+Do not revert to:
+
+```javascript
+require(["plotly"], ...)
+```
+
+Moodle intercepts bare AMD ids and routes them through `lib/requirejs.php`, which previously caused `No define call for plotly`.
+
+Do not insert Plotly with a plain `<script>` and expect `window.Plotly`; Plotly 2.x sees Moodle's `define.amd` and registers an anonymous AMD module instead.
+
+The explicit URL passed to RequireJS is required.
+
+### Plotly renderer
 
 ```text
 amd/src/jps/plotlyRenderer.js
@@ -137,53 +165,17 @@ amd/src/jps/plotlyRenderer.js
 
 Responsibilities:
 
-- load Plotly,
-- normalize `definition.figure`,
+- call `plotlyRuntime.load()`,
+- normalize `figure`,
 - call `Plotly.newPlot`,
-- add frames when present,
-- register resolved Plotly definitions with the IDE controller when running inside the JPS editor,
-- expose preview update callback,
-- purge Plotly on destroy.
+- add frames,
+- register resolved definitions with the IDE controller,
+- expose a preview callback using `Plotly.react`,
+- purge plots on destroy.
 
-The renderer should not own the IDE editing buttons.
+The renderer does not own IDE editing buttons.
 
-## 5. Moodle RequireJS constraint
-
-Do not change Plotly loading back to:
-
-```javascript
-require(["plotly"], ...)
-```
-
-That bare module id is intercepted by Moodle and routed through:
-
-```text
-/lib/requirejs.php/.../plotly.js
-```
-
-This caused:
-
-```text
-No define call for plotly
-```
-
-Do not load Plotly with a plain inserted `<script>` and then expect `window.Plotly` either. Plotly 2.x detects Moodle's `define.amd` and registers an anonymous AMD module instead of assigning the global.
-
-Current working pattern:
-
-```javascript
-require([
-    "https://cdn.plot.ly/plotly-2.27.0.min.js"
-], function(Plotly) {
-    // Plotly API
-});
-```
-
-The absolute URL lets RequireJS associate the anonymous AMD module with the requested URL while bypassing Moodle's bare-module resolver.
-
-Production target: vendor the same pinned Plotly build locally and use its explicit URL.
-
-## 6. JPScript IDE integration
+## IDE integration
 
 Template:
 
@@ -191,25 +183,27 @@ Template:
 templates/jpseditor.mustache
 ```
 
-Current plot buttons:
+Current controls:
 
 ```text
-addPlotBtn   +📊   insert plot definition
-loadPlotBtn  ↻📊   load/select Plotly configuration
-editPlotBtn  ✎📊   edit loaded Plotly configuration
+＋📊       add plot definition
+plotSelect select named Plotly definition
+↻📊       Load selected Plotly definition
+✎📊       Edit loaded definition in Chart Editor
+▶         Run JPScript
 ```
 
 `editPlotBtn` starts disabled.
 
-The template initializes:
+Changing `plotSelect` invalidates the current loaded binding and disables Edit until Load is pressed again.
 
-```text
-qtype_numericaljps/jps/plotCodeController
-```
+The selector is refreshed from current Monaco source when:
 
-The controller is deliberately outside the large `jpscriptIDE.js` module to reduce coupling.
+- it receives focus,
+- a Plotly result is registered after Run,
+- a new Plotly definition is inserted.
 
-## 7. Plot controller
+## Plot controller
 
 ```text
 amd/src/jps/plotCodeController.js
@@ -218,44 +212,41 @@ amd/src/jps/plotCodeController.js
 Responsibilities:
 
 - access the Monaco model,
-- insert new MathPlot/Plotly definitions,
-- select a Plotly definition from source,
-- match source definition to resolved definition from the last Run,
-- track the currently loaded Plotly target,
+- insert MathPlot/Plotly templates,
+- populate `plotSelect`,
+- bind a source definition to the resolved definition from the last Run,
+- track `loadedPlotName`,
 - enable/disable Edit,
+- reject stale source/runtime bindings,
 - open Chart Editor,
-- write the edited figure back to source,
-- refresh Plotly preview.
+- rewrite only `figure`,
+- refresh preview.
 
 Important state:
 
 ```text
-resolvedPlots
-loadedPlot
+resolvedPlots: Map(name -> {definition, onPreview, sourceText})
+loadedPlotName
 ```
 
-`resolvedPlots` contains runtime definitions registered by `plotlyRenderer` after JPScript execution.
+Edit must be rejected if:
 
-`loadedPlot` is the explicit source/runtime binding created by the Load button.
+- no plot is loaded,
+- source no longer contains that plot,
+- no matching resolved plot exists,
+- source definition changed after the last Run.
 
-Do not allow Edit when:
+A newly inserted Plotly template is fully known by the IDE and can be edited before its first Run.
 
-- no Plotly definition has been loaded,
-- the selected source definition is not Plotly,
-- no matching runtime definition exists,
-- the source changed after the last execution such that the binding is stale.
-
-In these cases require another JPScript Run.
-
-## 8. Source parser and round-trip
+## Source parser / round trip
 
 ```text
 amd/src/jps/plotSourceEditor.js
 ```
 
-This is a small purpose-built parser/rewriter. It is not intended to parse arbitrary JavaScript.
+This is a purpose-built parser for canonical `plotdefs` object literals, not a general JavaScript AST parser.
 
-Supported canonical pattern:
+Canonical target:
 
 ```javascript
 plotdefs = [
@@ -267,67 +258,53 @@ plotdefs = [
 ];
 ```
 
-Important functions include locating plotdefs, locating individual object literals, parsing object/array/literal/expression nodes, serializing edits, and replacing the selected definition/figure.
+Critical invariant: preserve expressions whose resolved values did not change.
 
-The critical behavior is expression preservation.
-
-Example source:
+Example:
 
 ```javascript
 xvalues = [0, 1, 2, 3];
 yvalues = [0, 1, 4, 9];
 
-plotdefs = [
-    {
-        name: "dynamic",
-        engine: "plotly",
-        figure: {
-            data: [{
-                type: "scatter",
-                x: xvalues,
-                y: yvalues
-            }],
-            layout: {
-                title: {text: "Before"}
-            }
-        }
+plotdefs = [{
+    name: "dynamic",
+    engine: "plotly",
+    figure: {
+        data: [{type: "scatter", x: xvalues, y: yvalues}],
+        layout: {title: {text: "Before"}}
     }
-];
+}];
 ```
 
-After server execution, Chart Editor sees concrete arrays.
-
-If the user changes only the title, source output should still contain:
+After a title-only visual edit, keep:
 
 ```javascript
 x: xvalues,
 y: yvalues
 ```
 
-If the user changes the x values visually, materializing the changed x array into source is acceptable because that property has actually changed.
+If an expression-backed property itself is changed, replacing that property by its literal edited value is acceptable.
 
-The controller currently rewrites only `figure`, not the full plot object.
+The controller rewrites only `figure`, not the complete plot object.
 
-## 9. React Chart Editor
+## React Chart Editor
 
-Source directory:
+Directory:
 
 ```text
 charteditor/
 ```
 
-Pinned dependencies:
+Pinned versions:
 
 ```text
 react               16.14.0
 react-dom           16.14.0
-plotly.js            2.27.0
 react-chart-editor   0.46.1
+plotly.js            2.27.0
 ```
 
-Reason for Plotly 2.27.0: `react-chart-editor 0.46.1` declares support for Plotly versions below 3.x.
-
-Main entry:
+Entry:
 
 ```text
 charteditor/src/index.jsx
@@ -342,30 +319,38 @@ window.JPSPlotlyChartEditor = {
 };
 ```
 
-Pass these explicitly to `PlotlyEditor`:
+`react-chart-editor` receives:
 
 ```jsx
 dataSources={{}}
 dataSourceOptions={[]}
 ```
 
-The editor bundle is loaded through:
+Webpack externalizes:
+
+```text
+plotly.js/dist/plotly -> JPSPlotlyRuntime
+```
+
+This is critical. Do not bundle Plotly into `plotly-chart-editor.bundle.js`: production Webpack/Terser builds become extremely slow/high-memory and two Plotly runtimes end up in the page.
+
+Adapter:
 
 ```text
 amd/src/jps/plotlyChartEditorAdapter.js
 ```
 
-Generated bundle:
+The adapter first calls `plotlyRuntime.load()`, then loads:
 
 ```text
 javascript/plotly-chart-editor.bundle.js
 ```
 
-The bundle is loaded only when Edit is requested.
+The modal supports Apply, Cancel and Escape.
 
-## 10. Build commands
+## Build pipeline
 
-From the plugin root:
+From plugin root:
 
 ```bash
 cd charteditor
@@ -374,76 +359,27 @@ npm test
 npm run build
 ```
 
-Webpack output:
+`npm run build` performs:
 
 ```text
-javascript/plotly-chart-editor.bundle.js
+webpack --mode production
+    -> ../javascript/plotly-chart-editor.bundle.js
+
+npm run copy:plotly
+    -> ../javascript/plotly-2.27.0.min.js
 ```
 
-Jest uses Babel because the test/source files use ES module syntax.
-
-Relevant config:
+Copy helper:
 
 ```text
-charteditor/babel.config.js
-charteditor/jest.config.js
+charteditor/scripts/copy-plotly.js
 ```
 
-Do not commit `node_modules`.
+The local Plotly file is copied from the exact pinned npm dependency, avoiding version drift.
 
-Keep `package-lock.json` versioned when available.
+If Webpack appears to hang, first verify `charteditor/webpack.config.js` still externalizes Plotly.
 
-## 11. Moodle AMD build rule
-
-Moodle normally serves modules from:
-
-```text
-amd/build/
-```
-
-When modifying any file under:
-
-```text
-amd/src/
-```
-
-ensure the corresponding built/minified module is updated before browser testing.
-
-During this prototype some build artifacts have been prepared manually because the development environment did not always have the full Moodle Grunt toolchain available. Prefer the normal Moodle AMD build process when available.
-
-After updating AMD files:
-
-```bash
-php admin/cli/purge_caches.php
-```
-
-Then hard reload the browser.
-
-Otherwise debugging may show stale code inside Moodle's aggregated `first.js`.
-
-## 12. Embedded question rendering
-
-Relevant files:
-
-```text
-classes/jpscontext.php
-question.php
-amd/src/init_mathplotwidgets.js
-amd/src/init_mathplotwidgets_local.js
-amd/src/jps/plotRenderer.js
-```
-
-The PHP side should preserve the definition and transport JSON. It should not duplicate Plotly semantics.
-
-Keep historical MathPlot placeholder/rendering behavior working.
-
-## 13. Tests
-
-React tests:
-
-```text
-charteditor/src/figure.test.js
-```
+## Tests
 
 Run:
 
@@ -452,118 +388,119 @@ cd charteditor
 npm test
 ```
 
-PHP compatibility tests:
+Current JS suites:
+
+```text
+src/figure.test.js
+src/plotSourceEditor.test.js
+src/plotlyRuntime.test.js
+src/plotCodeController.test.js
+```
+
+Coverage includes:
+
+- figure normalization,
+- MathPlot default engine,
+- Plotly insertion,
+- expression preservation,
+- selective literal materialization,
+- scatter3d round-trip,
+- duplicate-name rejection,
+- local-first Plotly loading,
+- CDN fallback,
+- loader retry after failure,
+- selector population,
+- explicit Load semantics,
+- stale source detection,
+- Edit/Apply source rewrite and preview callback.
+
+PHP tests:
 
 ```text
 tests/plotdefs_test.php
 ```
 
-These need a configured Moodle PHPUnit environment.
+Do not claim PHP tests pass until executed in a configured Moodle PHPUnit environment.
 
-Do not claim PHP tests pass unless they have actually been executed in a Moodle PHPUnit environment.
+## AMD build rule
 
-## 14. Manual acceptance scenario
+When changing `amd/src/...`, synchronize/rebuild the matching `amd/build/...min.js` before browser testing.
 
-Use this definition:
+Prototype builds have sometimes been maintained manually because the complete Moodle Grunt toolchain was not always available. Prefer the standard Moodle AMD build process when possible.
 
-```javascript
-plotdefs = [
-    {
-        name: "scatter-3d",
-        engine: "plotly",
-        figure: {
-            data: [
-                {
-                    type: "scatter3d",
-                    mode: "markers+lines",
-                    name: "Trayectoria 3D",
-                    x: [0, 1, 2, 3, 4, 5, 6],
-                    y: [0, 1, 4, 2, 5, 3, 6],
-                    z: [0, 2, 1, 4, 3, 6, 5],
-                    marker: {
-                        size: 6,
-                        opacity: 0.85
-                    },
-                    line: {
-                        width: 4
-                    }
-                }
-            ],
-            layout: {
-                title: {text: "Scatter Plot 3D"},
-                scene: {
-                    xaxis: {title: {text: "X"}},
-                    yaxis: {title: {text: "Y"}},
-                    zaxis: {title: {text: "Z"}},
-                    aspectmode: "cube"
-                },
-                margin: {
-                    l: 0,
-                    r: 0,
-                    t: 50,
-                    b: 0
-                }
-            },
-            config: {
-                responsive: true,
-                displaylogo: false
-            }
-        }
-    }
-];
+After AMD changes:
+
+```bash
+php admin/cli/purge_caches.php
 ```
 
-Acceptance procedure:
+Then hard reload the browser.
+
+Stale code often appears in Moodle's aggregated `first.js`.
+
+## Manual acceptance case
+
+Use a `scatter3d` definition from `amd/src/jps/plotly.md`.
+
+Expected flow:
 
 ```text
 1. Run JPScript.
-2. Confirm 3D Plotly chart renders.
-3. Click Load Plot (↻📊).
-4. Confirm scatter-3d is loaded.
-5. Confirm Edit Plot (✎📊) is enabled.
+2. Confirm the 3D plot renders.
+3. Select scatter-3d in plotSelect.
+4. Click Load.
+5. Confirm Edit becomes enabled.
 6. Open Chart Editor.
-7. Change title, marker size, or an axis property.
+7. Change title/marker/scene property.
 8. Apply.
-9. Confirm live preview changes.
-10. Confirm Monaco source changes only inside figure as expected.
-11. Run JPScript again.
-12. Confirm edited figure renders correctly.
+9. Confirm preview changes.
+10. Confirm Monaco rewrites only figure.
+11. Run again.
+12. Confirm edited result renders.
 ```
 
-Then repeat using JPScript variables for `x`, `y`, or `z` and confirm unchanged expressions survive a layout-only edit.
+Repeat with symbolic x/y/z variables and verify layout-only edits keep those expressions.
 
-## 15. Known issues / production backlog
+## Current production backlog
 
-Prioritize these items after the current prototype is stable:
+Highest priority remaining items:
 
-1. Vendor Plotly locally instead of using `cdn.plot.ly`.
-2. Generate and commit/release the React editor bundle according to the plugin packaging strategy.
-3. Run Moodle PHPUnit tests in a real configured Moodle test environment.
-4. Add browser integration tests for the Load/Edit workflow.
-5. Add tests for expression preservation in nested Plotly structures.
-6. Review `react-chart-editor` maintenance status and plan migration away from 0.46.1 if long-term Plotly 3.x support is required.
-7. Replace prompt-based plot selection with a proper IDE control if UX becomes important.
-8. Keep source and `amd/build` synchronized using the standard Moodle build chain.
+1. Execute Jest/build in the actual Moodle development checkout and fix any environment-specific failures.
+2. Execute `tests/plotdefs_test.php` and relevant plugin PHPUnit suites in configured Moodle PHPUnit.
+3. Add real browser/Behat coverage for the popup JPScript editor workflow.
+4. Decide packaging policy for generated files:
+   - `javascript/plotly-chart-editor.bundle.js`
+   - `javascript/plotly-2.27.0.min.js`
+5. Replace manually synchronized AMD build artefacts with normal Moodle Grunt output.
+6. Review long-term replacement/fork of `react-chart-editor 0.46.1` before any Plotly 3.x migration.
 
-## 16. Files to inspect first in future tasks
+## Files to inspect first
 
-For most Plotly-related changes, inspect these files before editing:
+For most future Plotly work inspect:
 
 ```text
 amd/src/jps/plotly.md
-amd/src/jps/plotRenderer.js
+amd/src/jps/plotlyRuntime.js
 amd/src/jps/plotlyRenderer.js
 amd/src/jps/plotCodeController.js
 amd/src/jps/plotSourceEditor.js
 amd/src/jps/plotlyChartEditorAdapter.js
-amd/src/jps/mathPlotWidget.js
-amd/src/jps/mathPlotWidgetSafe.js
+amd/src/jps/plotRenderer.js
 templates/jpseditor.mustache
 charteditor/src/index.jsx
+charteditor/webpack.config.js
 charteditor/package.json
 ```
 
-If the task concerns question-page rendering, also inspect:
+For legacy compatibility also inspect:
+
+```text
+amd/src/jps/mathPlotWidget.js
+amd/src/jps/mathPlotWidgetSafe.js
+amd/src/jps/mathPlotWidgetLegacy.js
+```
+
+For question-page transport/rendering inspect:
 
 ```text
 question.php
@@ -571,19 +508,17 @@ classes/jpscontext.php
 amd/src/init_mathplotwidgets.js
 ```
 
-## 17. Guidance for Codex changes
+## Codex operating rules
 
-When making a change:
+When changing this integration:
 
-1. Identify whether it affects runtime rendering, IDE state, source rewriting, or React UI.
-2. Avoid mixing responsibilities across those layers.
-3. Update `amd/src` first.
-4. Update or rebuild `amd/build` before testing Moodle.
-5. Run focused JS/Jest tests.
-6. Purge Moodle caches.
-7. Test both a legacy MathPlot and a Plotly definition.
-8. For source rewriting changes, test both literal values and expression-backed values.
-9. Do not silently replace symbolic JPScript expressions with resolved arrays.
-10. Update `amd/src/jps/plotly.md` when architecture or workflow changes.
-
-The desired end state is a Plotly integration that feels native to the existing JPScript IDE while keeping the old MathPlot path fully compatible and keeping visual editing isolated behind adapters.
+1. classify the change as runtime, IDE state, source rewrite, React UI or PHP transport;
+2. avoid mixing those responsibilities;
+3. preserve legacy MathPlot behavior;
+4. update `amd/src` first;
+5. update/rebuild `amd/build` before browser tests;
+6. run focused Jest tests;
+7. test both literal and expression-backed Plotly data;
+8. never silently materialize unchanged symbolic expressions;
+9. keep Plotly externalized from the React bundle;
+10. update `amd/src/jps/plotly.md` when architecture/workflow changes.
