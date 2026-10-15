@@ -25,8 +25,13 @@ function makeHarness(source, chartEditor) {
   const sourceEditorPath = path.resolve(__dirname, '../../amd/src/jps/plotSourceEditor.js');
   const sourceEditor = loadAmdNoDeps(sourceEditorPath);
   let text = source;
+  const position = {lineNumber: 1, column: 1};
   const model = {
     getValue: () => text,
+    getPositionAt: offset => ({
+      lineNumber: text.slice(0, offset).split('\n').length,
+      column: text.slice(0, offset).split('\n').pop().length + 1
+    }),
     getFullModelRange: () => ({startLineNumber: 1, startColumn: 1, endLineNumber: 999, endColumn: 1}),
     pushEditOperations: (before, edits) => { text = edits[0].text; }
   };
@@ -57,6 +62,13 @@ function makeHarness(source, chartEditor) {
     controller,
     getSource: () => text,
     setSource: value => { text = value; },
+    editor: {
+      getModel: () => model,
+      setPosition: jest.fn(value => Object.assign(position, value)),
+      revealPositionInCenter: jest.fn(),
+      focus: jest.fn()
+    },
+    position,
     alert: window.alert
   };
 }
@@ -158,5 +170,172 @@ describe('plotCodeController IDE workflow', () => {
     expect(h.getSource()).toContain('x: xs');
     expect(h.getSource()).toContain('text: "Edited"');
     expect(preview).toHaveBeenCalledTimes(1);
+  });
+
+  test('Add offers Mathplot and Plotly in a modal, then inserts a template and moves Monaco', async () => {
+    const h = makeHarness('plotdefs = [{name: "old", samples: []},\n];', {open: jest.fn()});
+    window.prompt.mockReturnValueOnce('new-plot');
+    h.controller.init(h.editor);
+    document.getElementById('addPlotBtn').click();
+    const buttons = Array.from(document.querySelectorAll('.jps-add-plot-dialog button'));
+    expect(buttons.map(button => button.textContent)).toEqual([
+      'Añadir Mathplot', 'Añadir Plotly', 'Cancelar'
+    ]);
+    buttons[1].click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(window.prompt).toHaveBeenCalledTimes(1);
+    expect(h.getSource()).toContain('name: "new-plot"');
+    expect(h.getSource()).toContain('engine: "plotly"');
+    expect(h.getSource()).not.toContain(',,');
+    expect(h.editor.setPosition).toHaveBeenCalled();
+    expect(h.editor.revealPositionInCenter).toHaveBeenCalled();
+    expect(h.editor.focus).toHaveBeenCalled();
+  });
+
+  test('edits the named rendered Plotly directly without toolbar Load', async () => {
+    const source = 'plotdefs = [{name: "p", engine: "plotly", figure: {data: []}}];';
+    const chartEditor = {open: jest.fn(async () => ({}))};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {data: []}}, null);
+    await h.controller.editPlotByName('p');
+    expect(chartEditor.open).toHaveBeenCalledTimes(1);
+  });
+
+  test('offers output arrays and inline arrays in the native data selectors', async () => {
+    const source = `plotdefs = [{name: "p", engine: "plotly", figure: {
+      data: [{type: "scatter", x: scatterx, y: [0, 1, 4]}], layout: {}
+    }}];`;
+    const chartEditor = {open: jest.fn(async () => ({}))};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({scatterx: [3, 4, 5], scatterz: [9, 8, 7], plotdefs: []});
+    h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {
+      data: [{type: 'scatter', x: [3, 4, 5], y: [0, 1, 4]}], layout: {}
+    }}, null);
+    await h.controller.editPlotByName('p');
+
+    const [definition, , options] = chartEditor.open.mock.calls[0];
+    expect(definition.figure.data[0].xsrc).toBe('scatterx');
+    expect(definition.figure.data[0].ysrc).toMatch(/^__jps_inline_/);
+    expect(options.dataSources.scatterx).toEqual([3, 4, 5]);
+    expect(options.dataSources.scatterz).toEqual([9, 8, 7]);
+    expect(options.dataSources[definition.figure.data[0].ysrc]).toEqual([0, 1, 4]);
+    expect(options.dataSourceOptions.map(option => option.label)).toEqual([
+      'scatterx', 'scatterz', 'Inline: Serie 1.y'
+    ]);
+  });
+
+  test('Apply writes selected variable names and preserves the chosen inline array', async () => {
+    const source = `plotdefs = [{name: "p", engine: "plotly", figure: {
+      data: [{type: "scatter", x: scatterx, y: [0, 1, 4]}], layout: {}
+    }}];`;
+    const chartEditor = {open: jest.fn(async (definition, onApply) => {
+      const next = JSON.parse(JSON.stringify(definition.figure));
+      next.data[0].ysrc = 'scatterz';
+      next.data[0].y = [9, 8, 7];
+      onApply(next);
+    })};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({scatterx: [3, 4, 5], scatterz: [9, 8, 7]});
+    h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {
+      data: [{type: 'scatter', x: [3, 4, 5], y: [0, 1, 4]}], layout: {}
+    }}, null);
+    await h.controller.editPlotByName('p');
+    expect(h.getSource()).toContain('x: scatterx');
+    expect(h.getSource()).toContain('y: scatterz');
+    expect(h.getSource()).not.toContain('ysrc');
+  });
+
+  test('Apply keeps source inline when its native selector is unchanged', async () => {
+    const source = `plotdefs = [{name: "p", engine: "plotly", figure: {
+      data: [{type: "scatter", x: scatterx, y: [0, 1, 4]}], layout: {title: {text: "Before"}}
+    }}];`;
+    const chartEditor = {open: jest.fn(async (definition, onApply) => {
+      const next = JSON.parse(JSON.stringify(definition.figure));
+      next.layout.title.text = 'After';
+      onApply(next);
+    })};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({scatterx: [3, 4, 5]});
+    h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {
+      data: [{type: 'scatter', x: [3, 4, 5], y: [0, 1, 4]}],
+      layout: {title: {text: 'Before'}}
+    }}, null);
+    await h.controller.editPlotByName('p');
+    expect(h.getSource()).toContain('x: scatterx');
+    expect(h.getSource()).toContain('y: [0, 1, 4]');
+    expect(h.getSource()).toContain('text: "After"');
+    expect(h.getSource()).not.toContain('ysrc');
+  });
+
+  test('selecting an inline series for another axis writes its original source array', async () => {
+    const source = `plotdefs = [{name: "p", engine: "plotly", figure: {
+      data: [{type: "scatter", x: scatterx, y: [0, 1, 4]}]
+    }}];`;
+    const chartEditor = {open: jest.fn(async (definition, onApply) => {
+      const next = JSON.parse(JSON.stringify(definition.figure));
+      next.data[0].xsrc = next.data[0].ysrc;
+      next.data[0].x = [0, 1, 4];
+      onApply(next);
+    })};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({scatterx: [3, 4, 5]});
+    h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {
+      data: [{type: 'scatter', x: [3, 4, 5], y: [0, 1, 4]}]
+    }}, null);
+    await h.controller.editPlotByName('p');
+    expect(h.getSource()).toContain('x: [0, 1, 4]');
+    expect(h.getSource()).toContain('y: [0, 1, 4]');
+  });
+
+  test('selecting two variable series writes both names', async () => {
+    const source = 'plotdefs = [{name: "p", engine: "plotly", figure: {data: [{type: "scatter", x: [0, 1]}]}}];';
+    const chartEditor = {open: jest.fn(async (definition, onApply) => {
+      const next = JSON.parse(JSON.stringify(definition.figure));
+      next.data[0].xsrc = ['first', 'second'];
+      next.data[0].x = [[1, 2], [3, 4]];
+      onApply(next);
+    })};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({first: [1, 2], second: [3, 4]});
+    h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {
+      data: [{type: 'scatter', x: [0, 1]}]
+    }}, null);
+    await h.controller.editPlotByName('p');
+    expect(h.getSource()).toContain('x: [first, second]');
+  });
+
+  test('a new chart trace can use an output variable', async () => {
+    const source = 'plotdefs = [{name: "p", engine: "plotly", figure: {data: [{type: "scatter", x: [0, 1]}]}}];';
+    const chartEditor = {open: jest.fn(async (definition, onApply) => {
+      const next = JSON.parse(JSON.stringify(definition.figure));
+      next.data.push({type: 'scatter', x: [4, 5], xsrc: 'other'});
+      onApply(next);
+    })};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({other: [4, 5]});
+    h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {
+      data: [{type: 'scatter', x: [0, 1]}]
+    }}, null);
+    await h.controller.editPlotByName('p');
+    expect(h.getSource()).toContain('x: other');
+  });
+
+  test('Add Mathplot inserts the legacy starter definition', async () => {
+    const h = makeHarness('', {open: jest.fn()});
+    window.prompt.mockReturnValueOnce('mathplot-plot');
+    h.controller.init(h.editor);
+    document.getElementById('addPlotBtn').click();
+    document.querySelector('.jps-add-plot-dialog button').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(h.getSource()).toContain('name: "mathplot-plot"');
+    expect(h.getSource()).toContain('samples:');
   });
 });

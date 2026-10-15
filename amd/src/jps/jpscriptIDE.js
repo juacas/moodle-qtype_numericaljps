@@ -11,8 +11,9 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/jpscriptValidation',
   'qtype_numericaljps/jps/varsManager',
   'qtype_numericaljps/jps/jpscontext',
+  'qtype_numericaljps/jps/plotCodeController',
 ],
-(Split, jpscriptEditor, validation, vars, jpscontext) => {
+(Split, jpscriptEditor, validation, vars, jpscontext, PlotCodeController) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -201,6 +202,7 @@ define('jpscriptIDE', [
      * @param {jpscontext} ctx - The context object.
      */
     function renderResult(ctx) {
+      PlotCodeController.setOutputVars(ctx && ctx.output_vars);
       const c = el('console');
       c.textContent = '';
       if (ctx !== null) {
@@ -261,10 +263,35 @@ define('jpscriptIDE', [
           box.className = 'plot-widget-box';
           const title = document.createElement('div');
           title.className = 'plot-widget-title';
-          title.innerHTML = '<span>'
-                          + (def.name ? def.name : 'Plot #' + (i + 1))
-                          + (def.title ? ' - ' + def.title : '')
-                          + '</span><button class="icon-btn" title="Remove this plot">✖</button>';
+          const label = document.createElement('span');
+          label.textContent = (def.name ? def.name : 'Plot #' + (i + 1))
+              + (def.title ? ' - ' + def.title : '');
+          title.appendChild(label);
+          const actions = document.createElement('span');
+          let editButton = null;
+          if (String(def.engine || 'mathplot').toLowerCase() === 'plotly') {
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'icon-btn';
+            edit.textContent = 'Editar';
+            edit.title = 'Editar este Plotly';
+            edit.disabled = true;
+            edit.onclick = () => PlotCodeController.editPlotByName(def.name).catch(error => {
+              window.console.error('Unable to edit Plotly configuration.', error);
+              window.alert(error.message);
+            });
+            actions.appendChild(edit);
+            // The renderer registers the resolved plot after its asynchronous Plotly load.
+            editButton = edit;
+          }
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'icon-btn';
+          remove.title = 'Remove this plot';
+          remove.textContent = '✖';
+          remove.onclick = () => { box.remove(); };
+          actions.appendChild(remove);
+          title.appendChild(actions);
           const canvas = document.createElement('div');
           canvas.className = 'plot-widget-canvas';
           box.appendChild(title);
@@ -285,8 +312,16 @@ define('jpscriptIDE', [
             axes: { xLabel: 'x', yLabel: 'f(x)' },
             showCursorReadout: true
           }, def);
-          new MathPlotWidget(canvas, opts);
-          title.querySelector('button').onclick = () => { box.remove(); };
+          const rendering = new MathPlotWidget(canvas, opts);
+          if (editButton) {
+            Promise.resolve(rendering).then(() => {
+              editButton.disabled = !def.name;
+              if (!def.name) { editButton.title = 'El plot necesita un nombre para editarlo'; }
+            }).catch(error => {
+              window.console.error('Unable to render Plotly chart.', error);
+              editButton.title = error.message;
+            });
+          }
         });
       });
     }
@@ -832,6 +867,7 @@ define('jpscriptIDE', [
       // Initialize the editor.
       let code = "";//activejpscontext.script || '';
       monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint, functionlist);
+      PlotCodeController.init(monacoEditor);
       const runValidation = setupValidation(monacoEditor);
 
       setupSplits();
@@ -905,11 +941,10 @@ define('jpscriptIDE', [
     function checkDirty() {
       // Activa el guard de cierre al iniciar.
       updateContext();
-      if (!compareContexts(savedcontext, activejpscontext)) {
-        isDirtyFlag = true;
+      const wasDirty = isDirtyFlag;
+      isDirtyFlag = !compareContexts(savedcontext, activejpscontext);
+      if (isDirtyFlag && !wasDirty) {
         onIDECallback(activejpscontext, 'dirty');
-      } else {
-        isDirtyFlag = false;
       }
       updateExitSaveButtons();
       return isDirtyFlag;
@@ -943,7 +978,6 @@ define('jpscriptIDE', [
       if (isDirtyFlag == true) {
         savedcontext = activejpscontext.clone();
         isDirtyFlag = false;
-        showToast('JPScript está guardado.', 'success', 1000);
         updateExitSaveButtons();
       }
     }
@@ -953,6 +987,8 @@ define('jpscriptIDE', [
     function updateExitSaveButtons() {
       const saveBtn = el('saveBtn');
       const saveCopyBtn = el('saveCopyBtn');
+      const dirtyIndicator = el('dirtyIndicator');
+      if (dirtyIndicator) { dirtyIndicator.hidden = !isDirtyFlag; }
       const canSave = isDirtyFlag && hasCallback;
       saveBtn.disabled = !canSave;
       saveCopyBtn.disabled = !canSave;

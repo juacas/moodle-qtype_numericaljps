@@ -326,7 +326,9 @@ define([], function() {
             return {source: source + sep + 'plotdefs = [\n' + def.split('\n').map(l => '    ' + l).join('\n') + '\n];\n', name: name};
         }
         const items = locateItems(source);
-        const prefix = items.length ? ',\n' : '\n';
+        const beforeClose = source.slice(arr.start + 1, arr.end);
+        const hasTrailingComma = /,\s*$/.test(beforeClose);
+        const prefix = items.length && !hasTrailingComma ? ',\n' : '\n';
         const insertion = prefix + def.split('\n').map(l => '    ' + l).join('\n') + '\n';
         return {source: source.slice(0, arr.end) + insertion + source.slice(arr.end), name: name};
     }

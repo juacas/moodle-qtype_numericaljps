@@ -72,6 +72,20 @@ body#jpsEditorBody.light #toolbar {
     border-radius: 3px;
 }
 
+#jpsEditorBody .jps-dirty-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #e6aa32;
+    font-size: 20px;
+    line-height: 1;
+    cursor: help;
+}
+
+#jpsEditorBody .jps-dirty-indicator[hidden] {
+    display: none;
+}
+
 #jpsEditorBody #toolbar button.secondary {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -146,7 +160,9 @@ body#jpsEditorBody.light #plotPanel {
 }
 
 #jpsEditorBody #editorTitle,
-#jpsEditorBody .panel h2,
+#jpsEditorBody #inputVarsPanel h2,
+#jpsEditorBody #outputVarsPanel h2,
+#jpsEditorBody #plotPanel h2,
 #jpsEditorBody #consolePanel h2 {
     margin: 0;
     font-size: 12px;
@@ -157,7 +173,9 @@ body#jpsEditorBody.light #plotPanel {
 }
 
 body#jpsEditorBody.light #editorTitle,
-body#jpsEditorBody.light .panel h2,
+body#jpsEditorBody.light #inputVarsPanel h2,
+body#jpsEditorBody.light #outputVarsPanel h2,
+body#jpsEditorBody.light #plotPanel h2,
 body#jpsEditorBody.light #consolePanel h2 {
     background: #ececec;
     border-color: var(--border);
@@ -447,7 +465,7 @@ body#jpsEditorBody.light .icon-btn:hover { background: #ccc; }
 }
 
 body#jpsEditorBody .plot-widget-title button.icon-btn {
-    width: 22px;
+    min-width: 22px;
     height: 20px;
     font-size: 12px;
 }
@@ -461,6 +479,56 @@ body#jpsEditorBody .plot-widget-title button.icon-btn {
     border-radius: 4px;
     position: relative;
     overflow: hidden;
+}
+
+.jps-add-plot-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .55);
+}
+
+.jps-add-plot-dialog {
+    background: var(--bg);
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+}
+
+.jps-add-plot-dialog h2 {
+    margin: 0 0 16px;
+    font-size: 18px;
+}
+
+.jps-add-plot-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* The Chart Editor fold headers use a fixed content height; keep the IDE reset out of them. */
+body#jpsEditorBody .jps-plotly-editor-overlay .editor_controls .fold__top {
+    box-sizing: content-box;
+}
+
+/* react-chart-editor refers to animation keyframes that are absent from its
+   published CSS; without them the type picker remains at opacity: 0. */
+body#jpsEditorBody .jps-plotly-editor-overlay .editor_controls .modal__card,
+body#jpsEditorBody .jps-plotly-editor-overlay .editor_controls .modal__backdrop {
+    animation: none;
+    opacity: 1;
+    transform: none;
+}
+
+body#jpsEditorBody .jps-plotly-editor-overlay .editor_controls .modal--animate-out .modal__card,
+body#jpsEditorBody .jps-plotly-editor-overlay .editor_controls .modal--animate-out .modal__backdrop {
+    opacity: 0;
+    pointer-events: none;
 }
 
 body#jpsEditorBody.light .plot-widget-canvas {

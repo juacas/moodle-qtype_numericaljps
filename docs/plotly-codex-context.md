@@ -32,8 +32,7 @@ write JPScript
     -> Run server-side
     -> output_vars.plotdefs
     -> render MathPlot/Plotly
-    -> select Plotly definition in IDE
-    -> Load
+    -> click Edit on the rendered Plotly chart
     -> Edit in react-chart-editor
     -> Apply
     -> rewrite only figure in Monaco
@@ -42,6 +41,8 @@ write JPScript
 ```
 
 Dynamic JPScript expressions must survive visual edits when their resolved values were not changed.
+
+The native Chart Editor data selectors list array variables from `output_vars` and inline series from the source figure. A selected variable writes its name into JPScript; a selected inline series preserves its source array. Do not add a separate inline array editor.
 
 ## Non-negotiable invariants
 
@@ -187,21 +188,11 @@ Current controls:
 
 ```text
 ＋📊       add plot definition
-plotSelect select named Plotly definition
-↻📊       Load selected Plotly definition
-✎📊       Edit loaded definition in Chart Editor
+Editar     button on each rendered Plotly chart
 ▶         Run JPScript
 ```
 
-`editPlotBtn` starts disabled.
-
-Changing `plotSelect` invalidates the current loaded binding and disables Edit until Load is pressed again.
-
-The selector is refreshed from current Monaco source when:
-
-- it receives focus,
-- a Plotly result is registered after Run,
-- a new Plotly definition is inserted.
+The Add button opens a modal with Mathplot and Plotly buttons, then asks for a unique name, inserts a starter definition, and moves Monaco to the new definition. Each rendered Plotly chart enables its Edit button after its resolved definition is registered.
 
 ## Plot controller
 
@@ -213,10 +204,8 @@ Responsibilities:
 
 - access the Monaco model,
 - insert MathPlot/Plotly templates,
-- populate `plotSelect`,
 - bind a source definition to the resolved definition from the last Run,
-- track `loadedPlotName`,
-- enable/disable Edit,
+- open a rendered chart directly by its unique name,
 - reject stale source/runtime bindings,
 - open Chart Editor,
 - rewrite only `figure`,
@@ -226,12 +215,10 @@ Important state:
 
 ```text
 resolvedPlots: Map(name -> {definition, onPreview, sourceText})
-loadedPlotName
 ```
 
 Edit must be rejected if:
 
-- no plot is loaded,
 - source no longer contains that plot,
 - no matching resolved plot exists,
 - source definition changed after the last Run.
@@ -319,11 +306,11 @@ window.JPSPlotlyChartEditor = {
 };
 ```
 
-`react-chart-editor` receives:
+`react-chart-editor` receives available array variables and inline series:
 
 ```jsx
-dataSources={{}}
-dataSourceOptions={[]}
+dataSources={availableArrays}
+dataSourceOptions={arrayOptions}
 ```
 
 Webpack externalizes:
@@ -409,8 +396,8 @@ Coverage includes:
 - local-first Plotly loading,
 - CDN fallback,
 - loader retry after failure,
-- selector population,
-- explicit Load semantics,
+- Add template insertion and Monaco navigation,
+- direct editing of a named rendered chart,
 - stale source detection,
 - Edit/Apply source rewrite and preview callback.
 
@@ -447,10 +434,8 @@ Expected flow:
 ```text
 1. Run JPScript.
 2. Confirm the 3D plot renders.
-3. Select scatter-3d in plotSelect.
-4. Click Load.
-5. Confirm Edit becomes enabled.
-6. Open Chart Editor.
+3. Confirm Edit appears on the scatter-3d chart.
+4. Click Edit to open Chart Editor.
 7. Change title/marker/scene property.
 8. Apply.
 9. Confirm preview changes.

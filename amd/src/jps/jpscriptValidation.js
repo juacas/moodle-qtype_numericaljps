@@ -47,13 +47,10 @@ define('jpscriptValidation', [], function(){
         }
 
         // Numbers
-        if(/\d/.test(ch)){
-          let num = '';
-          while(col < line.length && /[\d.]/.test(line[col])){
-            num += line[col];
-            col++;
-          }
-          tokens.push({type:'number', value:num, line:lineNum+1, col:col-num.length+1});
+        if(/\d/.test(ch) || (ch === '.' && /\d/.test(line[col+1] || ''))){
+          const num = line.slice(col).match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/)[0];
+          tokens.push({type:'number', value:num, line:lineNum+1, col:col+1});
+          col += num.length;
           continue;
         }
 
@@ -188,6 +185,19 @@ define('jpscriptValidation', [], function(){
       }
 
       const inObjectLiteral = braceContextStack.some(ctx => ctx.isObjectLiteral);
+
+      if(curr.value === ':' && !inObjectLiteral){
+        const msg = "Unexpected ':' outside an object literal";
+        errors.push(`Line ${curr.line}: ${msg}`);
+        markers.push({
+          severity: monaco.MarkerSeverity.Error,
+          startLineNumber: curr.line,
+          startColumn: curr.col,
+          endLineNumber: curr.line,
+          endColumn: curr.col + 1,
+          message: msg
+        });
+      }
 
       // NEW: Check for invalid property names in object literals
       // Pattern: identifier + punctuation (not :) + something (invalid property name with symbols)

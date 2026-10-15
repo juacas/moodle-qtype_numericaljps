@@ -6,9 +6,14 @@ define([
 
     let initialized = false;
     let loadedPlotName = null;
+    let codeEditor = null;
+    let outputVars = {};
     const resolvedPlots = new Map();
 
     function getModel() {
+        if (codeEditor) {
+            return codeEditor.getModel();
+        }
         if (!window.monaco || !monaco.editor || typeof monaco.editor.getModels !== 'function') {
             throw new Error('Monaco editor is not available.');
         }
@@ -27,11 +32,6 @@ define([
 
     function getSource() {
         return getModel().getValue();
-    }
-
-    function normalizeEngine(value) {
-        const engine = String(value || '').trim().toLowerCase();
-        return engine === 'mathplot' ? 'mathplot' : engine === 'plotly' ? 'plotly' : null;
     }
 
     function getPlotlySourceItems() {
@@ -91,14 +91,49 @@ define([
     }
 
     function askEngine() {
-        const answer = window.prompt('Plot type: "mathplot" or "plotly"', 'plotly');
-        if (answer === null) { return null; }
-        const engine = normalizeEngine(answer);
-        if (!engine) {
-            window.alert('Unknown plot type. Use "mathplot" or "plotly".');
-            return null;
-        }
-        return engine;
+        return new Promise(function(resolve) {
+            const overlay = document.createElement('div');
+            overlay.className = 'jps-add-plot-overlay';
+            const dialog = document.createElement('div');
+            dialog.className = 'jps-add-plot-dialog';
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+            dialog.setAttribute('aria-label', 'Añadir plot');
+            const title = document.createElement('h2');
+            title.textContent = 'Añadir plot';
+            const actions = document.createElement('div');
+            actions.className = 'jps-add-plot-actions';
+            const previousFocus = document.activeElement;
+            function close(engine) {
+                document.removeEventListener('keydown', onKeyDown);
+                overlay.remove();
+                if (previousFocus && typeof previousFocus.focus === 'function') { previousFocus.focus(); }
+                resolve(engine);
+            }
+            function onKeyDown(event) {
+                if (event.key === 'Escape') { event.preventDefault(); close(null); }
+            }
+            [['mathplot', 'Añadir Mathplot'], ['plotly', 'Añadir Plotly']].forEach(function(option) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-primary';
+                button.textContent = option[1];
+                button.onclick = function() { close(option[0]); };
+                actions.appendChild(button);
+            });
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn btn-outline-secondary';
+            cancel.textContent = 'Cancelar';
+            cancel.onclick = function() { close(null); };
+            actions.appendChild(cancel);
+            dialog.append(title, actions);
+            overlay.appendChild(dialog);
+            overlay.onclick = function(event) { if (event.target === overlay) { close(null); } };
+            document.body.appendChild(overlay);
+            document.addEventListener('keydown', onKeyDown);
+            actions.querySelector('button').focus();
+        });
     }
 
     function askName(source, engine) {
@@ -135,7 +170,29 @@ define([
         return null;
     }
 
-    function rewriteFigureOnly(source, resolvedDefinition, nextFigure, index) {
+    function applyDataOverrides(source, rawOverrides) {
+        if (!rawOverrides.length) { return source; }
+        const loc = SourceEditor.locatePlot(source, '__jps_plot__', 0);
+        const ast = SourceEditor.parseObject(loc.text);
+        const figure = ast.entries.find(entry => entry.key === 'figure');
+        const data = figure && figure.node.entries && figure.node.entries.find(entry => entry.key === 'data');
+        if (!data || data.node.type !== 'array') {
+            throw new Error('Unable to locate Plotly trace data after visual edit.');
+        }
+        const edits = rawOverrides.map(function(override) {
+            const trace = data.node.items[override.index];
+            const field = trace && trace.entries && trace.entries.find(entry => entry.key === override.key);
+            if (!field) { throw new Error('Unable to locate Plotly data field ' + override.key + '.'); }
+            return {start: loc.start + field.node.start, end: loc.start + field.node.end, text: override.source};
+        });
+        edits.sort(function(a, b) { return b.start - a.start; });
+        edits.forEach(function(edit) {
+            source = source.slice(0, edit.start) + edit.text + source.slice(edit.end);
+        });
+        return source;
+    }
+
+    function rewriteFigureOnly(source, resolvedDefinition, nextFigure, index, rawOverrides) {
         const loc = SourceEditor.locatePlot(source, resolvedDefinition && resolvedDefinition.name, index);
         const ast = SourceEditor.parseObject(loc.text);
         const figureEntry = ast.entries.find(entry => entry.key === 'figure');
@@ -153,12 +210,13 @@ define([
             name: '__jps_plot__',
             figure: nextFigure || {}
         };
-        const rewrittenSynthetic = SourceEditor.replaceResolved(
+        let rewrittenSynthetic = SourceEditor.replaceResolved(
             syntheticSource,
             syntheticOriginal,
             syntheticEdited,
             0
         );
+        rewrittenSynthetic = applyDataOverrides(rewrittenSynthetic, rawOverrides || []);
         const rewrittenLoc = SourceEditor.locatePlot(rewrittenSynthetic, '__jps_plot__', 0);
         const rewrittenAst = SourceEditor.parseObject(rewrittenLoc.text);
         const rewrittenFigureEntry = rewrittenAst.entries.find(entry => entry.key === 'figure');
@@ -196,8 +254,82 @@ define([
         }
     }
 
+    function setOutputVars(vars) {
+        outputVars = vars && typeof vars === 'object' ? vars : {};
+    }
+
+    function prepareDataSources(definition, dataBindings) {
+        const dataSources = Object.create(null);
+        const dataSourceOptions = [];
+        const sourceById = Object.create(null);
+        const figure = definition.figure || {};
+        const traces = Array.isArray(figure.data) ? figure.data : [];
+        const editorDefinition = Object.assign({}, definition, {
+            figure: Object.assign({}, figure, {data: traces.map(trace => Object.assign({}, trace))})
+        });
+        Object.keys(outputVars).forEach(function(name) {
+            if (name === 'plotdefs' || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ||
+                !Array.isArray(outputVars[name])) { return; }
+            dataSources[name] = outputVars[name];
+            dataSourceOptions.push({label: name, value: name});
+            sourceById[name] = name;
+        });
+        dataBindings.forEach(function(bindings, index) {
+            Object.keys(bindings).forEach(function(key) {
+                const binding = bindings[key];
+                const trace = editorDefinition.figure.data[index];
+                if (!trace || !Array.isArray(trace[key])) { return; }
+                let id = binding.source;
+                if (binding.kind !== 'expression' || !Object.prototype.hasOwnProperty.call(dataSources, id)) {
+                    id = '__jps_' + binding.kind + '_' + index + '_' + key;
+                    while (Object.prototype.hasOwnProperty.call(dataSources, id)) { id += '_'; }
+                    dataSources[id] = trace[key];
+                    dataSourceOptions.push({
+                        label: binding.kind === 'inline'
+                            ? 'Inline: ' + (trace.name || 'Serie ' + (index + 1)) + '.' + key
+                            : binding.source,
+                        value: id
+                    });
+                    sourceById[id] = binding.source;
+                }
+                trace[key + 'src'] = id;
+            });
+        });
+        return {definition: editorDefinition, options: {
+            dataSources: dataSources, dataSourceOptions: dataSourceOptions, sourceById: sourceById
+        }};
+    }
+
+    function cleanEditorFigure(nextFigure, sourceById) {
+        const rawOverrides = [];
+        const data = (nextFigure.data || []).map(function(trace, index) {
+            const clean = Object.assign({}, trace);
+            Object.keys(clean).forEach(function(key) {
+                if (!key.endsWith('src')) { return; }
+                const field = key.slice(0, -3);
+                const id = clean[key];
+                if (Array.isArray(clean[field])) {
+                    if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(sourceById, id)) {
+                        rawOverrides.push({index: index, key: field, source: sourceById[id]});
+                    } else if (Array.isArray(id) && id.length && id.every(function(value) {
+                        return Object.prototype.hasOwnProperty.call(sourceById, value);
+                    })) {
+                        rawOverrides.push({
+                            index: index,
+                            key: field,
+                            source: '[' + id.map(value => sourceById[value]).join(', ') + ']'
+                        });
+                    }
+                }
+                delete clean[key];
+            });
+            return clean;
+        });
+        return {figure: Object.assign({}, nextFigure, {data: data}), rawOverrides: rawOverrides};
+    }
+
     async function insertNewPlot() {
-        const engine = askEngine();
+        const engine = await askEngine();
         if (!engine) { return; }
         const source = getSource();
         const name = askName(source, engine);
@@ -205,6 +337,12 @@ define([
 
         const inserted = SourceEditor.insertPlot(source, engine, name);
         replaceModelText(inserted.source);
+        const position = getModel().getPositionAt(SourceEditor.locatePlot(inserted.source, name).start);
+        if (codeEditor) {
+            codeEditor.setPosition(position);
+            codeEditor.revealPositionInCenter(position);
+            codeEditor.focus();
+        }
 
         if (engine === 'plotly') {
             loadedPlotName = name;
@@ -241,20 +379,45 @@ define([
             throw new Error('Plotly definition has no figure property in source.');
         }
 
-        return ChartEditor.open(resolvedDefinition, function(nextFigure) {
+        const figureEntry = sourceAst.entries.find(entry => entry.key === 'figure');
+        const dataEntry = figureEntry.node.entries && figureEntry.node.entries.find(entry => entry.key === 'data');
+        const dataBindings = [];
+        if (dataEntry && dataEntry.node.type === 'array') {
+            dataEntry.node.items.forEach(function(trace) {
+                const bindings = {};
+                if (trace.type === 'object') {
+                    trace.entries.forEach(function(entry) {
+                        if (entry.node.type === 'expression') {
+                            bindings[entry.key] = {kind: 'expression', source: entry.node.raw};
+                        } else if (entry.node.type === 'array') {
+                            bindings[entry.key] = {
+                                kind: 'inline', source: located.text.slice(entry.node.start, entry.node.end)
+                            };
+                        }
+                    });
+                }
+                dataBindings.push(bindings);
+            });
+        }
+
+        const prepared = prepareDataSources(resolvedDefinition, dataBindings);
+        return ChartEditor.open(prepared.definition, function(nextFigure) {
+            const cleaned = cleanEditorFigure(nextFigure, prepared.options.sourceById);
             const currentSource = getSource();
-            const nextSource = rewriteFigureOnly(currentSource, resolvedDefinition, nextFigure, index);
+            const nextSource = rewriteFigureOnly(
+                currentSource, resolvedDefinition, cleaned.figure, index, cleaned.rawOverrides
+            );
             replaceModelText(nextSource);
-            resolvedDefinition.figure = nextFigure;
+            resolvedDefinition.figure = cleaned.figure;
             if (resolvedDefinition.name && resolvedPlots.has(resolvedDefinition.name)) {
                 const registered = resolvedPlots.get(resolvedDefinition.name);
                 registered.definition = resolvedDefinition;
                 registered.sourceText = currentSourceTextFor(resolvedDefinition.name);
             }
             if (typeof onPreview === 'function') {
-                onPreview(nextFigure);
+                onPreview(cleaned.figure);
             }
-        });
+        }, prepared.options);
     }
 
     function registerResolvedPlot(definition, onPreview) {
@@ -299,7 +462,14 @@ define([
         await editLoadedPlot();
     }
 
-    function init() {
+    async function editPlotByName(name) {
+        const registered = resolvedPlots.get(name);
+        assertResolvedPlotIsCurrent(name, registered);
+        await editResolvedPlot(registered.definition, undefined, registered.onPreview);
+    }
+
+    function init(editor) {
+        if (editor) { codeEditor = editor; }
         if (initialized) { return; }
         initialized = true;
         updateButtons();
@@ -357,7 +527,9 @@ define([
         editLoadedPlot: editLoadedPlot,
         editResolvedPlot: editResolvedPlot,
         editPlotFromCode: editPlotFromCode,
+        editPlotByName: editPlotByName,
         registerResolvedPlot: registerResolvedPlot,
+        setOutputVars: setOutputVars,
         rewriteFigureOnly: rewriteFigureOnly,
         refreshPlotSelect: refreshPlotSelect,
         getSource: getSource,

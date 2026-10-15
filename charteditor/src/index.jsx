@@ -2,10 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import Plotly from 'plotly.js/dist/plotly';
 import PlotlyEditor from 'react-chart-editor';
-import 'react-chart-editor/lib/react-chart-editor.css';
+import 'react-chart-editor/lib/react-chart-editor.min.css';
 import {normalizeFigure} from './figure';
 
-function EditorHost({figure, onChange}) {
+function EditorHost({figure, dataSources, dataSourceOptions, onChange}) {
   const [state, setState] = React.useState(normalizeFigure(figure));
 
   const handleUpdate = (data, layout, frames) => {
@@ -27,8 +27,8 @@ function EditorHost({figure, onChange}) {
       layout={state.layout}
       frames={state.frames}
       config={state.config}
-      dataSources={{}}
-      dataSourceOptions={[]}
+      dataSources={dataSources}
+      dataSourceOptions={dataSourceOptions}
       plotly={Plotly}
       onUpdate={handleUpdate}
       useResizeHandler
@@ -37,7 +37,7 @@ function EditorHost({figure, onChange}) {
   );
 }
 
-function mount(container, figure, onChange) {
+export function mount(container, figure, onChange, options = {}) {
   if (!container) {
     throw new Error('Chart editor container is required.');
   }
@@ -51,7 +51,8 @@ function mount(container, figure, onChange) {
     }
   };
 
-  ReactDOM.render(<EditorHost figure={current} onChange={update} />, container);
+  ReactDOM.render(<EditorHost figure={current} dataSources={options.dataSources || {}}
+    dataSourceOptions={options.dataSourceOptions || []} onChange={update} />, container);
 
   return {
     getFigure: () => current,

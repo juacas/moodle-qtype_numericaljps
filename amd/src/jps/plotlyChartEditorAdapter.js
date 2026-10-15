@@ -61,7 +61,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         return loadPromise;
     };
 
-    const open = async function(definition, onApply) {
+    const open = async function(definition, onApply, editorOptions) {
         const editorApi = await loadBundle();
         const overlay = document.createElement('div');
         overlay.className = 'jps-plotly-editor-overlay';
@@ -123,10 +123,12 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
 
-        let currentFigure = Object.assign({data: [], layout: {}, config: {}, frames: []}, definition.figure || {});
+        let currentFigure = JSON.parse(JSON.stringify(
+            Object.assign({data: [], layout: {}, config: {}, frames: []}, definition.figure || {})
+        ));
         const mounted = editorApi.mount(host, currentFigure, function(nextFigure) {
             currentFigure = nextFigure;
-        });
+        }, editorOptions || {});
 
         const close = function() {
             if (mounted && typeof mounted.destroy === 'function') {

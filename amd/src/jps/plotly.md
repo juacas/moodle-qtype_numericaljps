@@ -273,12 +273,14 @@ window.JPSPlotlyChartEditor = {
 };
 ```
 
-`PlotlyEditor` receives explicit empty data source collections:
+`PlotlyEditor` receives the available array variables from the latest `output_vars` and source-backed inline arrays:
 
 ```jsx
-dataSources={{}}
-dataSourceOptions={[]}
+dataSources={availableArrays}
+dataSourceOptions={arrayOptions}
 ```
+
+The bundle imports `react-chart-editor/lib/react-chart-editor.min.css`. The JPScript IDE CSS limits its heading and box-sizing rules so they do not compress Chart Editor fold headers.
 
 The browser adapter is:
 
@@ -297,13 +299,11 @@ The modal supports:
 
 ## IDE controls
 
-The JPScript editor header contains:
+The JPScript editor header and plots panel contain:
 
 ```text
 ＋📊  add plot definition
-<select> select a named Plotly definition
-↻📊  load selected Plotly configuration
-✎📊  edit loaded configuration in Chart Editor
+Editar button on each rendered Plotly chart: open that chart in Chart Editor
 ▶    Run JPScript
 ```
 
@@ -319,13 +319,9 @@ Controller:
 amd/src/jps/plotCodeController.js
 ```
 
-The selector replaces the previous prompt-based Plotly selection.
+The Add button opens a modal with `Añadir Mathplot` and `Añadir Plotly`, then asks for a unique name, inserts a starter definition in `plotdefs`, and moves Monaco to it. The IDE initializes the plot controller after creating Monaco. A rendered Plotly chart enables its own Edit button once its resolved definition has been registered.
 
-The selector is refreshed from the current Monaco source when focused, when plots are rendered after a Run, and after inserting a new Plotly definition.
-
-Changing the selector invalidates the previous Load binding and disables Edit until `↻📊` is pressed again.
-
-## Load/Edit workflow
+## Edit workflow
 
 For an existing definition:
 
@@ -334,10 +330,8 @@ JPScript source
     -> Run server-side
     -> output_vars.plotdefs
     -> plotlyRenderer registers resolved definition
-    -> select plot in IDE
-    -> Load Plot
+    -> click Edit on that chart in the plots panel
     -> source/runtime binding validated
-    -> Edit enabled
     -> Chart Editor
     -> Apply
     -> rewrite only figure in Monaco
@@ -388,6 +382,8 @@ The server resolves `xvalues` and `yvalues` to arrays. If Chart Editor only chan
 x: xvalues,
 y: yvalues
 ```
+
+The native Chart Editor data selectors list array variables from `output_vars` and inline series from the source figure. Selecting a variable updates the preview with its resolved array and writes its name as a JPScript expression on Apply. Selecting an inline series preserves its source array. There is no separate inline array editor in the Chart Editor.
 
 If an expression-backed value itself is changed visually, materializing that changed value as a literal is intentional.
 
@@ -455,16 +451,13 @@ They require a configured Moodle PHPUnit environment and must not be reported as
 1. Put the `scatter-3d` example above in the JPScript source.
 2. Run JPScript.
 3. Confirm the 3D plot renders.
-4. Focus the Plotly selector and select `scatter-3d`.
-5. Click `↻📊`.
-6. Confirm `✎📊` becomes enabled.
-7. Open Chart Editor.
-8. Change title, marker size or a scene axis property.
-9. Apply.
-10. Confirm the live preview updates.
-11. Confirm only `figure` changes in Monaco.
-12. Run JPScript again and confirm the edited definition renders.
-13. Repeat with symbolic `x`, `y` or `z` arrays and verify that a layout-only edit preserves those expressions.
+4. Click `Editar` on the `scatter-3d` chart.
+5. Change title, marker size or a scene axis property in Chart Editor.
+6. Apply.
+7. Confirm the live preview updates.
+8. Confirm only `figure` changes in Monaco.
+9. Run JPScript again and confirm the edited definition renders.
+10. Repeat with symbolic `x`, `y` or `z` arrays and verify that a layout-only edit preserves those expressions.
 
 ## Moodle cache/build notes
 
@@ -489,7 +482,7 @@ Stale code commonly appears inside Moodle's aggregated `first.js`.
 ## Remaining production work
 
 - Run the complete PHPUnit suite in a configured Moodle test environment.
-- Add browser/Behat integration coverage for selector -> Load -> Edit -> Apply.
+- Add browser/Behat integration coverage for Add and chart Edit -> Apply.
 - Decide whether generated `javascript/plotly-2.27.0.min.js` and `plotly-chart-editor.bundle.js` are committed or generated as release artefacts.
 - Replace manually maintained prototype AMD build files with the standard Moodle Grunt build pipeline.
 - Review long-term migration away from `react-chart-editor 0.46.1` before moving to Plotly 3.x.

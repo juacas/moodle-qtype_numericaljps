@@ -140,7 +140,6 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             if (dirty) {
                 window.console.log('JPScript context modified.', finalCtx);
                 enableCloseGuard();
-                // IDE.showToast('JPScript modificado. No olvides grabar antes de cerrar.', 'info', 1000);
             }
             if (save) {
                 window.console.log('Saving JPScript context...', finalCtx);
