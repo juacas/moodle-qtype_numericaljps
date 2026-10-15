@@ -21,6 +21,13 @@ define([], function() {
                 // react-chart-editor 0.46.1 requires plotly.js < 3. Keep the runtime on the same major
                 // for the prototype. This CDN path is intentionally pinned; vendor locally before release.
                 plotly: 'https://cdn.plot.ly/plotly-2.27.0.min'
+            },
+            shim: {
+                // The Plotly CDN bundle exposes window.Plotly instead of an AMD define().
+                // RequireJS therefore needs an explicit shim to return that global.
+                plotly: {
+                    exports: 'Plotly'
+                }
             }
         });
     };
