@@ -35,6 +35,7 @@
                  style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span>Script (JPScript)</span>
                 <span class="script-actions">
+                    <button id="addPlotBtn" class="icon-btn" title="Insert plot definition">＋📊</button>
                     <button id="runBtn" class="icon-btn" title="Run script">▶</button>
                     <button id="continueBtn" class="icon-btn" title="Continue to next breakpoint" disabled>⏭</button>
                     <button id="stopDebugBtn" class="icon-btn" title="Stop debug session" disabled>⏹</button>
@@ -117,6 +118,14 @@
 <script>
     // Optional: fail-safe hide spinner after long delay
     setTimeout(function(){ var el = document.getElementById('jpsLoading'); if (el) { el.classList.add('hide'); } }, 20000);
+    // Plot source/editor bridge is intentionally independent from the large IDE module.
+    // It accesses the active Monaco model and can therefore insert/update plotdefs without
+    // coupling the visual editor to jpscriptIDE internals.
+    if (typeof require === 'function') {
+        require(['qtype_numericaljps/jps/plotCodeController'], function(module) {
+            if (module && typeof module.init === 'function') { module.init(); }
+        });
+    }
 </script>
 </body>
 </html>
