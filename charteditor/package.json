@@ -3,8 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "build": "webpack --mode production",
-    "build:dev": "webpack --mode development",
+    "copy:plotly": "node scripts/copy-plotly.js",
+    "build": "webpack --mode production && npm run copy:plotly",
+    "build:dev": "webpack --mode development && npm run copy:plotly",
     "test": "jest"
   },
   "dependencies": {
