@@ -55,6 +55,63 @@ obj = { nested:{ value:5 } };
 print(obj.nested.value);
 plotdefs = [
   {
+        name: "plotly-sample",
+        engine: "plotly",
+
+        figure: {
+            data: [
+                {
+                    type: "scatter",
+                    mode: "lines+markers",
+                    name: "Serie A",
+
+                    x: [0, 1, 2, 3, 4, 5],
+                    y: [0, 1, 4, 9, 16, 25],
+
+                    marker: {
+                        size: 8
+                    },
+
+                    line: {
+                        width: 2
+                    }
+                }
+            ],
+
+            layout: {
+                title: {
+                    text: "Plotly sample"
+                },
+
+                xaxis: {
+                    title: {
+                        text: "x"
+                    }
+                },
+
+                yaxis: {
+                    title: {
+                        text: "y"
+                    }
+                },
+
+                margin: {
+                    l: 60,
+                    r: 30,
+                    t: 60,
+                    b: 50
+                },
+
+                autosize: true
+            },
+
+            config: {
+                responsive: true,
+                displaylogo: false
+            }
+        }
+    },
+  {
     name: "grafff",
     width: "auto",
     height: 200,
