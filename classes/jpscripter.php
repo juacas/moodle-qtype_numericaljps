@@ -62,11 +62,14 @@ class jpscripter {
      * @return object The result of the script execution. Not a jpscontext, but an object with 'vars' and 'output' properties.
      */
     public function run_script(): object {
+        require_once($GLOBALS['CFG']->dirroot . '/question/type/numericaljps/JPScript/DataFiles.php');
+        \JPScriptDataFiles::validate($this->context->files);
         // Timer start.
         $this->startTime = time();
         $script = $this->context->script;
         $env = (object)[
             'vars' => $this->context->inputvars,
+            'files' => $this->context->files,
         ];
         $interp = new \JPScripterInterpreter($script);
         $result = $interp->runScript($env);
@@ -87,7 +90,7 @@ class jpscripter {
         $ctx->runtimeinfo = (object)[
             'terminated' => $result->terminated,
             'steps' => $result->steps,
-            'lastValue' => $result->lastValue,
+            'lastValue' => $result->lastValue ?? null,
             'line' => $result->line,
             'col' => $result->col,
             'executionTimeMs' => $this->executionTimeMs,

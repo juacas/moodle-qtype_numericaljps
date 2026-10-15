@@ -11,8 +11,9 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/jpscriptValidation',
   'qtype_numericaljps/jps/varsManager',
   'qtype_numericaljps/jps/jpscontext',
+  'qtype_numericaljps/jps/dataFileManager',
 ],
-(Split, jpscriptEditor, validation, vars, jpscontext) => {
+(Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -399,6 +400,7 @@ define('jpscriptIDE', [
         let payload = new jpscontext({
           script: codeToRun,
           input_vars: activejpscontext.input_vars,
+          files: activejpscontext.files,
         });
         let data = await runnerFunction(payload);
         // Merge input vars back (they may have changed)
@@ -481,6 +483,8 @@ define('jpscriptIDE', [
       };
       el('clearVarsBtn').onclick = () => { el('inputVarsBody').innerHTML = ''; updateContextInputVars(); checkDirty(); };
 
+      el('filesBtn').onclick = () => dataFileManager.open(activejpscontext.files, checkDirty);
+
       el('sampleBtn').onclick = () => {
         // Load sample script from URL.
         fetch('sample.jps')
@@ -545,7 +549,9 @@ define('jpscriptIDE', [
         try {
           // Merge output_vars and input_vars
           const mergedInputVars = { ...activejpscontext.output_vars, ...activejpscontext.input_vars };
-          const payload = new jpscontext({ script: cmd, input_vars: mergedInputVars });
+          const payload = new jpscontext({
+            script: cmd, input_vars: mergedInputVars, files: activejpscontext.files
+          });
           const data = await runnerFunction(payload);
 
           // Append outputs and errors to console.
@@ -703,18 +709,19 @@ define('jpscriptIDE', [
       // Set Save as a copy button callbacks and events..
       const saveCopyBtn = el('saveCopyBtn');
       if (saveCopyBtn !== null) {
-        saveCopyBtn.onclick = () => {
+        saveCopyBtn.onclick = async () => {
           // Update name from input before exit
           const nameInput = el('jpsContextName');
           if (nameInput) {
             activejpscontext.name = nameInput.value;
           }
-          activejpscontext.ctx_id = null; // Clear id to save as copy.
-          activejpscontext.uuid = null; // Clear uuid to save as copy.
-          activejpscontext.context_version = 0; // Reset version.
+          const copy = getContext();
+          copy.ctx_id = null;
+          copy.uuid = null;
+          copy.context_version = 0;
           try {
-            let newctx = onIDECallback(getContext(), 'save');
-            setContext(newctx);
+            const newctx = await onIDECallback(copy, 'save');
+            if (newctx) { setContext(newctx); }
           } catch (e) {
             window.console.error('Save as copy error: ' + e.message);
           }
@@ -734,13 +741,13 @@ define('jpscriptIDE', [
       // Update Save button callback.
       const saveBtn = el('saveBtn');
       if (saveBtn !== null) {
-        saveBtn.onclick = () => {
+        saveBtn.onclick = async () => {
           // Update name from input before save
           const nameInput = el('jpsContextName');
           if (nameInput) { activejpscontext.name = nameInput.value; }
           try {
-            onIDECallback(getContext(), 'save');
-            clearDirty();
+            const saved = await onIDECallback(getContext(), 'save');
+            if (saved) { setContext(saved); }
           } catch (e) {
             window.console.error('Save error: ' + e.message);
           }
@@ -923,7 +930,7 @@ define('jpscriptIDE', [
     function compareContexts(ctx1, ctx2) {
       if (!ctx1 || !ctx2) {return false;}
       // Compare only relevant fields.
-      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'name'];
+      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'files', 'name'];
       for (const key of keys) {
         const val1 = ctx1[key];
         const val2 = ctx2[key];

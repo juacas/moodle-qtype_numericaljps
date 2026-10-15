@@ -51,6 +51,8 @@ class jpscontext {
     public $script;
     /** @var array */
     public $inputvars;
+    /** @var array<string,array{format:string,content:string}> */
+    public $files;
     /** @var array */
     public $outputvars;
     /** @var array */
@@ -83,6 +85,7 @@ class jpscontext {
         $this->lastrun = 0;
         $this->script = '';
         $this->inputvars = [];
+        $this->files = [];
         $this->outputvars = [];
         $this->outputconsole = [];
         $this->outputplots = [];
@@ -99,6 +102,7 @@ class jpscontext {
             'last_run' => (int) $this->lastrun,
             'script' => $this->script,
             'input_vars' => $this->inputvars,
+            'files' => (object)$this->files,
             'output_vars' => $this->outputvars,
             'output_console' => $this->outputconsole ?? [],
             'output_plots' => $this->outputplots ?? [],
@@ -119,6 +123,7 @@ class jpscontext {
         $this->lastrun = $data['last_run'] ?? 0;
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
+        $this->files = $data['files'] ?? [];
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
@@ -135,6 +140,7 @@ class jpscontext {
         $this->lastrun = $data['last_run'] ?? 0;
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
+        $this->files = $data['files'] ?? [];
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];

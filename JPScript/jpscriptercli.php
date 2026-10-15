@@ -33,6 +33,7 @@ if (isset($data['scriptFile'])) {
 }
 
 $globals = $data['context']['vars'] ?? [];
+$files = $data['context']['files'] ?? [];
 
 $lexer  = new Lexer($script);
 $parser = new Parser($lexer);
@@ -42,7 +43,7 @@ try {
 
     $output = [];
     $env    = new Environment($globals);
-    $interp = new JPScripter($env, $output, 100000);
+    $interp = new JPScripter($env, $output, 100000, $files);
     $interp->execProgram($ast);
 
     $result = [

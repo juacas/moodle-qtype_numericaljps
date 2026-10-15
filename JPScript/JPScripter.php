@@ -8,6 +8,7 @@ require_once('Lexer.php');
 require_once('Parser.php');
 require_once('Complex.php');
 require_once('BuiltinFunctions.php');
+require_once('DataFiles.php');
 
 const JPSCRIPTER_VERSION = '1.0.0';
 const JPSCRIPTER_BUILD_DATE = '2025-12-10';
@@ -29,6 +30,8 @@ class JPScripter {
     private int $maxSteps;
     /** @var mixed Last evaluated result to use in console CLI. */
     private $lastEvalResult = null;
+    /** @var array<string,array{format:string,content:string}> */
+    private array $dataFiles;
 
     /** @var array<string,array> */
     private array $functions = [];
@@ -63,6 +66,11 @@ class JPScripter {
                 'array' => ['method' => 'BuiltinFunctions::array'],
                 'len' => ['name' => 'count', 'extension' => 'standard'],
                 'range' => ['method' => 'BuiltinFunctions::range'],
+                'data.load' => ['name' => 'data.load', 'extension' => 'builtin'],
+                'data.column' => ['name' => 'data.column', 'extension' => 'builtin'],
+                'data.attribute' => ['name' => 'data.attribute', 'extension' => 'builtin'],
+                'data.loadNumber' => ['name' => 'data.loadNumber', 'extension' => 'builtin'],
+                'data.loadAttribute' => ['name' => 'data.loadAttribute', 'extension' => 'builtin'],
             ],
         ],
         'basicmath' => [
@@ -165,9 +173,11 @@ class JPScripter {
     /** @var array<string,array<string,callable>> */
     private array $extensionFunctionCache = [];
 
-    public function __construct(Environment $env, array &$output, int $maxSteps = 100000) {
+    public function __construct(Environment $env, array &$output, int $maxSteps = 100000, array $dataFiles = []) {
         $this->env      = $env;
         $this->output   =& $output;
+        JPScriptDataFiles::validate($dataFiles);
+        $this->dataFiles = $dataFiles;
         $this->maxSteps  = $maxSteps;
         // Pre-build callable function cache for extensions.
         $this->buildExtensionFunctionCache();
@@ -695,6 +705,36 @@ class JPScripter {
      */
     private function callBuiltin(string $name, array $args) {
         switch ($name) {
+            case 'data.load':
+                if (!isset($args[0]) || !is_string($args[0])) {
+                    throw new InvalidArgumentException('data.load espera el nombre de un adjunto.');
+                }
+                if (isset($args[1]) && !is_bool($args[1])) {
+                    throw new InvalidArgumentException('La opción de cabecera de data.load debe ser booleana.');
+                }
+                return JPScriptDataFiles::load($this->dataFiles, $args[0], $args[1] ?? false);
+            case 'data.column':
+                return JPScriptDataFiles::column($args[0] ?? null,
+                    self::requireColumnIndex($args[1] ?? null, 'data.column'));
+            case 'data.attribute':
+                if (!isset($args[1]) || !is_string($args[1])) {
+                    throw new InvalidArgumentException('data.attribute espera el nombre del atributo.');
+                }
+                return JPScriptDataFiles::attribute($args[0] ?? null, $args[1]);
+            case 'data.loadNumber':
+                if (!isset($args[0]) || !is_string($args[0])) {
+                    throw new InvalidArgumentException('data.loadNumber espera el nombre de un adjunto CSV.');
+                }
+                if (isset($args[2]) && !is_bool($args[2])) {
+                    throw new InvalidArgumentException('La opción de cabecera de data.loadNumber debe ser booleana.');
+                }
+                return JPScriptDataFiles::loadNumber($this->dataFiles, $args[0],
+                    self::requireColumnIndex($args[1] ?? null, 'data.loadNumber'), $args[2] ?? false);
+            case 'data.loadAttribute':
+                if (!isset($args[0], $args[1]) || !is_string($args[0]) || !is_string($args[1])) {
+                    throw new InvalidArgumentException('data.loadAttribute espera un adjunto JSON y un atributo.');
+                }
+                return JPScriptDataFiles::loadAttribute($this->dataFiles, $args[0], $args[1]);
             /**
              * Output function: appends stringified arguments to output array.
              */
@@ -789,7 +829,24 @@ class JPScripter {
      * @return array<string>
      */
     public function getAvailableFunctionNames(): array {
-        return $this->extensionFunctionCache['functions'] ? array_keys($this->extensionFunctionCache['functions']) : [];
+        return array_values(array_unique(array_merge(
+            array_keys($this->extensionFunctionCache['functions'] ?? []),
+            ['print', 'info', 'sample', 'halt', 'bp', 'data.load', 'data.column', 'data.attribute',
+                'data.loadNumber', 'data.loadAttribute']
+        )));
+    }
+
+    /** Validate a zero-based column index supplied by JPScript. */
+    private static function requireColumnIndex($value, string $function): int {
+        if (!($value instanceof Complex) && !is_int($value) && !is_float($value)) {
+            throw new InvalidArgumentException("$function espera un índice de columna.");
+        }
+        $number = self::toNumber($value);
+        if (!is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
+                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number) {
+            throw new InvalidArgumentException("$function espera un índice de columna no negativo.");
+        }
+        return (int)$number;
     }
 
     private function invokeInstalledFunction(string $name, array $args, bool &$handled) {

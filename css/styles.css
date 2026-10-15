@@ -78,6 +78,131 @@ body#jpsEditorBody.light #toolbar {
     color: inherit;
 }
 
+#jpsEditorBody .jps-files-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 11000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, .6);
+}
+
+#jpsEditorBody .jps-files-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(900px, 100%);
+    height: min(650px, 90vh);
+    min-height: 300px;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .4);
+}
+
+#jpsEditorBody .jps-files-dialog header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+#jpsEditorBody .jps-files-dialog h2 { margin: 0; font-size: 18px; }
+#jpsEditorBody .jps-files-dialog button {
+    color: inherit;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    cursor: pointer;
+}
+#jpsEditorBody .jps-files-dialog button:hover,
+#jpsEditorBody .jps-files-dialog button.selected { border-color: #4fc1ff; }
+#jpsEditorBody .jps-files-main { display: flex; flex: 1; min-height: 0; }
+#jpsEditorBody .jps-files-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 230px;
+    max-width: 40%;
+    padding: 12px;
+    border-right: 1px solid var(--border);
+}
+#jpsEditorBody .jps-files-list { flex: 1; overflow: auto; }
+#jpsEditorBody .jps-files-row { display: flex; gap: 4px; margin-bottom: 4px; }
+#jpsEditorBody .jps-files-row button:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#jpsEditorBody .jps-files-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid #4fc1ff;
+}
+#jpsEditorBody .jps-files-right {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+#jpsEditorBody .jps-files-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+}
+#jpsEditorBody .jps-files-type { flex: 1; }
+#jpsEditorBody .jps-files-editor {
+    flex: 1;
+    min-width: 0;
+    min-height: 100px;
+    padding: 12px;
+    resize: none;
+    font-family: monospace;
+    color: inherit;
+    background: var(--panel);
+    border: 0;
+    border-bottom: 1px solid var(--border);
+}
+#jpsEditorBody .jps-files-preview {
+    flex: 1;
+    min-height: 100px;
+    overflow: auto;
+    padding: 12px;
+}
+#jpsEditorBody .jps-files-preview pre { margin: 0; white-space: pre-wrap; }
+#jpsEditorBody .jps-files-preview table { border-collapse: collapse; font-family: monospace; }
+#jpsEditorBody .jps-files-preview td {
+    border: 1px solid var(--border);
+    padding: 3px 7px;
+    white-space: pre;
+}
+@media (max-width: 650px) {
+    #jpsEditorBody .jps-files-main { flex-direction: column; }
+    #jpsEditorBody .jps-files-sidebar {
+        width: 100%;
+        max-width: none;
+        max-height: 35%;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+}
+#jpsEditorBody .jps-files-status { min-height: 24px; margin: 0; padding: 4px 12px; }
+#jpsEditorBody .jps-files-status.error { color: #e56b6b; }
+
 body#jpsEditorBody .badge {
     background: #333;
     padding: 2px 6px;

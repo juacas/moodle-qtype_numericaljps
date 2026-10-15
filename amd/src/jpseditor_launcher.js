@@ -70,8 +70,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             .then((saved) => JSON.parse(saved))
             .catch((err) => {
                 window.console.log(err);
-                Notification.alert('Error', 'No se pudo guardar el contexto JPScript: '
-                    + (err && err.message ? err.message : err), 'Cerrar');
+                throw err;
             });
     }
     /**
@@ -123,6 +122,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             context_version: 1,
             script: '',
             input_vars: {},
+            files: {},
             output_vars: {},
             output_console: [],
             output_plots: []
@@ -147,7 +147,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                 if (finalCtx !== null && typeof finalCtx === 'object') {
                     IDE.showToast('Guardando JPScript...', 'info', 1000);
 
-                    saveContext(finalCtx)
+                    return saveContext(finalCtx)
                     .then((savedCtx) => {
                         // Tell opener to update with the saved context.
                         if (typeof window.applyContextResult === 'function') {
@@ -170,6 +170,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                         // Notify the reason of the failure.
                         Notification.alert('Error', 'No se pudo guardar el contexto JPScript.'
                             + (err && err.message ? err.message : err), 'Cerrar');
+                        throw err;
                         });
 
                         // throw new Error('Save failed');
