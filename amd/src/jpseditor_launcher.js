@@ -13,9 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-
 /**
- * Javascript module that launches the JPScript editor in a popup window and pass the result to parent.
+ * Javascript module that launches the JPScript editor in a popup window and pass the result back to parent.
  * It resides in a new window opened from the question editing form.
  * launch jpseditor with qtype_numericaljps/jpscriptIDE AMD module.
  * jspeditor if loaded in a div inside this window.
@@ -70,8 +69,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             .then((saved) => JSON.parse(saved))
             .catch((err) => {
                 window.console.log(err);
-                Notification.alert('Error', 'No se pudo guardar el contexto JPScript: '
-                    + (err && err.message ? err.message : err), 'Cerrar');
+                throw err;
             });
     }
     /**
@@ -123,6 +121,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             context_version: 1,
             script: '',
             input_vars: {},
+            files: {},
             output_vars: {},
             output_console: [],
             output_plots: []
@@ -146,7 +145,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                 if (finalCtx !== null && typeof finalCtx === 'object') {
                     IDE.showToast('Guardando JPScript...', 'info', 1000);
 
-                    saveContext(finalCtx)
+                    return saveContext(finalCtx)
                     .then((savedCtx) => {
                         // Tell opener to update with the saved context.
                         if (typeof window.applyContextResult === 'function') {
@@ -169,6 +168,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                         // Notify the reason of the failure.
                         Notification.alert('Error', 'No se pudo guardar el contexto JPScript.'
                             + (err && err.message ? err.message : err), 'Cerrar');
+                        throw err;
                         });
 
                         // throw new Error('Save failed');

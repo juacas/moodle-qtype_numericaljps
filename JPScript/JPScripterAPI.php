@@ -51,11 +51,12 @@ class JPScripterInterpreter {
      */
     public function runScript(object $context): object {
         $globals = $context->vars ?? [];
+        $files = $context->files ?? [];
         $output = [];
 
         try {
             $env    = new Environment($globals);
-            $this->interp = new JPScripter($env, $output, $this->maxSteps);
+            $this->interp = new JPScripter($env, $output, $this->maxSteps, $files);
             $this->interp->execProgram($this->ast);
 
             $result = [

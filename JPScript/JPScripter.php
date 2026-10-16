@@ -8,6 +8,7 @@ require_once('Lexer.php');
 require_once('Parser.php');
 require_once('Complex.php');
 require_once('BuiltinFunctions.php');
+require_once('DataFiles.php');
 
 const JPSCRIPTER_VERSION = '1.0.0';
 const JPSCRIPTER_BUILD_DATE = '2025-12-10';
@@ -29,6 +30,8 @@ class JPScripter {
     private int $maxSteps;
     /** @var mixed Last evaluated result to use in console CLI. */
     private $lastEvalResult = null;
+    /** @var array<string,array{format:string,content:string}> */
+    private array $dataFiles;
 
     /** @var array<string,array> */
     private array $functions = [];
@@ -57,12 +60,19 @@ class JPScripter {
                 'max' => ['method' => 'BuiltinFunctions::max'],
                 'round' => ['method' => 'BuiltinFunctions::round'],
                 'vec.sum' => ['method' => 'BuiltinFunctions::vec_sum'],
+                'vec.size' => ['method' => 'BuiltinFunctions::vec_size'],
                 'vec.dot' => ['method' => 'BuiltinFunctions::vec_dot'],
                 'vec.flip' => ['method' => 'BuiltinFunctions::vec_flip'],
                 'vec.transpose' => ['method' => 'BuiltinFunctions::vec_flip'],
+                'vec.select' => ['method' => 'BuiltinFunctions::vec_select'],
                 'array' => ['method' => 'BuiltinFunctions::array'],
                 'len' => ['name' => 'count', 'extension' => 'standard'],
                 'range' => ['method' => 'BuiltinFunctions::range'],
+                'data.load' => ['name' => 'data.load', 'extension' => 'builtin'],
+                'data.column' => ['name' => 'data.column', 'extension' => 'builtin'],
+                'data.attribute' => ['name' => 'data.attribute', 'extension' => 'builtin'],
+                'data.loadNumber' => ['name' => 'data.loadNumber', 'extension' => 'builtin'],
+                'data.loadAttribute' => ['name' => 'data.loadAttribute', 'extension' => 'builtin'],
             ],
         ],
         'basicmath' => [
@@ -165,9 +175,11 @@ class JPScripter {
     /** @var array<string,array<string,callable>> */
     private array $extensionFunctionCache = [];
 
-    public function __construct(Environment $env, array &$output, int $maxSteps = 100000) {
+    public function __construct(Environment $env, array &$output, int $maxSteps = 100000, array $dataFiles = []) {
         $this->env      = $env;
         $this->output   =& $output;
+        JPScriptDataFiles::validate($dataFiles);
+        $this->dataFiles = $dataFiles;
         $this->maxSteps  = $maxSteps;
         // Pre-build callable function cache for extensions.
         $this->buildExtensionFunctionCache();
@@ -364,7 +376,7 @@ class JPScripter {
         $ctx['globals'][$name] = true;
     }
 
-    private function assignTarget(array $target, $value): void {
+    private function assignTarget(array $target, $value, bool $preserveMatrix = false): void {
         if ($target['type'] === 'var') {
             $name = $target['name'];
 
@@ -387,15 +399,21 @@ class JPScripter {
         }
 
         if ($target['type'] === 'index') {
-            $arrVal = $this->evalExpr($target['array']);
-            $idxVal = $this->evalExpr($target['index']);
-            $idx    = (int)self::toNumber($idxVal);
+            $arrVal = $target['array']['type'] === 'index'
+                ? $this->evalIndex($target['array'], true) : $this->evalExpr($target['array']);
+            $idx = self::arrayIndex($this->evalExpr($target['index']));
             if (!is_array($arrVal)) {
                 $arrVal = [];
             }
-            $arrVal[$idx] = $value;
+            if (!$preserveMatrix && self::isSingleRowMatrix($arrVal)) {
+                $arrVal[0][$idx] = $value;
+            } else if (!$preserveMatrix && self::isSingleColumnMatrix($arrVal)) {
+                $arrVal[$idx] = [$value];
+            } else {
+                $arrVal[$idx] = $value;
+            }
             // reasignar array completo al target base
-            $this->assignTarget($target['array'], $arrVal);
+            $this->assignTarget($target['array'], $arrVal, true);
             return;
         }
 
@@ -416,6 +434,64 @@ class JPScripter {
             return;
         }
         throw new RuntimeException("Lado izquierdo de asignación no soportado");
+    }
+
+    /** Convert an array index to a nonnegative integer without truncating fractions. */
+    private static function arrayIndex($value): int {
+        if (!($value instanceof Complex) && !is_int($value) && !is_float($value) &&
+                !(is_string($value) && is_numeric($value))) {
+            throw new InvalidArgumentException('El índice del array debe ser un entero.');
+        }
+        try {
+            $number = self::toNumber($value);
+        } catch (Complex_Exception $e) {
+            throw new InvalidArgumentException('El índice del array debe ser real.', 0, $e);
+        }
+        if (!is_finite((float)$number) || $number < 0 || $number > PHP_INT_MAX ||
+                (float)$number !== (float)(int)$number) {
+            throw new OutOfRangeException('Índice del array fuera de rango.');
+        }
+        return (int)$number;
+    }
+
+    /** A matrix with exactly one row can be indexed as a flat vector. */
+    private static function isSingleRowMatrix(array $array): bool {
+        return array_is_list($array) && count($array) === 1 && is_array($array[0]) && array_is_list($array[0]);
+    }
+
+    /** A matrix with exactly one cell in each row can be indexed as a flat vector. */
+    private static function isSingleColumnMatrix(array $array): bool {
+        if (!array_is_list($array) || $array === []) {
+            return false;
+        }
+        foreach ($array as $row) {
+            if (!is_array($row) || !array_is_list($row) || count($row) !== 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Evaluate an index, retaining a matrix row for a following [index]. */
+    private function evalIndex(array $node, bool $preserveMatrix = false) {
+        $array = $node['array']['type'] === 'index'
+            ? $this->evalIndex($node['array'], true) : $this->evalExpr($node['array']);
+        $index = self::arrayIndex($this->evalExpr($node['index']));
+        if (!is_array($array)) {
+            throw new InvalidArgumentException('Solo se pueden indexar arrays.');
+        }
+        if (!$preserveMatrix && self::isSingleRowMatrix($array)) {
+            $array = $array[0];
+        } else if (!$preserveMatrix && self::isSingleColumnMatrix($array)) {
+            if (!array_key_exists($index, $array)) {
+                throw new OutOfRangeException("Índice $index fuera de rango.");
+            }
+            return $array[$index][0];
+        }
+        if (!array_key_exists($index, $array)) {
+            throw new OutOfRangeException("Índice $index fuera de rango.");
+        }
+        return $array[$index];
     }
 
     private function evalExpr(array $node) {
@@ -523,13 +599,7 @@ class JPScripter {
                 if (is_array($obj) && array_key_exists($name, $obj)) return $obj[$name];
                 return null;
             case 'index':
-                $arr  = $this->evalExpr($node['array']);
-                $idxV = $this->evalExpr($node['index']);
-                $idx  = (int)self::toNumber($idxV);
-                if (!is_array($arr)) {
-                    return null;
-                }
-                return $arr[$idx] ?? null;
+                return $this->evalIndex($node);
 
             case 'call':
                 $args = [];
@@ -695,6 +765,37 @@ class JPScripter {
      */
     private function callBuiltin(string $name, array $args) {
         switch ($name) {
+            case 'data.load':
+                if (!isset($args[0]) || !is_string($args[0])) {
+                    throw new InvalidArgumentException('data.load espera el nombre de un adjunto.');
+                }
+                if (isset($args[1]) && !is_bool($args[1])) {
+                    throw new InvalidArgumentException('La opción de cabecera de data.load debe ser booleana.');
+                }
+                return JPScriptDataFiles::load($this->dataFiles, $args[0], $args[1] ?? false);
+            case 'data.column':
+                // Caducada: use vec.select(matrix, '*', [index]) for matrix selection.
+                return JPScriptDataFiles::column($args[0] ?? null,
+                    self::requireColumnIndex($args[1] ?? null, 'data.column'));
+            case 'data.attribute':
+                if (!isset($args[1]) || !is_string($args[1])) {
+                    throw new InvalidArgumentException('data.attribute espera el nombre del atributo.');
+                }
+                return JPScriptDataFiles::attribute($args[0] ?? null, $args[1]);
+            case 'data.loadNumber':
+                if (!isset($args[0]) || !is_string($args[0])) {
+                    throw new InvalidArgumentException('data.loadNumber espera el nombre de un adjunto CSV.');
+                }
+                if (isset($args[2]) && !is_bool($args[2])) {
+                    throw new InvalidArgumentException('La opción de cabecera de data.loadNumber debe ser booleana.');
+                }
+                return JPScriptDataFiles::loadNumber($this->dataFiles, $args[0],
+                    self::requireColumnIndex($args[1] ?? null, 'data.loadNumber'), $args[2] ?? false);
+            case 'data.loadAttribute':
+                if (!isset($args[0], $args[1]) || !is_string($args[0]) || !is_string($args[1])) {
+                    throw new InvalidArgumentException('data.loadAttribute espera un adjunto JSON y un atributo.');
+                }
+                return JPScriptDataFiles::loadAttribute($this->dataFiles, $args[0], $args[1]);
             /**
              * Output function: appends stringified arguments to output array.
              */
@@ -761,6 +862,9 @@ class JPScripter {
         switch ($section) {
             case 'functions':
                 return $this->getAvailableFunctionNames();
+            case 'functionHelp':
+                $help = json_decode(file_get_contents(__DIR__ . '/functionHelp.json'), true, 512, JSON_THROW_ON_ERROR);
+                return array_intersect_key($help, array_flip($this->getAvailableFunctionNames()));
             case 'extensions':
                 $exts = [];
                 foreach ($this->extensionAdapters as $alias => $config) {
@@ -789,7 +893,24 @@ class JPScripter {
      * @return array<string>
      */
     public function getAvailableFunctionNames(): array {
-        return $this->extensionFunctionCache['functions'] ? array_keys($this->extensionFunctionCache['functions']) : [];
+        return array_values(array_unique(array_merge(
+            array_keys($this->extensionFunctionCache['functions'] ?? []),
+            ['print', 'info', 'sample', 'halt', 'bp', 'data.load', 'data.column', 'data.attribute',
+                'data.loadNumber', 'data.loadAttribute']
+        )));
+    }
+
+    /** Validate a zero-based column index supplied by JPScript. */
+    private static function requireColumnIndex($value, string $function): int {
+        if (!($value instanceof Complex) && !is_int($value) && !is_float($value)) {
+            throw new InvalidArgumentException("$function espera un índice de columna.");
+        }
+        $number = self::toNumber($value);
+        if (!is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
+                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number) {
+            throw new InvalidArgumentException("$function espera un índice de columna no negativo.");
+        }
+        return (int)$number;
     }
 
     private function invokeInstalledFunction(string $name, array $args, bool &$handled) {

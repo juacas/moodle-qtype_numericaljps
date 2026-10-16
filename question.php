@@ -77,10 +77,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param question_attempt_step $step
      * @param mixed $variant
      * @param int $minversion minimum version of jpscontext to run.
+     * @param int|null $questionusageid Persisted usage ID, when available.
      * @return jpscontext|null the executed jpscontext or null if not ran due to version.
      */
-    public static function compute_attempt_variables($question, question_attempt_step $step, $variant, $minversion = 0): jpscontext|null {
-        global $DB;
+    public static function compute_attempt_variables($question, question_attempt_step $step, $variant,
+            $minversion = 0, ?int $questionusageid = null): jpscontext|null {
 
         // Load context.
         $jpscontext = jpscontextmanager::get_context_by_id((int)$question->jpscontextid);
@@ -98,7 +99,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
             jpscontext: $jpscontext,
             step: $step,
             question: $question,
-            user: $user
+            user: $user,
+            questionusageid: $questionusageid
         );
         // Run script.
         $scripter = new qtype_numericaljps\jpscripter($jpscontext);

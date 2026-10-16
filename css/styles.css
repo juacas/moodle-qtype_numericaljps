@@ -47,6 +47,15 @@ body#jpsEditorBody * {
 
 /* From here on, prefix all selectors with #jpsEditorBody ... */
 
+#jpsEditorBody .suggest-details-container {
+    overflow: hidden;
+}
+
+#jpsEditorBody .suggest-details-container .monaco-tokenized-source {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 #jpsEditorBody #toolbar {
     display: flex;
     align-items: center;
@@ -91,6 +100,180 @@ body#jpsEditorBody.light #toolbar {
     border: 1px solid var(--border);
     color: inherit;
 }
+
+#jpsEditorBody .jps-files-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 11000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, .6);
+}
+
+#jpsEditorBody .jps-files-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(900px, 100%);
+    height: min(650px, 90vh);
+    min-height: 300px;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .4);
+}
+
+#jpsEditorBody .jps-files-dialog header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+#jpsEditorBody .jps-files-dialog h2 { margin: 0; font-size: 18px; }
+#jpsEditorBody .jps-files-dialog button {
+    color: inherit;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    cursor: pointer;
+}
+#jpsEditorBody .jps-files-dialog button:hover,
+#jpsEditorBody .jps-files-dialog button.selected { border-color: #4fc1ff; }
+#jpsEditorBody .jps-files-main { display: flex; flex: 1; min-height: 0; }
+#jpsEditorBody .jps-files-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 230px;
+    max-width: 40%;
+    padding: 12px;
+    border-right: 1px solid var(--border);
+}
+#jpsEditorBody .jps-files-list { flex: 1; overflow: auto; }
+#jpsEditorBody .jps-files-row { display: flex; gap: 4px; margin-bottom: 4px; }
+#jpsEditorBody .jps-files-row button:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#jpsEditorBody .jps-files-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid #4fc1ff;
+}
+#jpsEditorBody .jps-files-right {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+#jpsEditorBody .jps-files-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+}
+#jpsEditorBody .jps-files-type { flex: 1; }
+#jpsEditorBody .jps-files-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 6px 10px 0;
+    border-bottom: 1px solid var(--border);
+}
+#jpsEditorBody .jps-files-tabs button {
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+}
+#jpsEditorBody .jps-files-tabs button[aria-selected="true"] {
+    background: var(--bg);
+    border-color: #4fc1ff;
+    font-weight: 600;
+}
+#jpsEditorBody .jps-files-editor {
+    flex: 1;
+    min-width: 0;
+    min-height: 100px;
+    padding: 12px;
+    resize: none;
+    font-family: monospace;
+    color: inherit;
+    background: var(--panel);
+    border: 0;
+}
+#jpsEditorBody .jps-files-formatted {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+#jpsEditorBody .jps-files-formatted[hidden],
+#jpsEditorBody .jps-files-editor[hidden] { display: none !important; }
+#jpsEditorBody .jps-files-monaco { flex: 1; min-height: 0; width: 100%; }
+#jpsEditorBody .jps-files-csv-tools,
+#jpsEditorBody .jps-files-csv-paging {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+}
+#jpsEditorBody .jps-files-table-scroll { flex: 1; min-height: 0; overflow: auto; }
+#jpsEditorBody .jps-files-csv-table { border-collapse: collapse; font-family: monospace; }
+#jpsEditorBody .jps-files-csv-table th,
+#jpsEditorBody .jps-files-csv-table td {
+    border: 1px solid var(--border);
+    padding: 3px;
+    min-width: 90px;
+}
+#jpsEditorBody .jps-files-csv-table th {
+    background: var(--panel);
+    white-space: nowrap;
+}
+#jpsEditorBody .jps-files-csv-table tr:first-child th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+#jpsEditorBody .jps-files-csv-table th button {
+    margin-left: 5px;
+    padding: 0 5px;
+}
+#jpsEditorBody .jps-files-csv-table td input {
+    width: 100%;
+    min-width: 80px;
+    border: 0;
+    outline: 0;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+}
+@media (max-width: 650px) {
+    #jpsEditorBody .jps-files-main { flex-direction: column; }
+    #jpsEditorBody .jps-files-sidebar {
+        width: 100%;
+        max-width: none;
+        max-height: 35%;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+}
+#jpsEditorBody .jps-files-status { min-height: 24px; margin: 0; padding: 4px 12px; }
+#jpsEditorBody .jps-files-status.error { color: #e56b6b; }
 
 body#jpsEditorBody .badge {
     background: #333;
@@ -192,6 +375,16 @@ body#jpsEditorBody.light #consolePanel h2 {
     font-size: 12px;
     overflow: auto;
     flex: 1;
+}
+
+#jpsEditorBody #consolePanel > .panel-body {
+    min-height: 0;
+    overflow: hidden;
+}
+
+#jpsEditorBody #console {
+    min-height: 0;
+    overflow: auto;
 }
 
 #jpsEditorBody #inputVarsTable {
@@ -322,8 +515,15 @@ body#jpsEditorBody.light pre {
 
 body#jpsEditorBody.light #consoleToolbar { background: #ececec; }
 
+#jpsEditorBody #consoleToolbar .console-command-wrapper {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
 #jpsEditorBody #consoleToolbar input {
     flex: 1;
+    width: 100%;
     background: var(--bg);
     color: inherit;
     border: 1px solid var(--border);
@@ -337,6 +537,62 @@ body#jpsEditorBody.light #consoleToolbar input {
     background: #fafafa;
     color: #222;
     border-color: #bbb;
+}
+
+#jpsEditorBody #consoleCompletion:not([hidden]) {
+    position: fixed;
+    overflow: auto;
+    z-index: 10000;
+    background: var(--panel);
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+
+#jpsEditorBody #consoleSuggestions {
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+#jpsEditorBody #consoleSuggestions [role="option"] {
+    padding: 5px 8px;
+    cursor: pointer;
+    font: 12px/1.4 monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#jpsEditorBody #consoleSuggestions [role="option"][aria-selected="true"],
+#jpsEditorBody #consoleSuggestions [role="option"]:hover {
+    background: #315b84;
+    color: #fff;
+}
+
+#jpsEditorBody #consoleSuggestions .console-suggestion-detail {
+    opacity: .75;
+    margin-left: 8px;
+}
+
+#jpsEditorBody #consoleCompletionHelp:not([hidden]) {
+    padding: 8px;
+    border-top: 1px solid var(--border);
+    font: 12px/1.4 sans-serif;
+}
+
+#jpsEditorBody #consoleCompletionHelp strong {
+    display: block;
+    margin-bottom: 4px;
+    font-family: monospace;
+}
+
+#jpsEditorBody #consoleCompletionHelp p { margin: 0 0 6px; }
+#jpsEditorBody #consoleCompletionHelp pre {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 12px/1.4 monospace;
 }
 
 #jpsEditorBody #consoleToolbar button {
