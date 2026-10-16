@@ -84,10 +84,14 @@ class jpscripter {
             $outputvars[$varname] = $value;
         }
         $ctx->outputvars = plotbindings::compact($outputvars, $interp->ast);
+        if (!empty($ctx->plots)) {
+            // Definitions are persisted independently once a context has been migrated.
+            unset($ctx->outputvars['plotdefs']);
+        }
 
         $lastvalue = $result->lastValue ?? null;
         if (isset($outputvars['plotdefs']) && $lastvalue === $outputvars['plotdefs']) {
-            $lastvalue = $ctx->outputvars['plotdefs'];
+            $lastvalue = $ctx->outputvars['plotdefs'] ?? null;
         }
 
         $ctx->outputconsole = $result->output;

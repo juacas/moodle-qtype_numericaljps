@@ -16,7 +16,7 @@ Para crear una pregunta:
 4. Escriba el enunciado y las respuestas numéricas. Use `[nombre]` para insertar el valor de una variable de salida. Defina para cada respuesta la calificación y la tolerancia; configure las unidades si procede.
 5. Previsualice la pregunta para comprobar tanto la sustitución de variables como la calificación.
 
-El script se ejecuta en el servidor al comenzar el intento. Sus variables de salida quedan guardadas en el estado del intento y se recuperan al volver a mostrar la pregunta. Los valores se sustituyen en el enunciado, la retroalimentación general, las respuestas, la retroalimentación de cada respuesta y las pistas. Un array se presenta como tabla cuando se inserta con `[nombre]`; también se pueden usar rutas como `[objeto.propiedad]`. `plotdefs` se reserva para los gráficos y no se inserta como texto.
+El script se ejecuta en el servidor al comenzar el intento. Sus variables de salida y las definiciones de gráficos quedan guardadas en el estado del intento y se recuperan al volver a mostrar la pregunta. Los valores se sustituyen en el enunciado, la retroalimentación general, las respuestas, la retroalimentación de cada respuesta y las pistas. Un array se presenta como tabla cuando se inserta con `[nombre]`; también se pueden usar rutas como `[objeto.propiedad]`.
 
 Ejemplo mínimo:
 
@@ -44,7 +44,7 @@ El editor se abre desde el selector de contextos de la pregunta y dispone de:
 | Script | Editor Monaco con resaltado, autocompletado, comprobación de sintaxis y lista de errores. `▶` ejecuta el script. |
 | Input Variables | Añadir, modificar y borrar variables que se pasarán al script. Una fila sin nombre impide la ejecución. |
 | Output Variables | Inspeccionar el resultado de la última ejecución, incluidos arrays y objetos. |
-| Plots | Mostrar los gráficos de `plotdefs` generados por la última ejecución, quitar uno del panel o limpiar el panel. |
+| Plots | Crear gráficos MathPlot o Plotly, cambiar su identificador con doble clic y abrir el editor visual o el código JSON de cada gráfico. Cada gráfico tiene un botón de borrado. |
 | Console (print) | Ver `print()`, errores y resumen de ejecución; ejecutar un comando breve y consultar el historial con ↑/↓. |
 
 Al pulsar `▶`, el IDE valida el código y lo envía al intérprete PHP del servidor. El resumen indica pasos, posición y resultado de la ejecución. Las variables de salida y los gráficos se actualizan tras ejecutar. La consola permite conservar o limpiar su contenido entre ejecuciones. Su línea de comandos sugiere funciones y variables disponibles mientras se escribe; `↑` y `↓` recorren las sugerencias, `Tab` o `Enter` insertan la seleccionada y `Esc` cierra la lista. Sin la lista abierta, `Enter` ejecuta el comando. La salida sigue automáticamente el final de la consola si esta ya estaba allí; si se ha desplazado hacia arriba, conserva la posición. El comando de consola se ejecuta con las variables disponibles como contexto, pero sirve para explorar: no reemplaza el script guardado.
@@ -180,30 +180,33 @@ Los índices deben ser enteros válidos; una matriz irregular produce un error.
 
 ### Gráficos
 
-El script puede crear `plotdefs`, un array de definiciones de gráfico. Cada definición debe tener un `name` para referenciarla desde la pregunta mediante `[plot-nombre]`. El IDE muestra los gráficos de la última ejecución en el panel **Plots**. En la pregunta, el marcador se sustituye por un widget interactivo.
+Los gráficos se guardan en la sección `plots` del contexto, separados del script. El botón **＋📊** del panel **Plots** crea un MathPlot o un Plotly con una plantilla inicial. El identificador es único y se cambia con doble clic en su nombre. **Editar** abre el editor visual, **</>** abre el código JSON de la definición y **✖** borra el gráfico. Guarde el contexto para conservar los cambios. Inserte `[plot-parabola]` en el enunciado para mostrar el gráfico con identificador `parabola`.
 
-```jps
-xs = [0, 1, 2, 3];
-ys = [0, 1, 4, 9];
-plotdefs = [{
-    name: "parabola",
-    width: "auto",
-    height: 280,
-    axes: {xLabel: "x", yLabel: "y"},
-    samples: [{
-        x_data: xs,
-        y_data: ys,
-        label: "x al cuadrado",
-        style: {shape: "segment", color: "steelblue", width: 2}
-    }]
-}];
+```json
+{
+  "plots": {
+    "parabola": {
+      "engine": "mathplot",
+      "definition": {
+        "height": 280,
+        "samples": [{
+          "x_data": {"ref": "xs"},
+          "y_data": {"ref": "ys"},
+          "style": {"shape": "segment", "color": "steelblue"}
+        }]
+      }
+    }
+  }
+}
 ```
 
-Inserte `[plot-parabola]` en el enunciado. El widget admite series `samples` con `x_data`/`y_data` o `points`, y funciones por tramos con `piecewiseFunctions`. Algunas opciones útiles son `showGrid`, `autoScale`, `enableZoomPan`, `zoomScaleExtent`, `axes` y `showCursorReadout`. El botón **Editar** de cada visualización MathPlot abre el editor visual de series, funciones, ejes y estilo; los vectores se pueden vincular con arrays de `output_vars`. La referencia detallada está en [`docs/mathplotWidget.md`](docs/mathplotWidget.md). Los valores de `plotdefs` no aparecen en el resumen textual de la respuesta correcta.
+El script calcula las variables finales, por ejemplo `xs` e `ys`; cada `{"ref":"xs"}` se resuelve con `output_vars.xs` al dibujar. Las series inline permanecen en la definición. Si falta una referencia, el gráfico muestra el nombre de la variable ausente. La referencia de opciones MathPlot está en [`docs/mathplotWidget.md`](docs/mathplotWidget.md).
 
-Las referencias directas a variables en los gráficos, como `x_data: xs` o `x: xs` en Plotly, se guardan en `output_vars.plotdefs` como `{"ref":"xs"}`. Las series escritas directamente como arrays permanecen en línea. Al dibujar el gráfico se toma el valor actual de `output_vars.xs`; así se evita guardar otra copia de la serie. También se admiten propiedades como `datos.x`. Si una variable cambia después de construir `plotdefs` durante la misma ejecución, se conserva el valor anterior del gráfico para mantener el resultado de esa ejecución. Los contextos anteriores con series expandidas siguen siendo válidos.
+En el editor visual MathPlot, cada serie puede introducirse en la pestaña **Puntos XY** (pares con etiqueta y atributos) o en **Arrays X/Y** (vectores inline o variables de salida). Los controles de Color y Relleno incluyen un deslizador **Alfa** para la transparencia.
 
-Todos los gráficos Plotly se dibujan con márgenes de 10 px a izquierda, derecha y abajo, y 40 px arriba para la barra de navegación. El renderizado fuerza `responsive: true` y `displaylogo: false`.
+Los contextos antiguos con `plotdefs = [...]` siguen mostrándose. Tras ejecutarlos, **Migrar** del panel **Plots** puede trasladar sus definiciones al contexto y quitar la asignación del script. La conversión automática admite literales, operaciones aritméticas con números constantes y referencias directas a variables finales. Para expresiones que dependen de funciones u otras variables dentro del gráfico, cree primero una variable final en JPScript. Si una definición no se puede convertir, el mensaje indica el campo y la expresión que deben revisarse. Los gráficos de intentos ya iniciados conservan la definición guardada con ese intento.
+
+El renderizado Plotly fuerza `responsive: true` y `displaylogo: false`.
 
 ## Adjuntos de datos CSV y JSON
 

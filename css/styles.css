@@ -934,9 +934,17 @@ body#jpsEditorBody.light .plot-widget-canvas {
 .jps-math-field input[type="checkbox"] { margin-left: auto; }
 .jps-math-inline-row { display: flex; align-items: center; position: relative; gap: 6px; margin: 0 10px 8px; }
 .jps-math-inline-row .jps-math-inline { width: 100%; margin: 0; }
-.jps-math-color-controls { display: flex; flex: 1 1 auto; min-width: 0; gap: 5px; }
+.jps-math-color-controls { display: flex; flex: 1 1 auto; flex-wrap: wrap; min-width: 0; gap: 5px; }
 .jps-math-color-controls input[type="text"] { flex: 1 1 auto; }
 .jps-math-color-controls input[type="color"] { width: 38px; min-width: 38px; padding: 2px; cursor: pointer; }
+.jps-math-alpha-controls { display: flex; align-items: center; width: 100%; gap: 6px; font-size: 11px; color: #647d99; }
+.jps-math-alpha-controls input[type="range"] { flex: 1 1 auto; width: auto; padding: 0; border: 0; }
+.jps-math-alpha-controls output { min-width: 34px; text-align: right; }
+.jps-math-series-tabs { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-top: 1px solid #e2e9f1; }
+.jps-math-series-tab { padding: 5px 8px; border: 1px solid #b9cbe0; background: #f4f8fc; color: #345777; cursor: pointer; }
+.jps-math-series-tab.active { background: #506b8b; color: #fff; }
+.jps-math-series-tabs .jps-math-help { margin-left: auto; }
+.jps-math-series-note { margin: 4px 10px 8px; color: #647d99; font-size: 12px; }
 .jps-math-help {
     flex: 0 0 18px;
     width: 18px;
@@ -962,11 +970,13 @@ body#jpsEditorBody.light .plot-widget-canvas {
     box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
     font: 12px/1.35 Arial, sans-serif;
 }
-.jps-math-points { width: 100%; border-collapse: collapse; }
+.jps-math-points-scroll { width: 100%; overflow-x: auto; }
+.jps-math-points { width: 100%; min-width: 470px; border-collapse: collapse; }
 .jps-math-points th { position: relative; color: #647d99; font-size: 12px; }
 .jps-math-points th .jps-math-help { margin-left: 3px; }
 .jps-math-points td { padding: 3px; }
 .jps-math-points input { max-width: 85px; }
+.jps-math-points input.jps-math-point-attributes { max-width: 150px; min-width: 90px; }
 .jps-math-card > .jps-math-button { margin: 8px; background: #eef5fc; color: #345777; }
 
 @media (max-width: 900px) {

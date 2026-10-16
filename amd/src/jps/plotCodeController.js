@@ -1,608 +1,451 @@
+/** Manage plot definitions stored separately from the JPScript program. */
+/* global monaco */
+/* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
 define([
     'qtype_numericaljps/jps/plotSourceEditor',
     'qtype_numericaljps/jps/plotlyChartEditorAdapter',
-    'qtype_numericaljps/jps/mathPlotEditor'
-], function(SourceEditor, ChartEditor, MathPlotEditor) {
+    'qtype_numericaljps/jps/mathPlotEditor',
+    'qtype_numericaljps/jps/plotBindings'
+], function(SourceEditor, ChartEditor, MathPlotEditor, PlotBindings) {
     'use strict';
 
-    let initialized = false;
-    let loadedPlotName = null;
-    let codeEditor = null;
+    let context = null;
+    let changed = function() {};
     let outputVars = {};
-    const resolvedPlots = new Map();
-    const resolvedPlotsByIndex = new Map();
+    const registered = new Map();
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const isRef = value => value && typeof value === 'object' && !Array.isArray(value) &&
+        Object.keys(value).length === 1 && typeof value.ref === 'string';
 
-    function getModel() {
-        if (codeEditor) {
-            return codeEditor.getModel();
-        }
-        if (!window.monaco || !monaco.editor || typeof monaco.editor.getModels !== 'function') {
-            throw new Error('Monaco editor is not available.');
-        }
-        const models = monaco.editor.getModels();
-        if (!models.length) {
-            throw new Error('JPScript Monaco model is not available.');
-        }
-        return models[0];
+    function setContext(next, onChange) {
+        context = next;
+        context.plots = context.plots || {};
+        changed = onChange || function() {};
+        setOutputVars(context.output_vars);
+        registered.clear();
     }
 
-    function replaceModelText(nextText) {
-        const model = getModel();
-        const fullRange = model.getFullModelRange();
-        model.pushEditOperations([], [{range: fullRange, text: nextText}], function() { return null; });
+    function setOutputVars(vars) { outputVars = vars && typeof vars === 'object' ? vars : {}; }
+    function notify() { changed(); }
+    function ids() { return context ? Object.keys(context.plots || {}) : []; }
+    function record(id) {
+        if (!context || !Object.prototype.hasOwnProperty.call(context.plots, id)) {
+            throw new Error('No existe el plot "' + id + '".');
+        }
+        return context.plots[id];
+    }
+    function resolved(id) {
+        const entry = record(id);
+        const missing = missingRefs(id);
+        if (missing.length) { return {name: id, engine: entry.engine, __error: 'Variables no disponibles: ' + missing.join(', ')}; }
+        return PlotBindings.materialize(Object.assign({}, entry.definition, {name: id, engine: entry.engine}), outputVars);
+    }
+    function missingRefs(id) {
+        const missing = new Set();
+        function walk(value) {
+            if (isRef(value)) {
+                let found = outputVars;
+                for (const key of value.ref.split('.')) {
+                    if (!found || typeof found !== 'object' || !Object.prototype.hasOwnProperty.call(found, key)) {
+                        missing.add(value.ref);
+                        break;
+                    }
+                    found = found[key];
+                }
+            } else if (value && typeof value === 'object') {
+                Object.values(value).forEach(walk);
+            }
+        }
+        walk(record(id).definition);
+        return Array.from(missing);
     }
 
-    function getSource() {
-        return getModel().getValue();
+    function uniqueId(engine) {
+        const base = engine === 'plotly' ? 'plotly-plot' : 'mathplot-plot';
+        let id = base;
+        for (let i = 2; Object.prototype.hasOwnProperty.call(context.plots, id); i++) { id = base + '-' + i; }
+        return id;
     }
-
-    function getPlotlySourceItems() {
-        return SourceEditor.locateItems(getSource(), outputVars).filter(function(item) {
-            return item.name && item.engine === 'plotly';
-        });
-    }
-
-    function refreshPlotSelect(items) {
-        const select = document.getElementById('plotSelect');
-        if (!select) { return items || []; }
-        const plotItems = items || getPlotlySourceItems();
-        const preferred = loadedPlotName || select.value;
-
-        select.innerHTML = '';
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = plotItems.length ? 'Select Plotly…' : 'No Plotly';
-        select.appendChild(placeholder);
-
-        plotItems.forEach(function(item) {
-            const option = document.createElement('option');
-            option.value = item.name;
-            option.textContent = item.name;
-            select.appendChild(option);
-        });
-
-        select.disabled = plotItems.length === 0;
-        if (preferred && plotItems.some(function(item) { return item.name === preferred; })) {
-            select.value = preferred;
-        } else if (plotItems.length === 1) {
-            select.value = plotItems[0].name;
-        }
-        return plotItems;
-    }
-
-    function updateButtons() {
-        const loadButton = document.getElementById('loadPlotBtn');
-        const editButton = document.getElementById('editPlotBtn');
-        const select = document.getElementById('plotSelect');
-        if (loadButton) {
-            loadButton.title = loadedPlotName
-                ? 'Loaded Plotly definition: ' + loadedPlotName + '. Click to reload the selected plot.'
-                : 'Load selected Plotly configuration from plotdefs';
-        }
-        if (editButton) {
-            editButton.disabled = !loadedPlotName;
-            editButton.title = loadedPlotName
-                ? 'Edit "' + loadedPlotName + '" in Chart Editor'
-                : 'Load a Plotly configuration first';
-        }
-        if (select && loadedPlotName && Array.from(select.options).some(function(option) {
-            return option.value === loadedPlotName;
-        })) {
-            select.value = loadedPlotName;
-        }
+    function validId(id) {
+        return id && !/[\[\]]/.test(id) && !Array.from(id).some(char => char.charCodeAt(0) < 32) &&
+            !['__proto__', 'constructor', 'prototype'].includes(id);
     }
 
     function askEngine() {
-        return new Promise(function(resolve) {
+        return new Promise(resolve => {
             const overlay = document.createElement('div');
             overlay.className = 'jps-add-plot-overlay';
             const dialog = document.createElement('div');
             dialog.className = 'jps-add-plot-dialog';
             dialog.setAttribute('role', 'dialog');
             dialog.setAttribute('aria-modal', 'true');
-            dialog.setAttribute('aria-label', 'Añadir plot');
-            const title = document.createElement('h2');
-            title.textContent = 'Añadir plot';
+            const heading = document.createElement('h2');
+            heading.textContent = 'Añadir plot';
             const actions = document.createElement('div');
             actions.className = 'jps-add-plot-actions';
-            const previousFocus = document.activeElement;
-            function close(engine) {
-                document.removeEventListener('keydown', onKeyDown);
+            const previous = document.activeElement;
+            function close(value) {
+                document.removeEventListener('keydown', keydown);
                 overlay.remove();
-                if (previousFocus && typeof previousFocus.focus === 'function') { previousFocus.focus(); }
-                resolve(engine);
+                if (previous && previous.focus) { previous.focus(); }
+                resolve(value);
             }
-            function onKeyDown(event) {
-                if (event.key === 'Escape') { event.preventDefault(); close(null); }
-            }
-            [['mathplot', 'Añadir Mathplot'], ['plotly', 'Añadir Plotly']].forEach(function(option) {
+            function keydown(event) { if (event.key === 'Escape') { close(null); } }
+            [['mathplot', 'Añadir Mathplot'], ['plotly', 'Añadir Plotly'], [null, 'Cancelar']].forEach(([value, label]) => {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'btn btn-primary';
-                button.textContent = option[1];
-                button.onclick = function() { close(option[0]); };
+                button.className = value ? 'btn btn-primary' : 'btn btn-outline-secondary';
+                button.textContent = label;
+                button.onclick = () => close(value);
                 actions.appendChild(button);
             });
-            const cancel = document.createElement('button');
-            cancel.type = 'button';
-            cancel.className = 'btn btn-outline-secondary';
-            cancel.textContent = 'Cancelar';
-            cancel.onclick = function() { close(null); };
-            actions.appendChild(cancel);
-            dialog.append(title, actions);
+            dialog.append(heading, actions);
             overlay.appendChild(dialog);
-            overlay.onclick = function(event) { if (event.target === overlay) { close(null); } };
+            overlay.onclick = event => { if (event.target === overlay) { close(null); } };
             document.body.appendChild(overlay);
-            document.addEventListener('keydown', onKeyDown);
-            actions.querySelector('button').focus();
+            document.addEventListener('keydown', keydown);
+            actions.firstChild.focus();
         });
-    }
-
-    function askName(source, engine) {
-        const suggested = SourceEditor.insertPlot(source, engine).name;
-        const answer = window.prompt('Plot name (must be unique):', suggested);
-        if (answer === null) { return null; }
-        const name = answer.trim();
-        if (!name) {
-            window.alert('Plot name cannot be empty.');
-            return null;
-        }
-        const duplicate = SourceEditor.locateItems(source, outputVars).some(item => item.name === name);
-        if (duplicate) {
-            window.alert('A plot named "' + name + '" already exists.');
-            return null;
-        }
-        return name;
-    }
-
-    function choosePlotlyName(items) {
-        const plotItems = refreshPlotSelect(items);
-        if (!plotItems.length) {
-            window.alert('No named Plotly definitions found in plotdefs.');
-            return null;
-        }
-        const select = document.getElementById('plotSelect');
-        if (select && select.value && plotItems.some(function(item) { return item.name === select.value; })) {
-            return select.value;
-        }
-        if (plotItems.length === 1) {
-            return plotItems[0].name;
-        }
-        window.alert('Select a Plotly definition in the toolbar before loading it.');
-        return null;
-    }
-
-    function applyDataOverrides(source, rawOverrides) {
-        if (!rawOverrides.length) { return source; }
-        const loc = SourceEditor.locatePlot(source, '__jps_plot__', 0);
-        const ast = SourceEditor.parseObject(loc.text);
-        const figure = ast.entries.find(entry => entry.key === 'figure');
-        const data = figure && figure.node.entries && figure.node.entries.find(entry => entry.key === 'data');
-        if (!data || data.node.type !== 'array') {
-            throw new Error('Unable to locate Plotly trace data after visual edit.');
-        }
-        const edits = rawOverrides.map(function(override) {
-            const trace = data.node.items[override.index];
-            const field = trace && trace.entries && trace.entries.find(entry => entry.key === override.key);
-            if (!field) { throw new Error('Unable to locate Plotly data field ' + override.key + '.'); }
-            return {start: loc.start + field.node.start, end: loc.start + field.node.end, text: override.source};
-        });
-        edits.sort(function(a, b) { return b.start - a.start; });
-        edits.forEach(function(edit) {
-            source = source.slice(0, edit.start) + edit.text + source.slice(edit.end);
-        });
-        return source;
-    }
-
-    function rewriteFigureOnly(source, resolvedDefinition, nextFigure, index, rawOverrides) {
-        const loc = SourceEditor.locatePlot(source, resolvedDefinition && resolvedDefinition.name, index, outputVars);
-        const ast = SourceEditor.parseObject(loc.text);
-        const figureEntry = ast.entries.find(entry => entry.key === 'figure');
-        if (!figureEntry) {
-            throw new Error('Plotly definition has no figure property in source.');
-        }
-
-        const rawFigure = loc.text.slice(figureEntry.node.start, figureEntry.node.end);
-        const syntheticSource = 'plotdefs = [{name: "__jps_plot__", figure: ' + rawFigure + '}];';
-        const syntheticOriginal = {
-            name: '__jps_plot__',
-            figure: resolvedDefinition.figure || {}
-        };
-        const syntheticEdited = {
-            name: '__jps_plot__',
-            figure: nextFigure || {}
-        };
-        let rewrittenSynthetic = SourceEditor.replaceResolved(
-            syntheticSource,
-            syntheticOriginal,
-            syntheticEdited,
-            0
-        );
-        rewrittenSynthetic = applyDataOverrides(rewrittenSynthetic, rawOverrides || []);
-        const rewrittenLoc = SourceEditor.locatePlot(rewrittenSynthetic, '__jps_plot__', 0);
-        const rewrittenAst = SourceEditor.parseObject(rewrittenLoc.text);
-        const rewrittenFigureEntry = rewrittenAst.entries.find(entry => entry.key === 'figure');
-        if (!rewrittenFigureEntry) {
-            throw new Error('Unable to reconstruct Plotly figure after visual edit.');
-        }
-        const rewrittenFigure = rewrittenLoc.text.slice(
-            rewrittenFigureEntry.node.start,
-            rewrittenFigureEntry.node.end
-        );
-
-        const figureStart = loc.start + figureEntry.node.start;
-        const figureEnd = loc.start + figureEntry.node.end;
-        return source.slice(0, figureStart) + rewrittenFigure + source.slice(figureEnd);
-    }
-
-    function currentSourceTextFor(name, index) {
-        try {
-            return SourceEditor.locatePlot(getSource(), name, index, outputVars).text;
-        } catch (ignore) {
-            return null;
-        }
-    }
-
-    function assertResolvedPlotIsCurrent(name, registered) {
-        if (!registered) {
-            throw new Error('Run the JPScript first. The editor needs output_vars.plotdefs to resolve variables and expressions.');
-        }
-        if (!registered.sourceText) {
-            throw new Error('No se encontró en el código el objeto de plotdefs con el atributo name "' + name +
-                '". Ejecuta JPScript de nuevo.');
-        }
-        const currentText = currentSourceTextFor(registered.definition.name, registered.index);
-        if (!currentText) {
-            throw new Error('Plot "' + name + '" is no longer present in the current plotdefs source.');
-        }
-        if (registered.sourceText && registered.sourceText !== currentText) {
-            throw new Error('Plot "' + name + '" changed after the last Run. Run the JPScript again before loading it into Chart Editor.');
-        }
-    }
-
-    function setOutputVars(vars) {
-        outputVars = vars && typeof vars === 'object' ? vars : {};
-    }
-
-    function prepareDataSources(definition, dataBindings) {
-        const dataSources = Object.create(null);
-        const dataSourceOptions = [];
-        const sourceById = Object.create(null);
-        const figure = definition.figure || {};
-        const traces = Array.isArray(figure.data) ? figure.data : [];
-        const editorDefinition = Object.assign({}, definition, {
-            figure: Object.assign({}, figure, {data: traces.map(trace => Object.assign({}, trace))})
-        });
-        Object.keys(outputVars).forEach(function(name) {
-            if (name === 'plotdefs' || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ||
-                !Array.isArray(outputVars[name])) { return; }
-            dataSources[name] = outputVars[name];
-            dataSourceOptions.push({label: name, value: name});
-            sourceById[name] = name;
-        });
-        dataBindings.forEach(function(bindings, index) {
-            Object.keys(bindings).forEach(function(key) {
-                const binding = bindings[key];
-                const trace = editorDefinition.figure.data[index];
-                if (!trace || !Array.isArray(trace[key])) { return; }
-                let id = binding.source;
-                if (binding.kind !== 'expression' || !Object.prototype.hasOwnProperty.call(dataSources, id)) {
-                    id = '__jps_' + binding.kind + '_' + index + '_' + key;
-                    while (Object.prototype.hasOwnProperty.call(dataSources, id)) { id += '_'; }
-                    dataSources[id] = trace[key];
-                    dataSourceOptions.push({
-                        label: binding.kind === 'inline'
-                            ? 'Inline: ' + (trace.name || 'Serie ' + (index + 1)) + '.' + key
-                            : binding.source,
-                        value: id
-                    });
-                    sourceById[id] = binding.source;
-                }
-                trace[key + 'src'] = id;
-            });
-        });
-        return {definition: editorDefinition, options: {
-            dataSources: dataSources, dataSourceOptions: dataSourceOptions, sourceById: sourceById
-        }};
-    }
-
-    function cleanEditorFigure(nextFigure, sourceById) {
-        const rawOverrides = [];
-        const data = (nextFigure.data || []).map(function(trace, index) {
-            const clean = Object.assign({}, trace);
-            Object.keys(clean).forEach(function(key) {
-                if (!key.endsWith('src')) { return; }
-                const field = key.slice(0, -3);
-                const id = clean[key];
-                if (Array.isArray(clean[field])) {
-                    if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(sourceById, id)) {
-                        rawOverrides.push({index: index, key: field, source: sourceById[id]});
-                    } else if (Array.isArray(id) && id.length && id.every(function(value) {
-                        return Object.prototype.hasOwnProperty.call(sourceById, value);
-                    })) {
-                        rawOverrides.push({
-                            index: index,
-                            key: field,
-                            source: '[' + id.map(value => sourceById[value]).join(', ') + ']'
-                        });
-                    }
-                }
-                delete clean[key];
-            });
-            return clean;
-        });
-        return {figure: Object.assign({}, nextFigure, {data: data}), rawOverrides: rawOverrides};
     }
 
     async function insertNewPlot() {
+        if (!context) { return; }
+        if (!ids().length && SourceEditor.locateArray(context.script || '')) {
+            throw new Error('Migra primero los plotdefs existentes desde el botón Migrar del panel Plots.');
+        }
         const engine = await askEngine();
         if (!engine) { return; }
-        const source = getSource();
-        const name = askName(source, engine);
-        if (!name) { return; }
-
-        const inserted = SourceEditor.insertPlot(source, engine, name);
-        replaceModelText(inserted.source);
-        const position = getModel().getPositionAt(SourceEditor.locatePlot(inserted.source, name).start);
-        if (codeEditor) {
-            codeEditor.setPosition(position);
-            codeEditor.revealPositionInCenter(position);
-            codeEditor.focus();
+        const id = window.prompt('Identificador único del plot:', uniqueId(engine));
+        if (id === null) { return; }
+        const name = id.trim();
+        if (!validId(name) || Object.prototype.hasOwnProperty.call(context.plots, name)) {
+            window.alert('El identificador debe ser único y no estar vacío.');
+            return;
         }
-
-        if (engine === 'plotly') {
-            loadedPlotName = name;
-            const definition = {
-                name: name,
-                engine: 'plotly',
-                figure: {
-                    data: [{type: 'scatter', mode: 'lines+markers', x: [0, 1, 2, 3], y: [0, 1, 4, 9]}],
-                    layout: {title: {text: 'New Plotly chart'}},
-                    config: {responsive: true, displaylogo: false}
-                }
-            };
-            resolvedPlots.set(name, {
-                definition: definition,
-                onPreview: null,
-                sourceText: currentSourceTextFor(name)
-            });
-            refreshPlotSelect(getPlotlySourceItems());
-            const select = document.getElementById('plotSelect');
-            if (select) { select.value = name; }
-            updateButtons();
-        }
+        context.plots[name] = engine === 'plotly' ? {
+            engine: 'plotly',
+            definition: {figure: {
+                data: [{type: 'scatter', mode: 'lines+markers', x: [0, 1, 2, 3], y: [0, 1, 4, 9]}],
+                layout: {title: {text: 'New Plotly chart'}},
+                config: {responsive: true, displaylogo: false}
+            }}
+        } : {
+            engine: 'mathplot',
+            definition: {width: 'auto', height: 300, autoScale: true,
+                samples: [{x_data: [0, 1, 2, 3], y_data: [0, 1, 4, 9],
+                    style: {shape: 'segment', color: 'blue'}}]}
+        };
+        notify();
     }
 
-    async function editResolvedPlot(resolvedDefinition, index, onPreview) {
-        if (!resolvedDefinition || String(resolvedDefinition.engine || 'mathplot').toLowerCase() !== 'plotly') {
-            throw new Error('Only Plotly definitions can be edited with Chart Editor.');
+    function rename(oldId) {
+        const answer = window.prompt('Nuevo identificador del plot:', oldId);
+        if (answer === null) { return; }
+        const id = answer.trim();
+        if (!validId(id) || (id !== oldId && Object.prototype.hasOwnProperty.call(context.plots, id))) {
+            window.alert('El identificador debe ser único y no estar vacío.');
+            return;
         }
-
-        const sourceBefore = getSource();
-        const located = SourceEditor.locatePlot(sourceBefore, resolvedDefinition.name, index, outputVars);
-        const sourceAst = SourceEditor.parseObject(located.text);
-        if (!sourceAst.entries.some(entry => entry.key === 'figure')) {
-            throw new Error('Plotly definition has no figure property in source.');
-        }
-
-        const figureEntry = sourceAst.entries.find(entry => entry.key === 'figure');
-        const dataEntry = figureEntry.node.entries && figureEntry.node.entries.find(entry => entry.key === 'data');
-        const dataBindings = [];
-        if (dataEntry && dataEntry.node.type === 'array') {
-            dataEntry.node.items.forEach(function(trace) {
-                const bindings = {};
-                if (trace.type === 'object') {
-                    trace.entries.forEach(function(entry) {
-                        if (entry.node.type === 'expression') {
-                            bindings[entry.key] = {kind: 'expression', source: entry.node.raw};
-                        } else if (entry.node.type === 'array') {
-                            bindings[entry.key] = {
-                                kind: 'inline', source: located.text.slice(entry.node.start, entry.node.end)
-                            };
-                        }
-                    });
-                }
-                dataBindings.push(bindings);
-            });
-        }
-
-        const prepared = prepareDataSources(resolvedDefinition, dataBindings);
-        return ChartEditor.open(prepared.definition, function(nextFigure) {
-            const cleaned = cleanEditorFigure(nextFigure, prepared.options.sourceById);
-            const currentSource = getSource();
-            const nextSource = rewriteFigureOnly(
-                currentSource, resolvedDefinition, cleaned.figure, index, cleaned.rawOverrides
-            );
-            replaceModelText(nextSource);
-            resolvedDefinition.figure = cleaned.figure;
-            const registered = Number.isInteger(index) ? resolvedPlotsByIndex.get(index) :
-                resolvedPlots.get(resolvedDefinition.name);
-            if (registered) {
-                registered.definition = resolvedDefinition;
-                registered.sourceText = currentSourceTextFor(resolvedDefinition.name, registered.index);
-            }
-            if (typeof onPreview === 'function') {
-                onPreview(cleaned.figure);
-            }
-        }, prepared.options);
+        if (id === oldId) { return; }
+        const next = {};
+        ids().forEach(key => { next[key === oldId ? id : key] = context.plots[key]; });
+        context.plots = next;
+        notify();
+        window.alert('Revisa los marcadores [plot-' + oldId + '] y cámbialos a [plot-' + id + '].');
     }
 
-    async function editResolvedMathPlot(registered) {
-        const definition = registered.definition;
-        const index = registered.index;
-        const located = SourceEditor.locatePlot(getSource(), definition.name, index, outputVars);
-        const ast = SourceEditor.parseObject(located.text);
-        const samples = ast.entries.find(entry => entry.key === 'samples');
-        const bindings = [];
-        if (samples && samples.node.type === 'array') {
-            samples.node.items.forEach((sample, sampleIndex) => {
-                if (sample.type !== 'object') { return; }
-                const sampleBindings = {};
-                sample.entries.forEach(entry => {
-                    if (['x_data', 'y_data'].includes(entry.key) && entry.node.type === 'expression' &&
-                            /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(entry.node.raw)) {
-                        sampleBindings[entry.key] = entry.node.raw;
-                    }
-                });
-                bindings[sampleIndex] = sampleBindings;
-            });
+    function remove(id) {
+        if (!window.confirm('¿Borrar el plot "' + id + '"?')) { return; }
+        delete context.plots[id];
+        registered.delete(id);
+        notify();
+    }
+
+    /** Evaluate arithmetic made solely of numeric literals, without executing JPScript or JavaScript code. */
+    function constantNumber(source) {
+        const tokens = [];
+        const token = /\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[()+\-*/])/y;
+        let offset = 0;
+        while (offset < source.length) {
+            token.lastIndex = offset;
+            const match = token.exec(source);
+            if (!match) { return undefined; }
+            tokens.push(match[1]);
+            offset = token.lastIndex;
         }
-        return MathPlotEditor.open(definition, function(edited, nextBindings) {
-            const rawOverrides = {};
-            nextBindings.forEach((sample, sampleIndex) => {
-                Object.keys(sample || {}).forEach(key => {
-                    rawOverrides['samples[' + sampleIndex + '].' + key] = sample[key];
-                });
-            });
-            const nextSource = SourceEditor.replaceResolved(
-                getSource(), definition, edited, index, rawOverrides
-            );
-            replaceModelText(nextSource);
-            Object.keys(definition).forEach(key => { delete definition[key]; });
-            Object.assign(definition, edited);
-            registered.sourceText = currentSourceTextFor(definition.name, index);
-            if (typeof registered.onPreview === 'function') { registered.onPreview(definition); }
-        }, {outputVars: outputVars, bindings: bindings});
+        let position = 0;
+        function factor() {
+            const current = tokens[position++];
+            if (current === '+' || current === '-') {
+                const operand = factor();
+                return operand === undefined ? undefined : (current === '-' ? -operand : operand);
+            }
+            if (current === '(') {
+                const result = sum();
+                if (tokens[position++] !== ')') { return undefined; }
+                return result;
+            }
+            return current && /^(?:\d|\.)/.test(current) ? Number(current) : undefined;
+        }
+        function product() {
+            let result = factor();
+            while (tokens[position] === '*' || tokens[position] === '/') {
+                const operator = tokens[position++];
+                const right = factor();
+                if (result === undefined || right === undefined) { return undefined; }
+                result = operator === '*' ? result * right : result / right;
+            }
+            return result;
+        }
+        function sum() {
+            let result = product();
+            while (tokens[position] === '+' || tokens[position] === '-') {
+                const operator = tokens[position++];
+                const right = product();
+                if (result === undefined || right === undefined) { return undefined; }
+                result = operator === '+' ? result + right : result - right;
+            }
+            return result;
+        }
+        const result = sum();
+        return position === tokens.length && Number.isFinite(result) ? result : undefined;
+    }
+
+    /** Convert only definitions whose result will be reproduced from final variables and inline values. */
+    function migrateLegacy(script) {
+        const vars = outputVars;
+        const definitions = vars.plotdefs;
+        if (ids().length || !Array.isArray(definitions) || !definitions.length) {
+            throw new Error('No hay definiciones antiguas pendientes de migrar.');
+        }
+        const match = SourceEditor.locateArray(script);
+        const items = SourceEditor.locateItems(script, vars);
+        if (!match || items.length !== definitions.length ||
+                (script.match(/\bplotdefs\b/g) || []).length !== 1) {
+            throw new Error('La asignación de plotdefs no es una lista literal aislada. Revísala antes de migrar.');
+        }
+        function problem(node, value, path) {
+            if (node.type === 'expression') {
+                if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(node.raw) &&
+                        isRef(value) && value.ref === node.raw) {
+                    return null;
+                }
+                const constant = constantNumber(node.raw);
+                if (constant !== undefined && constant === value) { return null; }
+                if (constant !== undefined) {
+                    return path + ': "' + node.raw + '" vale ' + constant +
+                        ', pero la última ejecución guardó ' + JSON.stringify(value) + '. Ejecute JPScript de nuevo.';
+                }
+                const advice = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(node.raw) ?
+                    'La referencia no coincide con el valor final de la variable. Ejecute JPScript de nuevo; ' +
+                    'si cambió después de definir el plot, decida si debe usar su valor final o un valor inline.' :
+                    'Calcule la expresión en una variable final fuera de plotdefs, ' +
+                    'use esa variable aquí y ejecute JPScript de nuevo.';
+                return path + ': "' + node.raw + '". ' + advice;
+            }
+            if (node.type === 'array') {
+                if (!Array.isArray(value) || node.items.length !== value.length) {
+                    return path + ': la estructura cambió desde la última ejecución. Ejecute JPScript de nuevo.';
+                }
+                for (let i = 0; i < node.items.length; i++) {
+                    const error = problem(node.items[i], value[i], path + '[' + i + ']');
+                    if (error) { return error; }
+                }
+                return null;
+            }
+            if (node.type === 'object') {
+                if (!value || typeof value !== 'object' || Array.isArray(value)) {
+                    return path + ': la estructura cambió desde la última ejecución. Ejecute JPScript de nuevo.';
+                }
+                for (const entry of node.entries) {
+                    const error = problem(entry.node, value[entry.key], path + '.' + entry.key);
+                    if (error) { return error; }
+                }
+                return null;
+            }
+            return node.type === 'literal' && node.value === value ? null :
+                path + ': el valor cambió desde la última ejecución. Ejecute JPScript de nuevo.';
+        }
+        const next = {};
+        items.forEach((item, index) => {
+            const definition = clone(definitions[index]);
+            const ast = SourceEditor.parseObject(item.text);
+            if (!item.name) {
+                throw new Error('El plot #' + (index + 1) +
+                    ' no tiene un atributo name literal. Añada name: "identificador-unico" y ejecute JPScript de nuevo.');
+            }
+            if (!validId(item.name)) {
+                throw new Error('El identificador "' + item.name + '" del plot #' + (index + 1) +
+                    ' no es válido. Evite corchetes y caracteres de control.');
+            }
+            if (Object.prototype.hasOwnProperty.call(next, item.name)) {
+                throw new Error('El identificador "' + item.name + '" está duplicado. Cambie uno de los atributos name.');
+            }
+            const error = problem(ast, definition, item.name);
+            if (error) {
+                throw new Error('No se puede migrar el plot "' + item.name + '". ' + error);
+            }
+            delete definition.name;
+            delete definition.engine;
+            next[item.name] = {engine: item.engine, definition};
+        });
+        const start = script.lastIndexOf('plotdefs', match.start);
+        if (start < 0 || !/^plotdefs\s*=\s*$/.test(script.slice(start, match.start))) {
+            throw new Error('No se pudo aislar la asignación antigua de plotdefs.');
+        }
+        let end = match.end + 1;
+        while (/\s/.test(script[end] || '') && end < script.length) { end++; }
+        if (script[end] === ';') { end++; }
+        if (!window.confirm('Migrar ' + items.length + ' plots y quitar su definición del script?')) { return null; }
+        context.plots = next;
+        delete context.output_vars.plotdefs;
+        outputVars = context.output_vars;
+        notify();
+        return script.slice(0, start) + script.slice(end);
+    }
+
+    function source(id) {
+        const entry = record(id);
+        const overlay = document.createElement('div');
+        overlay.className = 'jps-plotly-editor-overlay';
+        Object.assign(overlay.style, {position: 'fixed', inset: '0', zIndex: '10000', background: 'rgba(0,0,0,.45)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center'});
+        const dialog = document.createElement('div');
+        Object.assign(dialog.style, {width: 'min(1000px,95vw)', height: 'min(800px,90vh)', background: '#fff',
+            color: '#111', display: 'flex', flexDirection: 'column', padding: '12px', gap: '8px'});
+        const title = document.createElement('strong');
+        title.textContent = 'Definición JSON — ' + id;
+        const host = document.createElement('div');
+        host.style.cssText = 'flex:1 1 auto;min-height:0;';
+        const error = document.createElement('div');
+        error.setAttribute('role', 'alert');
+        error.style.color = '#b00020';
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
+        const cancel = document.createElement('button');
+        cancel.className = 'btn btn-outline-secondary';
+        cancel.textContent = 'Cancelar';
+        const apply = document.createElement('button');
+        apply.className = 'btn btn-primary';
+        apply.textContent = 'Aplicar';
+        actions.append(cancel, apply);
+        dialog.append(title, host, error, actions);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+        const model = monaco.editor.createModel(JSON.stringify(entry.definition, null, 2), 'json');
+        const editor = monaco.editor.create(host, {model, automaticLayout: true, minimap: {enabled: false},
+            scrollBeyondLastLine: false});
+        function close() { editor.dispose(); model.dispose(); overlay.remove(); }
+        cancel.onclick = close;
+        apply.onclick = () => {
+            try {
+                const value = JSON.parse(editor.getValue());
+                if (!value || Array.isArray(value) || typeof value !== 'object') {
+                    throw new Error('La definición debe ser un objeto JSON.');
+                }
+                if (Object.prototype.hasOwnProperty.call(value, 'name') ||
+                        Object.prototype.hasOwnProperty.call(value, 'engine')) {
+                    throw new Error('El identificador y el motor se editan fuera de la definición JSON.');
+                }
+                if (entry.engine === 'plotly' && (!value.figure || !Array.isArray(value.figure.data))) {
+                    throw new Error('Un Plotly necesita figure.data como array.');
+                }
+                if (entry.engine === 'mathplot' && value.samples && !Array.isArray(value.samples)) {
+                    throw new Error('samples debe ser un array.');
+                }
+                entry.definition = value;
+                close();
+                notify();
+            } catch (ex) { error.textContent = ex.message; }
+        };
+        overlay.onclick = event => { if (event.target === overlay) { close(); } };
+        editor.focus();
     }
 
     function registerResolvedPlot(definition, onPreview, index) {
-        if (!definition || (!definition.name && !Number.isInteger(index))) { return; }
-        const engine = String(definition.engine || 'mathplot').toLowerCase();
-        const registered = {
-            definition: definition,
-            onPreview: typeof onPreview === 'function' ? onPreview : null,
-            index: Number.isInteger(index) ? index : undefined,
-            sourceText: currentSourceTextFor(definition.name, index)
-        };
-        if (definition.name && engine === 'plotly') { resolvedPlots.set(definition.name, registered); }
-        if (Number.isInteger(index)) { resolvedPlotsByIndex.set(index, registered); }
-        if (engine === 'plotly') {
-            try { refreshPlotSelect(getPlotlySourceItems()); } catch (ignore) {}
-            if (loadedPlotName === definition.name) { updateButtons(); }
-        }
+        if (!definition || !definition.name) { return; }
+        registered.set(definition.name, {onPreview, index});
     }
+    function clearResolvedPlots() { registered.clear(); }
 
-    function clearResolvedPlots() {
-        resolvedPlots.clear();
-        resolvedPlotsByIndex.clear();
-        loadedPlotName = null;
-        updateButtons();
-    }
-
-    function loadPlotFromCode() {
-        const items = getPlotlySourceItems();
-        const name = choosePlotlyName(items);
-        if (!name) { return null; }
-        const registered = resolvedPlots.get(name);
-        assertResolvedPlotIsCurrent(name, registered);
-        loadedPlotName = name;
-        updateButtons();
-        return registered.definition;
-    }
-
-    async function editLoadedPlot() {
-        if (!loadedPlotName) {
-            window.alert('Load a Plotly configuration first.');
-            return;
-        }
-        const registered = resolvedPlots.get(loadedPlotName);
-        assertResolvedPlotIsCurrent(loadedPlotName, registered);
-        await editResolvedPlot(registered.definition, registered.index, registered.onPreview);
-    }
-
-    async function editPlotFromCode() {
-        const loaded = loadPlotFromCode();
-        if (!loaded) { return; }
-        await editLoadedPlot();
-    }
-
-    async function editPlotByName(name) {
-        if (Array.from(resolvedPlotsByIndex.values()).filter(plot => plot.definition.name === name).length > 1) {
-            throw new Error('Hay varios plots con el nombre "' + name + '". Usa el botón Editar del plot correspondiente.');
-        }
-        const registered = resolvedPlots.get(name);
-        assertResolvedPlotIsCurrent(name, registered);
-        await editResolvedPlot(registered.definition, registered.index, registered.onPreview);
-    }
-
-    async function editPlotByIndex(index) {
-        const registered = resolvedPlotsByIndex.get(index);
-        const name = registered && (registered.definition.name || 'Plot #' + (index + 1));
-        assertResolvedPlotIsCurrent(name, registered);
-        if (String(registered.definition.engine || 'mathplot').toLowerCase() === 'plotly') {
-            await editResolvedPlot(registered.definition, index, registered.onPreview);
+    async function editPlotByName(id) {
+        const entry = record(id);
+        const definition = resolved(id);
+        if (entry.engine === 'plotly') {
+            const dataSources = {};
+            const dataSourceOptions = [];
+            Object.keys(outputVars).forEach(name => {
+                if (Array.isArray(outputVars[name]) && name !== 'plotdefs') {
+                    dataSources[name] = outputVars[name];
+                    dataSourceOptions.push({label: name, value: name});
+                }
+            });
+            const traces = (definition.figure && definition.figure.data) || [];
+            traces.forEach((trace, index) => {
+                const original = entry.definition.figure && entry.definition.figure.data[index] || {};
+                ['x', 'y', 'z', 'values', 'labels'].forEach(field => {
+                    if (!Array.isArray(trace[field])) { return; }
+                    if (isRef(original[field])) {
+                        trace[field + 'src'] = original[field].ref;
+                    } else {
+                        const key = '__inline_' + index + '_' + field;
+                        dataSources[key] = trace[field];
+                        dataSourceOptions.push({label: 'Inline: ' + (trace.name || 'Serie ' + (index + 1)) + '.' + field,
+                            value: key});
+                        trace[field + 'src'] = key;
+                    }
+                });
+            });
+            await ChartEditor.open(definition, nextFigure => {
+                const previous = entry.definition.figure || {};
+                const figure = clone(nextFigure);
+                figure.data = (figure.data || []).map((trace, index) => {
+                    const old = previous.data && previous.data[index] || {};
+                    Object.keys(trace).forEach(key => {
+                        if (!key.endsWith('src')) { return; }
+                        const field = key.slice(0, -3);
+                        const choice = trace[key];
+                        if (typeof choice === 'string' && !choice.startsWith('__inline_') &&
+                                Object.prototype.hasOwnProperty.call(dataSources, choice)) {
+                            trace[field] = {ref: choice};
+                        } else if (typeof choice === 'string' && choice.startsWith('__inline_') &&
+                                Object.prototype.hasOwnProperty.call(dataSources, choice)) {
+                            trace[field] = clone(choice === '__inline_' + index + '_' + field &&
+                                Object.prototype.hasOwnProperty.call(old, field) ? old[field] : dataSources[choice]);
+                        }
+                        delete trace[key];
+                    });
+                    return trace;
+                });
+                entry.definition.figure = figure;
+                notify();
+            }, {dataSources, dataSourceOptions});
         } else {
-            await editResolvedMathPlot(registered);
+            const bindings = (entry.definition.samples || []).map(sample => {
+                const result = {};
+                ['x_data', 'y_data'].forEach(key => {
+                    if (isRef(sample[key])) { result[key] = sample[key].ref; }
+                });
+                return result;
+            });
+            MathPlotEditor.open(definition, (edited, nextBindings) => {
+                edited.samples = (edited.samples || []).map((sample, index) => {
+                    ['x_data', 'y_data'].forEach(key => {
+                        if (nextBindings[index] && nextBindings[index][key]) {
+                            sample[key] = {ref: nextBindings[index][key]};
+                        }
+                    });
+                    return sample;
+                });
+                delete edited.name;
+                delete edited.engine;
+                entry.definition = edited;
+                notify();
+            }, {outputVars, bindings});
         }
     }
-
-    function init(editor) {
-        if (editor) { codeEditor = editor; }
-        if (initialized) { return; }
-        initialized = true;
-        updateButtons();
-
-        const addButton = document.getElementById('addPlotBtn');
-        if (addButton) {
-            addButton.addEventListener('click', function() {
-                insertNewPlot().catch(function(error) {
-                    window.console.error('Unable to insert plot.', error);
-                    window.alert(error.message);
-                });
-            });
-        }
-
-        const select = document.getElementById('plotSelect');
-        if (select) {
-            select.addEventListener('focus', function() {
-                try { refreshPlotSelect(getPlotlySourceItems()); } catch (ignore) {}
-            });
-            select.addEventListener('change', function() {
-                if (select.value !== loadedPlotName) {
-                    loadedPlotName = null;
-                    updateButtons();
-                }
-            });
-        }
-
-        const loadButton = document.getElementById('loadPlotBtn');
-        if (loadButton) {
-            loadButton.addEventListener('click', function() {
-                try {
-                    loadPlotFromCode();
-                } catch (error) {
-                    window.console.error('Unable to load Plotly configuration.', error);
-                    window.alert(error.message);
-                }
-            });
-        }
-
-        const editButton = document.getElementById('editPlotBtn');
-        if (editButton) {
-            editButton.addEventListener('click', function() {
-                editLoadedPlot().catch(function(error) {
-                    window.console.error('Unable to edit Plotly configuration.', error);
-                    window.alert(error.message);
-                });
-            });
-        }
-    }
-
-    return {
-        init: init,
-        insertNewPlot: insertNewPlot,
-        loadPlotFromCode: loadPlotFromCode,
-        editLoadedPlot: editLoadedPlot,
-        editResolvedPlot: editResolvedPlot,
-        editPlotFromCode: editPlotFromCode,
-        editPlotByName: editPlotByName,
-        editPlotByIndex: editPlotByIndex,
-        registerResolvedPlot: registerResolvedPlot,
-        clearResolvedPlots: clearResolvedPlots,
-        setOutputVars: setOutputVars,
-        rewriteFigureOnly: rewriteFigureOnly,
-        refreshPlotSelect: refreshPlotSelect,
-        getSource: getSource,
-        replaceModelText: replaceModelText
-    };
+    function editPlotByIndex(index) { return editPlotByName(ids()[index]); }
+    function init() { /* The IDE owns the add button and context lifecycle. */ }
+    return {init, setContext, setOutputVars, ids, resolved, insertNewPlot, rename, remove, source, migrateLegacy,
+        editPlotByName, editPlotByIndex, registerResolvedPlot, clearResolvedPlots};
 });

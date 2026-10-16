@@ -39,7 +39,6 @@
                  style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span>Script (JPScript)</span>
                 <span class="script-actions" style="display:flex;align-items:center;gap:4px;">
-                    <button id="addPlotBtn" class="icon-btn" title="Insert plot definition">＋📊</button>
                     <button id="runBtn" class="icon-btn" title="Run script">▶</button>
                     <button id="continueBtn" class="icon-btn" title="Continue to next breakpoint" disabled>⏭</button>
                     <button id="stopDebugBtn" class="icon-btn" title="Stop debug session" disabled>⏹</button>
@@ -87,8 +86,9 @@
             <h2 class="panel-heading">
                 <span>Plots</span>
                 <span>
-                    <button id="showPlotsBtn" class="icon-btn" title="Show plots from result">📊</button>
-                    <button id="clearPlotsBtn" class="icon-btn" title="Clear plots">🗑</button>
+                    <button id="addPlotBtn" class="icon-btn" title="Añadir plot">＋📊</button>
+                    <button id="migratePlotsBtn" class="icon-btn" title="Migrar plotdefs del script">Migrar</button>
+                    <button id="showPlotsBtn" class="icon-btn" title="Actualizar visualizaciones">⟳</button>
                 </span>
             </h2>
             <div id="plotsContainer" style="flex:1 1 auto; min-height:0; overflow:auto; padding:6px;">

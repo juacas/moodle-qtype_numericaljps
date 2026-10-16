@@ -226,8 +226,10 @@ define('jpscriptIDE', [
         }
       }
       renderOutputVars(ctx);
-      // PlotDefs can be array or object with named plots.
-      if (Array.isArray(ctx.output_vars.plotdefs)) {
+      // Persistent definitions are bound only to the final output variables.
+      if (PlotCodeController.ids().length) {
+        lastPlotDefs = PlotCodeController.ids().map(id => PlotCodeController.resolved(id));
+      } else if (Array.isArray(ctx.output_vars.plotdefs)) {
         // Directly use the array keys are 0,1,2,...
         lastPlotDefs = ctx.output_vars.plotdefs.map(def => PlotBindings.materialize(def, ctx.output_vars));
       } else if (typeof ctx.output_vars.plotdefs === 'object' && ctx.output_vars.plotdefs !== null) {
@@ -238,8 +240,8 @@ define('jpscriptIDE', [
       }
       if (lastPlotDefs.length) {
         appendConsoleLine('Plots available: ' + lastPlotDefs.length);
-        renderPlots();
       }
+      renderPlots();
       c.scrollTop = c.scrollHeight;
     }
 
@@ -258,8 +260,8 @@ define('jpscriptIDE', [
       const panel = el('plotPanel');
       PlotCodeController.clearResolvedPlots();
       if (!lastPlotDefs.length) {
-        appendConsoleLine('No plots in result.');
-        panel.style.display = 'none';
+        clearPlots();
+        panel.style.display = 'flex';
         return;
       }
       panel.style.display = 'flex';
@@ -271,8 +273,12 @@ define('jpscriptIDE', [
           const title = document.createElement('div');
           title.className = 'plot-widget-title';
           const label = document.createElement('span');
-          label.textContent = (def.name ? def.name : 'Plot #' + (i + 1))
-              + (def.title ? ' - ' + def.title : '');
+          const id = def.name || 'Plot #' + (i + 1);
+          label.textContent = id + (def.title ? ' - ' + def.title : '');
+          if (PlotCodeController.ids().includes(id)) {
+            label.title = 'Doble clic para cambiar el identificador';
+            label.ondblclick = () => PlotCodeController.rename(id);
+          }
           title.appendChild(label);
           const actions = document.createElement('span');
           let editButton = null;
@@ -282,11 +288,19 @@ define('jpscriptIDE', [
             edit.textContent = 'Editar';
             edit.title = 'Editar este plot';
             edit.disabled = true;
-            edit.onclick = () => PlotCodeController.editPlotByIndex(i).catch(error => {
+            edit.onclick = () => PlotCodeController.editPlotByName(id).catch(error => {
               window.console.error('Unable to edit plot configuration.', error);
               window.alert(error.message);
             });
             actions.appendChild(edit);
+            const source = document.createElement('button');
+            source.type = 'button';
+            source.className = 'icon-btn';
+            source.textContent = '</>';
+            source.title = 'Editar código fuente de este plot';
+            source.disabled = !PlotCodeController.ids().includes(id);
+            source.onclick = () => PlotCodeController.source(id);
+            actions.appendChild(source);
             // The renderer or the MathPlot path registers the definition after rendering.
             editButton = edit;
           const remove = document.createElement('button');
@@ -294,7 +308,8 @@ define('jpscriptIDE', [
           remove.className = 'icon-btn';
           remove.title = 'Remove this plot';
           remove.textContent = '✖';
-          remove.onclick = () => { box.remove(); };
+          remove.disabled = !PlotCodeController.ids().includes(id);
+          remove.onclick = () => PlotCodeController.remove(id);
           actions.appendChild(remove);
           title.appendChild(actions);
           const canvas = document.createElement('div');
@@ -302,6 +317,11 @@ define('jpscriptIDE', [
           box.appendChild(title);
           box.appendChild(canvas);
           el('plotsContainer').appendChild(box);
+          if (def.__error) {
+            canvas.textContent = def.__error;
+            edit.title = 'Corrige las referencias desde el código fuente';
+            return;
+          }
           const opts = Object.assign({
             width: 'auto',
             height: 'auto',
@@ -323,7 +343,7 @@ define('jpscriptIDE', [
           }
           if (editButton) {
             Promise.resolve(rendering).then(() => {
-              editButton.disabled = false;
+              editButton.disabled = !PlotCodeController.ids().includes(id);
             }).catch(error => {
               window.console.error('Unable to render chart.', error);
               editButton.title = error.message;
@@ -442,6 +462,7 @@ define('jpscriptIDE', [
           script: codeToRun,
           input_vars: activejpscontext.input_vars,
           files: activejpscontext.files,
+          plots: activejpscontext.plots,
         });
         let data = await runnerFunction(payload);
         // Merge input vars back (they may have changed)
@@ -453,6 +474,7 @@ define('jpscriptIDE', [
 
         data.script = originalCode; // Restore original code to remove bp calls.
         activejpscontext.merge(data);
+        activejpscontext.plots = payload.plots;
         lastSteps = data.runtimeinfo.steps || 0;
         checkDirty();
         // Render and update context outputs (affect dirty flag).
@@ -537,9 +559,19 @@ define('jpscriptIDE', [
             el('inputVarsBody').innerHTML = '';
             vars.addVarRow(el('inputVarsBody'), 'counter', '0');
             activejpscontext.input_vars = vars.collectVars(el('inputVarsBody'));
-            lastPlotDefs = [];
-            clearPlots();
-            el('plotPanel').style.display = 'none';
+            activejpscontext.plots = {
+              'sample-curve': {
+                engine: 'mathplot',
+                definition: {
+                  width: 'auto', height: 250, autoScale: true,
+                  samples: [{x_data: [0, 1, 2, 3], y_data: [0, 1, 4, 9],
+                    label: 'Ejemplo', style: {shape: 'segment', color: 'steelblue'}}]
+                }
+              }
+            };
+            lastPlotDefs = PlotCodeController.ids().map(id => PlotCodeController.resolved(id));
+            renderPlots();
+            el('plotPanel').style.display = 'flex';
             breakpoints.clear();
             updateBreakpointDecorations();
             stopDebugSession();
@@ -565,10 +597,12 @@ define('jpscriptIDE', [
       }
 
       el('showPlotsBtn').onclick = () => { renderPlots(); };
-      el('clearPlotsBtn').onclick = () => {
-        clearPlots();
-        el('plotPanel').style.display = 'none';
-        appendConsoleLine('Plots cleared.');
+      el('addPlotBtn').onclick = () => PlotCodeController.insertNewPlot().catch(error => window.alert(error.message));
+      el('migratePlotsBtn').onclick = () => {
+        try {
+          const script = PlotCodeController.migrateLegacy(monacoEditor.getValue());
+          if (script !== null) { monacoEditor.setValue(script); checkDirty(); }
+        } catch (error) { window.alert(error.message); }
       };
 
       el('consoleClearBtn').onclick = () => { el('console').textContent = ''; };
@@ -896,6 +930,11 @@ define('jpscriptIDE', [
         return;
       }
       activejpscontext = new jpscontext(ctx);
+      PlotCodeController.setContext(activejpscontext, () => {
+        lastPlotDefs = PlotCodeController.ids().map(id => PlotCodeController.resolved(id));
+        renderPlots();
+        checkDirty();
+      });
       // Keep a copy of saved context for dirty check.
       clearDirty();
       // Sync editor content if present
@@ -1154,7 +1193,7 @@ define('jpscriptIDE', [
     function compareContexts(ctx1, ctx2) {
       if (!ctx1 || !ctx2) {return false;}
       // Compare only relevant fields.
-      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'files', 'name'];
+      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'files', 'plots', 'name'];
       for (const key of keys) {
         const val1 = ctx1[key];
         const val2 = ctx2[key];

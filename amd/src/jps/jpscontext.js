@@ -19,6 +19,7 @@ define([], () => {
       this.script = data.script ?? '';
       this.input_vars = data.input_vars ?? {};
       this.files = data.files ?? {};
+      this.plots = data.plots ?? {};
       this.output_vars = data.output_vars ?? {};
       this.output_console = data.output_console ?? [];
       this.output_plots = data.output_plots ?? [];
@@ -71,6 +72,7 @@ define([], () => {
         script: this.script,
         input_vars: this.input_vars,
         files: this.files,
+        plots: this.plots,
         output_vars: this.output_vars,
         output_console: this.output_console,
         output_plots: this.output_plots,

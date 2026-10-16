@@ -691,12 +691,20 @@ define(['d3', 'math'], function (d3, math) {
                 .x(function (d) { return self.xScale(d.x); })
                 .y(function (d) { return self.yScale(d.y); });
 
-            self.gFunctions.append('path')
+            var path = self.gFunctions.append('path')
                 .datum(data)
                 .attr('fill', 'none')
                 .attr('stroke', color)
                 .attr('stroke-width', width)
                 .attr('d', line);
+            var lineStyle = fn.lineStyle || 'solid';
+            if (lineStyle === 'dashed' || lineStyle === '--') {
+                path.attr('stroke-dasharray', '5,5');
+            } else if (lineStyle === 'dotted' || lineStyle === '..') {
+                path.attr('stroke-dasharray', '2,2');
+            } else if (lineStyle === '.-') {
+                path.attr('stroke-dasharray', '8,3,2,3');
+            }
 
             if (label && data.length > 0) {
                 var last = data[data.length - 1];

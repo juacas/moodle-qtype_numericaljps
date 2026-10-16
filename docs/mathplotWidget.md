@@ -235,7 +235,8 @@ Array unificado para puntos, segmentos y áreas:
             samples: 100,        // Número de muestras (alternativo a step)
             label: 'sin(x)',     // Etiqueta opcional
             color: 'red',        // Color de la línea
-            width: 2             // Grosor de la línea
+            width: 2,            // Grosor de la línea
+            lineStyle: 'dashed'  // 'solid', 'dashed', 'dotted' o '.-'
         }
     ]
 }
@@ -380,18 +381,17 @@ var widget = new MathPlotWidget('#grafica', {
 El botón **Editar** de cada visualización MathPlot abre un editor con navegación
 de **Series**, **Funciones** y **Estilo y ejes**, además de una vista previa. Se
 pueden añadir y eliminar series, puntos y funciones por tramos, y cambiar sus
-datos y estilos. El editor permite escoger arrays de `output_vars` como vectores
-`x_data` e `y_data`; al aplicar se escribe el nombre de la variable en el código
-JPScript. Las series inline se pueden modificar como arrays JSON y recuperan su
-valor anterior si se vuelve a «Serie inline» después de seleccionar una variable.
-Los colores de trazo y relleno tienen selector de color y campo de texto para
-valores CSS. Cada control incluye un botón de ayuda. **Aplicar**
-actualiza el objeto correspondiente de `plotdefs` y su vista previa; **Cancelar**
-descarta los cambios.
+datos y estilos. Cada serie tiene pestañas **Puntos XY** y **Arrays X/Y**. La
+primera permite editar `points: [{x, y, label, ...}]`, incluidos atributos
+adicionales como objeto JSON; la segunda edita `x_data` e `y_data` y permite
+vincularlos con arrays de `output_vars`. Al cambiar de pestaña se conserva el
+borrador de cada formato y la vista previa dibuja el formato activo. Las series
+inline recuperan su valor al volver de una variable a «Serie inline».
 
-El editor conserva las expresiones del código que no se hayan cambiado. Cuando
-hay varios plots con el mismo nombre, el botón de cada visualización identifica
-su definición por su posición en `plotdefs`.
+Los colores de las series, su relleno y las funciones tienen selector RGB, campo CSS y deslizador
+**Alfa** para la transparencia. Cada control incluye ayuda. **Aplicar** guarda
+la definición en `plots` del contexto y actualiza la vista previa; **Cancelar**
+descarta los cambios.
 
 ## Métodos Públicos
 

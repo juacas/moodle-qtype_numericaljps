@@ -34,3 +34,34 @@ test('MathPlot update enables, adjusts and removes zoom handlers immediately', (
   plot.update({enableZoomPan: true});
   expect(d3.zoom).toHaveBeenCalledTimes(2);
 });
+
+test.each([
+  ['solid', undefined],
+  ['dashed', '5,5'],
+  ['dotted', '2,2'],
+  ['.-', '8,3,2,3']
+])('MathPlot function line style %s uses SVG dash pattern %s', (lineStyle, dashPattern) => {
+  const attributes = {};
+  const pathSelection = {
+    datum: jest.fn().mockReturnThis(),
+    attr: jest.fn(function(name, value) { attributes[name] = value; return this; })
+  };
+  const line = () => '';
+  line.x = jest.fn().mockReturnValue(line);
+  line.y = jest.fn().mockReturnValue(line);
+  const d3 = {line: jest.fn(() => line)};
+  const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
+  let Widget;
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { Widget = factory(d3, {}); }, Object, Math
+  }, {filename: file});
+  const plot = Object.create(Widget.prototype);
+  plot.opts = {piecewiseFunctions: [{expr: 'x', domain: [0, 1], lineStyle}]};
+  plot.gFunctions = {
+    selectAll: () => ({remove: jest.fn()}),
+    append: () => pathSelection
+  };
+  plot._evaluateFunction = () => [];
+  plot._drawFunctions();
+  expect(attributes['stroke-dasharray']).toBe(dashPattern);
+});

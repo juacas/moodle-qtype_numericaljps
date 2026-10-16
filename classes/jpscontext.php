@@ -53,6 +53,8 @@ class jpscontext {
     public $inputvars;
     /** @var array<string,array{format:string,content:string}> */
     public $files;
+    /** @var array<string,array{engine:string,definition:array}> Persistent plot definitions. */
+    public $plots;
     /** @var array */
     public $outputvars;
     /** @var array */
@@ -86,6 +88,7 @@ class jpscontext {
         $this->script = '';
         $this->inputvars = [];
         $this->files = [];
+        $this->plots = [];
         $this->outputvars = [];
         $this->outputconsole = [];
         $this->outputplots = [];
@@ -103,6 +106,7 @@ class jpscontext {
             'script' => $this->script,
             'input_vars' => $this->inputvars,
             'files' => (object)$this->files,
+            'plots' => (object)$this->plots,
             'output_vars' => $this->outputvars,
             'output_console' => $this->outputconsole ?? [],
             'output_plots' => $this->outputplots ?? [],
@@ -124,6 +128,7 @@ class jpscontext {
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
         $this->files = $data['files'] ?? [];
+        $this->plots = $data['plots'] ?? [];
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
@@ -141,6 +146,7 @@ class jpscontext {
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
         $this->files = $data['files'] ?? [];
+        $this->plots = $data['plots'] ?? [];
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
@@ -198,11 +204,32 @@ class jpscontext {
     }
     /**
      * Get plot definitions from context.
-     * Curently stored in outputvars['plotdefs'].
+     * Resolve persistent definitions using the final output variables.
      * @return array
      */
     public function get_plots(): array {
-        return self::extract_plots($this->outputvars ?? []);
+        if (empty($this->plots)) {
+            return self::extract_plots($this->outputvars ?? []);
+        }
+        $plots = [];
+        foreach ($this->plots as $id => $record) {
+            if (!is_string($id) || $id === '' || !is_array($record)) {
+                continue;
+            }
+            $definition = $record['definition'] ?? [];
+            if (!is_array($definition)) {
+                continue;
+            }
+            $definition['name'] = $id;
+            $definition['engine'] = $record['engine'] ?? 'mathplot';
+            $missing = plotbindings::missingrefs($definition, $this->outputvars ?? []);
+            if ($missing) {
+                $plots[$id] = ['__error' => 'Variables no disponibles: ' . implode(', ', $missing)];
+                continue;
+            }
+            $plots[$id] = plotbindings::materialize($definition, $this->outputvars ?? []);
+        }
+        return $plots;
     }
     /**
      * Extract plots from outputvars ensuring neme=>plot structure.

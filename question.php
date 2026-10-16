@@ -37,6 +37,8 @@ require_once($CFG->dirroot . '/question/type/questionbase.php');
 class qtype_numericaljps_question extends question_graded_automatically {
     /** @var array of jpscript variables. */
     public $vars = [];
+    /** @var array Plot definitions saved with the attempt. */
+    public $plots = [];
     /** @var array of question_answer. */
     public $answers = [];
 
@@ -137,12 +139,15 @@ class qtype_numericaljps_question extends question_graded_automatically {
         if ($executedctx !== null) {
             // No context executed.
             $this->vars = $executedctx->get_outputvars();
+            $this->plots = $executedctx->plots ?? [];
             $this->runversion = $executedctx->version ?? 0;
             $step->set_qt_var('_jps_version', (int) $this->runversion);
             $step->set_qt_var('_jps_vars', json_encode($this->vars));
+            $step->set_qt_var('_jps_plots', json_encode($this->plots));
             $step->set_qt_var('_jpscontextid', (int) $this->jpscontextid);
         } else {
             $this->vars = $this->get_step_vars($step);
+            $this->plots = json_decode((string)$step->get_qt_var('_jps_plots'), true) ?: [];
         }
         self::apply_placeholders_to_question($this, $this->vars);
     }
@@ -157,6 +162,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $this->ap->set_characters($point, $separator);
         // Restore variables from step for consistent rendering.
         $vars = $this->get_step_vars($step);
+        $this->plots = json_decode((string)$step->get_qt_var('_jps_plots'), true) ?: [];
         // Check jpscontext version and compute again if needed.
         // TODO: Revisar el ciclo de vida. ¿Como se reevaluan las preguntas?
         // ¿Se deben recalcular en algunos casos?
@@ -169,6 +175,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         if ($runctx !== null) {
             // Update vars only if script was run.
             $this->vars = $runctx->get_outputvars();
+            $this->plots = $runctx->plots ?? [];
             $vars = $this->vars;
             // $step->set_qt_var('_jps_vars', json_encode($this->vars));
             $this->runversion = $runctx->version ?? 0;
@@ -199,6 +206,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 $this->runversion = $executedctx->version ?? 0;
                 $result['_jps_version'] = (int) $this->runversion;
                 $result['_jps_vars'] = json_encode($vars);
+                $result['_jps_plots'] = json_encode($executedctx->plots ?? []);
                 $result['_jpscontextid'] = (int) $this->jpscontextid;
             }
         }
@@ -211,15 +219,16 @@ class qtype_numericaljps_question extends question_graded_automatically {
      */
     public static function apply_placeholders_to_question($question, array $vars) {
         // Subtitute placeholders in texts and answers.
-        $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars);
-        $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars);
+        $plots = $question->plots ?? [];
+        $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars, $plots);
+        $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars, $plots);
         foreach ($question->answers as $answer) {
-            $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars);
-            $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars);
+            $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars, $plots);
+            $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars, $plots);
         }
         // Question hints.
         foreach ($question->hints as $hint) {
-            $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars);
+            $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars, $plots);
         }
     }
     /**
@@ -251,6 +260,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public static function insert_plot_in_text($text, $plotname, $plotdef) {
         global $PAGE;
         $placeholder = '[plot-' . $plotname . ']';
+        if (isset($plotdef['__error'])) {
+            $message = 'Plot ' . $plotname . ': ' . $plotdef['__error'];
+            return str_replace($placeholder, html_writer::tag('div', s($message), ['class' => 'alert alert-warning']), $text);
+        }
         $plotdivid = 'mathplotwidget_' . $plotname . '_' . uniqid();
         $widgetdef = self::encodeURIComponent(json_encode($plotdef));
         $div = html_writer::tag('div', "", ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef]);
@@ -271,7 +284,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array $vars
      * @return string
      */
-    public static function apply_placeholders_to_text($text, $vars) {
+    public static function apply_placeholders_to_text($text, $vars, $plotrecords = []) {
         // Create array of placeholders with dollar signs.
         $placeholders = [];
         // Expand objects and arrays into strings.
@@ -290,7 +303,14 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // Replace all placeholders in text.
         $text = str_replace(array_keys($placeholders), array_values($placeholders), $text);
          // Insert plots in any at marks $plot[plotname].
-        $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars));
+        if ($plotrecords) {
+            $ctx = new jpscontext();
+            $ctx->plots = $plotrecords;
+            $ctx->outputvars = $vars;
+            $text = self::apply_mathplot_widgets($text, $ctx->get_plots());
+        } else {
+            $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars));
+        }
 
         return $text;
     }

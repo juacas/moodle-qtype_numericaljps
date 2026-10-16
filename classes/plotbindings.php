@@ -97,6 +97,9 @@ final class plotbindings {
     private static function lookup(array $vars, array $path, ?bool &$found = null) {
         $value = $vars;
         foreach ($path as $segment) {
+            if (is_object($value)) {
+                $value = (array)$value;
+            }
             if (!is_array($value) || !array_key_exists($segment, $value)) {
                 $found = false;
                 return null;
@@ -126,5 +129,21 @@ final class plotbindings {
             }
         }
         return $value;
+    }
+
+    /** List unresolved references in a stored plot definition. */
+    public static function missingrefs($value, array $vars): array {
+        if (is_array($value) && count($value) === 1 && isset($value[self::REF]) && is_string($value[self::REF])) {
+            $found = false;
+            self::lookup($vars, explode('.', $value[self::REF]), $found);
+            return $found ? [] : [$value[self::REF]];
+        }
+        $missing = [];
+        if (is_array($value)) {
+            foreach ($value as $child) {
+                $missing = array_merge($missing, self::missingrefs($child, $vars));
+            }
+        }
+        return array_values(array_unique($missing));
     }
 }

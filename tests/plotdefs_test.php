@@ -18,6 +18,32 @@ defined('MOODLE_INTERNAL') || die();
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class plotdefs_test extends \advanced_testcase {
+    public function test_persistent_plots_round_trip_and_bind_to_final_vars(): void {
+        $context = new jpscontext();
+        $context->script = 'xs = [1, 2];';
+        $context->plots = [
+            'chart' => [
+                'engine' => 'plotly',
+                'definition' => ['figure' => ['data' => [['x' => ['ref' => 'xs'], 'y' => [3, 4]]]]],
+            ],
+        ];
+        (new jpscripter($context))->run_script();
+
+        $this->assertArrayNotHasKey('plotdefs', $context->outputvars);
+        $this->assertSame([1, 2], $context->get_plots()['chart']['figure']['data'][0]['x']);
+        $copy = jpscontext::from_json($context->to_json());
+        $this->assertSame($context->plots, $copy->plots);
+        $copy->outputvars['xs'] = [8, 9];
+        $this->assertSame([8, 9], $copy->get_plots()['chart']['figure']['data'][0]['x']);
+        $this->assertSame(['ref' => 'xs'], $copy->plots['chart']['definition']['figure']['data'][0]['x']);
+        $copy->outputvars['data'] = (object)['series' => [10, 11]];
+        $copy->plots['chart']['definition']['figure']['data'][0]['x'] = ['ref' => 'data.series'];
+        $this->assertSame([10, 11], $copy->get_plots()['chart']['figure']['data'][0]['x']);
+        unset($copy->outputvars['xs']);
+        unset($copy->outputvars['data']);
+        $this->assertStringContainsString('data.series', $copy->get_plots()['chart']['__error']);
+    }
+
     public function test_extract_plots_keeps_legacy_definition_compatible(): void {
         $vars = [
             'plotdefs' => [
