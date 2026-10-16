@@ -6,10 +6,21 @@ define([
 
     const getFigure = function(definition) {
         const figure = (definition && definition.figure) ? definition.figure : definition || {};
+        const layout = figure.layout || {};
+        const title = typeof layout.title === 'string' ? {text: layout.title} : layout.title;
         return {
             data: Array.isArray(figure.data) ? figure.data : [],
-            layout: figure.layout || {},
-            config: figure.config || {},
+            layout: Object.assign({}, layout, {
+                margin: Object.assign({}, layout.margin || {}, {
+                    l: 65, r: 45, b: 30, t: 45, autoexpand: true
+                }),
+                title: title ? Object.assign({}, title, {
+                    yref: 'paper', y: 1, yanchor: 'bottom', automargin: false
+                }) : title,
+                xaxis: Object.assign({}, layout.xaxis || {}, {automargin: true}),
+                yaxis: Object.assign({}, layout.yaxis || {}, {automargin: true})
+            }),
+            config: Object.assign({}, figure.config || {}, {responsive: true, displaylogo: false}),
             frames: Array.isArray(figure.frames) ? figure.frames : []
         };
     };
@@ -18,7 +29,7 @@ define([
         return document.body && document.body.id === 'jpsEditorBody';
     };
 
-    const render = async function(container, definition) {
+    const render = async function(container, definition, index) {
         const Plotly = await PlotlyRuntime.load();
         const figure = getFigure(definition);
         const plotHost = container;
@@ -31,14 +42,15 @@ define([
         if (isJpsEditor()) {
             const applyPreview = function(nextFigure) {
                 definition.figure = nextFigure;
+                const preview = getFigure(nextFigure);
                 Plotly.react(
                     plotHost,
-                    nextFigure.data || [],
-                    nextFigure.layout || {},
-                    nextFigure.config || {}
+                    preview.data,
+                    preview.layout,
+                    preview.config
                 );
             };
-            PlotCodeController.registerResolvedPlot(definition, applyPreview);
+            PlotCodeController.registerResolvedPlot(definition, applyPreview, index);
         }
 
         return {

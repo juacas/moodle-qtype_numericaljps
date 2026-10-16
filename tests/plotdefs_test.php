@@ -66,6 +66,52 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame($plotly['figure'], $plots['plotly-example']['figure']);
     }
 
+    public function test_plot_bindings_store_references_and_materialize_on_render(): void {
+        $context = new jpscontext();
+        $context->script = 'xs = [0, 1, 2]; plotdefs = [{name: "dynamic", engine: "plotly", ' .
+            'figure: {data: [{type: "scatter", x: xs, y: [4, 5, 6]}]}}];';
+        (new jpscripter($context))->run_script();
+
+        $this->assertSame(['ref' => 'xs'], $context->outputvars['plotdefs'][0]['figure']['data'][0]['x']);
+        $this->assertSame([4, 5, 6], json_decode(json_encode(
+            $context->outputvars['plotdefs'][0]['figure']['data'][0]['y']), true));
+        $plots = $context->get_plots();
+        $this->assertSame([0, 1, 2], json_decode(json_encode($plots['dynamic']['figure']['data'][0]['x']), true));
+
+        $context->outputvars['xs'] = [7, 8, 9];
+        $this->assertSame([7, 8, 9], $context->get_plots()['dynamic']['figure']['data'][0]['x']);
+    }
+
+    public function test_changed_variable_does_not_replace_earlier_plot_value(): void {
+        $context = new jpscontext();
+        $context->script = 'xs = [0, 1]; plotdefs = [{name: "snapshot", ' .
+            'samples: [{x_data: xs}]}]; xs = [8, 9];';
+        (new jpscripter($context))->run_script();
+
+        $this->assertSame([0, 1], json_decode(json_encode(
+            $context->outputvars['plotdefs'][0]['samples'][0]['x_data']), true));
+        $this->assertSame([0, 1], json_decode(json_encode(
+            $context->get_plots()['snapshot']['samples'][0]['x_data']), true));
+    }
+
+    public function test_plot_name_reference_is_resolved_before_indexing(): void {
+        $context = new jpscontext();
+        $context->script = 'plotname = "named"; plotdefs = [{name: plotname, samples: []}];';
+        (new jpscripter($context))->run_script();
+
+        $this->assertSame(['ref' => 'plotname'], $context->outputvars['plotdefs'][0]['name']);
+        $this->assertSame('named', $context->get_plots()['named']['name']);
+    }
+
+    public function test_legacy_plot_binding_is_still_readable(): void {
+        $plots = jpscontext::extract_plots([
+            'xs' => [1, 2],
+            'plotdefs' => [['name' => 'legacy', 'samples' => [['x_data' => ['$jpsref' => 'xs']]]]],
+        ]);
+
+        $this->assertSame([1, 2], $plots['legacy']['samples'][0]['x_data']);
+    }
+
     public function test_embed_plot_preserves_plotly_definition(): void {
         $definition = [
             'name' => 'chart',

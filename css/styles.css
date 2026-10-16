@@ -792,6 +792,193 @@ body#jpsEditorBody.light .plot-widget-canvas {
     border-color: #d0d0d0;
 }
 
+.jps-math-editor-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 2rem;
+    background: rgba(0, 0, 0, .45);
+}
+
+.jps-math-editor-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(1400px, 96vw);
+    height: 90vh;
+    min-height: 0;
+    background: #fff;
+    color: #222;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+    font: 14px Arial, sans-serif;
+}
+
+.jps-math-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 60px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #d2dbe6;
+}
+
+.jps-math-toolbar strong { font-size: 16px; }
+.jps-math-actions { display: flex; align-items: center; gap: 8px; }
+.jps-math-error { color: #b42318; max-width: 420px; }
+
+.jps-math-body { display: flex; flex: 1 1 auto; min-height: 0; }
+
+.jps-math-nav {
+    width: 115px;
+    flex: 0 0 115px;
+    border-right: 1px solid #cbd6e2;
+    background: #fff;
+}
+
+.jps-math-nav-button {
+    display: block;
+    width: 100%;
+    padding: 13px 10px;
+    border: 0;
+    border-bottom: 1px solid #d8e0eb;
+    background: transparent;
+    color: #3d5672;
+    text-align: left;
+    cursor: pointer;
+}
+
+.jps-math-nav-button.active {
+    border-left: 5px solid #1598ed;
+    background: #e7eef8;
+    font-weight: bold;
+}
+
+.jps-math-controls {
+    width: 372px;
+    flex: 0 0 372px;
+    overflow: auto;
+    padding: 14px;
+    border-right: 1px solid #cbd6e2;
+    background: #e9eff8;
+}
+
+.jps-math-preview {
+    flex: 1 1 0;
+    width: 0;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #fff;
+}
+
+.jps-math-preview svg { max-width: 100%; }
+.jps-math-add { margin: 0 0 14px auto; display: block; background: #1598ed; color: #fff; }
+.jps-math-button, .jps-math-add {
+    padding: 7px 12px;
+    border: 1px solid #1383cc;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.jps-math-card {
+    margin: 0 0 14px;
+    border: 1px solid #b9cbe0;
+    border-radius: 4px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.jps-math-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: #506b8b;
+    color: #fff;
+}
+
+.jps-math-remove {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.jps-math-field {
+    display: flex;
+    align-items: center;
+    position: relative;
+    min-height: 40px;
+    border-top: 1px solid #e2e9f1;
+    padding: 5px 10px;
+    gap: 8px;
+}
+
+.jps-math-field > span:first-child { flex: 0 0 38%; color: #647d99; }
+.jps-math-field input:not([type="checkbox"]), .jps-math-field select,
+.jps-math-inline, .jps-math-points input {
+    min-width: 0;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #c4d2e4;
+    border-radius: 4px;
+    background: #fff;
+    color: #263c58;
+}
+
+.jps-math-field input[type="checkbox"] { margin-left: auto; }
+.jps-math-inline-row { display: flex; align-items: center; position: relative; gap: 6px; margin: 0 10px 8px; }
+.jps-math-inline-row .jps-math-inline { width: 100%; margin: 0; }
+.jps-math-color-controls { display: flex; flex: 1 1 auto; min-width: 0; gap: 5px; }
+.jps-math-color-controls input[type="text"] { flex: 1 1 auto; }
+.jps-math-color-controls input[type="color"] { width: 38px; min-width: 38px; padding: 2px; cursor: pointer; }
+.jps-math-help {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid #8aa4c2;
+    border-radius: 50%;
+    background: #f4f8fc;
+    color: #426584;
+    font: bold 12px Arial, sans-serif;
+    cursor: help;
+}
+.jps-math-help-popover {
+    position: fixed;
+    z-index: 10002;
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    padding: 8px 10px;
+    border: 1px solid #9ab3cf;
+    border-radius: 4px;
+    background: #fff;
+    color: #263c58;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+    font: 12px/1.35 Arial, sans-serif;
+}
+.jps-math-points { width: 100%; border-collapse: collapse; }
+.jps-math-points th { position: relative; color: #647d99; font-size: 12px; }
+.jps-math-points th .jps-math-help { margin-left: 3px; }
+.jps-math-points td { padding: 3px; }
+.jps-math-points input { max-width: 85px; }
+.jps-math-card > .jps-math-button { margin: 8px; background: #eef5fc; color: #345777; }
+
+@media (max-width: 900px) {
+    .jps-math-editor-overlay { padding: 8px; }
+    .jps-math-editor-dialog { width: 100%; height: 100%; }
+    .jps-math-body { flex-wrap: wrap; overflow: auto; }
+    .jps-math-nav { width: 100%; flex-basis: 100%; display: flex; }
+    .jps-math-nav-button { width: auto; flex: 1 1 auto; }
+    .jps-math-controls { width: 45%; flex-basis: 45%; }
+    .jps-math-preview { min-height: 350px; }
+}
+
 /* Scroll area */
 #jpsEditorBody #plotsContainer {
     padding: 8px;

@@ -15,8 +15,9 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/jpscontext',
   'qtype_numericaljps/jps/dataFileManager',
   'qtype_numericaljps/jps/plotCodeController',
+  'qtype_numericaljps/jps/plotBindings',
 ],
-(Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController) => {
+(Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController, PlotBindings) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -228,10 +229,10 @@ define('jpscriptIDE', [
       // PlotDefs can be array or object with named plots.
       if (Array.isArray(ctx.output_vars.plotdefs)) {
         // Directly use the array keys are 0,1,2,...
-        lastPlotDefs = ctx.output_vars.plotdefs;
+        lastPlotDefs = ctx.output_vars.plotdefs.map(def => PlotBindings.materialize(def, ctx.output_vars));
       } else if (typeof ctx.output_vars.plotdefs === 'object' && ctx.output_vars.plotdefs !== null) {
         // Get properties values as array.
-        lastPlotDefs = Object.values(ctx.output_vars.plotdefs);
+        lastPlotDefs = Object.values(ctx.output_vars.plotdefs).map(def => PlotBindings.materialize(def, ctx.output_vars));
       } else {
         lastPlotDefs = [];
       }
@@ -255,6 +256,7 @@ define('jpscriptIDE', [
      */
     function renderPlots() {
       const panel = el('plotPanel');
+      PlotCodeController.clearResolvedPlots();
       if (!lastPlotDefs.length) {
         appendConsoleLine('No plots in result.');
         panel.style.display = 'none';
@@ -274,21 +276,19 @@ define('jpscriptIDE', [
           title.appendChild(label);
           const actions = document.createElement('span');
           let editButton = null;
-          if (String(def.engine || 'mathplot').toLowerCase() === 'plotly') {
             const edit = document.createElement('button');
             edit.type = 'button';
             edit.className = 'icon-btn';
             edit.textContent = 'Editar';
-            edit.title = 'Editar este Plotly';
+            edit.title = 'Editar este plot';
             edit.disabled = true;
-            edit.onclick = () => PlotCodeController.editPlotByName(def.name).catch(error => {
-              window.console.error('Unable to edit Plotly configuration.', error);
+            edit.onclick = () => PlotCodeController.editPlotByIndex(i).catch(error => {
+              window.console.error('Unable to edit plot configuration.', error);
               window.alert(error.message);
             });
             actions.appendChild(edit);
-            // The renderer registers the resolved plot after its asynchronous Plotly load.
+            // The renderer or the MathPlot path registers the definition after rendering.
             editButton = edit;
-          }
           const remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'icon-btn';
@@ -317,13 +317,15 @@ define('jpscriptIDE', [
             axes: { xLabel: 'x', yLabel: 'f(x)' },
             showCursorReadout: true
           }, def);
-          const rendering = new MathPlotWidget(canvas, opts);
+          const rendering = new MathPlotWidget(canvas, opts, i);
+          if (String(def.engine || 'mathplot').toLowerCase() === 'mathplot') {
+            PlotCodeController.registerResolvedPlot(def, next => rendering.update(next), i);
+          }
           if (editButton) {
             Promise.resolve(rendering).then(() => {
-              editButton.disabled = !def.name;
-              if (!def.name) { editButton.title = 'El plot necesita un nombre para editarlo'; }
+              editButton.disabled = false;
             }).catch(error => {
-              window.console.error('Unable to render Plotly chart.', error);
+              window.console.error('Unable to render chart.', error);
               editButton.title = error.message;
             });
           }

@@ -29,6 +29,18 @@ plotdefs = [
 
 `frames` is optional.
 
+At execution, direct variable references inside `plotdefs` are stored as
+`{"ref":"variable"}` when their value still matches the final output variable.
+Property references such as `series.x` are supported. Inline arrays and expressions
+with different final values remain expanded. PHP resolves the references when
+embedding a plot in question HTML; the IDE resolves them before drawing or opening
+Chart Editor. Existing expanded plot definitions remain valid.
+
+The Plotly renderer reserves 65 px on the left, 45 px on the right, 30 px below
+and 45 px above the plotting area so ticks and axis labels remain visible. The
+title is anchored immediately above the plotting area, below the modebar. It
+also forces `responsive: true` and `displaylogo: false`.
+
 The `figure` object maps directly to Plotly.js:
 
 - `figure.data`: Plotly traces.

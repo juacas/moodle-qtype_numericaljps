@@ -4,6 +4,12 @@ define([], function() {
     const isIdStart = c => /[A-Za-z_$]/.test(c || '');
     const isIdPart = c => /[A-Za-z0-9_$]/.test(c || '');
 
+    /**
+     * Skip whitespace and comments in JPScript source.
+     * @param {string} s Source text.
+     * @param {number} p Starting offset.
+     * @returns {number} First significant offset.
+     */
     function skipSpace(s, p) {
         while (p < s.length) {
             if (/\s/.test(s[p])) { p++; continue; }
@@ -20,6 +26,12 @@ define([], function() {
         return p;
     }
 
+    /**
+     * Read a quoted string without evaluating it.
+     * @param {string} s Source text.
+     * @param {number} p Opening quote offset.
+     * @returns {Object} Decoded value, source text and ending offset.
+     */
     function readString(s, p) {
         const q = s[p++];
         const start = p - 1;
@@ -41,6 +53,13 @@ define([], function() {
         throw new Error('Unterminated string literal in plot definition.');
     }
 
+    /**
+     * Read an expression up to a delimiter at the current nesting level.
+     * @param {string} s Source text.
+     * @param {number} p Starting offset.
+     * @param {string} endChars Delimiters that end the expression.
+     * @returns {Object} Expression source and ending offset.
+     */
     function readExpression(s, p, endChars) {
         const start = p;
         const stack = [];
@@ -64,6 +83,10 @@ define([], function() {
         return {raw: s.slice(start, p).trim(), end: p};
     }
 
+    /**
+     * Parser for plot object and array literals.
+     * @param {string} text Literal source text.
+     */
     function Parser(text) {
         this.text = text;
         this.pos = 0;
@@ -141,6 +164,11 @@ define([], function() {
         return {type: 'array', items: items, start: start, end: this.pos};
     };
 
+    /**
+     * Parse a plot definition object.
+     * @param {string} text Plot object source.
+     * @returns {Object} Parsed object node.
+     */
     function parseObject(text) {
         const p = new Parser(text);
         const node = p.value();
@@ -148,6 +176,12 @@ define([], function() {
         return node;
     }
 
+    /**
+     * Compare resolved plot values recursively.
+     * @param {*} a First value.
+     * @param {*} b Second value.
+     * @returns {boolean} Whether the values are equal.
+     */
     function deepEqual(a, b) {
         if (a === b) { return true; }
         if (typeof a !== typeof b || a === null || b === null) { return false; }
@@ -163,7 +197,19 @@ define([], function() {
         return false;
     }
 
+    /**
+     * Build indentation for generated source.
+     * @param {number} level Indentation level.
+     * @returns {string} Spaces to insert.
+     */
     function indent(level) { return '    '.repeat(level); }
+
+    /**
+     * Preserve an existing object key spelling when possible.
+     * @param {string} key Decoded key.
+     * @param {string} rawKey Original key source.
+     * @returns {string} Key source.
+     */
     function keyText(key, rawKey) {
         if (rawKey && (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(rawKey) || /^['"]/.test(rawKey))) {
             return rawKey;
@@ -173,6 +219,12 @@ define([], function() {
         }
         return JSON.stringify(key);
     }
+    /**
+     * Serialize a value as a JPScript literal.
+     * @param {*} value Resolved value.
+     * @param {number} level Indentation level.
+     * @returns {string} Literal source.
+     */
     function plain(value, level) {
         if (Array.isArray(value)) {
             if (!value.length) { return '[]'; }
@@ -181,13 +233,29 @@ define([], function() {
         if (value && typeof value === 'object') {
             const keys = Object.keys(value);
             if (!keys.length) { return '{}'; }
-            return '{\n' + keys.map(k => indent(level + 1) + keyText(k) + ': ' + plain(value[k], level + 1)).join(',\n') + '\n' + indent(level) + '}';
+            return '{\n' + keys.map(k =>
+                indent(level + 1) + keyText(k) + ': ' + plain(value[k], level + 1)
+            ).join(',\n') + '\n' + indent(level) + '}';
         }
         return JSON.stringify(value);
     }
 
-    function serialize(node, originalResolved, edited, level) {
+    /**
+     * Preserve unchanged expressions while serializing edited plot data.
+     * @param {Object} node Source node.
+     * @param {*} originalResolved Value before editing.
+     * @param {*} edited Value after editing.
+     * @param {number} level Indentation level.
+     * @param {string} path Path from the plot object.
+     * @param {Object} rawOverrides Expressions selected in the visual editor.
+     * @returns {string} Rewritten source.
+     */
+    function serialize(node, originalResolved, edited, level, path, rawOverrides) {
         level = level || 0;
+        path = path || '';
+        if (rawOverrides && Object.prototype.hasOwnProperty.call(rawOverrides, path)) {
+            return rawOverrides[path];
+        }
         if (node && deepEqual(originalResolved, edited)) {
             if (node.type === 'expression' || node.type === 'literal') { return node.raw; }
         }
@@ -197,7 +265,11 @@ define([], function() {
         if (node.type === 'array') {
             if (!Array.isArray(edited)) { return plain(edited, level); }
             if (!edited.length) { return '[]'; }
-            return '[\n' + edited.map((v, i) => indent(level + 1) + serialize(node.items[i], Array.isArray(originalResolved) ? originalResolved[i] : undefined, v, level + 1)).join(',\n') + '\n' + indent(level) + ']';
+            return '[\n' + edited.map((v, i) => {
+                const previous = Array.isArray(originalResolved) ? originalResolved[i] : undefined;
+                return indent(level + 1) + serialize(node.items[i], previous, v, level + 1,
+                    path + '[' + i + ']', rawOverrides);
+            }).join(',\n') + '\n' + indent(level) + ']';
         }
         if (node.type === 'object') {
             if (!edited || typeof edited !== 'object' || Array.isArray(edited)) { return plain(edited, level); }
@@ -208,12 +280,22 @@ define([], function() {
             return '{\n' + keys.map(k => {
                 const e = byKey[k];
                 const oldValue = originalResolved && typeof originalResolved === 'object' ? originalResolved[k] : undefined;
-                return indent(level + 1) + keyText(k, e && e.rawKey) + ': ' + serialize(e && e.node, oldValue, edited[k], level + 1);
+                return indent(level + 1) + keyText(k, e && e.rawKey) + ': ' +
+                    serialize(e && e.node, oldValue, edited[k], level + 1,
+                        path ? path + '.' + k : k, rawOverrides);
             }).join(',\n') + '\n' + indent(level) + '}';
         }
         return plain(edited, level);
     }
 
+    /**
+     * Find the closing bracket while ignoring strings and comments.
+     * @param {string} s Source text.
+     * @param {number} start Opening bracket offset.
+     * @param {string} open Opening bracket.
+     * @param {string} close Closing bracket.
+     * @returns {number} Closing bracket offset, or -1.
+     */
     function findMatching(s, start, open, close) {
         let depth = 0; let quote = null;
         for (let p = start; p < s.length; p++) {
@@ -225,26 +307,87 @@ define([], function() {
             }
             if (c === '"' || c === "'") { quote = c; continue; }
             if (c === '/' && s[p + 1] === '/') { while (p < s.length && s[p] !== '\n') { p++; } continue; }
-            if (c === '/' && s[p + 1] === '*') { p += 2; while (p < s.length && !(s[p] === '*' && s[p + 1] === '/')) { p++; } p++; continue; }
+            if (c === '/' && s[p + 1] === '*') {
+                p += 2;
+                while (p < s.length && !(s[p] === '*' && s[p + 1] === '/')) { p++; }
+                p++;
+                continue;
+            }
             if (c === open) { depth++; }
             if (c === close && --depth === 0) { return p; }
         }
         return -1;
     }
 
+    /**
+     * Locate the last literal assignment to plotdefs.
+     * @param {string} source JPScript source.
+     * @returns {Object|null} Array bounds, if present.
+     */
     function locateArray(source) {
-        const re = /\bplotdefs\s*=\s*/g;
-        let m;
-        while ((m = re.exec(source))) {
-            let p = skipSpace(source, re.lastIndex);
-            if (source[p] !== '[') { continue; }
-            const end = findMatching(source, p, '[', ']');
-            if (end !== -1) { return {start: p, end: end}; }
+        let found = null;
+        for (let p = 0; p < source.length;) {
+            if (source[p] === '"' || source[p] === "'") {
+                p = readString(source, p).end;
+                continue;
+            }
+            if (source[p] === '/' && source[p + 1] === '/') {
+                p += 2;
+                while (p < source.length && source[p] !== '\n') { p++; }
+                continue;
+            }
+            if (source[p] === '/' && source[p + 1] === '*') {
+                p += 2;
+                while (p < source.length && !(source[p] === '*' && source[p + 1] === '/')) { p++; }
+                p = Math.min(source.length, p + 2);
+                continue;
+            }
+            if (!isIdStart(source[p])) { p++; continue; }
+            const start = p++;
+            while (isIdPart(source[p])) { p++; }
+            if (source.slice(start, p) !== 'plotdefs') { continue; }
+            let valueStart = skipSpace(source, p);
+            if (source[valueStart] !== '=' || source[valueStart + 1] === '=') { continue; }
+            valueStart = skipSpace(source, valueStart + 1);
+            if (source[valueStart] !== '[') { continue; }
+            const end = findMatching(source, valueStart, '[', ']');
+            if (end !== -1) {
+                found = {start: valueStart, end: end};
+                p = end + 1;
+            }
         }
-        return null;
+        return found;
     }
 
-    function locateItems(source) {
+    /**
+     * Resolve a plot name literal or a simple output variable path.
+     * @param {Object} node Name value node.
+     * @param {Object} variables Output variables.
+     * @returns {string|null} Plot name when it can be resolved.
+     */
+    function resolveName(node, variables) {
+        if (node.type === 'literal' && typeof node.value === 'string') { return node.value; }
+        if (node.type !== 'expression' || !variables ||
+                !/^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/.test(node.raw)) {
+            return null;
+        }
+        let value = variables;
+        for (const segment of node.raw.split('.')) {
+            if (!value || typeof value !== 'object' || !Object.prototype.hasOwnProperty.call(value, segment)) {
+                return null;
+            }
+            value = value[segment];
+        }
+        return typeof value === 'string' ? value : null;
+    }
+
+    /**
+     * Locate object entries in the plotdefs array.
+     * @param {string} source JPScript source.
+     * @param {Object} variables Output variables used for names.
+     * @returns {Array} Plot source items.
+     */
+    function locateItems(source, variables) {
         const arr = locateArray(source);
         if (!arr) { return []; }
         const out = [];
@@ -260,8 +403,10 @@ define([], function() {
             try {
                 const ast = parseObject(text);
                 ast.entries.forEach(e => {
-                    if (e.key === 'name' && e.node.type === 'literal' && typeof e.node.value === 'string') { name = e.node.value; }
-                    if (e.key === 'engine' && e.node.type === 'literal' && typeof e.node.value === 'string') { engine = e.node.value.toLowerCase(); }
+                    if (e.key === 'name') { name = resolveName(e.node, variables); }
+                    if (e.key === 'engine' && e.node.type === 'literal' && typeof e.node.value === 'string') {
+                        engine = e.node.value.toLowerCase();
+                    }
                 });
             } catch (ignore) {}
             out.push({start: p, end: end + 1, text: text, name: name, engine: engine});
@@ -270,24 +415,53 @@ define([], function() {
         return out;
     }
 
-    function locatePlot(source, name, index) {
-        const items = locateItems(source);
+    /**
+     * Locate a plot by name or its rendered array position.
+     * @param {string} source JPScript source.
+     * @param {string} name Resolved plot name.
+     * @param {number} index Plot position in plotdefs.
+     * @param {Object} variables Output variables used for names.
+     * @returns {Object} Matching plot source item.
+     */
+    function locatePlot(source, name, index, variables) {
+        const items = locateItems(source, variables);
+        if (Number.isInteger(index) && items[index] &&
+                (!name || items[index].name === name || items[index].name === null)) {
+            return items[index];
+        }
+        if (Number.isInteger(index)) {
+            throw new Error('Unable to locate plot definition at its rendered position in source.');
+        }
         if (name) {
             const matches = items.filter(i => i.name === name);
             if (matches.length === 1) { return matches[0]; }
             if (matches.length > 1) { throw new Error('Plot name "' + name + '" is not unique in plotdefs.'); }
         }
-        if (Number.isInteger(index) && items[index]) { return items[index]; }
         throw new Error('Unable to locate plot definition in source. Give each editable plot a unique name.');
     }
 
-    function replaceResolved(source, originalResolved, editedResolved, index) {
+    /**
+     * Replace one definition while preserving unchanged expressions.
+     * @param {string} source JPScript source.
+     * @param {Object} originalResolved Original plot definition.
+     * @param {Object} editedResolved Edited plot definition.
+     * @param {number} index Plot position in plotdefs.
+     * @param {Object} rawOverrides Expressions to write at selected paths.
+     * @returns {string} Updated source.
+     */
+    function replaceResolved(source, originalResolved, editedResolved, index, rawOverrides) {
         const loc = locatePlot(source, originalResolved && originalResolved.name, index);
         const ast = parseObject(loc.text);
-        const text = serialize(ast, originalResolved || {}, editedResolved || {}, 0);
+        const text = serialize(ast, originalResolved || {}, editedResolved || {}, 0, '', rawOverrides);
         return source.slice(0, loc.start) + text + source.slice(loc.end);
     }
 
+    /**
+     * Choose a name not already used by a source plot.
+     * @param {string} source JPScript source.
+     * @param {string} prefix Preferred name prefix.
+     * @returns {string} Available name.
+     */
     function uniqueName(source, prefix) {
         const names = new Set(locateItems(source).map(i => i.name).filter(Boolean));
         let n = prefix; let i = 1;
@@ -295,6 +469,12 @@ define([], function() {
         return n;
     }
 
+    /**
+     * Build a starter plot definition.
+     * @param {string} engine Plot engine.
+     * @param {string} name Plot name.
+     * @returns {string} Definition source.
+     */
     function template(engine, name) {
         if (engine === 'plotly') {
             return '{\n' +
@@ -316,6 +496,13 @@ define([], function() {
             '}';
     }
 
+    /**
+     * Insert a starter definition in plotdefs.
+     * @param {string} source JPScript source.
+     * @param {string} engine Plot engine.
+     * @param {string} requestedName Name supplied by the user.
+     * @returns {Object} Updated source and plot name.
+     */
     function insertPlot(source, engine, requestedName) {
         engine = engine === 'mathplot' ? 'mathplot' : 'plotly';
         const name = requestedName || uniqueName(source, engine === 'plotly' ? 'plotly-plot' : 'mathplot-plot');
@@ -323,7 +510,8 @@ define([], function() {
         const arr = locateArray(source);
         if (!arr) {
             const sep = source && !source.endsWith('\n') ? '\n\n' : '';
-            return {source: source + sep + 'plotdefs = [\n' + def.split('\n').map(l => '    ' + l).join('\n') + '\n];\n', name: name};
+            const definition = def.split('\n').map(l => '    ' + l).join('\n');
+            return {source: source + sep + 'plotdefs = [\n' + definition + '\n];\n', name: name};
         }
         const items = locateItems(source);
         const beforeClose = source.slice(arr.start + 1, arr.end);

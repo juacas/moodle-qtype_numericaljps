@@ -1,3 +1,13 @@
+/**
+ * mathPlotWidget.js
+ * Plotting library developed ad-hoc for numericaljps question type.
+ * It is based on d3.js and math.js libraries.
+ * It is used to render plots in the JPScript IDE and in the question preview.
+ * It is also used to render plots in the question attempt page, but only for legacy plot definitions (engine=mathplot).
+ * New plot definitions (engine=plotly) are rendered with Plotly library.
+ * @module qtype_numericaljps/jps/mathPlotWidget
+ * @copyright 2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ */
 define([
     'qtype_numericaljps/jps/mathPlotWidgetSafe',
     'qtype_numericaljps/jps/plotlyRenderer'
@@ -12,9 +22,10 @@ define([
      *
      * @param {HTMLElement} container Plot container.
      * @param {Object} options Plot definition.
+     * @param {number} index Position in plotdefs when rendered in the IDE.
      * @returns {Object|Promise<Object>} Renderer instance or render promise.
      */
-    function MathPlotWidget(container, options) {
+    function MathPlotWidget(container, options, index) {
         const definition = options || {};
         const engine = definition.engine ? String(definition.engine).toLowerCase() : 'mathplot';
 
@@ -22,7 +33,7 @@ define([
             return new MathPlotWidgetLegacy(container, definition);
         }
         if (engine === 'plotly') {
-            return plotlyRenderer.render(container, definition);
+            return plotlyRenderer.render(container, definition, index);
         }
         throw new Error('Unknown plot engine: ' + engine);
     }

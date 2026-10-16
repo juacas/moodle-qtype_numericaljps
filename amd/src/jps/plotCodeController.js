@@ -1,7 +1,8 @@
 define([
     'qtype_numericaljps/jps/plotSourceEditor',
-    'qtype_numericaljps/jps/plotlyChartEditorAdapter'
-], function(SourceEditor, ChartEditor) {
+    'qtype_numericaljps/jps/plotlyChartEditorAdapter',
+    'qtype_numericaljps/jps/mathPlotEditor'
+], function(SourceEditor, ChartEditor, MathPlotEditor) {
     'use strict';
 
     let initialized = false;
@@ -9,6 +10,7 @@ define([
     let codeEditor = null;
     let outputVars = {};
     const resolvedPlots = new Map();
+    const resolvedPlotsByIndex = new Map();
 
     function getModel() {
         if (codeEditor) {
@@ -35,7 +37,7 @@ define([
     }
 
     function getPlotlySourceItems() {
-        return SourceEditor.locateItems(getSource()).filter(function(item) {
+        return SourceEditor.locateItems(getSource(), outputVars).filter(function(item) {
             return item.name && item.engine === 'plotly';
         });
     }
@@ -145,7 +147,7 @@ define([
             window.alert('Plot name cannot be empty.');
             return null;
         }
-        const duplicate = SourceEditor.locateItems(source).some(item => item.name === name);
+        const duplicate = SourceEditor.locateItems(source, outputVars).some(item => item.name === name);
         if (duplicate) {
             window.alert('A plot named "' + name + '" already exists.');
             return null;
@@ -193,7 +195,7 @@ define([
     }
 
     function rewriteFigureOnly(source, resolvedDefinition, nextFigure, index, rawOverrides) {
-        const loc = SourceEditor.locatePlot(source, resolvedDefinition && resolvedDefinition.name, index);
+        const loc = SourceEditor.locatePlot(source, resolvedDefinition && resolvedDefinition.name, index, outputVars);
         const ast = SourceEditor.parseObject(loc.text);
         const figureEntry = ast.entries.find(entry => entry.key === 'figure');
         if (!figureEntry) {
@@ -233,9 +235,9 @@ define([
         return source.slice(0, figureStart) + rewrittenFigure + source.slice(figureEnd);
     }
 
-    function currentSourceTextFor(name) {
+    function currentSourceTextFor(name, index) {
         try {
-            return SourceEditor.locatePlot(getSource(), name).text;
+            return SourceEditor.locatePlot(getSource(), name, index, outputVars).text;
         } catch (ignore) {
             return null;
         }
@@ -245,9 +247,13 @@ define([
         if (!registered) {
             throw new Error('Run the JPScript first. The editor needs output_vars.plotdefs to resolve variables and expressions.');
         }
-        const currentText = currentSourceTextFor(name);
+        if (!registered.sourceText) {
+            throw new Error('No se encontró en el código el objeto de plotdefs con el atributo name "' + name +
+                '". Ejecuta JPScript de nuevo.');
+        }
+        const currentText = currentSourceTextFor(registered.definition.name, registered.index);
         if (!currentText) {
-            throw new Error('Plot "' + name + '" is no longer present in plotdefs.');
+            throw new Error('Plot "' + name + '" is no longer present in the current plotdefs source.');
         }
         if (registered.sourceText && registered.sourceText !== currentText) {
             throw new Error('Plot "' + name + '" changed after the last Run. Run the JPScript again before loading it into Chart Editor.');
@@ -373,7 +379,7 @@ define([
         }
 
         const sourceBefore = getSource();
-        const located = SourceEditor.locatePlot(sourceBefore, resolvedDefinition.name, index);
+        const located = SourceEditor.locatePlot(sourceBefore, resolvedDefinition.name, index, outputVars);
         const sourceAst = SourceEditor.parseObject(located.text);
         if (!sourceAst.entries.some(entry => entry.key === 'figure')) {
             throw new Error('Plotly definition has no figure property in source.');
@@ -409,10 +415,11 @@ define([
             );
             replaceModelText(nextSource);
             resolvedDefinition.figure = cleaned.figure;
-            if (resolvedDefinition.name && resolvedPlots.has(resolvedDefinition.name)) {
-                const registered = resolvedPlots.get(resolvedDefinition.name);
+            const registered = Number.isInteger(index) ? resolvedPlotsByIndex.get(index) :
+                resolvedPlots.get(resolvedDefinition.name);
+            if (registered) {
                 registered.definition = resolvedDefinition;
-                registered.sourceText = currentSourceTextFor(resolvedDefinition.name);
+                registered.sourceText = currentSourceTextFor(resolvedDefinition.name, registered.index);
             }
             if (typeof onPreview === 'function') {
                 onPreview(cleaned.figure);
@@ -420,19 +427,66 @@ define([
         }, prepared.options);
     }
 
-    function registerResolvedPlot(definition, onPreview) {
-        if (!definition || !definition.name) { return; }
-        resolvedPlots.set(definition.name, {
+    async function editResolvedMathPlot(registered) {
+        const definition = registered.definition;
+        const index = registered.index;
+        const located = SourceEditor.locatePlot(getSource(), definition.name, index, outputVars);
+        const ast = SourceEditor.parseObject(located.text);
+        const samples = ast.entries.find(entry => entry.key === 'samples');
+        const bindings = [];
+        if (samples && samples.node.type === 'array') {
+            samples.node.items.forEach((sample, sampleIndex) => {
+                if (sample.type !== 'object') { return; }
+                const sampleBindings = {};
+                sample.entries.forEach(entry => {
+                    if (['x_data', 'y_data'].includes(entry.key) && entry.node.type === 'expression' &&
+                            /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(entry.node.raw)) {
+                        sampleBindings[entry.key] = entry.node.raw;
+                    }
+                });
+                bindings[sampleIndex] = sampleBindings;
+            });
+        }
+        return MathPlotEditor.open(definition, function(edited, nextBindings) {
+            const rawOverrides = {};
+            nextBindings.forEach((sample, sampleIndex) => {
+                Object.keys(sample || {}).forEach(key => {
+                    rawOverrides['samples[' + sampleIndex + '].' + key] = sample[key];
+                });
+            });
+            const nextSource = SourceEditor.replaceResolved(
+                getSource(), definition, edited, index, rawOverrides
+            );
+            replaceModelText(nextSource);
+            Object.keys(definition).forEach(key => { delete definition[key]; });
+            Object.assign(definition, edited);
+            registered.sourceText = currentSourceTextFor(definition.name, index);
+            if (typeof registered.onPreview === 'function') { registered.onPreview(definition); }
+        }, {outputVars: outputVars, bindings: bindings});
+    }
+
+    function registerResolvedPlot(definition, onPreview, index) {
+        if (!definition || (!definition.name && !Number.isInteger(index))) { return; }
+        const engine = String(definition.engine || 'mathplot').toLowerCase();
+        const registered = {
             definition: definition,
             onPreview: typeof onPreview === 'function' ? onPreview : null,
-            sourceText: currentSourceTextFor(definition.name)
-        });
-        try {
-            refreshPlotSelect(getPlotlySourceItems());
-        } catch (ignore) {}
-        if (loadedPlotName === definition.name) {
-            updateButtons();
+            index: Number.isInteger(index) ? index : undefined,
+            sourceText: currentSourceTextFor(definition.name, index)
+        };
+        if (definition.name && engine === 'plotly') { resolvedPlots.set(definition.name, registered); }
+        if (Number.isInteger(index)) { resolvedPlotsByIndex.set(index, registered); }
+        if (engine === 'plotly') {
+            try { refreshPlotSelect(getPlotlySourceItems()); } catch (ignore) {}
+            if (loadedPlotName === definition.name) { updateButtons(); }
         }
+    }
+
+    function clearResolvedPlots() {
+        resolvedPlots.clear();
+        resolvedPlotsByIndex.clear();
+        loadedPlotName = null;
+        updateButtons();
     }
 
     function loadPlotFromCode() {
@@ -453,7 +507,7 @@ define([
         }
         const registered = resolvedPlots.get(loadedPlotName);
         assertResolvedPlotIsCurrent(loadedPlotName, registered);
-        await editResolvedPlot(registered.definition, undefined, registered.onPreview);
+        await editResolvedPlot(registered.definition, registered.index, registered.onPreview);
     }
 
     async function editPlotFromCode() {
@@ -463,9 +517,23 @@ define([
     }
 
     async function editPlotByName(name) {
+        if (Array.from(resolvedPlotsByIndex.values()).filter(plot => plot.definition.name === name).length > 1) {
+            throw new Error('Hay varios plots con el nombre "' + name + '". Usa el botón Editar del plot correspondiente.');
+        }
         const registered = resolvedPlots.get(name);
         assertResolvedPlotIsCurrent(name, registered);
-        await editResolvedPlot(registered.definition, undefined, registered.onPreview);
+        await editResolvedPlot(registered.definition, registered.index, registered.onPreview);
+    }
+
+    async function editPlotByIndex(index) {
+        const registered = resolvedPlotsByIndex.get(index);
+        const name = registered && (registered.definition.name || 'Plot #' + (index + 1));
+        assertResolvedPlotIsCurrent(name, registered);
+        if (String(registered.definition.engine || 'mathplot').toLowerCase() === 'plotly') {
+            await editResolvedPlot(registered.definition, index, registered.onPreview);
+        } else {
+            await editResolvedMathPlot(registered);
+        }
     }
 
     function init(editor) {
@@ -528,7 +596,9 @@ define([
         editResolvedPlot: editResolvedPlot,
         editPlotFromCode: editPlotFromCode,
         editPlotByName: editPlotByName,
+        editPlotByIndex: editPlotByIndex,
         registerResolvedPlot: registerResolvedPlot,
+        clearResolvedPlots: clearResolvedPlots,
         setOutputVars: setOutputVars,
         rewriteFigureOnly: rewriteFigureOnly,
         refreshPlotSelect: refreshPlotSelect,

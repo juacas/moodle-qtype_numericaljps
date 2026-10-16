@@ -14,7 +14,7 @@ function loadAmdNoDeps(filename) {
   return api;
 }
 
-function makeHarness(source, chartEditor) {
+function makeHarness(source, chartEditor, mathEditor) {
   document.body.innerHTML = `
     <button id="addPlotBtn"></button>
     <select id="plotSelect" disabled><option value="">Plotly…</option></select>
@@ -50,7 +50,7 @@ function makeHarness(source, chartEditor) {
     String,
     Promise,
     Error,
-    define: (deps, factory) => { controller = factory(sourceEditor, chartEditor); }
+    define: (deps, factory) => { controller = factory(sourceEditor, chartEditor, mathEditor); }
   };
   window.monaco = monaco;
   window.console = console;
@@ -200,6 +200,85 @@ describe('plotCodeController IDE workflow', () => {
     h.controller.init(h.editor);
     h.controller.registerResolvedPlot({name: 'p', engine: 'plotly', figure: {data: []}}, null);
     await h.controller.editPlotByName('p');
+    expect(chartEditor.open).toHaveBeenCalledTimes(1);
+  });
+
+  test('edits each rendered Plotly separately when names are duplicated', async () => {
+    const source = 'plotdefs = [' +
+      '{name: "scatter-3d", engine: "plotly", figure: {data: [], layout: {title: {text: "First"}}}},' +
+      '{name: "scatter-3d", engine: "plotly", figure: {data: [], layout: {title: {text: "Second"}}}}' +
+      '];';
+    const chartEditor = {open: jest.fn(async () => ({}))};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.registerResolvedPlot(plotDefinition('scatter-3d', 'First'), null, 0);
+    h.controller.registerResolvedPlot(plotDefinition('scatter-3d', 'Second'), null, 1);
+
+    await h.controller.editPlotByIndex(0);
+    await h.controller.editPlotByIndex(1);
+
+    expect(chartEditor.open).toHaveBeenCalledTimes(2);
+    expect(chartEditor.open.mock.calls[0][0].figure.layout.title.text).toBe('First');
+    expect(chartEditor.open.mock.calls[1][0].figure.layout.title.text).toBe('Second');
+    await expect(h.controller.editPlotByName('scatter-3d')).rejects.toThrow(/varios plots/);
+  });
+
+  test('edits MathPlot data and writes selected output variable as source expression', async () => {
+    const source = 'plotdefs = [{name: "math", samples: [' +
+      '{x_data: xs, y_data: [1, 2], style: {shape: "segment"}}]}];';
+    const mathEditor = {open: jest.fn((definition, onApply, options) => {
+      expect(options.bindings[0].x_data).toBe('xs');
+      const edited = JSON.parse(JSON.stringify(definition));
+      edited.samples[0].y_data = [4, 5];
+      onApply(edited, [{x_data: 'xs', y_data: 'ys'}]);
+    })};
+    const h = makeHarness(source, {open: jest.fn()}, mathEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({xs: [0, 1], ys: [4, 5]});
+    h.controller.registerResolvedPlot({name: 'math', samples: [
+      {x_data: [0, 1], y_data: [1, 2], style: {shape: 'segment'}}
+    ]}, null, 0);
+
+    await h.controller.editPlotByIndex(0);
+
+    expect(mathEditor.open).toHaveBeenCalledTimes(1);
+    expect(h.getSource()).toContain('x_data: xs');
+    expect(h.getSource()).toContain('y_data: ys');
+  });
+
+  test('edits an unnamed MathPlot by its position in plotdefs', async () => {
+    const source = 'plotdefs = [{samples: [{points: [{x: 1, y: 2}]}]}];';
+    const mathEditor = {open: jest.fn()};
+    const h = makeHarness(source, {open: jest.fn()}, mathEditor);
+    h.controller.init(h.editor);
+    h.controller.registerResolvedPlot({samples: [{points: [{x: 1, y: 2}]}]}, null, 0);
+
+    await h.controller.editPlotByIndex(0);
+
+    expect(mathEditor.open).toHaveBeenCalledTimes(1);
+  });
+
+  test('edits a rendered plot whose name comes from an output variable', async () => {
+    const source = 'plotname = "scatter-3d"; plotdefs = [{name: plotname, engine: "plotly", figure: {data: []}}];';
+    const chartEditor = {open: jest.fn(async () => ({}))};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.setOutputVars({plotname: 'scatter-3d'});
+    h.controller.registerResolvedPlot({name: 'scatter-3d', engine: 'plotly', figure: {data: []}}, null);
+
+    await h.controller.editPlotByName('scatter-3d');
+    expect(chartEditor.open).toHaveBeenCalledTimes(1);
+  });
+
+  test('uses the rendered array index when the name expression cannot be resolved statically', async () => {
+    const source = 'plotdefs = [{name: "old", samples: []}, ' +
+      '{name: str("scatter-3d"), engine: "plotly", figure: {data: []}}];';
+    const chartEditor = {open: jest.fn(async () => ({}))};
+    const h = makeHarness(source, chartEditor);
+    h.controller.init(h.editor);
+    h.controller.registerResolvedPlot({name: 'scatter-3d', engine: 'plotly', figure: {data: []}}, null, 1);
+
+    await h.controller.editPlotByName('scatter-3d');
     expect(chartEditor.open).toHaveBeenCalledTimes(1);
   });
 

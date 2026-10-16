@@ -7,6 +7,10 @@ import {normalizeFigure} from './figure';
 
 function EditorHost({figure, dataSources, dataSourceOptions, onChange}) {
   const [state, setState] = React.useState(normalizeFigure(figure));
+  const layout = {...state.layout, margin: {
+    ...(state.layout.margin || {}), l: 10, r: 10, b: 10, t: 40, autoexpand: false
+  }};
+  const config = {...state.config, responsive: true, displaylogo: false};
 
   const handleUpdate = (data, layout, frames) => {
     const next = normalizeFigure({
@@ -24,9 +28,9 @@ function EditorHost({figure, dataSources, dataSourceOptions, onChange}) {
   return (
     <PlotlyEditor
       data={state.data}
-      layout={state.layout}
+      layout={layout}
       frames={state.frames}
-      config={state.config}
+      config={config}
       dataSources={dataSources}
       dataSourceOptions={dataSourceOptions}
       plotly={Plotly}

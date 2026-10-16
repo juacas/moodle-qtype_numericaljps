@@ -133,11 +133,43 @@ describe('plotSourceEditor', () => {
         expect(result).toContain('size: 9');
     });
 
+    test('locates the executed plotdefs assignment after comments and earlier assignments', () => {
+        const source = `// plotdefs = [{name: "commented", engine: "plotly"}];
+            note = "plotdefs = [{name: 'string'}]";
+            plotdefs = [{name: "old", engine: "plotly"}];
+            plotdefs = [{name: "scatter-3d", engine: "plotly", figure: {data: []}}];`;
+        expect(editor.locateItems(source).map(item => item.name)).toEqual(['scatter-3d']);
+        expect(editor.locatePlot(source, 'scatter-3d').text).toContain('scatter-3d');
+    });
+
+    test('resolves a plot name variable from output vars for source binding', () => {
+        const source = 'plotname = "scatter-3d"; plotdefs = [{name: plotname, engine: "plotly", figure: {data: []}}];';
+        expect(editor.locatePlot(source, 'scatter-3d', undefined, {plotname: 'scatter-3d'}).text)
+            .toContain('name: plotname');
+    });
+
+    test('does not use an index when the source object has a different literal name', () => {
+        const source = 'plotdefs = [{name: "changed", engine: "plotly", figure: {data: []}}];';
+        expect(() => editor.locatePlot(source, 'scatter-3d', 0)).toThrow(/Unable to locate/);
+    });
+
     test('rejects ambiguous duplicate plot names', () => {
         const source = `plotdefs = [
             {name: "same", engine: "plotly", figure: {}},
             {name: "same", engine: "plotly", figure: {}}
         ];`;
         expect(() => editor.locatePlot(source, 'same')).toThrow(/not unique/);
+        expect(editor.locatePlot(source, 'same', 0).start).toBe(editor.locateItems(source)[0].start);
+        expect(editor.locatePlot(source, 'same', 1).start).toBe(editor.locateItems(source)[1].start);
+    });
+
+    test('writes a selected series as a variable while preserving other expressions', () => {
+        const source = 'plotdefs = [{name: "math", samples: [{x_data: xs, y_data: [1, 2]}]}];';
+        const original = {name: 'math', samples: [{x_data: [0, 1], y_data: [1, 2]}]};
+        const edited = {name: 'math', samples: [{x_data: [0, 1], y_data: [4, 5]}]};
+        const rewritten = editor.replaceResolved(source, original, edited, 0,
+            {'samples[0].y_data': 'ys'});
+        expect(rewritten).toContain('x_data: xs');
+        expect(rewritten).toContain('y_data: ys');
     });
 });

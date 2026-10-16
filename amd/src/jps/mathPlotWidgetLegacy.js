@@ -1,4 +1,7 @@
-// mathPlotWidget.js
+/**
+ * MathPlotWidgetLegacy.js
+ * @copyright 2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ */
 define(['d3', 'math'], function (d3, math) {
     'use strict';
     /**
@@ -975,7 +978,17 @@ define(['d3', 'math'], function (d3, math) {
     };
 
     MathPlotWidget.prototype.update = function (newOpts) {
+        var hadZoom = !!this.opts.enableZoomPan;
         Object.assign(this.opts, newOpts);
+        if (this.opts.enableZoomPan && !hadZoom) {
+            this._setupZoom();
+        } else if (!this.opts.enableZoomPan && hadZoom) {
+            this.svg.on('.zoom', null);
+            this.svg.property('__zoom', d3.zoomIdentity);
+            this.zoom = null;
+        } else if (this.opts.enableZoomPan && this.zoom && newOpts.zoomScaleExtent) {
+            this.zoom.scaleExtent(this.opts.zoomScaleExtent);
+        }
         this.render();
     };
 

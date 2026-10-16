@@ -375,6 +375,24 @@ var widget = new MathPlotWidget('#grafica', {
 });
 ```
 
+## Editor visual en el IDE de JPScript
+
+El botón **Editar** de cada visualización MathPlot abre un editor con navegación
+de **Series**, **Funciones** y **Estilo y ejes**, además de una vista previa. Se
+pueden añadir y eliminar series, puntos y funciones por tramos, y cambiar sus
+datos y estilos. El editor permite escoger arrays de `output_vars` como vectores
+`x_data` e `y_data`; al aplicar se escribe el nombre de la variable en el código
+JPScript. Las series inline se pueden modificar como arrays JSON y recuperan su
+valor anterior si se vuelve a «Serie inline» después de seleccionar una variable.
+Los colores de trazo y relleno tienen selector de color y campo de texto para
+valores CSS. Cada control incluye un botón de ayuda. **Aplicar**
+actualiza el objeto correspondiente de `plotdefs` y su vista previa; **Cancelar**
+descarta los cambios.
+
+El editor conserva las expresiones del código que no se hayan cambiado. Cuando
+hay varios plots con el mismo nombre, el botón de cada visualización identifica
+su definición por su posición en `plotdefs`.
+
 ## Métodos Públicos
 
 ### update(options)

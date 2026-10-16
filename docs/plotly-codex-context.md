@@ -15,10 +15,10 @@ feature/plotly
 Primary implementation reference:
 
 ```text
-amd/src/jps/plotly.md
+docs/plotly.md
 ```
 
-Read this document and `amd/src/jps/plotly.md` before modifying the Plotly integration.
+Read this document and `docs/plotly.md` before modifying the Plotly integration.
 
 ## Objective
 
@@ -427,7 +427,7 @@ Stale code often appears in Moodle's aggregated `first.js`.
 
 ## Manual acceptance case
 
-Use a `scatter3d` definition from `amd/src/jps/plotly.md`.
+Use a `scatter3d` definition from `docs/plotly.md`.
 
 Expected flow:
 
@@ -464,7 +464,7 @@ Highest priority remaining items:
 For most future Plotly work inspect:
 
 ```text
-amd/src/jps/plotly.md
+docs/plotly.md
 amd/src/jps/plotlyRuntime.js
 amd/src/jps/plotlyRenderer.js
 amd/src/jps/plotCodeController.js
@@ -506,4 +506,4 @@ When changing this integration:
 7. test both literal and expression-backed Plotly data;
 8. never silently materialize unchanged symbolic expressions;
 9. keep Plotly externalized from the React bundle;
-10. update `amd/src/jps/plotly.md` when architecture/workflow changes.
+10. update `docs/plotly.md` when architecture/workflow changes.

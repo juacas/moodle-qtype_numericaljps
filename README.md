@@ -199,7 +199,11 @@ plotdefs = [{
 }];
 ```
 
-Inserte `[plot-parabola]` en el enunciado. El widget admite series `samples` con `x_data`/`y_data` o `points`, y funciones por tramos con `piecewiseFunctions`. Algunas opciones útiles son `showGrid`, `autoScale`, `enableZoomPan`, `zoomScaleExtent`, `axes` y `showCursorReadout`. La referencia detallada de estas opciones está en [`amd/src/jps/mathplotWidget.md`](amd/src/jps/mathplotWidget.md). Los valores de `plotdefs` no aparecen en el resumen textual de la respuesta correcta.
+Inserte `[plot-parabola]` en el enunciado. El widget admite series `samples` con `x_data`/`y_data` o `points`, y funciones por tramos con `piecewiseFunctions`. Algunas opciones útiles son `showGrid`, `autoScale`, `enableZoomPan`, `zoomScaleExtent`, `axes` y `showCursorReadout`. El botón **Editar** de cada visualización MathPlot abre el editor visual de series, funciones, ejes y estilo; los vectores se pueden vincular con arrays de `output_vars`. La referencia detallada está en [`docs/mathplotWidget.md`](docs/mathplotWidget.md). Los valores de `plotdefs` no aparecen en el resumen textual de la respuesta correcta.
+
+Las referencias directas a variables en los gráficos, como `x_data: xs` o `x: xs` en Plotly, se guardan en `output_vars.plotdefs` como `{"ref":"xs"}`. Las series escritas directamente como arrays permanecen en línea. Al dibujar el gráfico se toma el valor actual de `output_vars.xs`; así se evita guardar otra copia de la serie. También se admiten propiedades como `datos.x`. Si una variable cambia después de construir `plotdefs` durante la misma ejecución, se conserva el valor anterior del gráfico para mantener el resultado de esa ejecución. Los contextos anteriores con series expandidas siguen siendo válidos.
+
+Todos los gráficos Plotly se dibujan con márgenes de 10 px a izquierda, derecha y abajo, y 40 px arriba para la barra de navegación. El renderizado fuerza `responsive: true` y `displaylogo: false`.
 
 ## Adjuntos de datos CSV y JSON
 

@@ -213,6 +213,7 @@ class jpscontext {
         $plots = [];
         if (isset($vars['plotdefs']) && is_array($vars['plotdefs'])) {
             foreach ($vars['plotdefs'] as $name => $plotdef) {
+                $plotdef = plotbindings::materialize($plotdef, $vars);
                 if (!isset($name) && !isset($plotdef['name'])) {
                     continue;
                 }

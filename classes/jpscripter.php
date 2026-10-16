@@ -83,14 +83,19 @@ class jpscripter {
         foreach ($result->vars as $varname => $value) {
             $outputvars[$varname] = $value;
         }
-        $ctx->outputvars = $outputvars;
+        $ctx->outputvars = plotbindings::compact($outputvars, $interp->ast);
+
+        $lastvalue = $result->lastValue ?? null;
+        if (isset($outputvars['plotdefs']) && $lastvalue === $outputvars['plotdefs']) {
+            $lastvalue = $ctx->outputvars['plotdefs'];
+        }
 
         $ctx->outputconsole = $result->output;
         $ctx->lastrun = $this->endTime;
         $ctx->runtimeinfo = (object)[
             'terminated' => $result->terminated,
             'steps' => $result->steps,
-            'lastValue' => $result->lastValue ?? null,
+            'lastValue' => $lastvalue,
             'line' => $result->line,
             'col' => $result->col,
             'executionTimeMs' => $this->executionTimeMs,
