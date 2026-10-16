@@ -65,3 +65,31 @@ test.each([
   plot._drawFunctions();
   expect(attributes['stroke-dasharray']).toBe(dashPattern);
 });
+
+test('MathPlot removes the existing grid when showGrid is turned off', () => {
+  const scale = () => ({domain() {return this;}, range() {return this;}, copy() {return this;}});
+  const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
+  let Widget;
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { Widget = factory({scaleLinear: scale}, {}); }, Object, Math
+  }, {filename: file});
+  const plot = Object.create(Widget.prototype);
+  const remove = jest.fn();
+  plot.gGrid = {selectAll: () => ({remove})};
+  plot.opts = {showGrid: false, autoScale: false};
+  plot._updateDimensions = jest.fn();
+  plot._adjustScalesForAspectRatio = jest.fn();
+  plot._drawAxes = jest.fn();
+  plot._drawFunctions = jest.fn();
+  plot._drawSamples = jest.fn();
+  plot.render();
+  expect(remove).toHaveBeenCalledTimes(1);
+  plot.currentXDomain = [0, 1];
+  plot.currentYDomain = [0, 1];
+  const transformed = {rescaleX: () => ({domain: () => [0, 1]}),
+    rescaleY: () => ({domain: () => [0, 1]})};
+  plot.xScale.domain = jest.fn();
+  plot.yScale.domain = jest.fn();
+  plot._onZoom({transform: transformed});
+  expect(remove).toHaveBeenCalledTimes(2);
+});

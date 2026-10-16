@@ -237,9 +237,7 @@ define(['d3', 'math'], function (d3, math) {
         this.xScaleOriginal = this.xScale.copy();
         this.yScaleOriginal = this.yScale.copy();
 
-        if (this.opts.showGrid) {
-            this._drawGrid();
-        }
+        this._drawGrid();
 
         this._drawAxes();
         this._drawFunctions();
@@ -274,9 +272,7 @@ define(['d3', 'math'], function (d3, math) {
         this.yScale.domain(this.currentYDomain);
 
         // Redraw
-        if (this.opts.showGrid) {
-            this._drawGrid();
-        }
+        this._drawGrid();
         this._drawAxes();
         this._drawFunctions();
         this._drawSamples();

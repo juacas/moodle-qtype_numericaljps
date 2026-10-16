@@ -611,8 +611,10 @@ define(['qtype_numericaljps/jps/mathPlotWidgetSafe'], function(MathPlotWidget) {
                 value => setValue(draft, 'height', value === 'auto' ? value : Number(value)));
             field(view, 'Fondo', draft.backgroundColor || '#ffffff', 'text', null,
                 value => setValue(draft, 'backgroundColor', value));
-            [['showGrid', 'Cuadrícula'], ['autoScale', 'Escala automática'],
-                ['forceAspectRatio', 'Proporción 1:1'], ['showPointLabels', 'Etiquetas de puntos'],
+            field(view, 'Cuadrícula', draft.showGrid == null ? true : draft.showGrid,
+                'boolean', null, value => setValue(draft, 'showGrid', value));
+            [['autoScale', 'Escala automática'], ['forceAspectRatio', 'Proporción 1:1'],
+                ['showPointLabels', 'Etiquetas de puntos'],
                 ['showCursorReadout', 'Coordenadas del cursor'], ['enableZoomPan', 'Zoom y desplazamiento'],
                 ['highlightAxes', 'Resaltar ejes']].forEach(([key, label]) =>
                 field(view, label, draft[key], 'boolean', null, value => setValue(draft, key, value)));

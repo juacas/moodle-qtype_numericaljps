@@ -248,6 +248,25 @@ test('function line style changes the preview and is saved', () => {
   expect(onApply.mock.calls[0][0].piecewiseFunctions[0].lineStyle).toBe('dashed');
 });
 
+test('an imported plot without showGrid displays the renderer default and toggles the grid live', () => {
+  document.body.innerHTML = '';
+  const update = jest.fn();
+  const Widget = jest.fn().mockImplementation(() => ({update}));
+  const onApply = jest.fn();
+  loadEditor(Widget).open({name: 'Imported'}, onApply, {});
+  Array.from(document.querySelectorAll('.jps-math-nav button'))
+    .find(button => button.textContent === 'Estilo y ejes').click();
+  const grid = Array.from(document.querySelectorAll('.jps-math-field'))
+    .find(row => row.querySelector('span').textContent === 'Cuadrícula').querySelector('input');
+  expect(grid.checked).toBe(true);
+  expect(Widget.mock.calls[0][1].showGrid).toBeUndefined();
+  grid.checked = false;
+  grid.dispatchEvent(new Event('change'));
+  expect(update.mock.calls[update.mock.calls.length - 1][0].showGrid).toBe(false);
+  document.querySelector('.jps-math-actions .btn-primary').click();
+  expect(onApply.mock.calls[0][0].showGrid).toBe(false);
+});
+
 test('an existing mixed series keeps both representations until a format is chosen', () => {
   document.body.innerHTML = '';
   const Widget = jest.fn().mockImplementation(() => ({update: jest.fn()}));
