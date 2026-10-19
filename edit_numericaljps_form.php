@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/edit_question_form.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/questiontype.php');
 
 use qtype_numericaljps\jpscontextmanager;
+use qtype_numericaljps\jpscontext;
 
 /**
  * numericaljps editing form definition.
@@ -71,72 +72,80 @@ class qtype_numericaljps_edit_form extends question_edit_form {
      */
     public static function add_jpscontext_selector_form($question, $mform, $context) {
         global $OUTPUT;
-        global $USER;
          // Obtener courseid desde el contexto (si existe).
-        $courseid = 0;
+        $courseid = SITEID;
         if ($context instanceof \context_course) {
             $courseid = $context->instanceid;
         } else if ($parent = $context->get_course_context(false)) {
             $courseid = $parent->instanceid;
         }
 
-        // Selector de contextos JPScript (filtrados por courseid si la tabla dispone de ese campo,
-        // en caso contrario se listan los del usuario).
-        $options = [];
-        // Get current jpscontextid to include it in the list even if it does not belong to the course.
-        $currentjpscontextid = null;
+        // Keep the selected ID as a form field while showing its details in a card.
+        $currentjpscontextid = 0;
         if ($question && isset($question->options->jpscontextid)) {
-            $currentjpscontextid = $question->options->jpscontextid;
+            $currentjpscontextid = (int)$question->options->jpscontextid;
+        } else if ($question && isset($question->jpscontextid)) {
+            $currentjpscontextid = (int)$question->jpscontextid;
         }
-        $jpscontexts = jpscontextmanager::get_contexts_by_user_course($USER->id, $courseid, true, $currentjpscontextid );
-        foreach ($jpscontexts as $jpsctx) {
-            $options[$jpsctx->id] = format_string($jpsctx->name) .
-                ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version . ' ' . $jpsctx->usecount . ' uses.)';
+        $selectedctx = $currentjpscontextid ? jpscontextmanager::get_context_by_id($currentjpscontextid, true) : null;
+        if (!$selectedctx) {
+            $currentjpscontextid = 0;
         }
-        // Button group.
-        $selectcontext = $mform->createElement(
-            'select',
-            'jpscontextid',
-            null,
-            $options
-        );
+        $mform->addElement('hidden', 'jpscontextid', $currentjpscontextid, ['id' => 'id_jpscontextid']);
+        $mform->setType('jpscontextid', PARAM_INT);
+        $cardhtml = '<article id="jps-selected-context-card" class="jps-context-card jps-context-current ' .
+            'jps-selected-context-card"';
+        if ($selectedctx) {
+            $metadata = [
+                'id' => (int)$selectedctx->id,
+                'uuid' => $selectedctx->uuid,
+                'name' => $selectedctx->name,
+                'description' => $selectedctx->description ?? '',
+                'version' => (int)$selectedctx->version,
+                'timecreated' => (int)$selectedctx->timecreated,
+                'timemodified' => (int)$selectedctx->timemodified,
+                'usecount' => (int)$selectedctx->usecount,
+                'scriptsize' => strlen($selectedctx->script),
+                'outputvars' => count($selectedctx->outputvars ?? []),
+                'outputplots' => count($selectedctx->plots ?: jpscontext::extract_plots($selectedctx->outputvars ?? [])),
+            ];
+            $cardhtml .= ' data-context-meta="' . s(json_encode($metadata, JSON_UNESCAPED_UNICODE)) . '"';
+        }
+        $cardhtml .= '>';
+        if ($selectedctx) {
+            $scriptsize = $metadata['scriptsize'] < 1024 ? $metadata['scriptsize'] . ' B' :
+                number_format($metadata['scriptsize'] / 1024, 1) . ' KB';
+            $cardhtml .= '<div><strong>' . s($selectedctx->name) . '</strong>' .
+                '<small class="jps-context-uuid">' . s($selectedctx->uuid) . ' · v' . (int)$selectedctx->version .
+                '</small><span class="badge bg-primary jps-context-selected-badge">Seleccionado</span>' .
+                '<p class="jps-context-description">' . s($selectedctx->description ?: 'Sin descripción') . '</p></div>' .
+                '<div>Creado: ' . s(userdate($metadata['timecreated'])) . '</div>' .
+                '<div>Modificado: ' . s(userdate($metadata['timemodified'])) . '</div>' .
+                '<div class="jps-context-stats"><span>Script: ' . s($scriptsize) . '</span>' .
+                '<span>Output vars: ' . $metadata['outputvars'] . '</span><span>Usos: </span>' .
+                '<button type="button" class="btn btn-link btn-sm" data-jps-detail="usages"' .
+                ' title="Ver preguntas y actividades">' . $metadata['usecount'] . '</button>' .
+                '<span>Plots: </span><button type="button" class="btn btn-link btn-sm" data-jps-detail="plots"' .
+                ' title="Ver plots">' . $metadata['outputplots'] . '</button></div>' .
+                '<div class="jps-context-actions"><button type="button" class="btn btn-outline-secondary btn-sm"' .
+                ' data-jps-action="edit">Editar</button></div>';
+        } else {
+            $cardhtml .= '<span class="jps-selected-context-empty">Ningún contexto seleccionado</span>';
+        }
+        $cardhtml .= '</article>';
+        $card = $mform->createElement('static', 'selectedjpscontextcard', '', $cardhtml);
 
         // URL for the launcher of the new JPS context editor.
         $editorurl = new \moodle_url(
             '/question/type/numericaljps/jpseditor.php',
             ['courseid' => $courseid]
         );
-        $newbutton = $mform->createElement(
-            'button',
-            'newjpscontext',
-            get_string('create') . ' ' . get_string('jpscontext_new', 'qtype_numericaljps'),
-            [
-                'data-editor-url' => $editorurl->out(false),
-                'disabled' => 'disabled',
-            ]
-        );
-        $editbutton = $mform->createElement(
-            'button',
-            'editjpscontext',
-            get_string('jpscontext_openeditor', 'qtype_numericaljps'),
-            [
-                'data-editor-url' => $editorurl->out(false),
-                'disabled' => 'disabled',
-            ]
-        );
-        // Botón para eliminar el contexto seleccionado (con confirmación + AJAX).
-        $deletebutton = $mform->createElement(
-            'button',
-            'deletejpscontext',
-            get_string('delete'),
-            [
-                'class' => 'btn btn-danger',
-                'disabled' => 'disabled',
-            ]
-        );
+        $managebutton = $mform->createElement('button', 'managejpscontexts',
+            'Gestionar contextos', ['class' => 'btn btn-secondary', 'type' => 'button',
+                'data-editor-url' => $editorurl->out(false)]);
 
         $buttonsgroup = $mform->addGroup(
-            [$selectcontext, $newbutton, $editbutton, $deletebutton],
+            [$card, $managebutton],
             'jpscontextgroup',
             get_string('jpscontext_select', 'qtype_numericaljps'),
             null,
@@ -146,22 +155,18 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         // self::add_variable_inspector($mform, 'id_questiontext', 'status');
         // self::add_variable_inspector($mform, 'id_generalfeedback', null);
 
-        $mform->registerNoSubmitButton('newjpscontext');
-        $mform->registerNoSubmitButton('editjpscontext');
-        $mform->registerNoSubmitButton('deletejpscontext');
+        $mform->registerNoSubmitButton('managejpscontexts');
         $mform->registerNoSubmitButton('getvarsfromjpscontext');
 
         $mform->addHelpButton('jpscontextgroup', 'jpscontext_select', 'qtype_numericaljps');
         $buttonsgroup->_helpbutton = $OUTPUT->help_icon('jpscontext_openeditor', 'qtype_numericaljps');
 
-        // JS AMD para manejar selección/creación y acciones de New/Delete.
+        // JS AMD handles context selection and editor launch.
         global $PAGE;
         $PAGE->requires->css('/question/type/numericaljps/css/contextselector.css');
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
-            'buttonid' => 'id_editjpscontext',
             'selectid' => 'id_jpscontextid',
-            'newbtnid' => 'id_newjpscontext',
-            'deletebtnid' => 'id_deletejpscontext',
+            'managebtnid' => 'id_managejpscontexts',
             'courseid' => $courseid,
         ]);
 
@@ -611,7 +616,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             }
         }
         // Check jpscontextid is valid.
-        if (!isset($data['jpscontextid']) || !is_numeric($data['jpscontextid'])) {
+        if (!isset($data['jpscontextid']) || !is_numeric($data['jpscontextid']) || (int)$data['jpscontextid'] <= 0) {
             $errors['jpscontextgroup'] = get_string('errorjpscontext', 'qtype_numericaljps');
         }
         return $errors;

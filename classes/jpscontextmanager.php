@@ -17,7 +17,6 @@
 namespace qtype_numericaljps;
 
 use core\exception\moodle_exception;
-use Exception;
 use qtype_numericaljps\jpscontext;
 
 /**
@@ -50,7 +49,12 @@ class jpscontextmanager {
         }
         $existingctx = self::get_context_by_uuid($ctx->uuid);
         if ($existingctx) {
+            $owner = $DB->get_field('qtype_numericaljps_context', 'userid', ['id' => $existingctx->id]);
+            if ((int)$owner !== (int)($user->id ?? $USER->id)) {
+                throw new moodle_exception('nopermissions', 'error', '', 'edit JPScript context');
+            }
             $ctx->id = $existingctx->id;
+            $ctx->timecreated = $existingctx->timecreated;
             // Increment version.
             $ctx->version = $existingctx->version + 1;
         } else {
@@ -137,9 +141,11 @@ class jpscontextmanager {
         $context->id = $record->id;
         $context->name = $record->name;
         $context->version = $record->version;
+        $context->timecreated = (int)$record->timecreated;
+        $context->timemodified = (int)$record->timemodified;
         if ($countuse) {
             global $DB;
-            $context->usecount = $DB->count_records('qtype_numericaljps_context_map', ['contextid' => $record->id]);
+            $context->usecount = $DB->count_records('question_numericaljps_options', ['jpscontextid' => $record->id]);
         }
         return $context;
     }
@@ -164,11 +170,78 @@ class jpscontextmanager {
         $context->id = $record->id;
         $context->name = $record->name;
         $context->version = $record->version;
+        $context->timecreated = (int)$record->timecreated;
+        $context->timemodified = (int)$record->timemodified;
         if ($countuse) {
             global $DB;
-            $context->usecount = $DB->count_records('qtype_numericaljps_context_map', ['contextid' => $record->id]);
+            $context->usecount = $DB->count_records('question_numericaljps_options', ['jpscontextid' => $record->id]);
         }
         return $context;
+    }
+
+    /**
+     * Metadata for the current user's collection. Context JSON is never sent in the listing.
+     * @param int $userid Owner.
+     * @return array
+     */
+    public static function get_user_collection(int $userid): array {
+        global $DB;
+        $records = $DB->get_records('qtype_numericaljps_context', ['userid' => $userid], 'name ASC');
+        $result = [];
+        foreach ($records as $record) {
+            $ctx = jpscontext::from_json($record->contextjson);
+            $result[] = [
+                'id' => (int)$record->id,
+                'uuid' => $record->uuid,
+                'name' => $record->name,
+                'description' => $ctx->description ?? '',
+                'version' => (int)$record->version,
+                'timecreated' => (int)$record->timecreated,
+                'timemodified' => (int)$record->timemodified,
+                'usecount' => (int)$DB->count_records('question_numericaljps_options',
+                    ['jpscontextid' => $record->id]),
+                'scriptsize' => strlen($ctx->script),
+                'outputvars' => count($ctx->outputvars ?? []),
+                'outputplots' => count($ctx->plots ?: jpscontext::extract_plots($ctx->outputvars ?? [])),
+            ];
+        }
+        return $result;
+    }
+
+    /**
+     * Question versions and recorded activities using a context.
+     * @param int $contextid Context ID.
+     * @return array
+     */
+    public static function get_context_usages(int $contextid): array {
+        global $DB;
+        $sql = 'SELECT q.id AS questionid, q.name AS questionname, qu.id AS usageid,
+                       qu.component, qu.contextid AS usagecontextid, m.name AS activity,
+                       cm.id AS cmid
+                  FROM {question_numericaljps_options} op
+                  JOIN {question} q ON q.id = op.questionid
+             LEFT JOIN {question_attempts} qa ON qa.questionid = q.id
+             LEFT JOIN {question_usages} qu ON qu.id = qa.questionusageid
+             LEFT JOIN {context} c ON c.id = qu.contextid
+             LEFT JOIN {course_modules} cm ON c.contextlevel = 70 AND cm.id = c.instanceid
+             LEFT JOIN {modules} m ON m.id = cm.module
+                 WHERE op.jpscontextid = :contextid
+              ORDER BY q.name, qu.id';
+        $rows = $DB->get_recordset_sql($sql, ['contextid' => $contextid]);
+        $result = [];
+        foreach ($rows as $row) {
+            $key = $row->questionid . ':' . ($row->usageid ?? '');
+            $result[$key] = [
+                'questionid' => (int)$row->questionid,
+                'questionname' => $row->questionname,
+                'usageid' => (int)($row->usageid ?? 0),
+                'component' => $row->component ?? '',
+                'activity' => $row->activity ?? '',
+                'cmid' => (int)($row->cmid ?? 0),
+            ];
+        }
+        $rows->close();
+        return array_values($result);
     }
 
     /**
@@ -205,17 +278,16 @@ class jpscontextmanager {
             $context->version = $record->version;
 
             if ($countuse) {
-                $context->usecount = $DB->count_records('qtype_numericaljps_context_map', ['contextid' => $record->id]);
+                $context->usecount = $DB->count_records('question_numericaljps_options', ['jpscontextid' => $record->id]);
             }
             $contexts[] = $context;
         }
         return $contexts;
     }
     /**
-     * Delete a jpscontext by id if not in use.
+     * Delete a context only when no question references it.
      * @param int $id The id of the context to delete.
-     * @return bool True if deleted, false if not found or in use.
-     * @throws Exception context in use.
+     * @return bool True if deleted, false if not found.
      */
     public static function delete_context_by_id(int $id): bool {
         global $DB;
@@ -226,12 +298,7 @@ class jpscontextmanager {
 
         $usecount = $ctx->usecount ?? 0;
         if ($usecount > 0) {
-            throw new moodle_exception(
-                'errorcontextinuse',
-                'qtype_numericaljps',
-                '',
-                $usecount
-            );
+            throw new moodle_exception('errorcontextinuse', 'qtype_numericaljps', '', $usecount);
         }
         $DB->delete_records('qtype_numericaljps_context', ['id' => $id]);
         return true;

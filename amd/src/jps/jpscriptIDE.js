@@ -459,6 +459,11 @@ define('jpscriptIDE', [
       const codeToRun = debugMode ? injectBreakpoints(originalCode) : originalCode;
       try {
         let payload = new jpscontext({
+          ctx_id: activejpscontext.ctx_id,
+          uuid: activejpscontext.uuid,
+          name: activejpscontext.name,
+          description: activejpscontext.description,
+          context_version: activejpscontext.context_version,
           script: codeToRun,
           input_vars: activejpscontext.input_vars,
           files: activejpscontext.files,
@@ -527,6 +532,10 @@ define('jpscriptIDE', [
           () => {
             checkDirty();
           });
+      }
+      const descriptionInput = el('jpsContextDescription');
+      if (descriptionInput) {
+        descriptionInput.addEventListener('input', checkDirty);
       }
       const exitBtn = el('exitBtn');
       if (exitBtn !== null) {
@@ -912,6 +921,10 @@ define('jpscriptIDE', [
       if (nameInput) {
         activejpscontext.name = nameInput.value;
       }
+      const descriptionInput = el('jpsContextDescription');
+      if (descriptionInput) {
+        activejpscontext.description = descriptionInput.value;
+      }
     }
     /**
      * Get a deep copy of the current updated jpscontext .
@@ -942,6 +955,10 @@ define('jpscriptIDE', [
       const nameInput = el('jpsContextName');
       if (nameInput && typeof activejpscontext.name === 'string') {
         nameInput.value = activejpscontext.name;
+      }
+      const descriptionInput = el('jpsContextDescription');
+      if (descriptionInput) {
+        descriptionInput.value = activejpscontext.description || '';
       }
       // Render uuid if present.
       const uuidSpan = el('jpscontext_uuid_badge');
@@ -1193,7 +1210,7 @@ define('jpscriptIDE', [
     function compareContexts(ctx1, ctx2) {
       if (!ctx1 || !ctx2) {return false;}
       // Compare only relevant fields.
-      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'files', 'plots', 'name'];
+      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'files', 'plots', 'name', 'description'];
       for (const key of keys) {
         const val1 = ctx1[key];
         const val2 = ctx2[key];

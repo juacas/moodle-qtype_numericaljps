@@ -39,6 +39,8 @@ class jpscontext {
     public $uuid;
     /** @var string name of the context */
     public $name;
+    /** @var string Optional human-readable description. */
+    public $description;
     /** @var int  */
     public $version;
     /** @var int */
@@ -83,6 +85,7 @@ class jpscontext {
         $this->id = null;
         $this->uuid = null;
         $this->name = '';
+        $this->description = '';
         $this->version = 0;
         $this->lastrun = 0;
         $this->script = '';
@@ -101,6 +104,7 @@ class jpscontext {
             'ctx_id' => $this->id,
             'uuid' => $this->uuid,
             'name' => $this->name,
+            'description' => $this->description,
             'context_version' => (int) $this->version,
             'last_run' => (int) $this->lastrun,
             'script' => $this->script,
@@ -123,6 +127,7 @@ class jpscontext {
         $this->id = $data['ctx_id'] ?? null;
         $this->uuid = isset($data['uuid']) ? $data['uuid'] : null;
         $this->name = $data['name'] ?? '';
+        $this->description = $data['description'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
         $this->script = $data['script'] ?? '';
@@ -141,6 +146,7 @@ class jpscontext {
         $this->id = $data['ctx_id'] ?? null;
         $this->uuid = isset($data['uuid']) ? $data['uuid'] : self::uuidv4();
         $this->name = $data['name'] ?? '';
+        $this->description = $data['description'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
         $this->script = $data['script'] ?? '';

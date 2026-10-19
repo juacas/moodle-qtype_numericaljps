@@ -14,6 +14,7 @@ define([], () => {
       this.ctx_id = data.ctx_id ?? null;
       this.uuid = data.uuid ?? null;
       this.name = data.name ?? '';
+      this.description = data.description ?? '';
       this.context_version = data.context_version ?? 1;
       this.last_run = data.last_run ?? null;
       this.script = data.script ?? '';
@@ -66,6 +67,7 @@ define([], () => {
       return {
         ctx_id: this.ctx_id,
         name: this.name,
+        description: this.description,
         uuid: this.uuid,
         context_version: this.context_version,
         last_run: this.last_run,

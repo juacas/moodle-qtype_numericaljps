@@ -11,7 +11,7 @@ El plugin reside en `question/type/numericaljps`. Requiere una versión de Moodl
 Para crear una pregunta:
 
 1. Añada una pregunta **Numerical JPS** en el banco de preguntas.
-2. En **Contexto JPScript**, cree un contexto o seleccione uno existente. El selector muestra el nombre, UUID, versión y número de usos. Un contexto puede compartirse entre preguntas; también se puede guardar una copia desde el IDE.
+2. En **Contexto JPScript**, la tarjeta muestra el contexto elegido para la pregunta, sus estadísticas y enlaces a usos y plots; **Editar** abre su IDE. **Gestionar contextos** abre la colección personal: permite crear otro contexto, buscar por nombre o descripción, ordenar la tabla, cambiar a tarjetas, consultar usos y plots, editar la descripción y seleccionar un contexto. El contexto de la pregunta aparece destacado. Cada contexto conserva un UUID para reutilizarlo entre plataformas y un número de versión. No se puede borrar mientras alguna pregunta lo referencie. También se puede guardar una copia desde el IDE. Tras actualizar los archivos del plugin, ejecute la actualización de Moodle para registrar los servicios AJAX nuevos antes de usar el gestor.
 3. Abra el editor, escriba el script, prepare las variables de entrada, ejecútelo y guarde el contexto.
 4. Escriba el enunciado y las respuestas numéricas. Use `[nombre]` para insertar el valor de una variable de salida. Defina para cada respuesta la calificación y la tolerancia; configure las unidades si procede.
 5. Previsualice la pregunta para comprobar tanto la sustitución de variables como la calificación.

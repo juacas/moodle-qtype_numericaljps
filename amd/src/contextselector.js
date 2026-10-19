@@ -787,24 +787,98 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
 
     /**
      * Bind to buttons and selector to open the JPS editor and handle context selection.
-     * @param {string} buttonid id of dom element of the editor open button
-     * @param {string} selectid id of dom element of the context selector
-     * @param {string} newbtnid id of dom element of the new context button
-     * @param {string} deletebtnid id of dom element of the delete context button.
+     * @param {string} selectid id of the hidden context ID field.
+     * @param {string} managebtnid id of dom element of the collection manager button.
      * @param {number} courseid id of the course where contexts are managed
      */
-    function init(buttonid, selectid, newbtnid, deletebtnid, courseid) {
-        const editorBtn = el(buttonid);
+    function init(selectid, managebtnid, courseid) {
         const selectEl = el(selectid);
-        const newBtn = el(newbtnid);
-        const delBtn = el(deletebtnid);
-        const editorUrl = editorBtn ? editorBtn.getAttribute('data-editor-url') : null;
+        const manageBtn = el(managebtnid);
+        const card = el('jps-selected-context-card');
+        const editorUrl = manageBtn ? manageBtn.getAttribute('data-editor-url') : null;
+        let selectedMeta = card && card.dataset.contextMeta ? JSON.parse(card.dataset.contextMeta) : {};
+        if (!selectEl) { throw new Error('El formulario no contiene el campo id_jpscontextid.'); }
 
         // Enable var inspectors.
         initVarInspector(selectid, courseid);
-        // loadJPSContexts(selectid, courseid);
         /**
-         * Fill the selector and hidden input with the given context data.
+         * Render the selected context without exposing a second selector.
+         * @param {object|null} ctx Context metadata.
+         */
+        function renderCard(ctx) {
+            if (!card) { return; }
+            card.replaceChildren();
+            if (!ctx) {
+                selectedMeta = {};
+                delete card.dataset.contextMeta;
+                card.appendChild(document.createTextNode('Ningún contexto seleccionado'));
+                return;
+            }
+            const id = ctx.id || ctx.ctx_id;
+            if (String(id) !== String(selectedMeta.id)) { selectedMeta = {}; }
+            selectedMeta = Object.assign(selectedMeta, ctx, {id});
+            selectedMeta.version = ctx.version || ctx.context_version || selectedMeta.version || 1;
+            selectedMeta.scriptsize = ctx.scriptsize ??
+                (typeof ctx.script === 'string' ? new Blob([ctx.script]).size : selectedMeta.scriptsize ?? 0);
+            selectedMeta.outputvars = typeof ctx.outputvars === 'number' ? ctx.outputvars :
+                (ctx.output_vars ? Object.keys(ctx.output_vars).length : selectedMeta.outputvars ?? 0);
+            selectedMeta.outputplots = typeof ctx.outputplots === 'number' ? ctx.outputplots :
+                (ctx.plots ? Object.keys(ctx.plots).length : selectedMeta.outputplots ?? 0);
+            selectedMeta.usecount = ctx.usecount ?? selectedMeta.usecount ?? 0;
+            card.dataset.contextMeta = JSON.stringify(selectedMeta);
+            const identity = document.createElement('div');
+            const name = document.createElement('strong');
+            name.textContent = selectedMeta.name || 'Contexto';
+            const uuid = document.createElement('small');
+            uuid.className = 'jps-context-uuid';
+            uuid.textContent = (selectedMeta.uuid || '') + ' · v' + selectedMeta.version;
+            const badge = document.createElement('span');
+            badge.className = 'badge bg-primary jps-context-selected-badge';
+            badge.textContent = 'Seleccionado';
+            const description = document.createElement('p');
+            description.className = 'jps-context-description';
+            description.textContent = selectedMeta.description || 'Sin descripción';
+            identity.append(name, uuid, badge, description);
+            card.appendChild(identity);
+            ['timecreated', 'timemodified'].forEach((key, index) => {
+                const row = document.createElement('div');
+                row.textContent = (index ? 'Modificado: ' : 'Creado: ') +
+                    (selectedMeta[key] ? new Date(selectedMeta[key] * 1000).toLocaleString() : '—');
+                card.appendChild(row);
+            });
+            const stats = document.createElement('div');
+            stats.className = 'jps-context-stats';
+            const bytes = selectedMeta.scriptsize;
+            const script = document.createElement('span');
+            script.textContent = 'Script: ' + (bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB');
+            const vars = document.createElement('span');
+            vars.textContent = 'Output vars: ' + selectedMeta.outputvars;
+            stats.append(script, vars);
+            [['usages', 'Usos: ', selectedMeta.usecount], ['plots', 'Plots: ', selectedMeta.outputplots]]
+                .forEach(([detail, label, value]) => {
+                    const caption = document.createElement('span');
+                    caption.textContent = label;
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'btn btn-link btn-sm';
+                    button.dataset.jpsDetail = detail;
+                    button.title = detail === 'usages' ? 'Ver preguntas y actividades' : 'Ver plots';
+                    button.textContent = String(value);
+                    stats.append(caption, button);
+                });
+            card.appendChild(stats);
+            const actions = document.createElement('div');
+            actions.className = 'jps-context-actions';
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'btn btn-outline-secondary btn-sm';
+            edit.dataset.jpsAction = 'edit';
+            edit.textContent = 'Editar';
+            actions.appendChild(edit);
+            card.appendChild(actions);
+        }
+        /**
+         * Store the selected context and refresh the card and variable inspectors.
          * @param {object} ctx
          */
         function applyResult(ctx) {
@@ -815,151 +889,63 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
                 return;
             }
 
-            const id = String(ctx.ctx_id || '');
-            const label = `${ctx.name || 'Context'}${ctx.context_version ? ' (v' + ctx.context_version + ')' : ''}`;
-
-            // Invalidate cache for this context since it was edited.
+            const id = String(ctx.ctx_id);
             invalidateCache(id);
-
-            let $opt = selectEl.querySelector(`option[value="${id}"]`);
-            if ($opt === null) {
-                let $option = document.createElement('option');
-                $option.value = id;
-                $option.text = label;
-                selectEl.add($option);
-            } else {
-                $opt.text = label;
-            }
             selectEl.value = id;
-
-            // Trigger change to update inspectors.
+            renderCard(ctx);
             selectEl.dispatchEvent(new Event('change'));
-        }
-
-        applyResult(null); // Inicializa el hidden input.
-
-        // Open editor on button click.
-        if (editorBtn && editorUrl) {
-            editorBtn.disabled = false;
-            editorBtn.onclick = function(e) {
-                e.preventDefault();
-                const url = $(this).data('editor-url');
-                const contextid = selectEl.value;
-                if (contextid) {
-                    const openEditorUrl = new URL(url, window.location.origin);
-                    openEditorUrl.searchParams.set('jpscontextid', contextid);
-                    openEditor(openEditorUrl.toString(), applyResult);
-                } else {
-                    notification.alert('Aviso', 'Seleccione un JPScript para editar.', 'OK');
-                }
-            };
-        }
-
-        // New button acts like selecting "new" and opens editor.
-        if (newBtn) {
-            newBtn.disabled = false;
-            newBtn.onclick = function(e) {
-                e.preventDefault();
-                const url = $(this).data('editor-url');
-                const openEditorUrl = new URL(url, window.location.origin);
-                openEditorUrl.searchParams.set('jpscontextid', 'new');
-                openEditor(openEditorUrl.toString(), applyResult);
-            };
-        }
-
-        // Delete button with confirmation + AJAX call.
-        if (delBtn) {
-            delBtn.disabled = false;
-            delBtn.onclick = function(e) {
-                e.preventDefault();
-                let ctxid = selectEl ? selectEl.value : null;
-                doDelete(ctxid, courseid);
-            };
         }
 
         /**
-         * Delete the given context via AJAX call and update the selector.
-         * @param {string} contextId
-         * @param {number} courseid
+         * Open the collection and optionally show a detail of the selected card.
+         * @param {string|null} initialDetail Detail to show.
          */
-        function doDelete(contextId, courseid) {
-            if (!contextId || contextId === 'new') {
-                notification.alert('Aviso', 'Seleccione un script existente para borrar.', 'OK');
-                return;
-            }
-            const ok = window.confirm('¿Seguro que quieres borrar este script? Esta acción no se puede deshacer.');
-            if (!ok) {
-                return;
-            }
-
-            const calls = Ajax.call([{
-                methodname: 'qtype_numericaljps_delete_jpscontext',
-                args: {id: String(contextId), courseid: courseid}
-            }]);
-
-            calls[0].then(() => {
-                // Invalidate cache for deleted context.
-                invalidateCache(contextId);
-
-                // Remove option from selector.
-                const sel = el(selectid);
-                if (sel) {
-                    const opt = sel.querySelector(`option[value="${contextId}"]`);
-                    if (opt) {
-                        opt.remove();
+        function openManager(initialDetail) {
+            require(['qtype_numericaljps/contextmanager'], Manager => Manager.open({
+                    courseid,
+                    selected: selectEl.value,
+                    initialDetail,
+                    editorUrl,
+                    onSelect: ctx => applyResult(ctx),
+                    onSaved: ctx => {
+                        if (selectEl.value === String(ctx.ctx_id)) {
+                            applyResult(ctx);
+                        }
+                    },
+                    onDeleted: id => {
+                        invalidateCache(id);
+                        if (selectEl.value === String(id)) {
+                            selectEl.value = '';
+                            renderCard(null);
+                            selectEl.dispatchEvent(new Event('change'));
+                        }
                     }
-                    // Trigger change to update inspectors.
-                    sel.dispatchEvent(new Event('change'));
-                }
-                notification.addNotification({message: 'Script borrado', type: 'success'});
-            }).catch((err) => {
-                notification.alert('Error', err.message || err, 'OK');
+            }));
+        }
+        if (manageBtn) {
+            manageBtn.addEventListener('click', event => {
+                event.preventDefault();
+                openManager(null);
             });
         }
-    }
-
-    /**
-     * Load JPS contexts via external service and populate the select element.
-     * Expects an object parameter with `selectid` and `courseid` keys when called via js_call_amd.
-     * @param {int} selectId - ID of the select element to populate.
-     * @param {int} courseid - Course ID for context filtering.
-     */
-    function loadJPSContexts(selectId, courseid) {
-        const selectEl = document.getElementById(selectId);
-        const selected = selectEl ? selectEl.value : null;
-
-        const calls = Ajax.call([{
-            methodname: 'qtype_numericaljps_get_jpscontexts',
-            args: {courseid: courseid, selected: selected}
-        }]);
-
-        calls[0].then((data) => {
-            if (!selectEl) {
-                return;
-            }
-            // Remember previously selected value.
-            const prev = selected;
-
-            // Clear current options.
-            selectEl.innerHTML = '';
-
-            // Populate with returned contexts.
-            data.forEach((item) => {
-                const opt = document.createElement('option');
-                opt.value = String(item.id);
-                opt.text = item.label || item.name || String(item.id);
-                selectEl.add(opt);
+        if (card) {
+            card.addEventListener('click', event => {
+                const edit = event.target.closest('[data-jps-action="edit"]');
+                if (edit && selectEl.value && editorUrl) {
+                    event.preventDefault();
+                    const url = new URL(editorUrl, window.location.origin);
+                    url.searchParams.set('jpscontextid', selectEl.value);
+                    openEditor(url.toString(), applyResult);
+                    return;
+                }
+                const detail = event.target.closest('[data-jps-detail]');
+                if (detail && selectEl.value) {
+                    event.preventDefault();
+                    openManager(detail.dataset.jpsDetail);
+                }
             });
+        }
 
-            // Restore previous selection if present.
-            if (prev) {
-                selectEl.value = prev;
-            }
-            // Trigger change so inspectors and buttons update.
-            selectEl.dispatchEvent(new Event('change'));
-        }).catch((err) => {
-            window.console.warn('Error loading JPS contexts:', err);
-        });
     }
 
     return {
@@ -971,7 +957,6 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         addVarInspectorForTextarea: addVarInspectorForTextarea,
         addVarInspectorsToAllEditors: addVarInspectorsToAllEditors,
         addVarInspectorsToClozeAnswers: addVarInspectorsToClozeAnswers,
-        updateAllInspectors: updateAllInspectors,
-        loadJPSContexts: loadJPSContexts
+        updateAllInspectors: updateAllInspectors
     };
 });

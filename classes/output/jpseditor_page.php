@@ -45,6 +45,9 @@ class jpseditor_page implements renderable, templatable {
                 "print('Hello, JPScript! test_var=' + test_var);\n";
         } else {
             $this->jpscontext = jpscontextmanager::get_context_by_id($jpscontextid, false, $USER->id);
+            if (!$this->jpscontext) {
+                throw new \moodle_exception('invalidrecord', 'error');
+            }
         }
         // Test initial vars.
         jpscontextmanager::add_default_initial_vars(

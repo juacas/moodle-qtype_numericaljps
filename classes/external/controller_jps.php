@@ -97,12 +97,16 @@ class controller_jps extends external_api {
      * @return array jpscontext as array
      */
     public static function load_jpscontext(string $id, int $courseid): array {
-        self::validate_parameters(self::load_jpscontext_parameters(), ['id' => $id]);
+        self::validate_parameters(self::load_jpscontext_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
 
-        $ctx = jpscontextmanager::get_context_by_id((int)$id);
+        global $USER;
+        $ctx = jpscontextmanager::get_context_by_id((int)$id, false, (int)$USER->id);
+        if (!$ctx) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
         return (array)json_decode($ctx->to_json(), true);
     }
     /**
@@ -208,10 +212,15 @@ class controller_jps extends external_api {
      * @return bool True if deleted, false if not found or in use.
      */
     public static function delete_jpscontext(int $id, int $courseid): bool {
+        global $USER;
         self::validate_parameters(self::delete_jpscontext_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
+
+        if (!jpscontextmanager::get_context_by_id($id, false, (int)$USER->id)) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
 
         return jpscontextmanager::delete_context_by_id($id);
     }
@@ -230,6 +239,95 @@ class controller_jps extends external_api {
             'id' => new external_value(PARAM_INT, 'Context id to delete'),
             'courseid' => new external_value(PARAM_INT, 'Course id'),
         ]);
+    }
+
+    /** Parameters shared by collection detail calls. */
+    public static function collection_item_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'id' => new external_value(PARAM_INT, 'Context id'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+        ]);
+    }
+
+    /** Validate capability and ownership before returning collection details. */
+    private static function owned_context(int $id, int $courseid): jpscontext {
+        global $USER;
+        $coursecontext = $courseid ? context_course::instance($courseid) : system::instance();
+        self::validate_context($coursecontext);
+        require_capability('qtype/numericaljps:managecontexts', $coursecontext);
+        $ctx = jpscontextmanager::get_context_by_id($id, false, (int)$USER->id);
+        if (!$ctx) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
+        return $ctx;
+    }
+
+    /** List the current user's contexts with sortable metadata. */
+    public static function get_jpscontext_collection_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+        ]);
+    }
+
+    public static function get_jpscontext_collection(int $courseid): string {
+        global $USER;
+        self::validate_parameters(self::get_jpscontext_collection_parameters(), ['courseid' => $courseid]);
+        $coursecontext = $courseid ? context_course::instance($courseid) : system::instance();
+        self::validate_context($coursecontext);
+        require_capability('qtype/numericaljps:managecontexts', $coursecontext);
+        return json_encode(jpscontextmanager::get_user_collection((int)$USER->id), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_collection_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Collection metadata as JSON');
+    }
+
+    public static function get_jpscontext_usages_parameters(): external_function_parameters {
+        return self::collection_item_parameters();
+    }
+
+    public static function get_jpscontext_usages(int $id, int $courseid): string {
+        self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        self::owned_context($id, $courseid);
+        return json_encode(jpscontextmanager::get_context_usages($id), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_usages_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Question usages as JSON');
+    }
+
+    public static function get_jpscontext_plots_parameters(): external_function_parameters {
+        return self::collection_item_parameters();
+    }
+
+    public static function get_jpscontext_plots(int $id, int $courseid): string {
+        self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        return json_encode(self::owned_context($id, $courseid)->get_plots(), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_plots_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Resolved plots as JSON');
+    }
+
+    public static function update_jpscontext_description_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'id' => new external_value(PARAM_INT, 'Context id'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+            'description' => new external_value(PARAM_TEXT, 'Optional description'),
+        ]);
+    }
+
+    public static function update_jpscontext_description(int $id, int $courseid, string $description): string {
+        global $USER;
+        self::validate_parameters(self::update_jpscontext_description_parameters(),
+            ['id' => $id, 'courseid' => $courseid, 'description' => $description]);
+        $ctx = self::owned_context($id, $courseid);
+        $ctx->description = $description;
+        return jpscontextmanager::store_as_new_version($ctx, $USER, $courseid)->to_json();
+    }
+
+    public static function update_jpscontext_description_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Updated context as JSON');
     }
     /**
      * Parameter specification for run_jpscontext.
