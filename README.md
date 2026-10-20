@@ -210,7 +210,7 @@ En el editor visual MathPlot, cada serie puede introducirse en la pestaña **Pun
 
 ### URL externo
 
-Seleccione **Añadir URL externo** para abrir su editor específico. Introduzca una URL HTTP(S) literal o seleccione una variable de texto de `outputvars`. Al abrir o pegar una URL literal con argumentos de consulta, el editor separa esos argumentos en **Parámetros de URL** para editarlos individualmente. También puede añadir parámetros, cada uno con valor literal o referencia a una variable. El editor muestra el valor actual de las variables en modo lectura y previsualiza la URL resultante. Las referencias se resuelven de nuevo al dibujar el plot en la pregunta. El botón flotante sobre el iframe lo expande a pantalla completa y permite restaurarlo. Si cancela la creación, no se añade el plot.
+Seleccione **Añadir URL externo** para abrir su editor específico. Introduzca una URL HTTP(S) literal o seleccione una variable de texto de `outputvars`. Al abrir o pegar una URL literal con argumentos de consulta, el editor separa esos argumentos en **Parámetros de URL** para editarlos individualmente. Los parámetros se pueden editar como **Clave / valor**, seleccionando una variable para cada valor, o como **Objeto**, seleccionando una variable objeto de `outputvars` o escribiendo un objeto JSON inline. Los desplegables muestran también los atributos de los objetos anidados, por ejemplo `params.pulse`. En el código del contexto, un objeto de parámetros puede enlazarse directamente con `"params": {"ref": "urlparams"}`. El editor muestra los valores actuales de las variables en modo lectura y previsualiza la URL resultante. Las referencias se resuelven de nuevo al dibujar el plot en la pregunta. El botón flotante sobre el iframe lo expande a pantalla completa y permite restaurarlo. Si cancela la creación, no se añade el plot.
 
 ```json
 {
@@ -220,7 +220,6 @@ Seleccione **Añadir URL externo** para abrir su editor específico. Introduzca 
       "definition": {
         "url": {"ref": "pagina"},
         "params": {"puntos": {"ref": "xs"}, "modo": "detalle"},
-        "height": 400,
         "aspect-ratio": "16:9",
         "title": "Vista externa"
       }
@@ -229,7 +228,7 @@ Seleccione **Añadir URL externo** para abrir su editor específico. Introduzca 
 }
 ```
 
-`pagina` debe contener una URL; los valores compuestos de los parámetros se serializan como JSON. La página de destino debe permitir su visualización dentro de un iframe. `aspect-ratio` indica la proporción ancho:alto del iframe y vale `16:9` por defecto; también admite, por ejemplo, `4:3`. `height` limita la altura máxima manteniendo esa proporción. Todos los plots (MathPlot, Plotly y URL externo) tienen un botón flotante para ampliar y restaurar la visualización; también se puede salir de pantalla completa con Escape.
+`pagina` debe contener una URL; los valores compuestos de los parámetros se serializan como JSON. La página de destino debe permitir su visualización dentro de un iframe. El iframe ocupa el ancho disponible y su alto se calcula con `aspect-ratio`, que vale `16:9` por defecto y admite, por ejemplo, `4:3`. Todos los plots (MathPlot, Plotly y URL externo) tienen un botón flotante para ampliar y restaurar la visualización; también se puede salir de pantalla completa con Escape.
 
 Los contextos antiguos con `plotdefs = [...]` siguen mostrándose. Tras ejecutarlos, **Migrar** del panel **Plots** puede trasladar sus definiciones al contexto y quitar la asignación del script. La conversión automática admite literales, operaciones aritméticas con números constantes y referencias directas a variables finales. Para expresiones que dependen de funciones u otras variables dentro del gráfico, cree primero una variable final en JPScript. Si una definición no se puede convertir, el mensaje indica el campo y la expresión que deben revisarse. Los gráficos de intentos ya iniciados conservan la definición guardada con ese intento.
 

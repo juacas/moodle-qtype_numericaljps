@@ -30,10 +30,20 @@ define([
         row.appendChild(element('span', '', label));
         const control = element(kind === 'select' ? 'select' : 'input');
         if (kind === 'select') {
+            const groups = Object.create(null);
             choices.forEach(choice => {
                 const option = element('option', '', choice.label);
                 option.value = choice.value;
-                control.appendChild(option);
+                if (choice.group) {
+                    if (!groups[choice.group]) {
+                        groups[choice.group] = element('optgroup');
+                        groups[choice.group].label = choice.group;
+                        control.appendChild(groups[choice.group]);
+                    }
+                    groups[choice.group].appendChild(option);
+                } else {
+                    control.appendChild(option);
+                }
             });
         } else {
             control.type = kind;
@@ -68,13 +78,62 @@ define([
         options = options || {};
         const draft = clone(definition || {});
         const outputVars = options.outputVars || {};
-        const names = Object.keys(outputVars).filter(name =>
-            /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) && name !== 'plotdefs');
-        const urlNames = names.filter(name => typeof outputVars[name] === 'string');
+        function outputValue(path) {
+            return String(path).split('.').reduce((value, segment) => {
+                if (!value || typeof value !== 'object' || !Object.prototype.hasOwnProperty.call(value, segment)) {
+                    return undefined;
+                }
+                return value[segment];
+            }, outputVars);
+        }
+        const names = [];
+        function addOutputPaths(name, value, depth) {
+            if (depth > 8 || !value || typeof value !== 'object' || Array.isArray(value)) { return; }
+            Object.keys(value).forEach(key => {
+                if (!key || key.includes('.')) { return; }
+                const path = name + '.' + key;
+                names.push(path);
+                addOutputPaths(path, value[key], depth + 1);
+            });
+        }
+        Object.keys(outputVars).filter(name =>
+            /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) && name !== 'plotdefs').forEach(name => {
+            names.push(name);
+            addOutputPaths(name, outputVars[name], 0);
+        });
+        const variableChoices = candidates => candidates.map(name => {
+            const separator = name.indexOf('.');
+            return separator < 0 ? {label: name, value: name} : {
+                label: name.slice(separator + 1), value: name, group: name.slice(0, separator)
+            };
+        });
+        const urlNames = names.filter(name => typeof outputValue(name) === 'string');
+        const objectNames = names.filter(name => outputValue(name) && typeof outputValue(name) === 'object' &&
+            !Array.isArray(outputValue(name)));
         let literalUrl = typeof draft.url === 'string' ? draft.url : '';
-        const params = Object.entries(draft.params || {}).map(([name, value]) => ({
+        let paramsMode = refName(draft.params) ? 'object' : 'keyvalue';
+        let paramsObjectRef = refName(draft.params);
+        let paramsObjectLiteral = paramsMode === 'object' ? '{}' : JSON.stringify(draft.params || {}, null, 2);
+        const params = Object.entries(paramsMode === 'object' ? {} : draft.params || {}).map(([name, value]) => ({
             name, value, literal: refName(value) ? '' : String(value === null ? '' : value)
         }));
+
+        function resolvedObjectParams() {
+            if (paramsObjectRef) { return outputValue(paramsObjectRef); }
+            try { return JSON.parse(paramsObjectLiteral || '{}'); }
+            catch (error) { throw new Error('Los parámetros deben ser un objeto JSON válido.'); }
+        }
+
+        function rowsFromObject(object, reference) {
+            if (!object || typeof object !== 'object' || Array.isArray(object)) {
+                throw new Error('Selecciona una variable que contenga un objeto o introduce un objeto JSON.');
+            }
+            return Object.entries(object).map(([name, value]) => ({
+                name,
+                value: reference && !name.includes('.') ? {ref: reference + '.' + name} : value,
+                literal: value === null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
+            }));
+        }
 
         function extractUrlParams(overrideExisting) {
             if (typeof draft.url !== 'string') { return false; }
@@ -85,6 +144,16 @@ define([
             if (!query) { return false; }
             const parsed = new URLSearchParams(query);
             if (!Array.from(parsed.keys()).length) { return false; }
+            if (paramsMode === 'object') {
+                const reference = paramsObjectRef;
+                let object;
+                try { object = resolvedObjectParams(); }
+                catch (error) { return false; }
+                if (!object || typeof object !== 'object' || Array.isArray(object)) { return false; }
+                params.splice(0, params.length, ...rowsFromObject(object, reference));
+                paramsObjectRef = '';
+                paramsMode = 'keyvalue';
+            }
             literalUrl = draft.url.slice(0, queryAt) + (hashAt < 0 ? '' : draft.url.slice(hashAt));
             draft.url = literalUrl;
             parsed.forEach((value, name) => {
@@ -121,26 +190,29 @@ define([
         let previewTimer = null;
 
         function storedDefinition() {
-            const values = {};
-            params.forEach(param => {
-                const key = param.name.trim();
-                if (!key) { throw new Error('Indica el nombre de cada parámetro.'); }
-                if (Object.prototype.hasOwnProperty.call(values, key)) {
-                    throw new Error('El parámetro "' + key + '" está duplicado.');
+            let values;
+            if (paramsMode === 'object') {
+                values = paramsObjectRef ? {ref: paramsObjectRef} : resolvedObjectParams();
+                if (!values || typeof values !== 'object' || Array.isArray(values)) {
+                    throw new Error('Los parámetros deben ser un objeto JSON válido.');
                 }
-                values[key] = param.value;
-            });
-            const height = draft.height === undefined || draft.height === null || draft.height === '' ?
-                400 : Number(draft.height);
-            if (!Number.isFinite(height) || height < 150 || height > 2000) {
-                throw new Error('El alto debe estar entre 150 y 2000 píxeles.');
+            } else {
+                values = {};
+                params.forEach(param => {
+                    const key = param.name.trim();
+                    if (!key) { throw new Error('Indica el nombre de cada parámetro.'); }
+                    if (Object.prototype.hasOwnProperty.call(values, key)) {
+                        throw new Error('El parámetro "' + key + '" está duplicado.');
+                    }
+                    values[key] = param.value;
+                });
             }
             const aspectRatio = String(draft['aspect-ratio'] || '16:9').trim();
             const ratioParts = aspectRatio.match(/^([0-9]+(?:\.[0-9]+)?)\s*[:/]\s*([0-9]+(?:\.[0-9]+)?)$/);
             if (!ratioParts || Number(ratioParts[1]) <= 0 || Number(ratioParts[2]) <= 0) {
                 throw new Error('La proporción debe escribirse como ancho:alto, por ejemplo 16:9.');
             }
-            return {url: draft.url || '', params: values, height, title: draft.title || '',
+            return {url: draft.url || '', params: values, title: draft.title || '',
                 'aspect-ratio': aspectRatio};
         }
 
@@ -187,8 +259,7 @@ define([
 
         function sourceField(parent, label, value, literal, candidates, changed, onLiteralCommit) {
             const selected = refName(value);
-            const choices = [{label: 'Valor literal', value: ''}].concat(candidates.map(name =>
-                ({label: name, value: name})));
+            const choices = [{label: 'Valor literal', value: ''}].concat(variableChoices(candidates));
             if (selected && !candidates.includes(selected)) {
                 choices.push({label: selected, value: selected});
             }
@@ -211,12 +282,39 @@ define([
                 readout.type = 'text';
                 readout.readOnly = true;
                 readout.setAttribute('aria-label', 'Valor actual de ' + label);
-                const current = outputVars[selected];
+                const current = outputValue(selected);
                 readout.value = current === undefined ? 'Variable no disponible' :
                     typeof current === 'string' ? current : JSON.stringify(current);
                 row.appendChild(readout);
                 parent.appendChild(row);
             }
+        }
+
+        function switchParamsMode(mode) {
+            if (mode === paramsMode) { return; }
+            try {
+                if (mode === 'object') {
+                    const object = {};
+                    params.forEach(param => {
+                        const key = param.name.trim();
+                        if (!key) { throw new Error('Indica el nombre de cada parámetro.'); }
+                        if (Object.prototype.hasOwnProperty.call(object, key)) {
+                            throw new Error('El parámetro "' + key + '" está duplicado.');
+                        }
+                        object[key] = param.value;
+                    });
+                    paramsObjectRef = '';
+                    paramsObjectLiteral = JSON.stringify(object, null, 2);
+                    paramsMode = 'object';
+                } else {
+                    const object = resolvedObjectParams();
+                    const rows = rowsFromObject(object, paramsObjectRef);
+                    params.splice(0, params.length, ...rows);
+                    paramsObjectRef = '';
+                    paramsMode = 'keyvalue';
+                }
+                renderControls();
+            } catch (ex) { error.textContent = ex.message; }
         }
 
         function renderControls() {
@@ -226,10 +324,6 @@ define([
                 draft.title = value;
                 queuePreview();
             }, 'Texto accesible que identifica el contenido del iframe.');
-            field(settings, 'Alto máximo', draft.height === undefined ? 400 : draft.height, 'number', null, value => {
-                draft.height = value;
-                queuePreview();
-            }, 'Altura máxima del iframe en píxeles, entre 150 y 2000. Se conserva la proporción indicada.');
             field(settings, 'Proporción', draft['aspect-ratio'] || '16:9', 'text', null, value => {
                 draft['aspect-ratio'] = value;
                 queuePreview();
@@ -242,25 +336,72 @@ define([
                 if (extractUrlParams(true)) { renderControls(); }
             });
             const parameters = card(controls, 'Parámetros de URL');
-            params.forEach((param, index) => {
-                const section = card(parameters, param.name || 'Parámetro ' + (index + 1), () => {
-                    params.splice(index, 1);
-                    renderControls();
-                });
-                field(section, 'Parámetro', param.name, 'text', null, value => {
-                    param.name = value;
-                    queuePreview();
-                }, 'Nombre del parámetro de consulta.');
-                sourceField(section, 'Valor', param.value, param.literal, names, value => {
-                    param.value = value;
-                    if (typeof value === 'string') { param.literal = value; }
-                    queuePreview();
-                });
+            const tabs = element('div', 'jps-math-series-tabs');
+            tabs.setAttribute('role', 'tablist');
+            [['keyvalue', 'Clave / valor'], ['object', 'Objeto']].forEach(([mode, label]) => {
+                const tab = button(tabs, label, () => switchParamsMode(mode),
+                    'jps-math-series-tab' + (paramsMode === mode ? ' active' : ''));
+                tab.setAttribute('role', 'tab');
+                tab.setAttribute('aria-selected', paramsMode === mode ? 'true' : 'false');
             });
-            button(parameters, '+ Parámetro', () => {
-                params.push({name: '', value: '', literal: ''});
-                renderControls();
-            }, 'jps-math-button');
+            parameters.appendChild(tabs);
+            if (paramsMode === 'object') {
+                const choices = [{label: 'Objeto inline', value: ''}].concat(variableChoices(objectNames));
+                if (paramsObjectRef && !objectNames.includes(paramsObjectRef)) {
+                    choices.push({label: paramsObjectRef, value: paramsObjectRef});
+                }
+                field(parameters, 'Origen del objeto', paramsObjectRef, 'select', choices, name => {
+                    paramsObjectRef = name;
+                    renderControls();
+                }, 'Selecciona una variable objeto de outputvars o edita un objeto JSON inline.');
+                if (paramsObjectRef) {
+                    const row = element('div', 'jps-math-field');
+                    row.appendChild(element('span', '', 'Objeto actual'));
+                    const readout = element('textarea', 'jps-math-inline');
+                    readout.readOnly = true;
+                    readout.setAttribute('aria-label', 'Objeto actual');
+                    readout.value = outputValue(paramsObjectRef) === undefined ? 'Variable no disponible' :
+                        JSON.stringify(outputValue(paramsObjectRef), null, 2);
+                    readout.style.minHeight = '90px';
+                    row.appendChild(readout);
+                    parameters.appendChild(row);
+                } else {
+                    const row = element('div', 'jps-math-field');
+                    row.appendChild(element('span', '', 'Objeto JSON'));
+                    const input = element('textarea', 'jps-math-inline');
+                    input.setAttribute('aria-label', 'Objeto JSON');
+                    input.value = paramsObjectLiteral;
+                    input.style.minHeight = '120px';
+                    input.addEventListener('input', () => {
+                        paramsObjectLiteral = input.value;
+                        queuePreview();
+                    });
+                    row.appendChild(input);
+                    row.appendChild(element('span', 'jps-math-help', '?'));
+                    row.lastChild.title = 'Objeto JSON cuyas propiedades se convierten en parámetros de consulta.';
+                    parameters.appendChild(row);
+                }
+            } else {
+                params.forEach((param, index) => {
+                    const section = card(parameters, param.name || 'Parámetro ' + (index + 1), () => {
+                        params.splice(index, 1);
+                        renderControls();
+                    });
+                    field(section, 'Parámetro', param.name, 'text', null, value => {
+                        param.name = value;
+                        queuePreview();
+                    }, 'Nombre del parámetro de consulta.');
+                    sourceField(section, 'Valor', param.value, param.literal, names, value => {
+                        param.value = value;
+                        if (typeof value === 'string') { param.literal = value; }
+                        queuePreview();
+                    });
+                });
+                button(parameters, '+ Parámetro', () => {
+                    params.push({name: '', value: '', literal: ''});
+                    renderControls();
+                }, 'jps-math-button');
+            }
             queuePreview();
         }
         renderControls();

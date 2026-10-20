@@ -53,7 +53,7 @@ test('URL editor restores its literal and saves URL and parameter references', (
   document.querySelector('.jps-math-actions .btn-primary').click();
   expect(onApply.mock.calls[0][0].url).toEqual({ref: 'page'});
   expect(onApply.mock.calls[0][0].params.points).toEqual({ref: 'xs'});
-  expect(onApply.mock.calls[0][0].height).toBe(400);
+  expect(onApply.mock.calls[0][0]['aspect-ratio']).toBe('16:9');
 });
 
 test('cancel closes the external URL dialog without applying changes', () => {

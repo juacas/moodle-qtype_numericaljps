@@ -231,13 +231,16 @@ class jpscontextmanager {
                        cm.id AS cmid
                   FROM {question_numericaljps_options} op
                   JOIN {question} q ON q.id = op.questionid
-                  JOIN {question_attempts} qa ON qa.questionid = q.id
-                  JOIN {question_usages} qu ON qu.id = qa.questionusageid
+             LEFT JOIN (
+                       SELECT qa.questionid, qu.id, qu.component, qu.contextid
+                         FROM {question_attempts} qa
+                         JOIN {question_usages} qu ON qu.id = qa.questionusageid
+                        WHERE qu.component <> :previewcomponent
+                       ) qu ON qu.questionid = q.id
              LEFT JOIN {context} c ON c.id = qu.contextid
              LEFT JOIN {course_modules} cm ON c.contextlevel = 70 AND cm.id = c.instanceid
              LEFT JOIN {modules} m ON m.id = cm.module
                  WHERE op.jpscontextid = :contextid
-                   AND qu.component <> :previewcomponent
               ORDER BY q.name, qu.id';
         $rows = $DB->get_recordset_sql($sql, [
             'contextid' => $contextid,

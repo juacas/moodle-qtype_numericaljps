@@ -74,17 +74,14 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         wrapper.appendChild(iframe);
         container.style.height = 'auto';
         container.replaceChildren(wrapper);
-        const requestedHeight = Number(definition.height) || 400;
-        const maxHeight = Math.max(150, Math.min(2000, requestedHeight));
         const fit = expanded => {
             if (expanded) {
                 const viewportWidth = window.innerWidth || container.clientWidth || 800;
-                const viewportHeight = window.innerHeight || maxHeight;
-                const width = Math.min(viewportWidth, viewportHeight * aspectRatio.value);
+                const width = viewportWidth;
                 const height = width / aspectRatio.value;
                 Object.assign(iframe.style, {
-                    position: 'absolute', inset: 'auto', left: '50%', top: '50%',
-                    transform: 'translate(-50%, -50%)', width: width + 'px', height: height + 'px'
+                    position: 'absolute', inset: 'auto', left: '0', top: '50%',
+                    transform: 'translateY(-50%)', width: width + 'px', height: height + 'px'
                 });
                 return;
             }
@@ -92,27 +89,10 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
                 position: 'absolute', inset: '0', left: '0', top: '0', transform: '',
                 width: '100%', height: '100%'
             });
-            const availableWidth = container.clientWidth || container.getBoundingClientRect().width;
-            if (availableWidth > 0) {
-                const width = Math.min(availableWidth, maxHeight * aspectRatio.value);
-                wrapper.style.width = width + 'px';
-                wrapper.style.height = (width / aspectRatio.value) + 'px';
-            } else {
-                wrapper.style.width = '100%';
-                wrapper.style.height = 'auto';
-            }
+            wrapper.style.width = '100%';
+            wrapper.style.height = 'auto';
         };
         fit(false);
-        let resizeObserver = null;
-        const onWindowResize = () => {
-            if (document.fullscreenElement !== wrapper && wrapper.style.position !== 'fixed') { fit(false); }
-        };
-        if (typeof ResizeObserver !== 'undefined') {
-            resizeObserver = new ResizeObserver(() => onWindowResize());
-            resizeObserver.observe(container);
-        } else {
-            window.addEventListener('resize', onWindowResize);
-        }
         PlotFullscreen.attach(wrapper, fit);
         const handle = {
             engine: 'iframe',
@@ -120,8 +100,6 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
             destroy: function() {
                 if (instances.get(container) !== handle) { return; }
                 PlotFullscreen.destroy(wrapper);
-                if (resizeObserver) { resizeObserver.disconnect(); }
-                window.removeEventListener('resize', onWindowResize);
                 wrapper.remove();
                 instances.delete(container);
             }

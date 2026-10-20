@@ -129,7 +129,7 @@ define([
             return;
         }
         if (engine === 'iframe') {
-            IframePlotEditor.open({name, url: '', params: {}, height: 400}, definition => {
+            IframePlotEditor.open({name, url: '', params: {}, 'aspect-ratio': '16:9'}, definition => {
                 context.plots[name] = {engine: 'iframe', definition};
                 notify();
             }, {outputVars});

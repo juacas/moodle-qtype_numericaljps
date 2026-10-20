@@ -975,7 +975,7 @@ define('jpscriptIDE', [
       PlotCodeController.setContext(activejpscontext, () => {
         lastPlotDefs = PlotCodeController.ids().map(id => PlotCodeController.resolved(id));
         renderPlots();
-        checkDirty();
+        checkDirty(true);
       });
       // Keep a copy of saved context for dirty check.
       clearDirty();
@@ -1219,11 +1219,11 @@ define('jpscriptIDE', [
      * Compare savedcontext and jpscontext.
      * If different, mark the current context as modified and refresh Save buttons.
      */
-    function checkDirty() {
+    function checkDirty(force = false) {
       // Activa el guard de cierre al iniciar.
       updateContext();
       const wasDirty = isDirtyFlag;
-      isDirtyFlag = !compareContexts(savedcontext, activejpscontext);
+      isDirtyFlag = force || !compareContexts(savedcontext, activejpscontext);
       if (isDirtyFlag && !wasDirty) {
         onIDECallback(activejpscontext, 'dirty');
       }
