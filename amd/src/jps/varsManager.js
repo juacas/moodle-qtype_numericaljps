@@ -1,3 +1,10 @@
+/**
+ * Manages the variables and the variables' panel for the JPS context.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2023-2024 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 define('varsManager', [], function () {
   /**
    * Guess the type of a variable from its string representation.

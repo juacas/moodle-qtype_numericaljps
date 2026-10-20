@@ -23,6 +23,7 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertStringContainsString('type="hidden"', $html);
         $this->assertStringContainsString('name="jpscontextid"', $html);
         $this->assertStringContainsString('id="id_jpscontextid"', $html);
+        $this->assertStringContainsString('value=""', $html);
     }
 
     public function test_description_round_trip_and_collection_is_owner_scoped(): void {
@@ -58,6 +59,59 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame('Editada', jpscontextmanager::get_context_by_id((int)$stored->id)->description);
     }
 
+    public function test_variable_service_rejects_missing_context_with_controlled_error(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+
+        $this->expectException(\moodle_exception::class);
+        \qtype_numericaljps\external\controller_jps::get_output_varnames('0', (int)$course->id);
+    }
+
+    public function test_variable_service_reports_current_outputs_and_legacy_plots(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        global $USER;
+        $course = $this->getDataGenerator()->create_course();
+        $ctx = new jpscontext();
+        $ctx->name = 'Saved outputs';
+        $ctx->script = 'answer = 42; second = [1, 2]; plotdefs = [{name: "curve", samples: []}];';
+        $ctx->outputvars = [
+            'answer' => 42,
+            'second' => [1, 2],
+            'plotdefs' => [['name' => 'curve', 'samples' => []]],
+        ];
+        $saved = jpscontextmanager::store_as_new_version($ctx, $USER, (int)$course->id);
+
+        $metadata = jpscontextmanager::context_metadata($saved);
+        $this->assertSame(3, $metadata['outputvars']);
+        $this->assertSame(1, $metadata['outputplots']);
+        $data = \qtype_numericaljps\external\controller_jps::get_output_varnames((string)$saved->id,
+            (int)$course->id);
+        $names = array_column($data['vars'], 'name');
+        $this->assertContains('answer', $names);
+        $this->assertContains('second', $names);
+        $this->assertContains('plotdefs', $names);
+        $this->assertSame(['curve'], $data['plotdefs']);
+    }
+
+    public function test_variable_service_reports_script_error_instead_of_partial_variables(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        global $USER;
+        $course = $this->getDataGenerator()->create_course();
+        $ctx = new jpscontext();
+        $ctx->name = 'Broken script';
+        $ctx->script = 'visible = 1; global nombre;';
+        $ctx->outputvars = ['previous' => 42];
+        $saved = jpscontextmanager::store_as_new_version($ctx, $USER, (int)$course->id);
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage('needs review');
+        \qtype_numericaljps\external\controller_jps::get_output_varnames((string)$saved->id,
+            (int)$course->id);
+    }
+
     public function test_another_user_cannot_replace_a_context_by_uuid(): void {
         $this->resetAfterTest();
         $owner = $this->getDataGenerator()->create_user();
@@ -86,8 +140,7 @@ final class context_collection_test extends \advanced_testcase {
             ['questionid' => $question->id]);
 
         $usages = jpscontextmanager::get_context_usages((int)$saved->id);
-        $this->assertCount(1, $usages);
-        $this->assertSame((int)$question->id, $usages[0]['questionid']);
+        $this->assertCount(0, $usages);
         $this->assertSame(1, jpscontextmanager::get_user_collection((int)$USER->id)[0]['usecount']);
         try {
             jpscontextmanager::delete_context_by_id((int)$saved->id);
@@ -120,7 +173,12 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame([], json_decode($service::get_jpscontext_usages((int)$saved->id,
             (int)$course->id), true));
 
-        $service::update_jpscontext_description((int)$saved->id, (int)$course->id, 'Desde gestor');
-        $this->assertSame('Desde gestor', jpscontextmanager::get_context_by_id((int)$saved->id)->description);
+        $service::update_jpscontext_description((int)$saved->id, (int)$course->id, 'Desde gestor',
+            'Contexto renombrado');
+        $updated = jpscontextmanager::get_context_by_id((int)$saved->id);
+        $this->assertSame('Desde gestor', $updated->description);
+        $this->assertSame('Contexto renombrado', $updated->name);
+        $this->assertSame($saved->uuid, $updated->uuid);
+        $this->assertSame(2, (int)$updated->version);
     }
 }

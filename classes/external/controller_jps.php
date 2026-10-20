@@ -314,14 +314,23 @@ class controller_jps extends external_api {
             'id' => new external_value(PARAM_INT, 'Context id'),
             'courseid' => new external_value(PARAM_INT, 'Course id'),
             'description' => new external_value(PARAM_TEXT, 'Optional description'),
+            'name' => new external_value(PARAM_TEXT, 'Optional new context name', VALUE_DEFAULT, null, NULL_ALLOWED),
         ]);
     }
 
-    public static function update_jpscontext_description(int $id, int $courseid, string $description): string {
+    public static function update_jpscontext_description(int $id, int $courseid, string $description,
+            ?string $name = null): string {
         global $USER;
         self::validate_parameters(self::update_jpscontext_description_parameters(),
-            ['id' => $id, 'courseid' => $courseid, 'description' => $description]);
+            ['id' => $id, 'courseid' => $courseid, 'description' => $description, 'name' => $name]);
         $ctx = self::owned_context($id, $courseid);
+        if ($name !== null) {
+            $name = trim($name);
+            if ($name === '' || \core_text::strlen($name) > 255) {
+                throw new \invalid_parameter_exception('Context name must be between 1 and 255 characters.');
+            }
+            $ctx->name = $name;
+        }
         $ctx->description = $description;
         return jpscontextmanager::store_as_new_version($ctx, $USER, $courseid)->to_json();
     }
@@ -391,6 +400,9 @@ class controller_jps extends external_api {
         // Restrict to current user.
         global $USER;
         $ctx = jpscontextmanager::get_context_by_id((int)$id, false, $USER->id);
+        if (!$ctx) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
         if ($doinputvars) {
             jpscontextmanager::add_default_initial_vars(
                 jpscontext: $ctx,
@@ -446,16 +458,26 @@ class controller_jps extends external_api {
         } else {
             $ctx = jpscontext::from_json($jpscontext);
         }
-        // Inject initial_vars to simulate a run.
+        if (!$ctx) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
+        // Inspect the current script, not a partial result or stale saved outputs.
         jpscontextmanager::add_default_initial_vars(
             jpscontext: $ctx,
             step: null,
             question: null,
             user: $USER
         );
-
         $ctx = self::run_engine($ctx);
+        if (!empty($ctx->runtimeinfo->error)) {
+            throw new \moodle_exception('contextui_scriptneedsreview', 'qtype_numericaljps', '',
+                $ctx->runtimeinfo->error);
+        }
         $vars = jpscontext::plain_vars('', $ctx->get_outputvars());
+        if (array_key_exists('plotdefs', $ctx->get_outputvars())) {
+            // Legacy inline plots are also a stored output variable. Keep its count visible.
+            $vars['plotdefs'] = $ctx->get_outputvars()['plotdefs'];
+        }
         $plots = $ctx->get_plots();
         // Extract names only.
         $plotnames = array_keys($plots);

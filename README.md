@@ -18,6 +18,8 @@ Para crear una pregunta:
 
 El script se ejecuta en el servidor al comenzar el intento. Sus variables de salida y las definiciones de gráficos quedan guardadas en el estado del intento y se recuperan al volver a mostrar la pregunta. Los valores se sustituyen en el enunciado, la retroalimentación general, las respuestas, la retroalimentación de cada respuesta y las pistas. Un array se presenta como tabla cuando se inserta con `[nombre]`; también se pueden usar rutas como `[objeto.propiedad]`.
 
+En los ajustes de **Numerical JPS**, el administrador puede limitar cada ejecución por pasos (`10000`, valor predeterminado) o por tiempo (`500ms`, `2s`). El cronómetro comienza en el primer paso del script. Al superar el límite se informa de un error de ejecución.
+
 Ejemplo mínimo:
 
 ```jps
@@ -122,6 +124,8 @@ resultado = doble(4);
 
 `func` y `function` son equivalentes. Las funciones tienen variables locales; dentro de una función, `global nombre;` permite modificar una variable global. `unset nombre;` elimina una variable global. Los bucles están sujetos a un límite de pasos para detener ejecuciones interminables.
 
+`var temporal = expresión;` declara una variable utilizable durante la ejecución que no aparecerá en `outputvars` al terminar. También se admite `var temporal;`, con valor inicial `null`, para asignarla después. Puede reutilizarse en cálculos y asignaciones posteriores: `var base = 10 - 5; resultado = base * 2;` exporta `resultado = 10`, pero no `base`. El descarte de variables `var` también se aplica cuando la ejecución termina por `halt` o por error. Dentro de una función, `var` crea una variable local, igual que las demás asignaciones locales.
+
 ### Funciones disponibles
 
 Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Las funciones con prefijo se llaman con punto, por ejemplo `str.upper("hola")`. El anexo al final del README detalla los parámetros y aporta un ejemplo de cada función o grupo de alias.
@@ -180,7 +184,7 @@ Los índices deben ser enteros válidos; una matriz irregular produce un error.
 
 ### Gráficos
 
-Los gráficos se guardan en la sección `plots` del contexto, separados del script. El botón **＋📊** del panel **Plots** crea un MathPlot o un Plotly con una plantilla inicial. El identificador es único y se cambia con doble clic en su nombre. **Editar** abre el editor visual, **</>** abre el código JSON de la definición y **✖** borra el gráfico. Guarde el contexto para conservar los cambios. Inserte `[plot-parabola]` en el enunciado para mostrar el gráfico con identificador `parabola`.
+Los gráficos se guardan en la sección `plots` del contexto, separados del script. El botón **＋** del panel **Plots** ofrece MathPlot, Plotly y URL externo. El identificador es único y se cambia con doble clic en su nombre. **Editar** abre el editor visual correspondiente, **</>** abre el código JSON de la definición y **✖** borra el gráfico. Guarde el contexto para conservar los cambios. Inserte `[plot-parabola]` en el enunciado para mostrar el gráfico con identificador `parabola`.
 
 ```json
 {
@@ -203,6 +207,29 @@ Los gráficos se guardan en la sección `plots` del contexto, separados del scri
 El script calcula las variables finales, por ejemplo `xs` e `ys`; cada `{"ref":"xs"}` se resuelve con `output_vars.xs` al dibujar. Las series inline permanecen en la definición. Si falta una referencia, el gráfico muestra el nombre de la variable ausente. La referencia de opciones MathPlot está en [`docs/mathplotWidget.md`](docs/mathplotWidget.md).
 
 En el editor visual MathPlot, cada serie puede introducirse en la pestaña **Puntos XY** (pares con etiqueta y atributos) o en **Arrays X/Y** (vectores inline o variables de salida). Los controles de Color y Relleno incluyen un deslizador **Alfa** para la transparencia.
+
+### URL externo
+
+Seleccione **Añadir URL externo** para abrir su editor específico. Introduzca una URL HTTP(S) literal o seleccione una variable de texto de `outputvars`. Al abrir o pegar una URL literal con argumentos de consulta, el editor separa esos argumentos en **Parámetros de URL** para editarlos individualmente. También puede añadir parámetros, cada uno con valor literal o referencia a una variable. El editor muestra el valor actual de las variables en modo lectura y previsualiza la URL resultante. Las referencias se resuelven de nuevo al dibujar el plot en la pregunta. El botón flotante sobre el iframe lo expande a pantalla completa y permite restaurarlo. Si cancela la creación, no se añade el plot.
+
+```json
+{
+  "plots": {
+    "vista-externa": {
+      "engine": "iframe",
+      "definition": {
+        "url": {"ref": "pagina"},
+        "params": {"puntos": {"ref": "xs"}, "modo": "detalle"},
+        "height": 400,
+        "aspect-ratio": "16:9",
+        "title": "Vista externa"
+      }
+    }
+  }
+}
+```
+
+`pagina` debe contener una URL; los valores compuestos de los parámetros se serializan como JSON. La página de destino debe permitir su visualización dentro de un iframe. `aspect-ratio` indica la proporción ancho:alto del iframe y vale `16:9` por defecto; también admite, por ejemplo, `4:3`. `height` limita la altura máxima manteniendo esa proporción. Todos los plots (MathPlot, Plotly y URL externo) tienen un botón flotante para ampliar y restaurar la visualización; también se puede salir de pantalla completa con Escape.
 
 Los contextos antiguos con `plotdefs = [...]` siguen mostrándose. Tras ejecutarlos, **Migrar** del panel **Plots** puede trasladar sus definiciones al contexto y quitar la asignación del script. La conversión automática admite literales, operaciones aritméticas con números constantes y referencias directas a variables finales. Para expresiones que dependen de funciones u otras variables dentro del gráfico, cree primero una variable final en JPScript. Si una definición no se puede convertir, el mensaje indica el campo y la expresión que deben revisarse. Los gráficos de intentos ya iniciados conservan la definición guardada con ese intento.
 
@@ -240,7 +267,7 @@ printf '%s\n' '{"script":"a = 3; print(a);","context":{"vars":{}}}' \
     | php JPScript/jpscriptercli.php
 ```
 
-La entrada es JSON con `script` o `scriptFile` y, opcionalmente, `context.vars` y `context.files` con el mismo formato de los adjuntos del IDE. Si se proporciona `scriptFile`, prevalece sobre `script`. La salida incluye `terminated`, `vars`, `output` y `steps`; `halt()` añade `reason`. Los errores se devuelven en `error`. La CLI no guarda contextos de Moodle ni reproduce la sustitución de marcadores de la pregunta.
+La entrada es JSON con `script` o `scriptFile` y, opcionalmente, `context.vars` y `context.files` con el mismo formato de los adjuntos del IDE. Si se proporciona `scriptFile`, prevalece sobre `script`. La clave opcional `executionLimit` permite fijar el límite de pasos o tiempo de la CLI; por defecto son 10000 pasos. La salida incluye `terminated`, `vars`, `output` y `steps`; `halt()` añade `reason`. Los errores se devuelven en `error`. La CLI no guarda contextos de Moodle ni reproduce la sustitución de marcadores de la pregunta.
 
 ## Código relevante
 

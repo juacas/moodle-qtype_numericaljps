@@ -1,7 +1,8 @@
 define([
     'qtype_numericaljps/jps/plotCodeController',
-    'qtype_numericaljps/jps/plotlyRuntime'
-], function(PlotCodeController, PlotlyRuntime) {
+    'qtype_numericaljps/jps/plotlyRuntime',
+    'qtype_numericaljps/jps/plotFullscreen'
+], function(PlotCodeController, PlotlyRuntime, PlotFullscreen) {
     'use strict';
 
     const getFigure = function(definition) {
@@ -34,10 +35,16 @@ define([
         const figure = getFigure(definition);
         const plotHost = container;
 
+        PlotFullscreen.destroy(plotHost);
         await Plotly.newPlot(plotHost, figure.data, figure.layout, figure.config);
         if (figure.frames.length && typeof Plotly.addFrames === 'function') {
             await Plotly.addFrames(plotHost, figure.frames);
         }
+        PlotFullscreen.attach(plotHost, () => {
+            if (Plotly.Plots && typeof Plotly.Plots.resize === 'function') {
+                Plotly.Plots.resize(plotHost);
+            }
+        }, 'left');
 
         if (isJpsEditor()) {
             const applyPreview = function(nextFigure) {
@@ -57,6 +64,7 @@ define([
             engine: 'plotly',
             instance: plotHost,
             destroy: function() {
+                PlotFullscreen.destroy(plotHost);
                 Plotly.purge(plotHost);
             }
         };
@@ -65,6 +73,7 @@ define([
     const destroy = async function(container) {
         if (!container) { return; }
         const Plotly = await PlotlyRuntime.load();
+        PlotFullscreen.destroy(container);
         Plotly.purge(container);
     };
 

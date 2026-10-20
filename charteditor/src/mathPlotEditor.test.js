@@ -7,7 +7,7 @@ function loadEditor(Widget) {
   const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotEditor.js');
   let api;
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { api = factory(Widget); },
+    define: (deps, factory) => { api = factory(Widget, {attach: jest.fn(), destroy: jest.fn()}); },
     document,
     window,
     JSON,

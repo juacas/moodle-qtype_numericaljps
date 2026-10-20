@@ -26,10 +26,8 @@ class JPScripterInterpreter {
      * @var object The context for the script
      */
     var $context;
-    /**
-     * @var int The maximum number of execution steps
-     */
-    var $maxSteps = 100000;
+    /** @var string|null Optional limit override; otherwise use the Moodle setting or 10000 steps. */
+    public ?string $executionLimit = null;
 
     public function __construct($script) {
         $this->load_script($script);
@@ -50,13 +48,19 @@ class JPScripterInterpreter {
      * @return object
      */
     public function runScript(object $context): object {
+        $this->interp = null;
         $globals = $context->vars ?? [];
         $files = $context->files ?? [];
         $output = [];
 
         try {
             $env    = new Environment($globals);
-            $this->interp = new JPScripter($env, $output, $this->maxSteps, $files);
+            $limit = $this->executionLimit;
+            if ($limit === null && defined('MOODLE_INTERNAL') && function_exists('get_config')) {
+                $limit = get_config('qtype_numericaljps', 'executionlimit') ?: null;
+            }
+            $control = JPScriptExecutionControl::fromSetting($limit ?? '10000');
+            $this->interp = new JPScripter($env, $output, $control, $files);
             $this->interp->execProgram($this->ast);
 
             $result = [

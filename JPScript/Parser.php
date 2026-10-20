@@ -40,6 +40,7 @@ class Parser {
             case 'FUNC':   return $this->parseFunction();
             case 'RETURN': return $this->parseReturn();
             case 'GLOBAL': return $this->parseGlobalStmt();
+            case 'VAR':    return $this->parseVarDecl();
             case 'UNSET':  return $this->parseUnset();
             default:
                 $expr = $this->parseExpression();
@@ -132,10 +133,14 @@ class Parser {
         $this->consume('LPAREN');
 
         $init = null;
-        if ($this->current->type !== 'SEMI') {
-            $init = $this->parseExpression();
+        if ($this->current->type === 'VAR') {
+            $init = $this->parseVarDecl();
+        } else {
+            if ($this->current->type !== 'SEMI') {
+                $init = $this->parseExpression();
+            }
+            $this->consume('SEMI');
         }
-        $this->consume('SEMI');
 
         $cond = null;
         if ($this->current->type !== 'SEMI') {
@@ -287,6 +292,31 @@ class Parser {
             'name' => $name,
             'line' => $line,
             'col'  => $col
+        ];
+    }
+
+    private function parseVarDecl(): array {
+        $tok = $this->current;
+        $this->consume('VAR');
+        if ($this->current->type !== 'IDENT') {
+            throw new RuntimeException(
+                "Se esperaba nombre de variable después de 'var' en línea {$tok->line}, columna {$tok->col}"
+            );
+        }
+        $name = $this->current->value;
+        $this->advance();
+        $expr = null;
+        if ($this->current->type === 'ASSIGN') {
+            $this->advance();
+            $expr = $this->parseExpression();
+        }
+        $this->consume('SEMI');
+        return [
+            'type' => 'varDecl',
+            'name' => $name,
+            'expr' => $expr,
+            'line' => $tok->line,
+            'col' => $tok->col,
         ];
     }
 

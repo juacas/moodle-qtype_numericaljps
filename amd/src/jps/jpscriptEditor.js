@@ -6,7 +6,7 @@
 /* global monaco */
 define('jpscriptEditor', function(){
   'use strict';
-  const JPSCRIPT_KEYWORDS = ['func','function','global','return','if','else','while','for','foreach','print','halt', 'unset'];
+  const JPSCRIPT_KEYWORDS = ['func','function','global','var','return','if','else','while','for','foreach','print','halt', 'unset'];
   /**
    * Create and configure a Monaco editor instance for JPScript.
    * @param {string} containerId - The ID of the container element.
@@ -31,7 +31,7 @@ define('jpscriptEditor', function(){
       operators:['=','+','-','*','/','%','==','!=','<','<=','>','>=','&&','||','!'],
       tokenizer:{
         root:[
-          [/\b(?:func|function|global|return|if|else|while|for|foreach|print|halt|unset)\b/,'keyword'],
+          [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/,'keyword'],
           [/[{}()\[\]]/,'@brackets'],
           [/[:]/,'delimiter'],
           [/[a-zA-Z_][a-zA-Z0-9_]*/,'identifier'],

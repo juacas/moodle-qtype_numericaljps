@@ -23,3 +23,8 @@ test('rejects a colon outside an object literal', () => {
   expect(result.errors).toContain("Line 1: Unexpected ':' outside an object literal");
   expect(result.markers[0].startColumn).toBe(7);
 });
+
+test('accepts var declarations and arithmetic in object values', () => {
+  const code = 'var base = 10-5;\nresult = {sum: base+2, difference: 10 - 5};';
+  expect(validation.validate(code).errors).toEqual([]);
+});

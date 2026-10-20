@@ -11,11 +11,23 @@ test('manager selection updates the hidden context ID and its visible card', () 
   const file = path.resolve(__dirname, '../../amd/src/contextselector.js');
   let selector;
   let managerOptions;
+  let detailOptions;
   const ajax = {call: jest.fn(() => [Promise.resolve({vars: [], plotdefs: {}})])};
+  const translations = {script: 'Script', outputvars: 'Output vars'};
+  let contextCard;
+  const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
+  const M = {util: {get_string: key => translations[key.replace('contextui_', '')] || key}};
+  vm.runInNewContext(fs.readFileSync(cardFile, 'utf8'), {
+    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob
+  }, {filename: cardFile});
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { selector = factory(() => ({}), {alert: jest.fn()}, ajax); },
+    define: (deps, factory) => { selector = factory(() => ({}), {alert: jest.fn()}, ajax, contextCard); },
     document, window, Event, URL,
-    require: (names, callback) => callback({open: options => { managerOptions = options; }})
+    M,
+    require: (names, callback) => callback({
+      open: options => { managerOptions = options; },
+      openDetail: options => { detailOptions = options; }
+    })
   }, {filename: file});
   selector.init('id_jpscontextid', 'id_managejpscontexts', 3);
   document.getElementById('id_managejpscontexts').click();
@@ -28,15 +40,52 @@ test('manager selection updates the hidden context ID and its visible card', () 
   expect(document.getElementById('jps-selected-context-card').textContent).toContain('uuid-7 · v2');
   expect(document.getElementById('jps-selected-context-card').textContent).toContain('Script: 2.0 KB');
   expect(document.getElementById('jps-selected-context-card').textContent).toContain('Output vars: 3');
-  expect(document.querySelector('#jps-selected-context-card [data-jps-detail="plots"]').textContent).toBe('1');
+  expect(document.querySelector('#jps-selected-context-card [data-jps-detail="plots"]').textContent)
+    .toContain('1');
+  expect(document.querySelector('#jps-selected-context-card [data-jps-detail="variables"]').textContent)
+    .toContain('3');
+  expect(document.querySelectorAll('#jps-selected-context-card .jps-context-metric')).toHaveLength(3);
   expect(document.querySelector('#jps-selected-context-card [data-jps-action="edit"]')).not.toBeNull();
+  document.querySelector('#jps-selected-context-card [data-jps-detail="variables"]').click();
+  expect(detailOptions.type).toBe('variables');
   document.querySelector('#jps-selected-context-card [data-jps-detail="usages"]').click();
-  expect(managerOptions.initialDetail).toBe('usages');
+  expect(detailOptions).toEqual(expect.objectContaining({
+    courseid: 3, type: 'usages', context: {id: 7, name: 'Contexto nuevo'}
+  }));
+  expect(document.querySelector('.jps-context-overlay')).toBeNull();
   const child = {};
   const open = jest.spyOn(window, 'open').mockReturnValue(child);
   document.querySelector('#jps-selected-context-card [data-jps-action="edit"]').click();
   expect(open.mock.calls[0][0]).toContain('jpscontextid=7');
   open.mockRestore();
   expect(ajax.call).toHaveBeenCalled();
+});
+
+test('an unselected context never requests variables for ID zero', () => {
+  document.body.innerHTML = `
+    <input id="id_jpscontextid" type="hidden" value="0">
+    <div data-jpsvarinspector></div>
+    <button id="id_managejpscontexts">Elegir script</button>`;
+  const file = path.resolve(__dirname, '../../amd/src/contextselector.js');
+  let selector;
+  let managerOptions;
+  const ajax = {call: jest.fn()};
+  let contextCard;
+  const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
+  const M = {util: {get_string: key => key}};
+  vm.runInNewContext(fs.readFileSync(cardFile, 'utf8'), {
+    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob
+  }, {filename: cardFile});
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { selector = factory(() => ({}), {alert: jest.fn()}, ajax, contextCard); },
+    document, window, Event, URL,
+    M,
+    require: (names, callback) => callback({open: options => { managerOptions = options; }})
+  }, {filename: file});
+
+  selector.init('id_jpscontextid', 'id_managejpscontexts', 3);
+  expect(ajax.call).not.toHaveBeenCalled();
+  document.getElementById('id_managejpscontexts').click();
+  expect(managerOptions.selected).toBeNull();
 });
 

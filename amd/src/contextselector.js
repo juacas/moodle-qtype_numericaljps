@@ -12,11 +12,22 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
-
-define(['jquery', 'core/notification', 'core/ajax'], function($, notification, Ajax) {
+/**
+ * JavaScript for the JPS variable inspector. Injects a collapsible div
+ * with variable badges after each editor field.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2023-2024 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextcard'],
+    function($, notification, Ajax, ContextCard) {
     'use strict';
 
     const el = (id) => document.getElementById(id);
+    const t = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
+    const variableError = error => typeof error?.message === 'string' ? error.message :
+        (typeof error?.error === 'string' ? error.error : t('variableloaderror'));
 
     // Cache for variable data: { ctxid: { vars: [...], plotdefs: {...}, html: '...' } }
     const varsCache = {};
@@ -42,7 +53,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
     function openEditor(url, onResult) {
         const w = window.open(url, '_blank');
         if (!w) {
-            notification.alert('Popup blocked', 'Allow popups to edit JPS context.', '');
+            notification.alert(t('error'), t('popupblocked'), t('close'));
             return;
         }
         w.applyContextResult = onResult;
@@ -197,6 +208,9 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
      * @returns {Promise<{vars: Array, plotdefs: object}>}
      */
     function fetchVarsData(ctxid, courseid) {
+        if (!hasContextId(ctxid)) {
+            return Promise.reject(new Error(t('choosecontextforvars')));
+        }
         // Return cached data if available.
         if (varsCache[ctxid]) {
             return Promise.resolve(varsCache[ctxid]);
@@ -235,6 +249,11 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         return promise;
     }
 
+    /** A missing context is represented by an empty field (or 0 in older forms). */
+    function hasContextId(value) {
+        return /^[1-9][0-9]*$/.test(String(value || ''));
+    }
+
     /**
      * Invalidate cache for a specific context (call after edit/delete).
      * @param {string} ctxid
@@ -269,7 +288,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             class="badge-insert-btn"
             data-target-editor="${targetEditorId}"
             data-varname="${varname}"
-            title="Insertar {${varname}}">+</button>`;
+            title="${t('insertvariable', '{' + varname + '}')}">+</button>`;
     }
 
     /**
@@ -481,12 +500,12 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
     function updateClozeAnswerInspector(output) {
         const selectEl = globalSelectId && document.getElementById(globalSelectId);
         const ctxid = selectEl && selectEl.value;
-        if (!ctxid || ctxid === 'new') {
-            output.innerHTML = '<em>Seleccione un contexto para ver las variables.</em>';
+        if (!hasContextId(ctxid)) {
+            output.innerHTML = '<em>' + t('choosecontextforvars') + '</em>';
             return;
         }
 
-        output.textContent = 'Loading...';
+        output.textContent = t('loading');
         fetchVarsData(ctxid, globalCourseId).then((data) => {
             // The modal can be rebuilt while the request is in progress.
             if (output.isConnected && selectEl.value === ctxid) {
@@ -494,7 +513,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             }
         }).catch((err) => {
             if (output.isConnected && selectEl.value === ctxid) {
-                output.textContent = 'Error loading variables.';
+                output.textContent = variableError(err);
             }
             window.console.warn('Error fetching vars:', err);
         });
@@ -517,7 +536,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             const toggle = document.createElement('button');
             toggle.type = 'button';
             toggle.className = 'btn btn-sm btn-link p-0 jps-cloze-vars-toggle';
-            toggle.textContent = '</>variables';
+            toggle.textContent = '</>' + t('variables');
             toggle.setAttribute('aria-expanded', 'false');
 
             const output = document.createElement('div');
@@ -555,16 +574,16 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
 
         const ctxid = selectEl.value;
 
-        if (!ctxid || ctxid === 'new') {
+        if (!hasContextId(ctxid)) {
             allInspectors.forEach((insp) => {
-                insp.output.innerHTML = '<em>Seleccione un contexto para ver las variables.</em>';
+                insp.output.innerHTML = '<em>' + t('choosecontextforvars') + '</em>';
             });
             return;
         }
 
         // Show loading in all inspectors.
         allInspectors.forEach((insp) => {
-            insp.output.innerHTML = 'Loading...';
+            insp.output.innerHTML = t('loading');
         });
 
         // Single fetch for all inspectors.
@@ -578,7 +597,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
             })
             .catch((err) => {
                 allInspectors.forEach((insp) => {
-                    insp.output.innerHTML = 'Error loading variables.';
+                    insp.output.textContent = variableError(err);
                 });
                 window.console.warn('Error fetching vars:', err);
             });
@@ -635,18 +654,20 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         // Create collapsible header.
         const headerDiv = document.createElement('div');
         headerDiv.className = 'd-flex align-items-center';
-        headerDiv.innerHTML = `
-            <button type="button" class="btn btn-sm btn-link p-0 me-2 jps-inspector-toggle"
-                    aria-expanded="false" aria-controls="jps-vars-${textareaId}"
-                    title="Mostrar/ocultar variables">
-                <i class="fa fa-code"></i> Variables
-            </button>
-        `;
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'btn btn-sm btn-link p-0 me-2 jps-inspector-toggle';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-controls', `jps-vars-${textareaId}`);
+        toggle.title = t('showhidevariables');
+        toggle.innerHTML = '<i class="fa fa-code"></i> ';
+        toggle.appendChild(document.createTextNode(t('variables')));
+        headerDiv.appendChild(toggle);
         // Add button to refresh variables.
         const refreshBtn = document.createElement('button');
         refreshBtn.type = 'button';
         refreshBtn.className = 'btn btn-sm btn-link p-0 me-2';
-        refreshBtn.title = 'Refresh variables';
+        refreshBtn.title = t('refreshvariables');
         refreshBtn.innerHTML = '<i class="fa fa-sync"></i>';
         refreshBtn.addEventListener('click', () => {
             clearCache();
@@ -661,7 +682,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         outputDiv.id = `jps-vars-${textareaId}`;
         outputDiv.className = 'collapse jps-inspector-output mt-1';
         outputDiv.style.fontSize = '0.85em';
-        outputDiv.innerHTML = '<em>Variables...</em>';
+        outputDiv.innerHTML = '<em>' + t('variables') + '...</em>';
         contentCol.appendChild(outputDiv);
 
         innerRow.appendChild(contentCol);
@@ -697,14 +718,14 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         // Update with current data if available.
         if (globalSelectId) {
             const selectEl = document.getElementById(globalSelectId);
-            if (selectEl && selectEl.value && selectEl.value !== 'new') {
+            if (selectEl && hasContextId(selectEl.value)) {
                 // Fetch and update just this inspector.
                 fetchVarsData(selectEl.value, globalCourseId)
                     .then((data) => {
                         renderInspectorOutput(outputDiv, textareaId, data);
                     })
-                    .catch(() => {
-                        outputDiv.innerHTML = 'Error loading variables.';
+                    .catch(err => {
+                        outputDiv.textContent = variableError(err);
                     });
             }
         }
@@ -761,7 +782,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
 
             // Add output area.
             const outputDiv = document.createElement('div');
-            outputDiv.innerText = 'Variables ...';
+            outputDiv.innerText = t('variables') + ' ...';
             outputDiv.style.marginBottom = '8px';
             containerDiv.appendChild(outputDiv);
 
@@ -780,7 +801,7 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         });
 
         // Carga inicial si hay un contexto seleccionado.
-        if (selectEl.value && selectEl.value !== 'new') {
+        if (hasContextId(selectEl.value)) {
             updateAllInspectors();
         }
     }
@@ -797,7 +818,9 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         const card = el('jps-selected-context-card');
         const editorUrl = manageBtn ? manageBtn.getAttribute('data-editor-url') : null;
         let selectedMeta = card && card.dataset.contextMeta ? JSON.parse(card.dataset.contextMeta) : {};
-        if (!selectEl) { throw new Error('El formulario no contiene el campo id_jpscontextid.'); }
+        if (!selectEl) { throw new Error(t('missingfield')); }
+
+        renderCard(selectedMeta && selectedMeta.id ? selectedMeta : null);
 
         // Enable var inspectors.
         initVarInspector(selectid, courseid);
@@ -807,75 +830,17 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
          */
         function renderCard(ctx) {
             if (!card) { return; }
-            card.replaceChildren();
             if (!ctx) {
                 selectedMeta = {};
                 delete card.dataset.contextMeta;
-                card.appendChild(document.createTextNode('Ningún contexto seleccionado'));
+                ContextCard.render(card, null);
                 return;
             }
             const id = ctx.id || ctx.ctx_id;
             if (String(id) !== String(selectedMeta.id)) { selectedMeta = {}; }
-            selectedMeta = Object.assign(selectedMeta, ctx, {id});
-            selectedMeta.version = ctx.version || ctx.context_version || selectedMeta.version || 1;
-            selectedMeta.scriptsize = ctx.scriptsize ??
-                (typeof ctx.script === 'string' ? new Blob([ctx.script]).size : selectedMeta.scriptsize ?? 0);
-            selectedMeta.outputvars = typeof ctx.outputvars === 'number' ? ctx.outputvars :
-                (ctx.output_vars ? Object.keys(ctx.output_vars).length : selectedMeta.outputvars ?? 0);
-            selectedMeta.outputplots = typeof ctx.outputplots === 'number' ? ctx.outputplots :
-                (ctx.plots ? Object.keys(ctx.plots).length : selectedMeta.outputplots ?? 0);
-            selectedMeta.usecount = ctx.usecount ?? selectedMeta.usecount ?? 0;
+            selectedMeta = ContextCard.mergeMetadata(selectedMeta, Object.assign({}, ctx, {id}));
             card.dataset.contextMeta = JSON.stringify(selectedMeta);
-            const identity = document.createElement('div');
-            const name = document.createElement('strong');
-            name.textContent = selectedMeta.name || 'Contexto';
-            const uuid = document.createElement('small');
-            uuid.className = 'jps-context-uuid';
-            uuid.textContent = (selectedMeta.uuid || '') + ' · v' + selectedMeta.version;
-            const badge = document.createElement('span');
-            badge.className = 'badge bg-primary jps-context-selected-badge';
-            badge.textContent = 'Seleccionado';
-            const description = document.createElement('p');
-            description.className = 'jps-context-description';
-            description.textContent = selectedMeta.description || 'Sin descripción';
-            identity.append(name, uuid, badge, description);
-            card.appendChild(identity);
-            ['timecreated', 'timemodified'].forEach((key, index) => {
-                const row = document.createElement('div');
-                row.textContent = (index ? 'Modificado: ' : 'Creado: ') +
-                    (selectedMeta[key] ? new Date(selectedMeta[key] * 1000).toLocaleString() : '—');
-                card.appendChild(row);
-            });
-            const stats = document.createElement('div');
-            stats.className = 'jps-context-stats';
-            const bytes = selectedMeta.scriptsize;
-            const script = document.createElement('span');
-            script.textContent = 'Script: ' + (bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB');
-            const vars = document.createElement('span');
-            vars.textContent = 'Output vars: ' + selectedMeta.outputvars;
-            stats.append(script, vars);
-            [['usages', 'Usos: ', selectedMeta.usecount], ['plots', 'Plots: ', selectedMeta.outputplots]]
-                .forEach(([detail, label, value]) => {
-                    const caption = document.createElement('span');
-                    caption.textContent = label;
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.className = 'btn btn-link btn-sm';
-                    button.dataset.jpsDetail = detail;
-                    button.title = detail === 'usages' ? 'Ver preguntas y actividades' : 'Ver plots';
-                    button.textContent = String(value);
-                    stats.append(caption, button);
-                });
-            card.appendChild(stats);
-            const actions = document.createElement('div');
-            actions.className = 'jps-context-actions';
-            const edit = document.createElement('button');
-            edit.type = 'button';
-            edit.className = 'btn btn-outline-secondary btn-sm';
-            edit.dataset.jpsAction = 'edit';
-            edit.textContent = 'Editar';
-            actions.appendChild(edit);
-            card.appendChild(actions);
+            ContextCard.render(card, selectedMeta, {selected: true});
         }
         /**
          * Store the selected context and refresh the card and variable inspectors.
@@ -897,14 +862,12 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         }
 
         /**
-         * Open the collection and optionally show a detail of the selected card.
-         * @param {string|null} initialDetail Detail to show.
+         * Open the collection of contexts.
          */
-        function openManager(initialDetail) {
+        function openManager() {
             require(['qtype_numericaljps/contextmanager'], Manager => Manager.open({
                     courseid,
-                    selected: selectEl.value,
-                    initialDetail,
+                    selected: hasContextId(selectEl.value) ? selectEl.value : null,
                     editorUrl,
                     onSelect: ctx => applyResult(ctx),
                     onSaved: ctx => {
@@ -925,13 +888,13 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         if (manageBtn) {
             manageBtn.addEventListener('click', event => {
                 event.preventDefault();
-                openManager(null);
+                openManager();
             });
         }
         if (card) {
             card.addEventListener('click', event => {
                 const edit = event.target.closest('[data-jps-action="edit"]');
-                if (edit && selectEl.value && editorUrl) {
+                if (edit && hasContextId(selectEl.value) && editorUrl) {
                     event.preventDefault();
                     const url = new URL(editorUrl, window.location.origin);
                     url.searchParams.set('jpscontextid', selectEl.value);
@@ -939,9 +902,14 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
                     return;
                 }
                 const detail = event.target.closest('[data-jps-detail]');
-                if (detail && selectEl.value) {
+                if (detail && hasContextId(selectEl.value)) {
                     event.preventDefault();
-                    openManager(detail.dataset.jpsDetail);
+                    require(['qtype_numericaljps/contextmanager'], Manager => Manager.openDetail({
+                        courseid,
+                        type: detail.dataset.jpsDetail,
+                        context: {id: Number(selectEl.value), name: selectedMeta.name},
+                        opener: detail
+                    }));
                 }
             });
         }
@@ -953,6 +921,8 @@ define(['jquery', 'core/notification', 'core/ajax'], function($, notification, A
         initVarInspector: initVarInspector,
         invalidateCache: invalidateCache,
         clearCache: clearCache,
+        fetchVarsData: fetchVarsData,
+        renderInspectorOutput: renderInspectorOutput,
         insertAtCursor: insertAtCursor,
         addVarInspectorForTextarea: addVarInspectorForTextarea,
         addVarInspectorsToAllEditors: addVarInspectorsToAllEditors,

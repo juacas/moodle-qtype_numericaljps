@@ -16,8 +16,10 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/dataFileManager',
   'qtype_numericaljps/jps/plotCodeController',
   'qtype_numericaljps/jps/plotBindings',
+  'qtype_numericaljps/jps/plotFullscreen',
 ],
-(Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController, PlotBindings) => {
+(Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController, PlotBindings,
+  PlotFullscreen) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -134,7 +136,7 @@ define('jpscriptIDE', [
         return errors.length === 0;
       }
       // Mark dirty on content change.
-      editor.onDidChangeModelContent(() => { run(); checkDirty(); });
+      editor.onDidChangeModelContent(() => { run(); updateMigratePlotsButton(); checkDirty(); });
       run();
       return run;
     }
@@ -207,8 +209,16 @@ define('jpscriptIDE', [
      * Render the result output, errors, and variables.
      * @param {jpscontext} ctx - The context object.
      */
+    function updateMigratePlotsButton() {
+      const button = el('migratePlotsBtn');
+      if (button) {
+        button.hidden = !PlotCodeController.hasLegacyPlots(monacoEditor ? monacoEditor.getValue() : '');
+      }
+    }
+
     function renderResult(ctx) {
       PlotCodeController.setOutputVars(ctx && ctx.output_vars);
+      updateMigratePlotsButton();
       const c = el('console');
       c.textContent = '';
       if (ctx !== null) {
@@ -220,7 +230,8 @@ define('jpscriptIDE', [
         }
         appendConsoleLine(" Line: " + (ctx.runtimeinfo.line ?? '-') + ' Col:' + (ctx.runtimeinfo.col ?? '-')
               + ' Steps: ' + (ctx.runtimeinfo.steps ?? '-')
-              + " Server time: " + (ctx.runtimeinfo.executionTimeMs ?? '-') + ' ms');
+              + " Server time: " + (ctx.runtimeinfo.executionTimeMs ?? '-') + ' ms'
+              + " Parse time: " + (ctx.runtimeinfo.parseTime ?? '-') + ' ms');
         if (ctx.runtimeinfo.lastValue !== undefined) {
           appendConsoleLine('Last value: ' + JSON.stringify(ctx.runtimeinfo.lastValue));
         }
@@ -250,6 +261,9 @@ define('jpscriptIDE', [
      * @returns
      */
     function clearPlots() {
+      el('plotsContainer').querySelectorAll('.jps-plot-fullscreen').forEach(button => {
+        PlotFullscreen.destroy(button.parentElement);
+      });
       el('plotsContainer').innerHTML = '';
     }
     /**
@@ -319,7 +333,10 @@ define('jpscriptIDE', [
           el('plotsContainer').appendChild(box);
           if (def.__error) {
             canvas.textContent = def.__error;
-            edit.title = 'Corrige las referencias desde el código fuente';
+            const isUrlPlot = def.engine === 'iframe' || def.type === 'iframe';
+            edit.disabled = !isUrlPlot || !PlotCodeController.ids().includes(id);
+            edit.title = isUrlPlot ? 'Corregir la URL o sus parámetros' :
+              'Corrige las referencias desde el código fuente';
             return;
           }
           const opts = Object.assign({
@@ -337,8 +354,16 @@ define('jpscriptIDE', [
             axes: { xLabel: 'x', yLabel: 'f(x)' },
             showCursorReadout: true
           }, def);
-          const rendering = new MathPlotWidget(canvas, opts, i);
-          if (String(def.engine || 'mathplot').toLowerCase() === 'mathplot') {
+          let rendering;
+          try {
+            rendering = new MathPlotWidget(canvas, opts, i);
+          } catch (error) {
+            canvas.textContent = error.message;
+            editButton.disabled = !(def.engine === 'iframe' || def.type === 'iframe') ||
+              !PlotCodeController.ids().includes(id);
+            return;
+          }
+          if (String(def.engine || 'mathplot').toLowerCase() === 'mathplot' && def.type !== 'iframe') {
             PlotCodeController.registerResolvedPlot(def, next => rendering.update(next), i);
           }
           if (editButton) {
@@ -350,6 +375,10 @@ define('jpscriptIDE', [
             });
           }
         });
+      }, function(error) {
+        el('plotsContainer').textContent = 'No se pudo cargar el renderizador de plots: ' +
+          (error.message || String(error));
+        window.console.error('Unable to load plot renderer.', error);
       });
     }
 

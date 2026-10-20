@@ -12,6 +12,7 @@ body#jpsEditorBody {
     --plot-header-bg: #202226;
     --plot-header-color: #4FC1FF;
     --plot-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+    --toolbar-button-color: #ddd;
 
     margin: 0;
     font-family: var(--font);
@@ -35,6 +36,7 @@ body#jpsEditorBody.light {
     --plot-header-bg: #f0f0f0;
     --plot-header-color: #0d65b5;
     --plot-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    --toolbar-button-color: #222;
 
     color: #222;
     background: var(--bg);
@@ -59,6 +61,7 @@ body#jpsEditorBody * {
 #jpsEditorBody #toolbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 6px 10px;
     background: var(--bg);
@@ -71,15 +74,70 @@ body#jpsEditorBody.light #toolbar {
     background: #e7e7e7;
 }
 
-#jpsEditorBody #toolbar button {
-    background: var(--accent);
-    border: 1px solid var(--accent);
-    color: var(--color);
-    padding: 6px 10px;
-    font-size: 12px;
-    cursor: pointer;
-    border-radius: 3px;
+#jpsEditorBody #toolbar .jps-toolbar-fields,
+#jpsEditorBody #toolbar .jps-toolbar-actions,
+#jpsEditorBody #plotPanel .jps-plot-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
 }
+
+#jpsEditorBody #toolbar .jps-toolbar-fields { min-width: 0; }
+#jpsEditorBody #toolbar .jps-toolbar-actions { margin-left: auto; }
+
+#jpsEditorBody #toolbar .jps-toolbar-button,
+#jpsEditorBody #plotPanel .jps-toolbar-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    height: 32px;
+    min-width: 32px;
+    width: auto;
+    padding: 0 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--toolbar-button-color);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#jpsEditorBody #toolbar .jps-toolbar-button-icon,
+#jpsEditorBody #plotPanel .jps-toolbar-button-icon {
+    width: 32px;
+    padding: 0;
+    font-size: 17px;
+}
+
+#jpsEditorBody #toolbar .jps-toolbar-button-icon img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+}
+
+#jpsEditorBody #toolbar .jps-toolbar-button:hover,
+#jpsEditorBody #plotPanel .jps-toolbar-button:hover {
+    background: var(--accent);
+}
+
+#jpsEditorBody #toolbar .jps-toolbar-button:focus-visible,
+#jpsEditorBody #plotPanel .jps-toolbar-button:focus-visible {
+    outline: 2px solid #4fc1ff;
+    outline-offset: 2px;
+}
+
+#jpsEditorBody #toolbar .jps-toolbar-button:disabled,
+#jpsEditorBody #plotPanel .jps-toolbar-button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+#jpsEditorBody #plotPanel .jps-toolbar-button[hidden] { display: none; }
 
 #jpsEditorBody .jps-dirty-indicator {
     display: inline-flex;
@@ -93,12 +151,6 @@ body#jpsEditorBody.light #toolbar {
 
 #jpsEditorBody .jps-dirty-indicator[hidden] {
     display: none;
-}
-
-#jpsEditorBody #toolbar button.secondary {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    color: inherit;
 }
 
 #jpsEditorBody .jps-files-overlay {
@@ -1139,13 +1191,20 @@ body#jpsEditorBody.light .icon-btn:disabled {
   to { transform: rotate(360deg); }
 }
 
-#jpsEditorBody #toolbar input#jpsContextName {
+#jpsEditorBody #toolbar input#jpsContextName,
+#jpsEditorBody #toolbar input#jpsContextDescription {
+  width: 220px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 8px;
   background: var(--bg);
   color: inherit;
   border: 1px solid var(--border);
+  border-radius: 4px;
   outline: none;
 }
-#jpsEditorBody #toolbar input#jpsContextName:focus {
+#jpsEditorBody #toolbar input#jpsContextName:focus,
+#jpsEditorBody #toolbar input#jpsContextDescription:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(13, 125, 218, 0.25);
 }

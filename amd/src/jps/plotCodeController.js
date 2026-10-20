@@ -5,8 +5,9 @@ define([
     'qtype_numericaljps/jps/plotSourceEditor',
     'qtype_numericaljps/jps/plotlyChartEditorAdapter',
     'qtype_numericaljps/jps/mathPlotEditor',
+    'qtype_numericaljps/jps/iframePlotEditor',
     'qtype_numericaljps/jps/plotBindings'
-], function(SourceEditor, ChartEditor, MathPlotEditor, PlotBindings) {
+], function(SourceEditor, ChartEditor, MathPlotEditor, IframePlotEditor, PlotBindings) {
     'use strict';
 
     let context = null;
@@ -28,6 +29,7 @@ define([
     function setOutputVars(vars) { outputVars = vars && typeof vars === 'object' ? vars : {}; }
     function notify() { changed(); }
     function ids() { return context ? Object.keys(context.plots || {}) : []; }
+    function hasLegacyPlots(script) { return SourceEditor.locateItems(script || '').length > 0; }
     function record(id) {
         if (!context || !Object.prototype.hasOwnProperty.call(context.plots, id)) {
             throw new Error('No existe el plot "' + id + '".');
@@ -37,7 +39,10 @@ define([
     function resolved(id) {
         const entry = record(id);
         const missing = missingRefs(id);
-        if (missing.length) { return {name: id, engine: entry.engine, __error: 'Variables no disponibles: ' + missing.join(', ')}; }
+        if (missing.length) {
+            return {name: id, engine: entry.engine, type: entry.definition.type,
+                __error: 'Variables no disponibles: ' + missing.join(', ')};
+        }
         return PlotBindings.materialize(Object.assign({}, entry.definition, {name: id, engine: entry.engine}), outputVars);
     }
     function missingRefs(id) {
@@ -61,7 +66,7 @@ define([
     }
 
     function uniqueId(engine) {
-        const base = engine === 'plotly' ? 'plotly-plot' : 'mathplot-plot';
+        const base = engine === 'plotly' ? 'plotly-plot' : engine === 'iframe' ? 'url-plot' : 'mathplot-plot';
         let id = base;
         for (let i = 2; Object.prototype.hasOwnProperty.call(context.plots, id); i++) { id = base + '-' + i; }
         return id;
@@ -91,7 +96,8 @@ define([
                 resolve(value);
             }
             function keydown(event) { if (event.key === 'Escape') { close(null); } }
-            [['mathplot', 'Añadir Mathplot'], ['plotly', 'Añadir Plotly'], [null, 'Cancelar']].forEach(([value, label]) => {
+            [['mathplot', 'Añadir Mathplot'], ['plotly', 'Añadir Plotly'],
+                ['iframe', 'Añadir URL externo'], [null, 'Cancelar']].forEach(([value, label]) => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = value ? 'btn btn-primary' : 'btn btn-outline-secondary';
@@ -120,6 +126,13 @@ define([
         const name = id.trim();
         if (!validId(name) || Object.prototype.hasOwnProperty.call(context.plots, name)) {
             window.alert('El identificador debe ser único y no estar vacío.');
+            return;
+        }
+        if (engine === 'iframe') {
+            IframePlotEditor.open({name, url: '', params: {}, height: 400}, definition => {
+                context.plots[name] = {engine: 'iframe', definition};
+                notify();
+            }, {outputVars});
             return;
         }
         context.plots[name] = engine === 'plotly' ? {
@@ -353,6 +366,15 @@ define([
                 if (entry.engine === 'mathplot' && value.samples && !Array.isArray(value.samples)) {
                     throw new Error('samples debe ser un array.');
                 }
+                if ((entry.engine === 'iframe' || value.type === 'iframe') &&
+                        !(typeof value.url === 'string' || isRef(value.url))) {
+                    throw new Error('El iframe necesita una URL literal o una referencia a outputvars.');
+                }
+                if ((entry.engine === 'iframe' || value.type === 'iframe') && value.params &&
+                        (typeof value.params !== 'object' ||
+                            (Array.isArray(value.params) && value.params.length > 0))) {
+                    throw new Error('params debe ser un objeto de parámetros de URL.');
+                }
                 entry.definition = value;
                 close();
                 notify();
@@ -371,6 +393,14 @@ define([
     async function editPlotByName(id) {
         const entry = record(id);
         const definition = resolved(id);
+        if (entry.engine === 'iframe' || entry.definition.type === 'iframe') {
+            IframePlotEditor.open(Object.assign({}, clone(entry.definition), {name: id}), edited => {
+                entry.definition = edited;
+                entry.engine = 'iframe';
+                notify();
+            }, {outputVars});
+            return;
+        }
         if (entry.engine === 'plotly') {
             const dataSources = {};
             const dataSourceOptions = [];
@@ -446,6 +476,7 @@ define([
     }
     function editPlotByIndex(index) { return editPlotByName(ids()[index]); }
     function init() { /* The IDE owns the add button and context lifecycle. */ }
-    return {init, setContext, setOutputVars, ids, resolved, insertNewPlot, rename, remove, source, migrateLegacy,
+    return {init, setContext, setOutputVars, ids, hasLegacyPlots, resolved, insertNewPlot, rename, remove, source,
+        migrateLegacy,
         editPlotByName, editPlotByIndex, registerResolvedPlot, clearResolvedPlots};
 });

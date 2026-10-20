@@ -190,22 +190,33 @@ class jpscontextmanager {
         $result = [];
         foreach ($records as $record) {
             $ctx = jpscontext::from_json($record->contextjson);
-            $result[] = [
-                'id' => (int)$record->id,
-                'uuid' => $record->uuid,
-                'name' => $record->name,
-                'description' => $ctx->description ?? '',
-                'version' => (int)$record->version,
-                'timecreated' => (int)$record->timecreated,
-                'timemodified' => (int)$record->timemodified,
-                'usecount' => (int)$DB->count_records('question_numericaljps_options',
-                    ['jpscontextid' => $record->id]),
-                'scriptsize' => strlen($ctx->script),
-                'outputvars' => count($ctx->outputvars ?? []),
-                'outputplots' => count($ctx->plots ?: jpscontext::extract_plots($ctx->outputvars ?? [])),
-            ];
+            $ctx->id = $record->id;
+            $ctx->name = $record->name;
+            $ctx->version = $record->version;
+            $ctx->timecreated = (int)$record->timecreated;
+            $ctx->timemodified = (int)$record->timemodified;
+            $ctx->usecount = (int)$DB->count_records('question_numericaljps_options',
+                ['jpscontextid' => $record->id]);
+            $result[] = self::context_metadata($ctx);
         }
         return $result;
+    }
+
+    /** Metadata shared by the collection card and the question form card. */
+    public static function context_metadata(jpscontext $ctx): array {
+        return [
+            'id' => (int)$ctx->id,
+            'uuid' => $ctx->uuid,
+            'name' => $ctx->name,
+            'description' => $ctx->description ?? '',
+            'version' => (int)$ctx->version,
+            'timecreated' => (int)$ctx->timecreated,
+            'timemodified' => (int)$ctx->timemodified,
+            'usecount' => (int)($ctx->usecount ?? 0),
+            'scriptsize' => strlen($ctx->script),
+            'outputvars' => count($ctx->outputvars ?? []),
+            'outputplots' => count($ctx->plots ?: jpscontext::extract_plots($ctx->outputvars ?? [])),
+        ];
     }
 
     /**
@@ -220,14 +231,18 @@ class jpscontextmanager {
                        cm.id AS cmid
                   FROM {question_numericaljps_options} op
                   JOIN {question} q ON q.id = op.questionid
-             LEFT JOIN {question_attempts} qa ON qa.questionid = q.id
-             LEFT JOIN {question_usages} qu ON qu.id = qa.questionusageid
+                  JOIN {question_attempts} qa ON qa.questionid = q.id
+                  JOIN {question_usages} qu ON qu.id = qa.questionusageid
              LEFT JOIN {context} c ON c.id = qu.contextid
              LEFT JOIN {course_modules} cm ON c.contextlevel = 70 AND cm.id = c.instanceid
              LEFT JOIN {modules} m ON m.id = cm.module
                  WHERE op.jpscontextid = :contextid
+                   AND qu.component <> :previewcomponent
               ORDER BY q.name, qu.id';
-        $rows = $DB->get_recordset_sql($sql, ['contextid' => $contextid]);
+        $rows = $DB->get_recordset_sql($sql, [
+            'contextid' => $contextid,
+            'previewcomponent' => 'core_question_preview',
+        ]);
         $result = [];
         foreach ($rows as $row) {
             $key = $row->questionid . ':' . ($row->usageid ?? '');

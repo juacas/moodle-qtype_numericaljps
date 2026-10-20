@@ -43,7 +43,8 @@ try {
 
     $output = [];
     $env    = new Environment($globals);
-    $interp = new JPScripter($env, $output, 100000, $files);
+    $limit = isset($data['executionLimit']) ? (string)$data['executionLimit'] : '10000';
+    $interp = new JPScripter($env, $output, JPScriptExecutionControl::fromSetting($limit), $files);
     $interp->execProgram($ast);
 
     $result = [

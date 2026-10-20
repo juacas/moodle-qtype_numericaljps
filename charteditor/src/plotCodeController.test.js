@@ -13,7 +13,8 @@ function sourceEditor() {
   return api;
 }
 
-function loadController(ctx, chartEditor = {open: jest.fn()}, mathEditor = {open: jest.fn()}) {
+function loadController(ctx, chartEditor = {open: jest.fn()}, mathEditor = {open: jest.fn()},
+  iframeEditor = {open: jest.fn()}) {
   let api;
   const bindings = {
     materialize: function resolve(value, vars) {
@@ -29,12 +30,12 @@ function loadController(ctx, chartEditor = {open: jest.fn()}, mathEditor = {open
   };
   const code = fs.readFileSync(path.join(root, 'plotCodeController.js'), 'utf8');
   vm.runInNewContext(code, {
-    define: (deps, factory) => { api = factory(sourceEditor(), chartEditor, mathEditor, bindings); },
+    define: (deps, factory) => { api = factory(sourceEditor(), chartEditor, mathEditor, iframeEditor, bindings); },
     document, window, monaco: {}, Map, Set, Promise
   });
   const onChange = jest.fn();
   api.setContext(ctx, onChange);
-  return {api, onChange, chartEditor, mathEditor};
+  return {api, onChange, chartEditor, mathEditor, iframeEditor};
 }
 
 function context() {
@@ -62,6 +63,15 @@ describe('persistent plot definitions', () => {
     api.setOutputVars(ctx.output_vars);
     expect(api.resolved('chart').figure.data[0].x).toEqual([8, 9]);
     expect(ctx.plots.chart.definition.figure.data[0].x.ref).toBe('xs');
+  });
+
+  test('detects inline legacy plots without matching comments, strings or empty lists', () => {
+    const {api} = loadController(context());
+    expect(api.hasLegacyPlots('plotdefs = [{name: "legacy", samples: []}];')).toBe(true);
+    expect(api.hasLegacyPlots('plotdefs = [];')).toBe(false);
+    expect(api.hasLegacyPlots('// plotdefs = [{name: "fake"}]\nmessage = "plotdefs = [{name: 1}]";'))
+      .toBe(false);
+    expect(api.hasLegacyPlots('xs = [1, 2];')).toBe(false);
   });
 
   test('visual Plotly edit saves a selected variable as ref and keeps an inline series', async () => {
@@ -107,6 +117,57 @@ describe('persistent plot definitions', () => {
     await api.editPlotByName('math');
     expect(ctx.plots.math.definition.samples[0].x_data.ref).toBe('other');
     expect(ctx.plots.math.definition.samples[0].y_data).toEqual([3, 4]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  test('external URL edit uses its own dialog and preserves references', async () => {
+    const ctx = {script: '', output_vars: {page: 'https://example.org/chart', xs: [1, 2]}, plots: {
+      web: {engine: 'iframe', definition: {
+        url: {ref: 'page'}, params: {points: {ref: 'xs'}}
+      }}
+    }};
+    const iframeEditor = {open: jest.fn((definition, apply) => {
+      expect(definition.url).toEqual({ref: 'page'});
+      apply({url: definition.url, params: definition.params, title: 'Nuevo título', height: 400});
+    })};
+    const mathEditor = {open: jest.fn()};
+    const {api} = loadController(ctx, undefined, mathEditor, iframeEditor);
+    await api.editPlotByName('web');
+    expect(mathEditor.open).not.toHaveBeenCalled();
+    expect(ctx.plots.web.definition.url).toEqual({ref: 'page'});
+    expect(ctx.plots.web.definition.params.points).toEqual({ref: 'xs'});
+    expect(ctx.plots.web.definition.title).toBe('Nuevo título');
+  });
+
+  test('previous MathPlot iframe definitions open in the URL editor and migrate on apply', async () => {
+    const ctx = {script: '', output_vars: {page: 'https://example.org/chart'}, plots: {
+      web: {engine: 'mathplot', definition: {type: 'iframe', url: {ref: 'page'}, params: {}}}
+    }};
+    const iframeEditor = {open: jest.fn((definition, apply) => {
+      apply({url: definition.url, params: {}, height: 400});
+    })};
+    const {api} = loadController(ctx, undefined, undefined, iframeEditor);
+    await api.editPlotByName('web');
+    expect(ctx.plots.web.engine).toBe('iframe');
+    expect(ctx.plots.web.definition).toEqual({url: {ref: 'page'}, params: {}, height: 400});
+  });
+
+  test('URL option opens its editor before creating a plot', async () => {
+    const ctx = {script: '', output_vars: {page: 'https://example.org/chart'}, plots: {}};
+    let apply;
+    const iframeEditor = {open: jest.fn((definition, callback) => { apply = callback; })};
+    const {api, onChange} = loadController(ctx, undefined, undefined, iframeEditor);
+    window.prompt.mockReturnValue('external');
+    const insertion = api.insertNewPlot();
+    const choice = Array.from(document.querySelectorAll('.jps-add-plot-actions button'))
+      .find(button => button.textContent === 'Añadir URL externo');
+    expect(choice).toBeDefined();
+    choice.click();
+    await insertion;
+    expect(ctx.plots).toEqual({});
+    expect(iframeEditor.open).toHaveBeenCalledTimes(1);
+    apply({url: {ref: 'page'}, params: {}, height: 400});
+    expect(ctx.plots.external.engine).toBe('iframe');
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 

@@ -212,6 +212,8 @@ class Lexer {
             return new Token('NUMBER', [0.0, (float)$a], $startLine, $startCol);
         }
 
+        $afterRealPos = $this->pos;
+        $afterRealCol = $this->col;
         // Saltar espacios opcionales
         $this->skipInlineSpaces();
 
@@ -242,13 +244,11 @@ class Lexer {
                     }
                 }
             }
-
-            // Si hay signo pero no se formó "bi", retrocede (tratamos como número real)
-            // No retrocedemos pos/col para simplificar; lanzamos como real 'a'
-            return new Token('NUMBER', [(float)$a, 0.0], $startLine, $startCol);
         }
 
-        // Solo real
+        // No era un complejo: dejar espacios y signo para el siguiente token.
+        $this->pos = $afterRealPos;
+        $this->col = $afterRealCol;
         return new Token('NUMBER', [(float)$a, 0.0], $startLine, $startCol);
     }
 
@@ -358,6 +358,7 @@ class Lexer {
             'func', 'function' => 'FUNC',
             'return' => 'RETURN',
             'global' => 'GLOBAL',
+            'var' => 'VAR',
             'unset' => 'UNSET',
             'print' => 'IDENT',
             'halt' => 'IDENT',

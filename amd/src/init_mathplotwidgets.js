@@ -26,8 +26,10 @@ define(['qtype_numericaljps/jps/plotRenderer'], (PlotRenderer) => {
       el[WIDGET_MARK] = {definition: definition, pending: true};
       PlotRenderer.render(el, definition || {}).then((widget) => {
         el[WIDGET_MARK] = widget || {definition: definition};
-      }).catch(() => {
-        delete el[WIDGET_MARK];
+      }).catch((error) => {
+        el[WIDGET_MARK] = {definition: definition, error: error};
+        el.textContent = 'No se pudo mostrar el plot: ' + (error.message || String(error));
+        window.console.error('Unable to render plot.', error);
       });
     });
   };

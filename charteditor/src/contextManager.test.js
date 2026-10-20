@@ -11,6 +11,7 @@ function loadManager(responses, renderer) {
     get_jpscontext_collection: 'collection',
     get_jpscontext_usages: 'usages',
     get_jpscontext_plots: 'plots',
+    get_output_varnames: 'variables',
     update_jpscontext_description: 'description',
     delete_jpscontext: 'delete'
   };
@@ -18,17 +19,39 @@ function loadManager(responses, renderer) {
     const action = actions[call.methodname.replace('qtype_numericaljps_', '')];
     const result = responses[action];
     return [result instanceof Error ? Promise.reject(result) :
-      Promise.resolve(action === 'delete' ? result : JSON.stringify(result))];
+      Promise.resolve(action === 'delete' || action === 'variables' ? result : JSON.stringify(result))];
   })};
   const Notification = {alert: jest.fn()};
   const requireModule = jest.fn((names, callback) => callback(renderer));
   window.requirejs = {config: jest.fn()};
+  const translations = {
+    selected: 'Seleccionado', script: 'Script', outputvars: 'Output vars', create: 'Crear nuevo',
+    nousages: 'Este contexto no está vinculado a preguntas.', editdetails: 'Editar descripción',
+    delete: 'Borrar contexto', inuse_title: 'Contexto en uso',
+    inuse_message: 'No se puede borrar: {$a} pregunta(s) utilizan este contexto.',
+    close: 'Cerrar', viewplots: 'Ver plots', viewvariables: 'Ver variables de salida',
+    variablesfor: 'Variables de salida de {$a}', usagesfor: 'Usos de {$a}'
+  };
+  const getString = jest.fn((key, component, value) =>
+    (translations[key.replace('contextui_', '')] || key).replace('{$a}', value));
+  const M = {cfg: {wwwroot: 'https://example.test'}, util: {get_string: getString}};
+  let contextCard;
+  const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
+  vm.runInNewContext(fs.readFileSync(cardFile, 'utf8'), {
+    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob
+  }, {filename: cardFile});
+  let contextSelector;
+  const selectorFile = path.resolve(__dirname, '../../amd/src/contextselector.js');
+  vm.runInNewContext(fs.readFileSync(selectorFile, 'utf8'), {
+    define: (deps, factory) => { contextSelector = factory(() => ({}), Notification, ajax, contextCard); },
+    document, window, Event, M
+  }, {filename: selectorFile});
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { manager = factory(ajax, Notification); },
-    document, window, URL, M: {cfg: {wwwroot: 'https://example.test'}},
+    define: (deps, factory) => { manager = factory(ajax, Notification, contextSelector, contextCard); },
+    document, window, URL, Blob, M,
     require: requireModule
   }, {filename: file});
-  return {manager, ajax, Notification, requireModule};
+  return {manager, ajax, Notification, requireModule, getString};
 }
 
 const contexts = [
@@ -85,6 +108,68 @@ test('create new opens the editor from the dialog and selects the saved context'
   open.mockRestore();
 });
 
+test('IDE save callback updates the edited context in cards and list without another collection request', async () => {
+  document.body.innerHTML = '<button id="opener">Abrir</button>';
+  const child = {};
+  const open = jest.spyOn(window, 'open').mockReturnValue(child);
+  const onSaved = jest.fn();
+  const {manager, ajax} = loadManager({collection: contexts});
+  manager.open({courseid: 3, selected: '1', editorUrl: 'https://example.test/jpseditor.php',
+    onSelect: jest.fn(), onSaved, onDeleted: jest.fn()});
+  await flush();
+
+  const original = Array.from(document.querySelectorAll('.jps-context-card'))
+    .find(card => card.textContent.includes('Alfa'));
+  original.querySelector('.jps-context-actions').children[1].click();
+  await child.applyContextResult({ctx_id: 1, uuid: 'uuid-a', name: 'Alfa IDE', description: 'Código nuevo',
+    context_version: 2, script: 'x = 12;', output_vars: {x: 12, y: 4}, plots: {nuevo: {}}});
+
+  const updated = Array.from(document.querySelectorAll('.jps-context-card'))
+    .find(card => card.textContent.includes('Alfa IDE'));
+  expect(updated).not.toBeUndefined();
+  expect(updated.classList.contains('jps-context-current')).toBe(true);
+  expect(updated.classList.contains('jps-context-recently-edited')).toBe(true);
+  expect(document.querySelectorAll('.jps-context-card.jps-context-recently-edited')).toHaveLength(1);
+  expect(updated.textContent).toContain('Código nuevo');
+  expect(updated.textContent).toContain('v2');
+  expect(updated.textContent).toContain('Script: 7 B');
+  expect(updated.textContent).toContain('Output vars: 2');
+  expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 1, name: 'Alfa IDE',
+    context_version: 2, outputplots: 1}));
+  expect(ajax.call.mock.calls.filter(([calls]) => calls[0].methodname ===
+    'qtype_numericaljps_get_jpscontext_collection')).toHaveLength(1);
+
+  document.querySelector('.jps-context-view-button[data-view="table"]').click();
+  expect(document.querySelector('.jps-context-table .jps-context-current').textContent)
+    .toContain('Alfa IDE');
+  document.querySelector('.jps-context-view-button[data-view="cards"]').click();
+  expect(document.querySelector('.jps-context-card.jps-context-recently-edited').textContent)
+    .toContain('Alfa IDE');
+  open.mockRestore();
+});
+
+test('IDE save counts inline plotdefs in the shared card', async () => {
+  document.body.innerHTML = '<button id="opener">Abrir</button>';
+  const child = {};
+  const open = jest.spyOn(window, 'open').mockReturnValue(child);
+  const {manager} = loadManager({collection: contexts});
+  manager.open({courseid: 3, selected: '1', editorUrl: 'https://example.test/jpseditor.php',
+    onSelect: jest.fn(), onSaved: jest.fn(), onDeleted: jest.fn()});
+  await flush();
+  const card = Array.from(document.querySelectorAll('.jps-context-card'))
+    .find(item => item.textContent.includes('Alfa'));
+  card.querySelector('[data-jps-action="edit"]').click();
+  await child.applyContextResult({ctx_id: 1, name: 'Alfa', context_version: 2,
+    output_vars: {answer: 42, plotdefs: [
+      {name: 'one'}, {name: 'two'}, {name: 'three'}, {name: 'four'}, {name: 'five'}, {name: 'five'}
+    ]}, plots: {}});
+  const updated = Array.from(document.querySelectorAll('.jps-context-card'))
+    .find(item => item.textContent.includes('Alfa'));
+  expect(updated.querySelector('[data-jps-detail="variables"]').textContent).toContain('2');
+  expect(updated.querySelector('[data-jps-detail="plots"]').textContent).toContain('5');
+  open.mockRestore();
+});
+
 test('selected card detail opens the usages view from the manager', async () => {
   document.body.innerHTML = '<button id="opener">Abrir</button>';
   const {manager, ajax} = loadManager({collection: contexts, usages: []});
@@ -97,12 +182,72 @@ test('selected card detail opens the usages view from the manager', async () => 
     'qtype_numericaljps_get_jpscontext_usages')).toBe(true);
 });
 
-test('description editor saves through the service', async () => {
+test('question card opens usages directly without loading the context collection', async () => {
+  document.body.innerHTML = '<button id="opener">Usos</button>';
+  const {manager, ajax} = loadManager({usages: []});
+  const opener = document.getElementById('opener');
+  await manager.openDetail({courseid: 3, type: 'usages', context: contexts[0], opener});
+
+  expect(document.querySelectorAll('.jps-context-overlay')).toHaveLength(1);
+  expect(document.querySelector('.jps-context-toolbar')).toBeNull();
+  expect(document.querySelector('.jps-context-dialog h2').textContent).toContain('Beta');
+  expect(document.querySelector('.jps-context-body').textContent).toContain('Este contexto no está vinculado');
+  expect(ajax.call.mock.calls.map(([calls]) => calls[0].methodname))
+    .toEqual(['qtype_numericaljps_get_jpscontext_usages']);
+});
+
+test('question card opens output variables directly without loading the context collection', async () => {
+  document.body.innerHTML = '<button id="opener">Variables</button>';
+  const {manager, ajax} = loadManager({variables: {
+    vars: [{name: 'answer', type: 'real'}], plotdefs: ['curve']
+  }});
+  const opener = document.getElementById('opener');
+  await manager.openDetail({courseid: 3, type: 'variables', context: contexts[0], opener});
+
+  expect(document.querySelectorAll('.jps-context-overlay')).toHaveLength(1);
+  expect(document.querySelector('.jps-context-toolbar')).toBeNull();
+  expect(document.querySelector('.badgejpsvariable').textContent).toContain('answer');
+  expect(document.querySelector('.badgejpsfunction').textContent).toContain('curve');
+  expect(ajax.call.mock.calls.map(([calls]) => calls[0].methodname))
+    .toEqual(['qtype_numericaljps_get_output_varnames']);
+});
+
+test('variable dialog shows a script runtime error instead of partial output', async () => {
+  document.body.innerHTML = '<button id="opener">Variables</button>';
+  const {manager} = loadManager({variables: new Error('El script necesita revisión: función no definida')});
+  await manager.openDetail({courseid: 3, type: 'variables', context: contexts[0],
+    opener: document.getElementById('opener')});
+
+  expect(document.querySelector('.jps-context-body').textContent)
+    .toContain('El script necesita revisión');
+  expect(document.querySelector('.badgejpsvariable')).toBeNull();
+});
+
+test('question card opens plots directly without loading the context collection', async () => {
+  document.body.innerHTML = '<button id="opener">Plots</button>';
+  const renderer = {render: jest.fn().mockResolvedValue({}), destroy: jest.fn().mockResolvedValue()};
+  const {manager, ajax} = loadManager({plots: {
+    curve: {engine: 'mathplot', samples: [{x_data: [0, 1], y_data: [1, 2]}]}
+  }}, renderer);
+  const opener = document.getElementById('opener');
+  await manager.openDetail({courseid: 3, type: 'plots', context: contexts[0], opener});
+
+  expect(document.querySelectorAll('.jps-context-overlay')).toHaveLength(1);
+  expect(document.querySelector('.jps-context-toolbar')).toBeNull();
+  expect(document.querySelector('.jps-context-plot h3').textContent).toBe('curve');
+  expect(ajax.call.mock.calls.map(([calls]) => calls[0].methodname))
+    .toEqual(['qtype_numericaljps_get_jpscontext_plots']);
+  document.querySelector('.jps-context-header button').click();
+  await flush();
+  expect(renderer.destroy).toHaveBeenCalled();
+});
+
+test('details editor follows the name in cards and table and saves name and description', async () => {
   document.body.innerHTML = '<button id="opener">Abrir</button>';
   const onSaved = jest.fn();
   const responses = {
     collection: contexts,
-    description: {ctx_id: 1, description: 'cambiada'}
+    description: {ctx_id: 1, name: 'Alfa nuevo', description: 'cambiada'}
   };
   const {manager, ajax} = loadManager(responses);
   manager.open({courseid: 3, editorUrl: '/jpseditor.php', onSelect: jest.fn(),
@@ -110,18 +255,27 @@ test('description editor saves through the service', async () => {
   await flush();
   const row = Array.from(document.querySelectorAll('.jps-context-card'))
     .find(element => element.textContent.includes('Alfa'));
-  Array.from(row.querySelectorAll('button')).find(button => button.title === 'Editar descripción').click();
+  expect(row.querySelector('.jps-context-identity-heading .jps-context-edit-details')).not.toBeNull();
+  row.querySelector('.jps-context-edit-details').click();
   const dialog = document.body.lastElementChild;
+  const name = dialog.querySelector('input');
   const input = dialog.querySelector('textarea');
+  expect(name.value).toBe('Alfa');
   expect(input.value).toBe('primero');
+  name.value = 'Alfa nuevo';
   input.value = 'cambiada';
   dialog.querySelector('.btn-primary').click();
-  responses.collection = contexts.map(ctx => ctx.id === 1 ? {...ctx, description: 'cambiada'} : ctx);
+  responses.collection = contexts.map(ctx => ctx.id === 1 ? {...ctx, name: 'Alfa nuevo', description: 'cambiada'} : ctx);
   await flush();
   expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname ===
     'qtype_numericaljps_update_jpscontext_description' && calls[0].args.id === 1 &&
-    calls[0].args.courseid === 3 && calls[0].args.description === 'cambiada')).toBe(true);
-  expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 1, description: 'cambiada'}));
+    calls[0].args.courseid === 3 && calls[0].args.name === 'Alfa nuevo' &&
+    calls[0].args.description === 'cambiada')).toBe(true);
+  expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 1, name: 'Alfa nuevo',
+    description: 'cambiada'}));
+  document.querySelector('.jps-context-view-button[data-view="table"]').click();
+  expect(document.querySelector('.jps-context-table td .jps-context-identity-heading .jps-context-edit-details'))
+    .not.toBeNull();
 });
 
 test('deleting a referenced context warns and never calls the delete service', async () => {
@@ -167,6 +321,38 @@ test('plot count opens a modal and renders the resolved definitions', async () =
   document.body.lastElementChild.querySelector('.jps-context-header button').click();
   await flush();
   expect(renderer.destroy).toHaveBeenCalled();
+});
+
+test('output variable count opens the shared inspector without insertion buttons in both views', async () => {
+  document.body.innerHTML = '<button id="opener">Abrir</button>';
+  const {manager, ajax} = loadManager({
+    collection: contexts,
+    variables: {vars: [{name: 'answer', type: 'real'}, {name: 'data.x', type: 'array'}], plotdefs: ['curve']}
+  });
+  manager.open({courseid: 3, selected: '1', editorUrl: '/jpseditor.php', onSelect: jest.fn(),
+    onSaved: jest.fn(), onDeleted: jest.fn()});
+  await flush();
+
+  const card = Array.from(document.querySelectorAll('.jps-context-card'))
+    .find(item => item.textContent.includes('Alfa'));
+  card.querySelector('[title="Ver variables de salida"]').click();
+  await flush();
+  const variableDialog = document.body.lastElementChild;
+  expect(variableDialog.querySelector('h2').textContent).toBe('Variables de salida de Alfa');
+  expect(variableDialog.querySelector('.badgejpsvariable').textContent).toContain('answer');
+  expect(variableDialog.textContent).toContain('plot-curve');
+  expect(variableDialog.querySelector('.badge-insert-btn')).toBeNull();
+  expect(ajax.call).toHaveBeenCalledWith([expect.objectContaining({
+    methodname: 'qtype_numericaljps_get_output_varnames', args: {context: '1', courseid: 3}
+  })]);
+  variableDialog.querySelector('.jps-context-header button').click();
+
+  document.querySelector('.jps-context-view-button[data-view="table"]').click();
+  document.querySelector('.jps-context-table .jps-context-current [title="Ver variables de salida"]').click();
+  await flush();
+  expect(document.body.lastElementChild.querySelector('.badgejpsvariable').textContent).toContain('answer');
+  expect(ajax.call.mock.calls.filter(([calls]) => calls[0].methodname ===
+    'qtype_numericaljps_get_output_varnames')).toHaveLength(1);
 });
 
 test('a collection error is displayed as readable text', async () => {

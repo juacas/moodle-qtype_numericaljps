@@ -91,46 +91,20 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         if (!$selectedctx) {
             $currentjpscontextid = 0;
         }
-        $mform->addElement('hidden', 'jpscontextid', $currentjpscontextid, ['id' => 'id_jpscontextid']);
+        $mform->addElement('hidden', 'jpscontextid', $currentjpscontextid ?: '', ['id' => 'id_jpscontextid']);
         $mform->setType('jpscontextid', PARAM_INT);
         $cardhtml = '<article id="jps-selected-context-card" class="jps-context-card jps-context-current ' .
             'jps-selected-context-card"';
         if ($selectedctx) {
-            $metadata = [
-                'id' => (int)$selectedctx->id,
-                'uuid' => $selectedctx->uuid,
-                'name' => $selectedctx->name,
-                'description' => $selectedctx->description ?? '',
-                'version' => (int)$selectedctx->version,
-                'timecreated' => (int)$selectedctx->timecreated,
-                'timemodified' => (int)$selectedctx->timemodified,
-                'usecount' => (int)$selectedctx->usecount,
-                'scriptsize' => strlen($selectedctx->script),
-                'outputvars' => count($selectedctx->outputvars ?? []),
-                'outputplots' => count($selectedctx->plots ?: jpscontext::extract_plots($selectedctx->outputvars ?? [])),
-            ];
+            $metadata = jpscontextmanager::context_metadata($selectedctx);
             $cardhtml .= ' data-context-meta="' . s(json_encode($metadata, JSON_UNESCAPED_UNICODE)) . '"';
         }
         $cardhtml .= '>';
         if ($selectedctx) {
-            $scriptsize = $metadata['scriptsize'] < 1024 ? $metadata['scriptsize'] . ' B' :
-                number_format($metadata['scriptsize'] / 1024, 1) . ' KB';
-            $cardhtml .= '<div><strong>' . s($selectedctx->name) . '</strong>' .
-                '<small class="jps-context-uuid">' . s($selectedctx->uuid) . ' · v' . (int)$selectedctx->version .
-                '</small><span class="badge bg-primary jps-context-selected-badge">Seleccionado</span>' .
-                '<p class="jps-context-description">' . s($selectedctx->description ?: 'Sin descripción') . '</p></div>' .
-                '<div>Creado: ' . s(userdate($metadata['timecreated'])) . '</div>' .
-                '<div>Modificado: ' . s(userdate($metadata['timemodified'])) . '</div>' .
-                '<div class="jps-context-stats"><span>Script: ' . s($scriptsize) . '</span>' .
-                '<span>Output vars: ' . $metadata['outputvars'] . '</span><span>Usos: </span>' .
-                '<button type="button" class="btn btn-link btn-sm" data-jps-detail="usages"' .
-                ' title="Ver preguntas y actividades">' . $metadata['usecount'] . '</button>' .
-                '<span>Plots: </span><button type="button" class="btn btn-link btn-sm" data-jps-detail="plots"' .
-                ' title="Ver plots">' . $metadata['outputplots'] . '</button></div>' .
-                '<div class="jps-context-actions"><button type="button" class="btn btn-outline-secondary btn-sm"' .
-                ' data-jps-action="edit">Editar</button></div>';
+            $cardhtml .= s($selectedctx->name);
         } else {
-            $cardhtml .= '<span class="jps-selected-context-empty">Ningún contexto seleccionado</span>';
+            $cardhtml .= '<span class="jps-selected-context-empty">' .
+                get_string('contextui_noselected', 'qtype_numericaljps') . '</span>';
         }
         $cardhtml .= '</article>';
         $card = $mform->createElement('static', 'selectedjpscontextcard', '', $cardhtml);
@@ -141,7 +115,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             ['courseid' => $courseid]
         );
         $managebutton = $mform->createElement('button', 'managejpscontexts',
-            'Gestionar contextos', ['class' => 'btn btn-secondary', 'type' => 'button',
+            get_string('contextui_manage', 'qtype_numericaljps'), ['class' => 'btn btn-secondary', 'type' => 'button',
                 'data-editor-url' => $editorurl->out(false)]);
 
         $buttonsgroup = $mform->addGroup(
@@ -164,6 +138,64 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         // JS AMD handles context selection and editor launch.
         global $PAGE;
         $PAGE->requires->css('/question/type/numericaljps/css/contextselector.css');
+        $PAGE->requires->strings_for_js([
+            'contextui_title',
+            'contextui_close',
+            'contextui_error',
+            'contextui_loaderror',
+            'contextui_search',
+            'contextui_create',
+            'contextui_viewgroup',
+            'contextui_list',
+            'contextui_cards',
+            'contextui_popupblocked',
+            'contextui_inuse_title',
+            'contextui_inuse_message',
+            'contextui_deleteconfirm',
+            'contextui_editdetails',
+            'contextui_editdetailsfor',
+            'contextui_name',
+            'contextui_description',
+            'contextui_save',
+            'contextui_namerequired',
+            'contextui_usagesfor',
+            'contextui_plotsfor',
+            'contextui_loading',
+            'contextui_nousages',
+            'contextui_question',
+            'contextui_usage',
+            'contextui_activity',
+            'contextui_noattempt',
+            'contextui_noplots',
+            'contextui_select',
+            'contextui_edit',
+            'contextui_delete',
+            'contextui_viewusages',
+            'contextui_viewplots',
+            'contextui_selected',
+            'contextui_nodescription',
+            'contextui_noresults',
+            'contextui_created',
+            'contextui_modified',
+            'contextui_script',
+            'contextui_outputvars',
+            'contextui_uses',
+            'contextui_plots',
+            'contextui_actions',
+            'contextui_noselected',
+            'contextui_context',
+            'contextui_choosecontextforvars',
+            'contextui_variableloaderror',
+            'contextui_variables',
+            'contextui_showhidevariables',
+            'contextui_refreshvariables',
+            'contextui_manage',
+            'contextui_missingfield',
+            'contextui_insertvariable',
+            'contextui_variablesfor',
+            'contextui_viewvariables',
+            'contextui_novariables'
+        ], 'qtype_numericaljps');
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
             'selectid' => 'id_jpscontextid',
             'managebtnid' => 'id_managejpscontexts',

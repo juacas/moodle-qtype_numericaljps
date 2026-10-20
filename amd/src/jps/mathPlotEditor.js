@@ -1,4 +1,7 @@
-define(['qtype_numericaljps/jps/mathPlotWidgetSafe'], function(MathPlotWidget) {
+define([
+    'qtype_numericaljps/jps/mathPlotWidgetSafe',
+    'qtype_numericaljps/jps/plotFullscreen'
+], function(MathPlotWidget, PlotFullscreen) {
     'use strict';
 
     const shapes = ['circle', 'square', 'triangle', 'cross', 'x', 'sample', 'segment'];
@@ -301,7 +304,10 @@ define(['qtype_numericaljps/jps/mathPlotWidgetSafe'], function(MathPlotWidget) {
                     margin: Object.assign({}, defaultMargin, draft.margin)
                 });
                 if (widget) { widget.update(view); }
-                else { widget = new MathPlotWidget(preview, view); }
+                else {
+                    widget = new MathPlotWidget(preview, view);
+                    PlotFullscreen.attach(preview, () => widget.render());
+                }
                 previewError = null;
             } catch (ex) {
                 previewError = ex.message;
@@ -311,6 +317,7 @@ define(['qtype_numericaljps/jps/mathPlotWidgetSafe'], function(MathPlotWidget) {
 
         function close() {
             closeHelp();
+            PlotFullscreen.destroy(preview);
             if (widget && widget._resizeObserver) { widget._resizeObserver.disconnect(); }
             if (resizeFrame !== null && window.cancelAnimationFrame) {
                 window.cancelAnimationFrame(resizeFrame);

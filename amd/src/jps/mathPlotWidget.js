@@ -9,9 +9,10 @@
  * @copyright 2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  */
 define([
-    'qtype_numericaljps/jps/mathPlotWidgetSafe',
-    'qtype_numericaljps/jps/plotlyRenderer'
-], function(MathPlotWidgetLegacy, plotlyRenderer) {
+    'qtype_numericaljps/jps/mathPlotRenderer',
+    'qtype_numericaljps/jps/plotlyRenderer',
+    'qtype_numericaljps/jps/iframePlotRenderer'
+], function(mathPlotRenderer, plotlyRenderer, iframePlotRenderer) {
     'use strict';
 
     /**
@@ -30,10 +31,16 @@ define([
         const engine = definition.engine ? String(definition.engine).toLowerCase() : 'mathplot';
 
         if (engine === 'mathplot') {
-            return new MathPlotWidgetLegacy(container, definition);
+            if (definition.type === 'iframe') {
+                return iframePlotRenderer.render(container, definition);
+            }
+            return mathPlotRenderer.render(container, definition);
         }
         if (engine === 'plotly') {
             return plotlyRenderer.render(container, definition, index);
+        }
+        if (engine === 'iframe') {
+            return iframePlotRenderer.render(container, definition);
         }
         throw new Error('Unknown plot engine: ' + engine);
     }

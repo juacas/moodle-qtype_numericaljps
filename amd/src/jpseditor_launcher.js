@@ -146,10 +146,10 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                     IDE.showToast('Guardando JPScript...', 'info', 1000);
 
                     return saveContext(finalCtx)
-                    .then((savedCtx) => {
+                    .then(async(savedCtx) => {
                         // Tell opener to update with the saved context.
                         if (typeof window.applyContextResult === 'function') {
-                            window.applyContextResult(savedCtx);
+                            await window.applyContextResult(savedCtx);
                         } else {
                             Notification.alert('Advertencia', 'No se pudo actualizar el formulario en la ventana padre.'
                                 + ' Puede grabar el script pero el formulario no se actualizará automáticamente.', 'Cerrar');

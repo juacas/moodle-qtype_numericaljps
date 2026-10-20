@@ -9,6 +9,7 @@ require_once('Parser.php');
 require_once('Complex.php');
 require_once('BuiltinFunctions.php');
 require_once('DataFiles.php');
+require_once('ExecutionControl.php');
 
 const JPSCRIPTER_VERSION = '1.0.0';
 const JPSCRIPTER_BUILD_DATE = '2025-12-10';
@@ -20,14 +21,12 @@ class JPScripter {
     private Environment $env;
     /** @var array printed lines */
     private array $output;
-    /* @var int Step counter in AST array */
-    private int $steps = 0;
+    /** @var JPScriptExecutionControl Execution limit and step counter. */
+    private JPScriptExecutionControl $executionControl;
     /* @var int Current Token line number */
     private int $currentLine = 0;
     /* @var int Current Token column number */
     private int $currentCol = 0;
-    /* @var int Maximum number of steps allowed */
-    private int $maxSteps;
     /** @var mixed Last evaluated result to use in console CLI. */
     private $lastEvalResult = null;
     /** @var array<string,array{format:string,content:string}> */
@@ -41,6 +40,8 @@ class JPScripter {
      * cada elemento: ['locals' => [name=>true], 'globals' => [name=>true]]
      */
     private array $funcContextStack = [];
+    /** @var array<string,bool> Global variables declared with var, removed after execution. */
+    private array $temporaryGlobals = [];
 
     /** @var array<string,array{extension?:?string,functions:array<string,mixed>}> */
     private array $extensionAdapters = [
@@ -175,12 +176,13 @@ class JPScripter {
     /** @var array<string,array<string,callable>> */
     private array $extensionFunctionCache = [];
 
-    public function __construct(Environment $env, array &$output, int $maxSteps = 100000, array $dataFiles = []) {
+    public function __construct(Environment $env, array &$output, ?JPScriptExecutionControl $executionControl = null,
+            array $dataFiles = []) {
         $this->env      = $env;
         $this->output   =& $output;
         JPScriptDataFiles::validate($dataFiles);
         $this->dataFiles = $dataFiles;
-        $this->maxSteps  = $maxSteps;
+        $this->executionControl = $executionControl ?? JPScriptExecutionControl::fromSetting('10000');
         // Pre-build callable function cache for extensions.
         $this->buildExtensionFunctionCache();
     }
@@ -188,7 +190,7 @@ class JPScripter {
         return $this->lastEvalResult;
     }
     public function getStepCount(): int {
-        return $this->steps;
+        return $this->executionControl->getStepCount();
     }
     public function getLastLine(): int {
         return $this->currentLine;
@@ -198,10 +200,7 @@ class JPScripter {
     }
 
     private function step(): void {
-        $this->steps++;
-        if ($this->steps > $this->maxSteps) {
-            throw new RuntimeException("Límite de pasos excedido");
-        }
+        $this->executionControl->step();
     }
 
     private function inFunction(): bool {
@@ -214,8 +213,15 @@ class JPScripter {
     }
 
     public function execProgram(array $stmts): void {
-        foreach ($stmts as $stmt) {
-            $this->execStmt($stmt);
+        try {
+            foreach ($stmts as $stmt) {
+                $this->execStmt($stmt);
+            }
+        } finally {
+            foreach (array_keys($this->temporaryGlobals) as $name) {
+                $this->env->unsetGlobal($name);
+            }
+            $this->temporaryGlobals = [];
         }
     }
 
@@ -229,6 +235,20 @@ class JPScripter {
         }
 
         switch ($node['type']) {
+            case 'varDecl':
+                $name = $node['name'];
+                if ($this->inFunction()) {
+                    $ctx =& $this->currentFuncContext();
+                    if (isset($ctx['globals'][$name])) {
+                        throw new RuntimeException("'var {$name}' entra en conflicto con 'global {$name}'");
+                    }
+                } else {
+                    $this->temporaryGlobals[$name] = true;
+                }
+                $value = $node['expr'] === null ? null : $this->evalExpr($node['expr']);
+                $this->assignTarget(['type' => 'var', 'name' => $name], $value);
+                break;
+
             case 'assign':
                 $value = $this->evalExpr($node['expr']);
                 $this->assignTarget($node['target'], $value);
@@ -291,7 +311,11 @@ class JPScripter {
             case 'for':
                 // existing for
                 if ($node['init'] !== null) {
-                    $this->evalExpr($node['init']);
+                    if ($node['init']['type'] === 'varDecl') {
+                        $this->execStmt($node['init']);
+                    } else {
+                        $this->evalExpr($node['init']);
+                    }
                 }
                 while (true) {
                     if ($node['cond'] !== null) {
@@ -840,7 +864,7 @@ class JPScripter {
              */
             case 'bp':
                 $minsteps = isset($args[0]) ? (int)self::toNumber($args[0]) : 0;
-                if ($this->steps > $minsteps) {
+                if ($this->getStepCount() > $minsteps) {
                     throw new HaltExecution('BP Reached');
                 }
                 return null;

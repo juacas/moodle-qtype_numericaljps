@@ -21,7 +21,8 @@ define([], function() {
     const loadBuiltinRenderer = function(engine) {
         const modules = {
             mathplot: 'qtype_numericaljps/jps/mathPlotRenderer',
-            plotly: 'qtype_numericaljps/jps/plotlyRenderer'
+            plotly: 'qtype_numericaljps/jps/plotlyRenderer',
+            iframe: 'qtype_numericaljps/jps/iframePlotRenderer'
         };
         const moduleName = modules[engine];
         if (!moduleName) {

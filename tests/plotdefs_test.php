@@ -63,6 +63,42 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame([0, 1], $plots['legacy']['samples'][0]['x_data']);
     }
 
+    public function test_iframe_plot_uses_final_url_and_parameter_variables(): void {
+        $context = new jpscontext();
+        $context->outputvars = ['page' => 'https://example.org/chart', 'points' => [2, 4]];
+        $context->plots = [
+            'external' => [
+                'engine' => 'iframe',
+                'definition' => [
+                    'url' => ['ref' => 'page'],
+                    'params' => ['values' => ['ref' => 'points'], 'mode' => 'detail'],
+                    'height' => 400,
+                ],
+            ],
+        ];
+
+        $plot = $context->get_plots()['external'];
+        $this->assertSame('https://example.org/chart', $plot['url']);
+        $this->assertSame([2, 4], $plot['params']['values']);
+        $this->assertSame(['ref' => 'page'], $context->plots['external']['definition']['url']);
+        $context->outputvars['page'] = 'https://example.org/updated';
+        $this->assertSame('https://example.org/updated', $context->get_plots()['external']['url']);
+        unset($context->outputvars['page']);
+        $this->assertStringContainsString('page', $context->get_plots()['external']['__error']);
+    }
+
+    public function test_empty_iframe_params_are_serialized_as_array_for_the_browser(): void {
+        $context = new jpscontext();
+        $context->plots = [
+            'external' => [
+                'engine' => 'iframe',
+                'definition' => ['url' => 'https://example.org/view', 'params' => []],
+            ],
+        ];
+        $plots = json_decode(json_encode($context->get_plots(), JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame([], $plots['external']['params']);
+    }
+
     public function test_extract_plots_preserves_plotly_figure(): void {
         $plotly = [
             'name' => 'plotly-example',

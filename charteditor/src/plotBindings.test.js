@@ -30,7 +30,8 @@ test('reads bindings saved with the previous key', () => {
 test('rendered Plotly figures leave room for ticks, title and navigation controls', () => {
   const renderer = loadAmd('plotlyRenderer.js', {
     'qtype_numericaljps/jps/plotCodeController': {},
-    'qtype_numericaljps/jps/plotlyRuntime': {}
+    'qtype_numericaljps/jps/plotlyRuntime': {},
+    'qtype_numericaljps/jps/plotFullscreen': {attach: jest.fn(), destroy: jest.fn()}
   });
   const figure = renderer.getFigure({figure: {
     data: [], layout: {margin: {l: 80, t: 100}, title: {text: 'Chart'}}, config: {displaylogo: true}
@@ -47,7 +48,8 @@ test('passes the rendered plot index to the editor registration', async () => {
   const plotly = {newPlot: jest.fn(async () => {})};
   const renderer = loadAmd('plotlyRenderer.js', {
     'qtype_numericaljps/jps/plotCodeController': controller,
-    'qtype_numericaljps/jps/plotlyRuntime': {load: async () => plotly}
+    'qtype_numericaljps/jps/plotlyRuntime': {load: async () => plotly},
+    'qtype_numericaljps/jps/plotFullscreen': {attach: jest.fn(), destroy: jest.fn()}
   }, 'jpsEditorBody');
   const definition = {name: 'scatter-3d', figure: {data: []}};
 
