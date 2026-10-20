@@ -103,6 +103,14 @@ $functions = [
         'capabilities' => 'qtype/numericaljps:managecontexts',
         'ajax' => true,
     ],
+    'qtype_numericaljps_get_jpscontext_definitions' => [
+        'classname' => qtype_numericaljps\external\controller_jps::class,
+        'methodname' => 'get_jpscontext_definitions',
+        'description' => 'List question definitions referencing a JPScript context.',
+        'type' => 'read',
+        'capabilities' => 'qtype/numericaljps:managecontexts',
+        'ajax' => true,
+    ],
     'qtype_numericaljps_get_jpscontext_plots' => [
         'classname' => qtype_numericaljps\external\controller_jps::class,
         'methodname' => 'get_jpscontext_plots',
@@ -133,6 +141,7 @@ $services = [
             'qtype_numericaljps_get_jpscontexts',
             'qtype_numericaljps_get_jpscontext_collection',
             'qtype_numericaljps_get_jpscontext_usages',
+            'qtype_numericaljps_get_jpscontext_definitions',
             'qtype_numericaljps_get_jpscontext_plots',
             'qtype_numericaljps_update_jpscontext_description',
         ],

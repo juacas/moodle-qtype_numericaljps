@@ -148,7 +148,9 @@ class controller_jps extends external_api {
 
         $result = [];
         foreach ($jpscontexts as $jpsctx) {
-            $label = format_string($jpsctx->name) . ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version . ' ' . ($jpsctx->usecount ?? 0) . ' uses.)';
+            $label = format_string($jpsctx->name) . ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version .
+                '; ' . ($jpsctx->definitioncount ?? 0) . ' question definitions; ' .
+                ($jpsctx->activitycount ?? 0) . ' activity uses.)';
             $result[] = ['id' => (string)$jpsctx->id, 'label' => $label];
         }
 
@@ -196,7 +198,15 @@ class controller_jps extends external_api {
         require_capability('qtype/numericaljps:managecontexts', $context);
         $jpscontext = jpscontext::from_json($jpscontextjson);
         $jpscontext = jpscontextmanager::store_as_new_version(ctx: $jpscontext, user: $USER, courseid: $courseid);
-        return $jpscontext->to_json();
+        return self::saved_context_json($jpscontext);
+    }
+    /** Include current usage metadata and a non-blocking advisory after saving. */
+    private static function saved_context_json(jpscontext $ctx): string {
+        $current = jpscontextmanager::get_context_by_id((int)$ctx->id, true);
+        return json_encode(array_merge(
+            json_decode($ctx->to_json(), true, 512, JSON_THROW_ON_ERROR),
+            jpscontextmanager::context_metadata($current)
+        ), JSON_THROW_ON_ERROR);
     }
     /**
      * Return structure of save_jpscontext service.
@@ -296,6 +306,20 @@ class controller_jps extends external_api {
         return new external_value(PARAM_RAW, 'Question usages as JSON');
     }
 
+    public static function get_jpscontext_definitions_parameters(): external_function_parameters {
+        return self::collection_item_parameters();
+    }
+
+    public static function get_jpscontext_definitions(int $id, int $courseid): string {
+        self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        self::owned_context($id, $courseid);
+        return json_encode(jpscontextmanager::get_context_definitions($id), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_definitions_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Question definitions referencing a JPScript context as JSON');
+    }
+
     public static function get_jpscontext_plots_parameters(): external_function_parameters {
         return self::collection_item_parameters();
     }
@@ -332,7 +356,7 @@ class controller_jps extends external_api {
             $ctx->name = $name;
         }
         $ctx->description = $description;
-        return jpscontextmanager::store_as_new_version($ctx, $USER, $courseid)->to_json();
+        return self::saved_context_json(jpscontextmanager::store_as_new_version($ctx, $USER, $courseid));
     }
 
     public static function update_jpscontext_description_returns(): external_description {

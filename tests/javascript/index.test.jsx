@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import PlotlyEditor from 'react-chart-editor';
-import {mount} from './index';
+import {mount} from '../../charteditor/src/index';
 
 jest.mock('plotly.js/dist/plotly', () => ({}));
 jest.mock('react-chart-editor', () => jest.fn(() => null));

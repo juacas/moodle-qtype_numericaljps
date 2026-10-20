@@ -44,7 +44,7 @@ class jpseditor_page implements renderable, templatable {
                 "test_var = 42;\n".
                 "print('Hello, JPScript! test_var=' + test_var);\n";
         } else {
-            $this->jpscontext = jpscontextmanager::get_context_by_id($jpscontextid, false, $USER->id);
+            $this->jpscontext = jpscontextmanager::get_context_by_id($jpscontextid, true, $USER->id);
             if (!$this->jpscontext) {
                 throw new \moodle_exception('invalidrecord', 'error');
             }
@@ -68,6 +68,7 @@ class jpseditor_page implements renderable, templatable {
             'baseurl' => $this->baseurl->out(false),
             'jpscontext' => $this->jpscontext,
             'jpscontextjsonenc' => self::encodeURIComponent($this->jpscontext->to_json()),
+            'sharedwarning' => jpscontextmanager::shared_usage_warning($this->jpscontext),
         ];
     }
     /**

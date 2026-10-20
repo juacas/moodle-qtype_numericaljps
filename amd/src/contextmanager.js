@@ -56,12 +56,13 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         return {body, dismiss};
     }
 
-    function createDetailViews(courseid) {
+    function createDetailViews(courseid, cmid) {
         /** Call the registered Moodle AJAX services. */
         async function request(action, args = {}) {
             const methods = {
                 collection: 'get_jpscontext_collection',
                 usages: 'get_jpscontext_usages',
+                definitions: 'get_jpscontext_definitions',
                 plots: 'get_jpscontext_plots',
                 description: 'update_jpscontext_description',
                 delete: 'delete_jpscontext'
@@ -73,20 +74,54 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
             return action === 'delete' ? result : JSON.parse(result);
         }
         const detail = (action, id) => request(action, {id: Number(id)});
+        function questionLink(row) {
+            const link = node('a', '', row.questionname + ' (#' + row.questionid + ')');
+            const path = cmid ? '/question/bank/editquestion/question.php?id=' +
+                encodeURIComponent(row.questionid) + '&cmid=' + encodeURIComponent(cmid) :
+                '/question/bank/previewquestion/preview.php?id=' +
+                encodeURIComponent(row.questionid) + '&restartversion=0';
+            link.href = M.cfg.wwwroot + path;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            return link;
+        }
+        async function definitions(ctx, anchor) {
+            const view = dialog(t('definitionsfor', ctx.name), anchor);
+            view.body.textContent = t('loading');
+            try {
+                const rows = await detail('definitions', ctx.id);
+                view.body.replaceChildren();
+                if (!rows.length) { view.body.textContent = t('nodefinitions'); return; }
+                const table = node('table', 'table table-striped');
+                const head = node('tr');
+                head.appendChild(node('th', '', t('question')));
+                table.appendChild(head);
+                rows.forEach(row => {
+                    const tr = node('tr');
+                    const question = node('td');
+                    question.appendChild(questionLink(row));
+                    tr.appendChild(question);
+                    table.appendChild(tr);
+                });
+                view.body.appendChild(table);
+            } catch (error) { view.body.textContent = message(error); }
+        }
         async function usages(ctx, anchor) {
-            const view = dialog(t('usagesfor', ctx.name), anchor);
+            const view = dialog(t('activityusagesfor', ctx.name), anchor);
             view.body.textContent = t('loading');
             try {
                 const rows = await detail('usages', ctx.id);
                 view.body.replaceChildren();
-                if (!rows.length) { view.body.textContent = t('nousages'); return; }
+                if (!rows.length) { view.body.textContent = t('noactivityusages'); return; }
                 const table = node('table', 'table table-striped');
                 const head = node('tr');
                 [t('question'), t('usage'), t('activity')].forEach(label => head.appendChild(node('th', '', label)));
                 table.appendChild(head);
                 rows.forEach(row => {
                     const tr = node('tr');
-                    tr.appendChild(node('td', '', row.questionname + ' (#' + row.questionid + ')'));
+                    const question = node('td');
+                    question.appendChild(questionLink(row));
+                    tr.appendChild(question);
                     tr.appendChild(node('td', '', row.usageid ? '#' + row.usageid + ' · ' + row.component : t('noattempt')));
                     const activity = node('td');
                     if (row.cmid && row.activity) {
@@ -156,12 +191,13 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
             } catch (error) { view.body.textContent = message(error); }
         }
 
-        return {request, usages, variables, plots};
+        return {request, usages, definitions, variables, plots};
     }
 
     function openDetail(options) {
-        const views = createDetailViews(options.courseid);
-        const show = options.type === 'usages' ? views.usages :
+        const views = createDetailViews(options.courseid, options.cmid);
+        const show = options.type === 'definitions' ? views.definitions :
+            options.type === 'activityuses' || options.type === 'usages' ? views.usages :
             options.type === 'plots' ? views.plots :
                 options.type === 'variables' ? views.variables : null;
         if (!show) { throw new Error('Unknown context detail'); }
@@ -170,7 +206,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
 
     function open(options) {
         const modal = dialog(t('title'), document.activeElement);
-        const {request, usages, variables, plots} = createDetailViews(options.courseid);
+        const {request, usages, definitions, variables, plots} = createDetailViews(options.courseid, options.cmid);
         let contexts = [];
         let query = '';
         let mode = 'cards';
@@ -258,8 +294,10 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         }
 
         async function remove(ctx) {
-            if (ctx.usecount) {
-                Notification.alert(t('inuse_title'), t('inuse_message', ctx.usecount), t('close'));
+            const counts = {definitions: Number(ctx.definitioncount ?? ctx.usecount ?? 0),
+                activities: Number(ctx.activitycount || 0)};
+            if (counts.definitions || counts.activities) {
+                Notification.alert(t('inuse_title'), t('inuse_message', counts), t('close'));
                 return;
             }
             if (!window.confirm(t('deleteconfirm'))) { return; }
@@ -272,6 +310,10 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
 
         async function editDetails(ctx, anchor) {
             const editor = dialog(t('editdetailsfor', ctx.name), anchor);
+            const warning = ContextCard.usageWarning(ctx);
+            if (warning) {
+                editor.body.appendChild(node('div', 'alert alert-warning', warning));
+            }
             const nameLabel = node('label', 'form-label', t('name'));
             const nameInput = node('input', 'form-control');
             nameInput.type = 'text';
@@ -329,7 +371,11 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         }
 
         function usageButton(ctx) {
-            return ContextCard.metric('usages', t('uses'), ctx.usecount,
+            return ContextCard.metric('definitions', t('definitions'), ctx.definitioncount ?? ctx.usecount,
+                (kind, anchor) => definitions(ctx, anchor));
+        }
+        function activityUsageButton(ctx) {
+            return ContextCard.metric('activityuses', t('activityuses'), ctx.activitycount,
                 (kind, anchor) => usages(ctx, anchor));
         }
         function variableButton(ctx) {
@@ -358,7 +404,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                         onEditDetails: anchor => editDetails(ctx, anchor),
                         onDetail: (kind, anchor) => {
                             if (kind === 'variables') { variables(ctx, anchor); }
-                            if (kind === 'usages') { usages(ctx, anchor); }
+                            if (kind === 'definitions') { definitions(ctx, anchor); }
+                            if (kind === 'activityuses') { usages(ctx, anchor); }
                             if (kind === 'plots') { plots(ctx, anchor); }
                         },
                         onSelect: () => select(ctx),
@@ -373,7 +420,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
             const table = node('table', 'table table-striped jps-context-table');
             const header = node('tr');
             [['name', t('name')], ['timecreated', t('created')], ['timemodified', t('modified')],
-                ['outputvars', t('outputvars')], ['usecount', t('uses')], ['outputplots', t('plots')],
+                ['outputvars', t('outputvars')], ['definitioncount', t('definitions')],
+                ['activitycount', t('activityuses')], ['outputplots', t('plots')],
                 ['actions', t('actions')]].forEach(([key, label]) => {
                 const th = node('th');
                 if (key === 'actions') { th.textContent = label; }
@@ -405,6 +453,9 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                 const use = node('td');
                 use.appendChild(usageButton(ctx));
                 tr.appendChild(use);
+                const activityUse = node('td');
+                activityUse.appendChild(activityUsageButton(ctx));
+                tr.appendChild(activityUse);
                 const plot = node('td');
                 plot.appendChild(plotButton(ctx));
                 tr.appendChild(plot);
@@ -426,7 +477,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                     initialDetail = null;
                     const selected = contexts.find(ctx => String(ctx.id) === String(options.selected));
                     if (selected) {
-                        if (detail === 'usages') { usages(selected, search); }
+                        if (detail === 'definitions') { definitions(selected, search); }
+                        if (detail === 'usages' || detail === 'activityuses') { usages(selected, search); }
                         if (detail === 'plots') { plots(selected, search); }
                     }
                 }

@@ -144,8 +144,10 @@ class jpscontextmanager {
         $context->timecreated = (int)$record->timecreated;
         $context->timemodified = (int)$record->timemodified;
         if ($countuse) {
-            global $DB;
-            $context->usecount = $DB->count_records('question_numericaljps_options', ['jpscontextid' => $record->id]);
+            $counts = self::get_context_reference_counts((int)$record->id);
+            $context->definitioncount = $counts['definitions'];
+            $context->activitycount = $counts['activities'];
+            $context->usecount = $counts['definitions'];
         }
         return $context;
     }
@@ -173,8 +175,10 @@ class jpscontextmanager {
         $context->timecreated = (int)$record->timecreated;
         $context->timemodified = (int)$record->timemodified;
         if ($countuse) {
-            global $DB;
-            $context->usecount = $DB->count_records('question_numericaljps_options', ['jpscontextid' => $record->id]);
+            $counts = self::get_context_reference_counts((int)$record->id);
+            $context->definitioncount = $counts['definitions'];
+            $context->activitycount = $counts['activities'];
+            $context->usecount = $counts['definitions'];
         }
         return $context;
     }
@@ -195,8 +199,10 @@ class jpscontextmanager {
             $ctx->version = $record->version;
             $ctx->timecreated = (int)$record->timecreated;
             $ctx->timemodified = (int)$record->timemodified;
-            $ctx->usecount = (int)$DB->count_records('question_numericaljps_options',
-                ['jpscontextid' => $record->id]);
+            $counts = self::get_context_reference_counts((int)$record->id);
+            $ctx->definitioncount = $counts['definitions'];
+            $ctx->activitycount = $counts['activities'];
+            $ctx->usecount = $counts['definitions'];
             $result[] = self::context_metadata($ctx);
         }
         return $result;
@@ -213,35 +219,89 @@ class jpscontextmanager {
             'timecreated' => (int)$ctx->timecreated,
             'timemodified' => (int)$ctx->timemodified,
             'usecount' => (int)($ctx->usecount ?? 0),
+            'definitioncount' => (int)($ctx->definitioncount ?? $ctx->usecount ?? 0),
+            'activitycount' => (int)($ctx->activitycount ?? 0),
+            'sharedwarning' => self::shared_usage_warning($ctx),
             'scriptsize' => strlen($ctx->script),
             'outputvars' => count($ctx->outputvars ?? []),
             'outputplots' => count($ctx->plots ?: jpscontext::extract_plots($ctx->outputvars ?? [])),
         ];
     }
 
-    /**
-     * Question versions and recorded activities using a context.
-     * @param int $contextid Context ID.
-     * @return array
-     */
+    /** Advisory for a shared context; references only prevent deletion. */
+    public static function shared_usage_warning(jpscontext $ctx): string {
+        $counts = (object)[
+            'definitions' => (int)($ctx->definitioncount ?? $ctx->usecount ?? 0),
+            'activities' => (int)($ctx->activitycount ?? 0),
+        ];
+        if ($counts->definitions <= 1 && $counts->activities <= 1) {
+            return '';
+        }
+        return get_string('contextui_sharedwarning', 'qtype_numericaljps', $counts);
+    }
+
+    /** Count question definitions and non-preview activity usages referencing a context. */
+    private static function get_context_reference_counts(int $contextid): array {
+        global $DB;
+        $references = self::question_references_sql();
+        $definitions = (int)$DB->count_records_sql(
+            "SELECT COUNT(DISTINCT op.questionid)
+               FROM ($references) op
+               JOIN {question} q ON q.id = op.questionid
+              WHERE op.contextid = :contextid",
+            ['contextid' => $contextid]
+        );
+        $activities = (int)$DB->count_records_sql(
+            "SELECT COUNT(DISTINCT qu.id)
+               FROM ($references) op
+               JOIN {question_attempts} qa ON qa.questionid = op.questionid
+               JOIN {question_usages} qu ON qu.id = qa.questionusageid
+              WHERE op.contextid = :contextid
+                AND qu.component <> :previewcomponent",
+            ['contextid' => $contextid, 'previewcomponent' => 'core_question_preview']
+        );
+        return ['definitions' => $definitions, 'activities' => $activities];
+    }
+
+    /** Include embedded majpscript parents and older numericaljps definitions without a map. */
+    private static function question_references_sql(): string {
+        return 'SELECT questionid, jpscontextid AS contextid FROM {question_numericaljps_options}
+                UNION
+                SELECT questionid, contextid FROM {qtype_numericaljps_context_map}';
+    }
+
+    /** List question definitions directly referencing a context. */
+    public static function get_context_definitions(int $contextid): array {
+        global $DB;
+        $references = self::question_references_sql();
+        $records = $DB->get_records_sql(
+            "SELECT DISTINCT q.id AS questionid, q.name AS questionname
+               FROM ($references) op
+               JOIN {question} q ON q.id = op.questionid
+              WHERE op.contextid = :contextid
+           ORDER BY q.name, q.id",
+            ['contextid' => $contextid]
+        );
+        return array_values($records);
+    }
+
+    /** Activity usages for linked question definitions; question previews are excluded. */
     public static function get_context_usages(int $contextid): array {
         global $DB;
-        $sql = 'SELECT q.id AS questionid, q.name AS questionname, qu.id AS usageid,
+        $references = self::question_references_sql();
+        $sql = "SELECT DISTINCT q.id AS questionid, q.name AS questionname, qu.id AS usageid,
                        qu.component, qu.contextid AS usagecontextid, m.name AS activity,
                        cm.id AS cmid
-                  FROM {question_numericaljps_options} op
+                  FROM ($references) op
                   JOIN {question} q ON q.id = op.questionid
-             LEFT JOIN (
-                       SELECT qa.questionid, qu.id, qu.component, qu.contextid
-                         FROM {question_attempts} qa
-                         JOIN {question_usages} qu ON qu.id = qa.questionusageid
-                        WHERE qu.component <> :previewcomponent
-                       ) qu ON qu.questionid = q.id
+                  JOIN {question_attempts} qa ON qa.questionid = q.id
+                  JOIN {question_usages} qu ON qu.id = qa.questionusageid
              LEFT JOIN {context} c ON c.id = qu.contextid
              LEFT JOIN {course_modules} cm ON c.contextlevel = 70 AND cm.id = c.instanceid
              LEFT JOIN {modules} m ON m.id = cm.module
-                 WHERE op.jpscontextid = :contextid
-              ORDER BY q.name, qu.id';
+                 WHERE op.contextid = :contextid
+                   AND qu.component <> :previewcomponent
+              ORDER BY q.name, qu.id";
         $rows = $DB->get_recordset_sql($sql, [
             'contextid' => $contextid,
             'previewcomponent' => 'core_question_preview',
@@ -296,7 +356,10 @@ class jpscontextmanager {
             $context->version = $record->version;
 
             if ($countuse) {
-                $context->usecount = $DB->count_records('question_numericaljps_options', ['jpscontextid' => $record->id]);
+                $counts = self::get_context_reference_counts((int)$record->id);
+                $context->definitioncount = $counts['definitions'];
+                $context->activitycount = $counts['activities'];
+                $context->usecount = $counts['definitions'];
             }
             $contexts[] = $context;
         }
@@ -314,9 +377,12 @@ class jpscontextmanager {
             return false;
         }
 
-        $usecount = $ctx->usecount ?? 0;
-        if ($usecount > 0) {
-            throw new moodle_exception('errorcontextinuse', 'qtype_numericaljps', '', $usecount);
+        $counts = self::get_context_reference_counts($id);
+        if ($counts['definitions'] > 0 || $counts['activities'] > 0) {
+            throw new moodle_exception('errorcontextinuse', 'qtype_numericaljps', '', (object)[
+                'definitions' => $counts['definitions'],
+                'activities' => $counts['activities'],
+            ]);
         }
         $DB->delete_records('qtype_numericaljps_context', ['id' => $id]);
         return true;

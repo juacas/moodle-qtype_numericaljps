@@ -159,9 +159,17 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'contextui_save',
             'contextui_namerequired',
             'contextui_usagesfor',
+            'contextui_activityusagesfor',
+            'contextui_activityuses',
+            'contextui_definitions',
+            'contextui_definitionsfor',
+            'contextui_sharedwarning',
             'contextui_plotsfor',
             'contextui_loading',
             'contextui_nousages',
+            'contextui_noactivityusages',
+            'contextui_nodefinitions',
+            'contextui_noresults',
             'contextui_question',
             'contextui_usage',
             'contextui_activity',
@@ -171,6 +179,8 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'contextui_edit',
             'contextui_delete',
             'contextui_viewusages',
+            'contextui_viewdefinitions',
+            'contextui_viewactivityuses',
             'contextui_viewplots',
             'contextui_selected',
             'contextui_nodescription',
@@ -179,6 +189,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'contextui_modified',
             'contextui_script',
             'contextui_outputvars',
+            'contextui_variablesfor',
             'contextui_uses',
             'contextui_plots',
             'contextui_actions',
@@ -196,10 +207,12 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'contextui_viewvariables',
             'contextui_novariables'
         ], 'qtype_numericaljps');
+        $cmid = (int)($PAGE->url->get_param('cmid') ?? 0);
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
             'selectid' => 'id_jpscontextid',
             'managebtnid' => 'id_managejpscontexts',
             'courseid' => $courseid,
+            'cmid' => $cmid,
         ]);
 
         // Add variables inspectors automatically to all editor fields in the form.

@@ -147,6 +147,11 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
 
                     return saveContext(finalCtx)
                     .then(async(savedCtx) => {
+                        const warning = el('contextSharedWarning');
+                        if (warning) {
+                            warning.textContent = savedCtx.sharedwarning || '';
+                            warning.hidden = !savedCtx.sharedwarning;
+                        }
                         // Tell opener to update with the saved context.
                         if (typeof window.applyContextResult === 'function') {
                             await window.applyContextResult(savedCtx);

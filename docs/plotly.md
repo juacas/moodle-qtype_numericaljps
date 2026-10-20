@@ -429,9 +429,9 @@ npm test
 Current focused tests include:
 
 ```text
-src/figure.test.js
-src/plotSourceEditor.test.js
-src/plotlyRuntime.test.js
+tests/javascript/figure.test.js
+tests/javascript/plotSourceEditor.test.js
+tests/javascript/plotlyRuntime.test.js
 ```
 
 The source round-trip suite verifies:

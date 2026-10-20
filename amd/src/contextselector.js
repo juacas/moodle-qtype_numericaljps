@@ -811,8 +811,9 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
      * @param {string} selectid id of the hidden context ID field.
      * @param {string} managebtnid id of dom element of the collection manager button.
      * @param {number} courseid id of the course where contexts are managed
+     * @param {number} cmid id of the course module containing the question bank.
      */
-    function init(selectid, managebtnid, courseid) {
+    function init(selectid, managebtnid, courseid, cmid) {
         const selectEl = el(selectid);
         const manageBtn = el(managebtnid);
         const card = el('jps-selected-context-card');
@@ -867,6 +868,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         function openManager() {
             require(['qtype_numericaljps/contextmanager'], Manager => Manager.open({
                     courseid,
+                    cmid,
                     selected: hasContextId(selectEl.value) ? selectEl.value : null,
                     editorUrl,
                     onSelect: ctx => applyResult(ctx),
@@ -906,6 +908,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                     event.preventDefault();
                     require(['qtype_numericaljps/contextmanager'], Manager => Manager.openDetail({
                         courseid,
+                        cmid,
                         type: detail.dataset.jpsDetail,
                         context: {id: Number(selectEl.value), name: selectedMeta.name},
                         opener: detail

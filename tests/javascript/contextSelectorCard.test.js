@@ -32,7 +32,7 @@ test('manager selection updates the hidden context ID and its visible card', () 
   selector.init('id_jpscontextid', 'id_managejpscontexts', 3);
   document.getElementById('id_managejpscontexts').click();
   managerOptions.onSelect({ctx_id: 7, name: 'Contexto nuevo', uuid: 'uuid-7',
-    context_version: 2, description: 'Ejemplo', usecount: 2, scriptsize: 2048,
+    context_version: 2, description: 'Ejemplo', usecount: 2, definitioncount: 2, activitycount: 1, scriptsize: 2048,
     outputvars: 3, outputplots: 1, timecreated: 100, timemodified: 200});
   expect(document.getElementById('id_jpscontextid').value).toBe('7');
   expect(document.getElementById('jps-selected-context-card').textContent)
@@ -44,14 +44,16 @@ test('manager selection updates the hidden context ID and its visible card', () 
     .toContain('1');
   expect(document.querySelector('#jps-selected-context-card [data-jps-detail="variables"]').textContent)
     .toContain('3');
-  expect(document.querySelectorAll('#jps-selected-context-card .jps-context-metric')).toHaveLength(3);
+  expect(document.querySelectorAll('#jps-selected-context-card .jps-context-metric')).toHaveLength(4);
   expect(document.querySelector('#jps-selected-context-card [data-jps-action="edit"]')).not.toBeNull();
   document.querySelector('#jps-selected-context-card [data-jps-detail="variables"]').click();
   expect(detailOptions.type).toBe('variables');
-  document.querySelector('#jps-selected-context-card [data-jps-detail="usages"]').click();
+  document.querySelector('#jps-selected-context-card [data-jps-detail="definitions"]').click();
   expect(detailOptions).toEqual(expect.objectContaining({
-    courseid: 3, type: 'usages', context: {id: 7, name: 'Contexto nuevo'}
+    courseid: 3, type: 'definitions', context: {id: 7, name: 'Contexto nuevo'}
   }));
+  document.querySelector('#jps-selected-context-card [data-jps-detail="activityuses"]').click();
+  expect(detailOptions.type).toBe('activityuses');
   expect(document.querySelector('.jps-context-overlay')).toBeNull();
   const child = {};
   const open = jest.spyOn(window, 'open').mockReturnValue(child);

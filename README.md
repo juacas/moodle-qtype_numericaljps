@@ -18,6 +18,8 @@ Para crear una pregunta:
 
 El script se ejecuta en el servidor al comenzar el intento. Sus variables de salida y las definiciones de gráficos quedan guardadas en el estado del intento y se recuperan al volver a mostrar la pregunta. Los valores se sustituyen en el enunciado, la retroalimentación general, las respuestas, la retroalimentación de cada respuesta y las pistas. Un array se presenta como tabla cuando se inserta con `[nombre]`; también se pueden usar rutas como `[objeto.propiedad]`.
 
+Guardar conserva el UUID e incrementa la versión del contexto compartido. Todas las preguntas vinculadas usarán la actualización al iniciar nuevos intentos. Si el contexto aparece en más de una definición de pregunta o en más de un uso en actividades, el IDE muestra un aviso que permite guardar. Los intentos ya iniciados conservan sus variables y plots guardados. Los recuentos de referencias impiden el borrado, pero permiten modificar el script, los plots, el nombre y la descripción.
+
 En los ajustes de **Numerical JPS**, el administrador puede limitar cada ejecución por pasos (`10000`, valor predeterminado) o por tiempo (`500ms`, `2s`). El cronómetro comienza en el primer paso del script. Al superar el límite se informa de un error de ejecución.
 
 Ejemplo mínimo:

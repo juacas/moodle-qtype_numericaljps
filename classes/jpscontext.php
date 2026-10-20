@@ -65,6 +65,10 @@ class jpscontext {
     public $outputplots;
     /** @var int optional. Not persisted. Calculated by jpscontextmanager. */
     public $usecount;
+    /** @var int optional. Referencing question definitions. */
+    public $definitioncount;
+    /** @var int optional. Non-preview activity usages of linked questions. */
+    public $activitycount;
     /**
      *  'terminated' exited normally or by a breakpoint.
      *  'steps'      number of steps executed.
@@ -95,6 +99,9 @@ class jpscontext {
         $this->outputvars = [];
         $this->outputconsole = [];
         $this->outputplots = [];
+        $this->usecount = 0;
+        $this->definitioncount = 0;
+        $this->activitycount = 0;
     }
     /**
      * Serialize to JSON.

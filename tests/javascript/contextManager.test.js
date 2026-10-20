@@ -10,6 +10,7 @@ function loadManager(responses, renderer) {
   const actions = {
     get_jpscontext_collection: 'collection',
     get_jpscontext_usages: 'usages',
+    get_jpscontext_definitions: 'definitions',
     get_jpscontext_plots: 'plots',
     get_output_varnames: 'variables',
     update_jpscontext_description: 'description',
@@ -28,12 +29,24 @@ function loadManager(responses, renderer) {
     selected: 'Seleccionado', script: 'Script', outputvars: 'Output vars', create: 'Crear nuevo',
     nousages: 'Este contexto no está vinculado a preguntas.', editdetails: 'Editar descripción',
     delete: 'Borrar contexto', inuse_title: 'Contexto en uso',
-    inuse_message: 'No se puede borrar: {$a} pregunta(s) utilizan este contexto.',
+    inuse_message: 'No se puede borrar: {$a->definitions} definiciones; {$a->activities} usos.',
+    sharedwarning: 'Contexto compartido: {$a->definitions} preguntas; {$a->activities} usos. Los cambios afectarán a todas.',
     close: 'Cerrar', viewplots: 'Ver plots', viewvariables: 'Ver variables de salida',
+    viewdefinitions: 'Ver definiciones', viewactivityuses: 'Ver usos en actividades',
+    definitionsfor: 'Definiciones de {$a}', activityusagesfor: 'Usos de {$a}',
+    nodefinitions: 'Sin definiciones', noactivityusages: 'Sin usos de actividad',
     variablesfor: 'Variables de salida de {$a}', usagesfor: 'Usos de {$a}'
   };
-  const getString = jest.fn((key, component, value) =>
-    (translations[key.replace('contextui_', '')] || key).replace('{$a}', value));
+  const getString = jest.fn((key, component, value) => {
+    let text = translations[key.replace('contextui_', '')] || key;
+    if (value && typeof value === 'object') {
+      Object.entries(value).forEach(([name, replacement]) => {
+        text = text.replace('{$a->' + name + '}', replacement);
+      });
+      return text;
+    }
+    return text.replace('{$a}', value);
+  });
   const M = {cfg: {wwwroot: 'https://example.test'}, util: {get_string: getString}};
   let contextCard;
   const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
@@ -172,14 +185,14 @@ test('IDE save counts inline plotdefs in the shared card', async () => {
 
 test('selected card detail opens the usages view from the manager', async () => {
   document.body.innerHTML = '<button id="opener">Abrir</button>';
-  const {manager, ajax} = loadManager({collection: contexts, usages: []});
-  manager.open({courseid: 3, selected: '1', initialDetail: 'usages',
+  const {manager, ajax} = loadManager({collection: contexts, definitions: []});
+  manager.open({courseid: 3, selected: '1', initialDetail: 'definitions',
     editorUrl: '/jpseditor.php', onSelect: jest.fn(), onSaved: jest.fn(), onDeleted: jest.fn()});
   await flush();
   expect(document.querySelectorAll('.jps-context-overlay')).toHaveLength(2);
-  expect(document.body.lastElementChild.textContent).toContain('Este contexto no está vinculado');
+  expect(document.body.lastElementChild.textContent).toContain('Sin definiciones');
   expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname ===
-    'qtype_numericaljps_get_jpscontext_usages')).toBe(true);
+    'qtype_numericaljps_get_jpscontext_definitions')).toBe(true);
 });
 
 test('question card opens usages directly without loading the context collection', async () => {
@@ -191,9 +204,24 @@ test('question card opens usages directly without loading the context collection
   expect(document.querySelectorAll('.jps-context-overlay')).toHaveLength(1);
   expect(document.querySelector('.jps-context-toolbar')).toBeNull();
   expect(document.querySelector('.jps-context-dialog h2').textContent).toContain('Beta');
-  expect(document.querySelector('.jps-context-body').textContent).toContain('Este contexto no está vinculado');
+  expect(document.querySelector('.jps-context-body').textContent).toContain('Sin usos de actividad');
   expect(ajax.call.mock.calls.map(([calls]) => calls[0].methodname))
     .toEqual(['qtype_numericaljps_get_jpscontext_usages']);
+});
+
+test('question definition count opens a question preview link directly', async () => {
+  document.body.innerHTML = '<button id="opener">Definiciones</button>';
+  const {manager, ajax} = loadManager({definitions: [
+    {questionid: 14777, questionname: 'Prueba iframes'}
+  ]});
+  await manager.openDetail({courseid: 3, type: 'definitions', context: contexts[0],
+    opener: document.getElementById('opener')});
+
+  const link = document.querySelector('.jps-context-body a');
+  expect(link.textContent).toBe('Prueba iframes (#14777)');
+  expect(link.href).toContain('/question/bank/previewquestion/preview.php?id=14777');
+  expect(ajax.call.mock.calls.map(([calls]) => calls[0].methodname))
+    .toEqual(['qtype_numericaljps_get_jpscontext_definitions']);
 });
 
 test('question card opens output variables directly without loading the context collection', async () => {
@@ -290,12 +318,31 @@ test('deleting a referenced context warns and never calls the delete service', a
     .find(element => element.textContent.includes('Beta'));
   Array.from(row.querySelectorAll('button')).find(button => button.title === 'Borrar contexto').click();
   expect(Notification.alert).toHaveBeenCalledWith('Contexto en uso',
-    expect.stringContaining('1 pregunta(s)'), 'Cerrar');
+    expect.stringContaining('1 definiciones; 0 usos'), 'Cerrar');
   expect(ajax.call.mock.calls.every(([calls]) =>
     calls[0].methodname !== 'qtype_numericaljps_delete_jpscontext')).toBe(true);
   expect(onDeleted).not.toHaveBeenCalled();
   expect(confirm).not.toHaveBeenCalled();
   confirm.mockRestore();
+});
+
+test('shared contexts allow editing details and show an advisory', async () => {
+  document.body.innerHTML = '';
+  const shared = {...contexts[0], definitioncount: 2, activitycount: 3};
+  const {manager, ajax} = loadManager({collection: [shared], description: {ctx_id: shared.id}});
+  manager.open({courseid: 3, editorUrl: '/jpseditor.php', onSelect: jest.fn(),
+    onSaved: jest.fn(), onDeleted: jest.fn()});
+  await flush();
+  const edit = document.querySelector('.jps-context-edit-details');
+  expect(edit.disabled).toBe(false);
+  edit.click();
+  const dialog = document.body.lastElementChild;
+  expect(dialog.querySelector('.alert-warning').textContent).toContain('2 preguntas; 3 usos');
+  dialog.querySelector('textarea').value = 'Nueva descripción compartida';
+  dialog.querySelector('.btn-primary').click();
+  await flush();
+  expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname ===
+    'qtype_numericaljps_update_jpscontext_description')).toBe(true);
 });
 
 test('plot count opens a modal and renders the resolved definitions', async () => {

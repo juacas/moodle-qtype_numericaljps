@@ -85,19 +85,17 @@ class attempt_initializer {
             }
 
             $varsjson = json_encode($context->get_outputvars());
-            $data = [
-                '_jps_vars' => $varsjson,
-                '_jps_version' => (int)$context->version,
-                '_jpscontextid' => (int)$question->jpscontextid,
+            $data = array_merge(\qtype_numericaljps_question::context_attempt_state($context), [
                 '_jps_attemptid' => $usageid,
                 '_jps_attemptstepid' => $stepid,
-            ];
+            ]);
 
             // Majpscript adapts the first step for its numerical subquestions.
             if ($question->get_type_name() === 'majpscript') {
                 foreach (array_keys($question->subquestions) as $index) {
                     $prefix = 'sub' . $index . '_';
                     $data[$prefix . '_jps_vars'] = $varsjson;
+                    $data[$prefix . '_jps_plots'] = $data['_jps_plots'];
                     $data[$prefix . '_jps_version'] = (int)$context->version;
                     $data[$prefix . '_jpscontextid'] = (int)$question->jpscontextid;
                 }

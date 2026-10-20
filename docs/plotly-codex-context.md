@@ -378,10 +378,10 @@ npm test
 Current JS suites:
 
 ```text
-src/figure.test.js
-src/plotSourceEditor.test.js
-src/plotlyRuntime.test.js
-src/plotCodeController.test.js
+tests/javascript/figure.test.js
+tests/javascript/plotSourceEditor.test.js
+tests/javascript/plotlyRuntime.test.js
+tests/javascript/plotCodeController.test.js
 ```
 
 Coverage includes:

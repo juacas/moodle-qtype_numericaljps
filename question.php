@@ -129,6 +129,23 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $this->vars = json_decode($json, true);
         return is_array($this->vars) ? $this->vars : [];
     }
+
+    /** Shared snapshot for numericaljps and embedded majpscript questions. */
+    public static function context_attempt_state(jpscontext $ctx): array {
+        return [
+            '_jps_vars' => json_encode($ctx->get_outputvars()),
+            '_jps_plots' => json_encode($ctx->plots ?? []),
+            '_jps_version' => (int)$ctx->version,
+            '_jpscontextid' => (int)$ctx->id,
+        ];
+    }
+
+    /** Restore saved plot records without reading a newer context definition. */
+    public static function get_step_plots(?question_attempt_step $step): array {
+        $plots = json_decode((string)($step ? $step->get_qt_var('_jps_plots') : ''), true);
+        return is_array($plots) ? $plots : [];
+    }
+
     public function start_attempt(question_attempt_step $step, $variant) {
         $step->set_qt_var(
             '_separators',
@@ -141,13 +158,12 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $this->vars = $executedctx->get_outputvars();
             $this->plots = $executedctx->plots ?? [];
             $this->runversion = $executedctx->version ?? 0;
-            $step->set_qt_var('_jps_version', (int) $this->runversion);
-            $step->set_qt_var('_jps_vars', json_encode($this->vars));
-            $step->set_qt_var('_jps_plots', json_encode($this->plots));
-            $step->set_qt_var('_jpscontextid', (int) $this->jpscontextid);
+            foreach (self::context_attempt_state($executedctx) as $name => $value) {
+                $step->set_qt_var($name, $value);
+            }
         } else {
             $this->vars = $this->get_step_vars($step);
-            $this->plots = json_decode((string)$step->get_qt_var('_jps_plots'), true) ?: [];
+            $this->plots = self::get_step_plots($step);
         }
         self::apply_placeholders_to_question($this, $this->vars);
     }
@@ -162,7 +178,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $this->ap->set_characters($point, $separator);
         // Restore variables from step for consistent rendering.
         $vars = $this->get_step_vars($step);
-        $this->plots = json_decode((string)$step->get_qt_var('_jps_plots'), true) ?: [];
+        $this->plots = self::get_step_plots($step);
         // Check jpscontext version and compute again if needed.
         // TODO: Revisar el ciclo de vida. ¿Como se reevaluan las preguntas?
         // ¿Se deben recalcular en algunos casos?
@@ -201,28 +217,25 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $executedctx = self::compute_attempt_variables($this, $oldstep, null, (int)$this->runversion);
             if ($executedctx !== null) {
                 // No context executed.
-                $vars = $executedctx->get_outputvars();
-                ;
                 $this->runversion = $executedctx->version ?? 0;
-                $result['_jps_version'] = (int) $this->runversion;
-                $result['_jps_vars'] = json_encode($vars);
-                $result['_jps_plots'] = json_encode($executedctx->plots ?? []);
-                $result['_jpscontextid'] = (int) $this->jpscontextid;
+                $result = array_replace($result, self::context_attempt_state($executedctx));
             }
         }
         return $result;
     }
     /**
      * Replaces all placeholders in different parts of the question.
+     * @param question_definition $question Question to update.
      * @param array $vars
+     * @param array|null $plotrecords Shared plot records, or the question's own plots by default.
      * @return void
      */
-    public static function apply_placeholders_to_question($question, array $vars) {
+    public static function apply_placeholders_to_question($question, array $vars, ?array $plotrecords = null) {
         // Subtitute placeholders in texts and answers.
-        $plots = $question->plots ?? [];
+        $plots = $plotrecords ?? $question->plots ?? [];
         $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars, $plots);
         $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars, $plots);
-        foreach ($question->answers as $answer) {
+        foreach ($question->answers ?? [] as $answer) {
             $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars, $plots);
             $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars, $plots);
         }

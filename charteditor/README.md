@@ -18,7 +18,7 @@ runtime to Plotly 3/4 requires upgrading or forking the editor first.
 
 ## Build
 
-From this directory:
+From this directory (the test suites live in `../tests/javascript`):
 
 ```bash
 npm install
