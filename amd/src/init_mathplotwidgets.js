@@ -1,31 +1,36 @@
-define(['qtype_numericaljps/jps/mathPlotWidget'], (MathPlotWidget) => {
+define(['qtype_numericaljps/jps/plotRenderer'], (PlotRenderer) => {
   'use strict';
 
-  const WIDGET_MARK = '__mathPlotWidget__';
+  const WIDGET_MARK = '__jpsPlotWidget__';
 
   /**
-   * Inicializa todos los contenedores que tengan data-mathplotwidget con JSON de configuración.
+   * Initialise plot containers. Legacy data-mathplotwidget markup is retained;
+   * the plot definition selects the rendering engine (mathplot by default).
    */
   const init = () => {
-    const nodes = document.querySelectorAll('[data-mathplotwidget]');
+    const nodes = document.querySelectorAll('[data-mathplotwidget], [data-jpsplot]');
     nodes.forEach((el) => {
-      // Avoid installing twice on the same container.
       if (el[WIDGET_MARK]) { return; }
 
-      const raw = el.getAttribute('data-mathplotwidget');
+      const raw = el.getAttribute('data-jpsplot') || el.getAttribute('data-mathplotwidget');
       if (!raw) { return; }
 
-      let opts;
-      try { opts = JSON.parse(decodeURIComponent(raw)); } catch (e) { return; }
-
+      let definition;
       try {
-        // Instancia el widget en cada contenedor.
-        const widget = new MathPlotWidget(el, opts || {});
-        // Mark container to prevent re-initialization.
-        el[WIDGET_MARK] = widget;
+        definition = JSON.parse(decodeURIComponent(raw));
       } catch (e) {
-        // Silently skip on errors.
+        return;
       }
+
+      // Mark before asynchronous rendering to avoid duplicate initialisation.
+      el[WIDGET_MARK] = {definition: definition, pending: true};
+      PlotRenderer.render(el, definition || {}).then((widget) => {
+        el[WIDGET_MARK] = widget || {definition: definition};
+      }).catch((error) => {
+        el[WIDGET_MARK] = {definition: definition, error: error};
+        el.textContent = 'No se pudo mostrar el plot: ' + (error.message || String(error));
+        window.console.error('Unable to render plot.', error);
+      });
     });
   };
 

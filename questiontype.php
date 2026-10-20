@@ -750,23 +750,23 @@ class qtype_numericaljps_answer_processor {
             return [null, null, null];
         }
 
-        // Strip spaces (which may be thousands separators) and change other forms
-        // of writing e to e.
+        // Strip spaces (which may be thousands separators).
         $response = str_replace(' ', '', $response);
-        $response = preg_replace('~(?:e|E|(?:x|\*|×)10(?:\^|\*\*))([+-]?\d+)~', 'e$1', $response);
-
-        // If a . is present or there are multiple , (i.e. 2,456,789 ) assume ,
-        // is a thouseands separator, and strip it, else assume it is a decimal
-        // separator, and change it to ..
-        if (strpos($response, '.') !== false || substr_count($response, ',') > 1) {
-            $response = str_replace(',', '', $response);
-        } else {
-            $response = str_replace([$this->thousandssep, $this->decsep, ','], ['', '.', '.'], $response);
-        }
+        // Recognise placeholders before normalising numeric notation, to preserve
+        // case-sensitive names such as [param.E3].
         $placeholder = $this->get_placeholder($response);
         if ($placeholder) {
             $numberstring = $placeholder;
         } else {
+            $response = preg_replace('~(?:e|E|(?:x|\*|×)10(?:\^|\*\*))([+-]?\d+)~', 'e$1', $response);
+
+            // If a . is present or there are multiple , (i.e. 2,456,789) assume ,
+            // is a thousands separator; otherwise interpret a single , as a decimal separator.
+            if (strpos($response, '.') !== false || substr_count($response, ',') > 1) {
+                $response = str_replace(',', '', $response);
+            } else {
+                $response = str_replace([$this->thousandssep, $this->decsep, ','], ['', '.', '.'], $response);
+            }
             // Parse real and complex values. Keep the public return shape used by
             // Moodle's numerical answer processor (three values); callers that
             // need the Complex object can parse the first value themselves.
@@ -872,8 +872,8 @@ class qtype_numericaljps_answer_processor {
      * @return bool whether it is valid.
      */
     public function get_placeholder($text): string|false {
-        // Valid variable names start with a $ followed by any number of letters, numbers, or underscores¡, opcionalmente : and a number.
-        preg_match('/^(\[[a-zA-Z0-9_]+\])\s*(.?)$/', $text, $matches);
+        // Dot-separated attributes and numeric array indices match jpscontext::plain_vars().
+        preg_match('/^(\[[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*\])\s*(.?)$/', $text, $matches);
         if (empty($matches)) {
             return false;
         }

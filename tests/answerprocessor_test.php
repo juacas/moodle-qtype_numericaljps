@@ -206,6 +206,14 @@ final class answerprocessor_test extends \advanced_testcase {
         ];
     }
 
+    /** Placeholders must retain their full path and case when stored as answers. */
+    public function test_apply_units_preserves_placeholder_paths(): void {
+        $ap = new qtype_numericaljps_answer_processor([], false, '.', ',');
+        foreach (['[result]', '[param.m]', '[param.tolerances.0]', '[param.E3]'] as $placeholder) {
+            $this->assertSame([$placeholder, '', null], $ap->apply_units($placeholder));
+        }
+    }
+
     /**
      * Test the apply_units function with various parameters and different units.
      *

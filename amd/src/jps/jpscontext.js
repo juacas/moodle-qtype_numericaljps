@@ -14,10 +14,13 @@ define([], () => {
       this.ctx_id = data.ctx_id ?? null;
       this.uuid = data.uuid ?? null;
       this.name = data.name ?? '';
+      this.description = data.description ?? '';
       this.context_version = data.context_version ?? 1;
       this.last_run = data.last_run ?? null;
       this.script = data.script ?? '';
       this.input_vars = data.input_vars ?? {};
+      this.files = data.files ?? {};
+      this.plots = data.plots ?? {};
       this.output_vars = data.output_vars ?? {};
       this.output_console = data.output_console ?? [];
       this.output_plots = data.output_plots ?? [];
@@ -64,11 +67,14 @@ define([], () => {
       return {
         ctx_id: this.ctx_id,
         name: this.name,
+        description: this.description,
         uuid: this.uuid,
         context_version: this.context_version,
         last_run: this.last_run,
         script: this.script,
         input_vars: this.input_vars,
+        files: this.files,
+        plots: this.plots,
         output_vars: this.output_vars,
         output_console: this.output_console,
         output_plots: this.output_plots,

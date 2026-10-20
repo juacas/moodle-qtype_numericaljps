@@ -94,16 +94,12 @@ class controller_jps extends external_api {
     /**
      * Summary of load_jpscontext
      * @param string $id
-     * @return array jpscontext as array
+     * @param int $courseid Course in which the management capability is checked.
+     * @return string Complete context JSON, matching the external service schema.
      */
-    public static function load_jpscontext(string $id, int $courseid): array {
-        self::validate_parameters(self::load_jpscontext_parameters(), ['id' => $id]);
-        $context = context_course::instance($courseid);
-        self::validate_context($context);
-        require_capability('qtype/numericaljps:managecontexts', $context);
-
-        $ctx = jpscontextmanager::get_context_by_id((int)$id);
-        return (array)json_decode($ctx->to_json(), true);
+    public static function load_jpscontext(string $id, int $courseid): string {
+        self::validate_parameters(self::load_jpscontext_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        return self::owned_context((int)$id, $courseid)->to_json();
     }
     /**
      * Return definition for load_jpscontext.
@@ -144,7 +140,9 @@ class controller_jps extends external_api {
 
         $result = [];
         foreach ($jpscontexts as $jpsctx) {
-            $label = format_string($jpsctx->name) . ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version . ' ' . ($jpsctx->usecount ?? 0) . ' uses.)';
+            $label = format_string($jpsctx->name) . ' ( UUID: ' . $jpsctx->uuid . ' v' . $jpsctx->version .
+                '; ' . ($jpsctx->definitioncount ?? 0) . ' question definitions; ' .
+                ($jpsctx->activitycount ?? 0) . ' activity uses.)';
             $result[] = ['id' => (string)$jpsctx->id, 'label' => $label];
         }
 
@@ -173,6 +171,7 @@ class controller_jps extends external_api {
             [
             'courseid' => new external_value(PARAM_INT, 'Course id'),
             'context' => new external_value(PARAM_RAW, 'jpscontext as string'),
+            'import' => new external_value(PARAM_BOOL, 'Validate as an imported context file', VALUE_DEFAULT, false),
             ]
         );
     }
@@ -182,17 +181,27 @@ class controller_jps extends external_api {
      * If no existing context with same UUID, store as version 1.
      * @param int $courseid
      * @param string $jpscontextjson
+     * @param bool $import Whether the JSON comes from an uploaded context file.
      * @return string jpscontext as JSON string
      */
-    public static function save_jpscontext(int $courseid, string $jpscontextjson): string {
+    public static function save_jpscontext(int $courseid, string $jpscontextjson, bool $import = false): string {
         global $USER;
-        self::validate_parameters(self::save_jpscontext_parameters(), ['courseid' => $courseid, 'context' => $jpscontextjson]);
-        $context = context_course::instance($courseid);
+        self::validate_parameters(self::save_jpscontext_parameters(),
+            ['courseid' => $courseid, 'context' => $jpscontextjson, 'import' => $import]);
+        $context = $courseid ? context_course::instance($courseid) : system::instance();
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
-        $jpscontext = jpscontext::from_json($jpscontextjson);
+        $jpscontext = $import ? jpscontext::from_import_json($jpscontextjson) : jpscontext::from_json($jpscontextjson);
         $jpscontext = jpscontextmanager::store_as_new_version(ctx: $jpscontext, user: $USER, courseid: $courseid);
-        return $jpscontext->to_json();
+        return self::saved_context_json($jpscontext);
+    }
+    /** Include current usage metadata and a non-blocking advisory after saving. */
+    private static function saved_context_json(jpscontext $ctx): string {
+        $current = jpscontextmanager::get_context_by_id((int)$ctx->id, true);
+        return json_encode(array_merge(
+            json_decode($ctx->to_json(), true, 512, JSON_THROW_ON_ERROR),
+            jpscontextmanager::context_metadata($current)
+        ), JSON_THROW_ON_ERROR);
     }
     /**
      * Return structure of save_jpscontext service.
@@ -208,10 +217,15 @@ class controller_jps extends external_api {
      * @return bool True if deleted, false if not found or in use.
      */
     public static function delete_jpscontext(int $id, int $courseid): bool {
+        global $USER;
         self::validate_parameters(self::delete_jpscontext_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
+
+        if (!jpscontextmanager::get_context_by_id($id, false, (int)$USER->id)) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
 
         return jpscontextmanager::delete_context_by_id($id);
     }
@@ -230,6 +244,118 @@ class controller_jps extends external_api {
             'id' => new external_value(PARAM_INT, 'Context id to delete'),
             'courseid' => new external_value(PARAM_INT, 'Course id'),
         ]);
+    }
+
+    /** Parameters shared by collection detail calls. */
+    public static function collection_item_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'id' => new external_value(PARAM_INT, 'Context id'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+        ]);
+    }
+
+    /** Validate capability and ownership before returning collection details. */
+    private static function owned_context(int $id, int $courseid): jpscontext {
+        global $USER;
+        $coursecontext = $courseid ? context_course::instance($courseid) : system::instance();
+        self::validate_context($coursecontext);
+        require_capability('qtype/numericaljps:managecontexts', $coursecontext);
+        $ctx = jpscontextmanager::get_context_by_id($id, false, (int)$USER->id);
+        if (!$ctx) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
+        return $ctx;
+    }
+
+    /** List the current user's contexts with sortable metadata. */
+    public static function get_jpscontext_collection_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+        ]);
+    }
+
+    public static function get_jpscontext_collection(int $courseid): string {
+        global $USER;
+        self::validate_parameters(self::get_jpscontext_collection_parameters(), ['courseid' => $courseid]);
+        $coursecontext = $courseid ? context_course::instance($courseid) : system::instance();
+        self::validate_context($coursecontext);
+        require_capability('qtype/numericaljps:managecontexts', $coursecontext);
+        return json_encode(jpscontextmanager::get_user_collection((int)$USER->id), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_collection_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Collection metadata as JSON');
+    }
+
+    public static function get_jpscontext_usages_parameters(): external_function_parameters {
+        return self::collection_item_parameters();
+    }
+
+    public static function get_jpscontext_usages(int $id, int $courseid): string {
+        self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        self::owned_context($id, $courseid);
+        return json_encode(jpscontextmanager::get_context_usages($id), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_usages_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Question usages as JSON');
+    }
+
+    public static function get_jpscontext_definitions_parameters(): external_function_parameters {
+        return self::collection_item_parameters();
+    }
+
+    public static function get_jpscontext_definitions(int $id, int $courseid): string {
+        self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        self::owned_context($id, $courseid);
+        return json_encode(jpscontextmanager::get_context_definitions($id), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_definitions_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Question definitions referencing a JPScript context as JSON');
+    }
+
+    public static function get_jpscontext_plots_parameters(): external_function_parameters {
+        return self::collection_item_parameters();
+    }
+
+    public static function get_jpscontext_plots(int $id, int $courseid): string {
+        self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
+        return json_encode(self::owned_context($id, $courseid)->get_plots(), JSON_THROW_ON_ERROR);
+    }
+
+    public static function get_jpscontext_plots_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Resolved plots as JSON');
+    }
+
+    public static function update_jpscontext_description_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'id' => new external_value(PARAM_INT, 'Context id'),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+            'description' => new external_value(PARAM_TEXT, 'Optional description'),
+            'name' => new external_value(PARAM_TEXT, 'Optional new context name', VALUE_DEFAULT, null, NULL_ALLOWED),
+        ]);
+    }
+
+    public static function update_jpscontext_description(int $id, int $courseid, string $description,
+            ?string $name = null): string {
+        global $USER;
+        self::validate_parameters(self::update_jpscontext_description_parameters(),
+            ['id' => $id, 'courseid' => $courseid, 'description' => $description, 'name' => $name]);
+        $ctx = self::owned_context($id, $courseid);
+        if ($name !== null) {
+            $name = trim($name);
+            if ($name === '' || \core_text::strlen($name) > 255) {
+                throw new \invalid_parameter_exception('Context name must be between 1 and 255 characters.');
+            }
+            $ctx->name = $name;
+        }
+        $ctx->description = $description;
+        return self::saved_context_json(jpscontextmanager::store_as_new_version($ctx, $USER, $courseid));
+    }
+
+    public static function update_jpscontext_description_returns(): external_description {
+        return new external_value(PARAM_RAW, 'Updated context as JSON');
     }
     /**
      * Parameter specification for run_jpscontext.
@@ -293,6 +419,9 @@ class controller_jps extends external_api {
         // Restrict to current user.
         global $USER;
         $ctx = jpscontextmanager::get_context_by_id((int)$id, false, $USER->id);
+        if (!$ctx) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
         if ($doinputvars) {
             jpscontextmanager::add_default_initial_vars(
                 jpscontext: $ctx,
@@ -348,16 +477,26 @@ class controller_jps extends external_api {
         } else {
             $ctx = jpscontext::from_json($jpscontext);
         }
-        // Inject initial_vars to simulate a run.
+        if (!$ctx) {
+            throw new \moodle_exception('invalidrecord', 'error');
+        }
+        // Inspect the current script, not a partial result or stale saved outputs.
         jpscontextmanager::add_default_initial_vars(
             jpscontext: $ctx,
             step: null,
             question: null,
             user: $USER
         );
-
         $ctx = self::run_engine($ctx);
+        if (!empty($ctx->runtimeinfo->error)) {
+            throw new \moodle_exception('contextui_scriptneedsreview', 'qtype_numericaljps', '',
+                $ctx->runtimeinfo->error);
+        }
         $vars = jpscontext::plain_vars('', $ctx->get_outputvars());
+        if (array_key_exists('plotdefs', $ctx->get_outputvars())) {
+            // Legacy inline plots are also a stored output variable. Keep its count visible.
+            $vars['plotdefs'] = $ctx->get_outputvars()['plotdefs'];
+        }
         $plots = $ctx->get_plots();
         // Extract names only.
         $plotnames = array_keys($plots);

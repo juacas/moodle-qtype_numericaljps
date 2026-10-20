@@ -8,6 +8,7 @@ $jpscriptid = required_param('jpscontextid', PARAM_ALPHANUM);
 
 
 $context = $courseid ? context_course::instance($courseid) : context_system::instance();
+require_capability('qtype/numericaljps:managecontexts', $context);
 $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/question/type/numericaljps/jpseditor.php', ['courseid' => $courseid]));
 $PAGE->set_pagelayout('embedded');

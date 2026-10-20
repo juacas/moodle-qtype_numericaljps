@@ -1,0 +1,200 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+namespace qtype_numericaljps;
+
+defined('MOODLE_INTERNAL') || die();
+
+/**
+ * Tests for plot definition extraction and embedding.
+ *
+ * @package qtype_numericaljps
+ * @copyright 2026 Juan Pablo de Castro
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class plotdefs_test extends \advanced_testcase {
+    public function test_persistent_plots_round_trip_and_bind_to_final_vars(): void {
+        $context = new jpscontext();
+        $context->script = 'xs = [1, 2];';
+        $context->plots = [
+            'chart' => [
+                'engine' => 'plotly',
+                'definition' => ['figure' => ['data' => [['x' => ['ref' => 'xs'], 'y' => [3, 4]]]]],
+            ],
+        ];
+        (new jpscripter($context))->run_script();
+
+        $this->assertArrayNotHasKey('plotdefs', $context->outputvars);
+        $this->assertSame([1, 2], $context->get_plots()['chart']['figure']['data'][0]['x']);
+        $copy = jpscontext::from_json($context->to_json());
+        $this->assertSame($context->plots, $copy->plots);
+        $copy->outputvars['xs'] = [8, 9];
+        $this->assertSame([8, 9], $copy->get_plots()['chart']['figure']['data'][0]['x']);
+        $this->assertSame(['ref' => 'xs'], $copy->plots['chart']['definition']['figure']['data'][0]['x']);
+        $copy->outputvars['data'] = (object)['series' => [10, 11]];
+        $copy->plots['chart']['definition']['figure']['data'][0]['x'] = ['ref' => 'data.series'];
+        $this->assertSame([10, 11], $copy->get_plots()['chart']['figure']['data'][0]['x']);
+        unset($copy->outputvars['xs']);
+        unset($copy->outputvars['data']);
+        $this->assertStringContainsString('data.series', $copy->get_plots()['chart']['__error']);
+    }
+
+    public function test_extract_plots_keeps_legacy_definition_compatible(): void {
+        $vars = [
+            'plotdefs' => [
+                [
+                    'name' => 'legacy',
+                    'samples' => [
+                        ['x_data' => [0, 1], 'y_data' => [0, 1]],
+                    ],
+                ],
+            ],
+        ];
+
+        $plots = jpscontext::extract_plots($vars);
+
+        $this->assertArrayHasKey('legacy', $plots);
+        $this->assertArrayNotHasKey('engine', $plots['legacy']);
+        $this->assertSame([0, 1], $plots['legacy']['samples'][0]['x_data']);
+    }
+
+    public function test_iframe_plot_uses_final_url_and_parameter_variables(): void {
+        $context = new jpscontext();
+        $context->outputvars = ['page' => 'https://example.org/chart', 'points' => [2, 4]];
+        $context->plots = [
+            'external' => [
+                'engine' => 'iframe',
+                'definition' => [
+                    'url' => ['ref' => 'page'],
+                    'params' => ['values' => ['ref' => 'points'], 'mode' => 'detail'],
+                    'height' => 400,
+                ],
+            ],
+        ];
+
+        $plot = $context->get_plots()['external'];
+        $this->assertSame('https://example.org/chart', $plot['url']);
+        $this->assertSame([2, 4], $plot['params']['values']);
+        $this->assertSame(['ref' => 'page'], $context->plots['external']['definition']['url']);
+        $context->outputvars['page'] = 'https://example.org/updated';
+        $this->assertSame('https://example.org/updated', $context->get_plots()['external']['url']);
+        unset($context->outputvars['page']);
+        $this->assertStringContainsString('page', $context->get_plots()['external']['__error']);
+    }
+
+    public function test_empty_iframe_params_are_serialized_as_array_for_the_browser(): void {
+        $context = new jpscontext();
+        $context->plots = [
+            'external' => [
+                'engine' => 'iframe',
+                'definition' => ['url' => 'https://example.org/view', 'params' => []],
+            ],
+        ];
+        $plots = json_decode(json_encode($context->get_plots(), JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame([], $plots['external']['params']);
+    }
+
+    public function test_extract_plots_preserves_plotly_figure(): void {
+        $plotly = [
+            'name' => 'plotly-example',
+            'engine' => 'plotly',
+            'figure' => [
+                'data' => [
+                    [
+                        'type' => 'scatter',
+                        'mode' => 'lines+markers',
+                        'x' => [1, 2, 3],
+                        'y' => [3, 1, 2],
+                    ],
+                ],
+                'layout' => [
+                    'title' => ['text' => 'Plotly test'],
+                ],
+                'config' => [
+                    'responsive' => true,
+                ],
+            ],
+        ];
+
+        $plots = jpscontext::extract_plots(['plotdefs' => [$plotly]]);
+
+        $this->assertArrayHasKey('plotly-example', $plots);
+        $this->assertSame('plotly', $plots['plotly-example']['engine']);
+        $this->assertSame($plotly['figure'], $plots['plotly-example']['figure']);
+    }
+
+    public function test_plot_bindings_store_references_and_materialize_on_render(): void {
+        $context = new jpscontext();
+        $context->script = 'xs = [0, 1, 2]; plotdefs = [{name: "dynamic", engine: "plotly", ' .
+            'figure: {data: [{type: "scatter", x: xs, y: [4, 5, 6]}]}}];';
+        (new jpscripter($context))->run_script();
+
+        $this->assertSame(['ref' => 'xs'], $context->outputvars['plotdefs'][0]['figure']['data'][0]['x']);
+        $this->assertSame([4, 5, 6], json_decode(json_encode(
+            $context->outputvars['plotdefs'][0]['figure']['data'][0]['y']), true));
+        $plots = $context->get_plots();
+        $this->assertSame([0, 1, 2], json_decode(json_encode($plots['dynamic']['figure']['data'][0]['x']), true));
+
+        $context->outputvars['xs'] = [7, 8, 9];
+        $this->assertSame([7, 8, 9], $context->get_plots()['dynamic']['figure']['data'][0]['x']);
+    }
+
+    public function test_changed_variable_does_not_replace_earlier_plot_value(): void {
+        $context = new jpscontext();
+        $context->script = 'xs = [0, 1]; plotdefs = [{name: "snapshot", ' .
+            'samples: [{x_data: xs}]}]; xs = [8, 9];';
+        (new jpscripter($context))->run_script();
+
+        $this->assertSame([0, 1], json_decode(json_encode(
+            $context->outputvars['plotdefs'][0]['samples'][0]['x_data']), true));
+        $this->assertSame([0, 1], json_decode(json_encode(
+            $context->get_plots()['snapshot']['samples'][0]['x_data']), true));
+    }
+
+    public function test_plot_name_reference_is_resolved_before_indexing(): void {
+        $context = new jpscontext();
+        $context->script = 'plotname = "named"; plotdefs = [{name: plotname, samples: []}];';
+        (new jpscripter($context))->run_script();
+
+        $this->assertSame(['ref' => 'plotname'], $context->outputvars['plotdefs'][0]['name']);
+        $this->assertSame('named', $context->get_plots()['named']['name']);
+    }
+
+    public function test_legacy_plot_binding_is_still_readable(): void {
+        $plots = jpscontext::extract_plots([
+            'xs' => [1, 2],
+            'plotdefs' => [['name' => 'legacy', 'samples' => [['x_data' => ['$jpsref' => 'xs']]]]],
+        ]);
+
+        $this->assertSame([1, 2], $plots['legacy']['samples'][0]['x_data']);
+    }
+
+    public function test_embed_plot_preserves_plotly_definition(): void {
+        $definition = [
+            'name' => 'chart',
+            'engine' => 'plotly',
+            'figure' => [
+                'data' => [
+                    ['type' => 'bar', 'x' => ['A', 'B'], 'y' => [2, 5]],
+                ],
+                'layout' => ['title' => ['text' => 'Bars']],
+                'config' => ['responsive' => true],
+            ],
+        ];
+
+        $html = \qtype_numericaljps_question::insert_plot_in_text('[plot-chart]', 'chart', $definition);
+
+        $this->assertStringContainsString('data-mathplotwidget=', $html);
+        $this->assertMatchesRegularExpression('/data-mathplotwidget="([^"]+)"/', $html);
+        preg_match('/data-mathplotwidget="([^"]+)"/', $html, $matches);
+        $decoded = json_decode(rawurldecode($matches[1]), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame('plotly', $decoded['engine']);
+        $this->assertSame($definition['figure'], $decoded['figure']);
+    }
+}

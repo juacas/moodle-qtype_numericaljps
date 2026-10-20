@@ -174,5 +174,12 @@ final class question_type_test extends \advanced_testcase {
         $this->assertTrue(qtype_numericaljps::is_valid_number('1,e8'));
         $this->assertFalse(qtype_numericaljps::is_valid_number('1001 xxx'));
         $this->assertTrue(qtype_numericaljps::is_valid_number('1.e8'));
+        $this->assertTrue(qtype_numericaljps::is_valid_number('[result]'));
+        $this->assertTrue(qtype_numericaljps::is_valid_number('[param.m]'));
+        $this->assertTrue(qtype_numericaljps::is_valid_number('[param.tolerances.0]'));
+        $this->assertTrue(qtype_numericaljps::is_valid_number('[param.E3]'));
+        $this->assertFalse(qtype_numericaljps::is_valid_number('[param..m]'));
+        $this->assertFalse(qtype_numericaljps::is_valid_number('[param.m'));
+        $this->assertFalse(qtype_numericaljps::is_valid_number('[param.m]+1'));
     }
 }

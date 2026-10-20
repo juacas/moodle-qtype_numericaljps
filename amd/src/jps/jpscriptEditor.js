@@ -6,16 +6,17 @@
 /* global monaco */
 define('jpscriptEditor', function(){
   'use strict';
-  const JPSCRIPT_KEYWORDS = ['func','function','global','return','if','else','while','for','foreach','print','halt', 'unset'];
+  const JPSCRIPT_KEYWORDS = ['func','function','global','var','return','if','else','while','for','foreach','print','halt', 'unset'];
   /**
    * Create and configure a Monaco editor instance for JPScript.
    * @param {string} containerId - The ID of the container element.
    * @param {string} initialCode - The initial code to load into the editor.
    * @param {Function} onBreakpointToggle - Callback when a breakpoint is toggled.
    * @param {Array} functionList - List of functions for autocomplete (optional).
+   * @param {Object} functionHelp - Signatures and usage documentation, keyed by function name.
    * @returns {*} - The created Monaco editor instance.
    */
-  function createEditor(containerId, initialCode, onBreakpointToggle, functionList=[]){
+  function createEditor(containerId, initialCode, onBreakpointToggle, functionList=[], functionHelp={}){
     if(!monaco || !monaco.editor){
       //console.error('Monaco not ready');
       return null;
@@ -30,7 +31,7 @@ define('jpscriptEditor', function(){
       operators:['=','+','-','*','/','%','==','!=','<','<=','>','>=','&&','||','!'],
       tokenizer:{
         root:[
-          [/\b(?:func|function|global|return|if|else|while|for|foreach|print|halt|unset)\b/,'keyword'],
+          [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/,'keyword'],
           [/[{}()\[\]]/,'@brackets'],
           [/[:]/,'delimiter'],
           [/[a-zA-Z_][a-zA-Z0-9_]*/,'identifier'],
@@ -115,15 +116,154 @@ define('jpscriptEditor', function(){
     });
 
     // Autocomplete provider
-    setupAutoComplete(functionList);
+    setupAutoComplete(functionList, functionHelp);
+    positionCompletionHelp(editor);
 
     return editor;
+  }
+
+  /**
+   * Monaco normally places completion documentation beside the suggestion list.
+   * Keep it below the list so both panels fit in the IDE viewport.
+   * @param {*} editor Monaco editor instance.
+   */
+  function positionCompletionHelp(editor) {
+    const root = editor.getDomNode();
+    if (!root || typeof MutationObserver === 'undefined') { return; }
+
+    let detailsNode = null;
+    let suggestionNode = null;
+    let shiftX = 0;
+    let shiftY = 0;
+    let scheduled = false;
+    const geometryObserver = new MutationObserver(schedule);
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+
+    /** Watch the current suggestion list and its documentation panel. */
+    function watchWidgets() {
+      const nextSuggestion = root.querySelector('.suggest-widget');
+      // Monaco renders detail overlays in a portal outside the editor DOM node.
+      const nextDetails = document.querySelector('.overflowingOverlayWidgets .suggest-details-container');
+      if (nextSuggestion === suggestionNode && nextDetails === detailsNode) { return; }
+      geometryObserver.disconnect();
+      if (resizeObserver) { resizeObserver.disconnect(); }
+      suggestionNode = nextSuggestion;
+      detailsNode = nextDetails;
+      shiftX = 0;
+      shiftY = 0;
+      for (const node of [suggestionNode, detailsNode]) {
+        if (node) {
+          geometryObserver.observe(node, {
+            attributes: true,
+            attributeFilter: ['style', 'class'],
+            childList: node === detailsNode,
+            subtree: node === detailsNode,
+            characterData: node === detailsNode
+          });
+          if (resizeObserver) { resizeObserver.observe(node); }
+        }
+      }
+      schedule();
+    }
+
+    /** Size the documentation to its content and place it under the list. */
+    function layout() {
+      watchWidgets();
+      if (!suggestionNode || !detailsNode) { return; }
+      const suggestion = suggestionNode.getBoundingClientRect();
+      if (!suggestion.width || !suggestion.height || !detailsNode.offsetWidth) { return; }
+      const detail = detailsNode.querySelector('.suggest-details');
+      const body = detail && detail.querySelector('.body');
+      if (!body) { return; }
+
+      const viewportWidth = document.documentElement.clientWidth;
+      const viewportHeight = document.documentElement.clientHeight;
+      const width = Math.min(Math.max(suggestion.width, 480), viewportWidth - 16);
+      const widthCss = `${width}px`;
+      if (detailsNode.style.width !== widthCss) { detailsNode.style.width = widthCss; }
+      const innerWidthCss = `${width - 2}px`;
+      if (detail.style.width !== innerWidthCss) { detail.style.width = innerWidthCss; }
+
+      const current = detailsNode.getBoundingClientRect();
+      const below = viewportHeight - suggestion.bottom - 12;
+      const above = suggestion.top - 12;
+      const contentHeight = Math.max(44, Math.ceil(body.scrollHeight + 4));
+      const placeBelow = below >= contentHeight || below >= above;
+      const available = Math.max(0, placeBelow ? below : above);
+      const height = Math.min(contentHeight, available);
+      const heightCss = `${height}px`;
+      if (detailsNode.style.height !== heightCss) { detailsNode.style.height = heightCss; }
+      if (detail.style.height !== `${Math.max(0, height - 2)}px`) {
+        detail.style.height = `${Math.max(0, height - 2)}px`;
+      }
+      if (detailsNode.style.maxHeight !== heightCss) { detailsNode.style.maxHeight = heightCss; }
+
+      const left = Math.max(8, Math.min(suggestion.left, viewportWidth - width - 8));
+      const top = placeBelow ? suggestion.bottom + 4 : suggestion.top - height - 4;
+      const nextX = Math.round(left - (current.left - shiftX));
+      const nextY = Math.round(top - (current.top - shiftY));
+      const transform = `translate(${nextX}px, ${nextY}px)`;
+      shiftX = nextX;
+      shiftY = nextY;
+      if (detailsNode.style.transform !== transform) { detailsNode.style.transform = transform; }
+    }
+
+    /** Coalesce layout updates from Monaco and viewport changes. */
+    function schedule() {
+      if (scheduled) { return; }
+      scheduled = true;
+      window.setTimeout(() => {
+        scheduled = false;
+        layout();
+      }, 0);
+    }
+
+    const discoveryObserver = new MutationObserver(watchWidgets);
+    discoveryObserver.observe(document.body, {childList: true, subtree: true});
+    watchWidgets();
+    window.addEventListener('resize', schedule);
+    const layoutListener = editor.onDidLayoutChange(schedule);
+    const scrollListener = editor.onDidScrollChange(schedule);
+    editor.onDidDispose(() => {
+      discoveryObserver.disconnect();
+      geometryObserver.disconnect();
+      if (resizeObserver) { resizeObserver.disconnect(); }
+      window.removeEventListener('resize', schedule);
+      layoutListener.dispose();
+      scrollListener.dispose();
+    });
   }
   /**
    * Configure autocomplete for the editor.
    * @param {Array} functionList - List of functions for autocomplete (optional).
+   * @param {Object} functionHelp - Signatures and usage documentation, keyed by function name.
    */
-  function setupAutoComplete(functionList = []){
+  function setupAutoComplete(functionList = [], functionHelp = {}){
+    /**
+     * Build a documented completion item for a built-in function.
+     * @param {string} name Full function name.
+     * @param {string} insertText Text to insert at the cursor.
+     * @returns {Object} Monaco completion item.
+     */
+    function functionSuggestion(name, insertText = name) {
+      const help = functionHelp[name];
+      const item = {
+        label: name,
+        kind: monaco.languages.CompletionItemKind.Function,
+        insertText
+      };
+      if (help) {
+        item.detail = help.signature;
+        item.documentation = {
+          value: `${help.description}\n\n**Ejemplo**\n\n\`\`\`jpscript\n${help.example}\n\`\`\``
+            + (help.output ? `\n\n**Resultado**\n\n\`\`\`text\n${help.output}\n\`\`\`` : '')
+        };
+        if (help.deprecated && monaco.languages.CompletionItemTag) {
+          item.tags = [monaco.languages.CompletionItemTag.Deprecated];
+        }
+      }
+      return item;
+    }
     /**
      * Build symbol index from source code.
      * @param {*} source
@@ -245,7 +385,7 @@ define('jpscriptEditor', function(){
       provideCompletionItems:(model, position)=>{
         const source = model.getValue();
         const { identifiers, functions, objAttrs } = buildSymbolIndex(source);
-        // Add tunctions from functionList.
+        // Add built-in functions from the controller.
         functionList.forEach(fn=>{
           identifiers.add(fn);
           functions.add(fn);
@@ -253,7 +393,7 @@ define('jpscriptEditor', function(){
         const lineText = model.getLineContent(position.lineNumber);
         const left = lineText.slice(0, position.column - 1);
 
-        const chainMatch = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.$/.exec(left);
+        const chainMatch = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\.([A-Za-z_]\w*)?$/.exec(left);
         let objectPath = null;
         if(chainMatch){
           objectPath = chainMatch[1];
@@ -264,24 +404,33 @@ define('jpscriptEditor', function(){
         if(objectPath){
           if(objAttrs.has(objectPath)){
             objAttrs.get(objectPath).forEach(attr=>{
+              if (attr === chainMatch[2]) { return; }
               suggestions.push({
                 label: attr,
                 kind: monaco.languages.CompletionItemKind.Property,
                 insertText: attr,
-                detail: `prop of ${objectPath}`
+                detail: `prop of ${objectPath}`,
+                sortText: `z_${attr}`
               });
             });
-            return { suggestions };
-          } else {
-            return { suggestions: [] };
           }
+          functionList.filter(name=>name.startsWith(objectPath + '.')).forEach(name=>{
+            const remainder = name.slice(objectPath.length + 1);
+            if (!remainder.includes('.')) {
+              const item = functionSuggestion(name, remainder);
+              item.filterText = remainder;
+              item.sortText = `a_${remainder}`;
+              suggestions.push(item);
+            }
+          });
+          return { suggestions };
         }
 
         identifiers.forEach(id=>{
-          suggestions.push({
-            label:id,
+          suggestions.push(functionList.includes(id) ? functionSuggestion(id) : {
+            label: id,
             kind: functions.has(id) ? monaco.languages.CompletionItemKind.Function : monaco.languages.CompletionItemKind.Variable,
-            insertText:id
+            insertText: id
           });
         });
         return { suggestions };

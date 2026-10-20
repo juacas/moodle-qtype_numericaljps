@@ -94,6 +94,40 @@ class BuiltinFunctions {
         }
         return $total;
     }
+
+    /**
+     * Return [rows, columns]. A flat vector is one row; [] has no dimensions.
+     * Matrix rows must be lists of equal length.
+     * @param mixed $data Vector or matrix.
+     * @return array{int,int}
+     */
+    public static function vec_size($data): array {
+        if (!is_array($data)) {
+            throw new InvalidArgumentException('vec.size espera una matriz o un vector.');
+        }
+        if ($data === []) {
+            return [0, 0];
+        }
+        if (!is_array(reset($data))) {
+            foreach ($data as $cell) {
+                if (is_array($cell)) {
+                    throw new InvalidArgumentException('vec.size espera un vector o una matriz rectangular.');
+                }
+            }
+            return [1, count($data)];
+        }
+        $width = null;
+        foreach ($data as $row) {
+            if (!is_array($row) || !array_is_list($row)) {
+                throw new InvalidArgumentException('vec.size espera una matriz rectangular.');
+            }
+            if ($width !== null && count($row) !== $width) {
+                throw new InvalidArgumentException('vec.size espera una matriz rectangular.');
+            }
+            $width = count($row);
+        }
+        return [count($data), $width];
+    }
     /**
      * Vector dot product: vec.dot(a, b) returns the dot product of two vectors a and b. If a and b are matrices, it returns the sum of element-wise products.
      * Inner product of a vector or a matrix with itself or another one.
@@ -172,6 +206,82 @@ class BuiltinFunctions {
 
         return self::transposeMatrix($matrix);
     }
+
+    /**
+     * Select matrix cells by zero-based row and column index lists.
+     * A vector is treated as a one-row matrix, as in vec.dot and vec.transpose.
+     * A single selected row returns a vector; columns retain their matrix shape.
+     * Use '*' for every row or column; omitted arguments default to '*'.
+     */
+    public static function vec_select($data, $rows = '*', $cols = '*'): array {
+        if (!is_array($data)) {
+            throw new InvalidArgumentException('vec.select espera una matriz o un vector.');
+        }
+        if ($data === []) {
+            self::selectIndices($rows, 0, 'rows');
+            self::selectIndices($cols, 0, 'cols');
+            return [];
+        }
+        $isvector = !is_array(reset($data));
+        $matrix = $isvector ? [array_values($data)] : array_values($data);
+        $width = null;
+        foreach ($matrix as $row) {
+            if ($isvector) {
+                foreach ($row as $cell) {
+                    if (is_array($cell)) {
+                        throw new InvalidArgumentException('vec.select espera un vector o una matriz rectangular.');
+                    }
+                }
+            } else if (!is_array($row) || !array_is_list($row)) {
+                throw new InvalidArgumentException('vec.select espera un vector o una matriz rectangular.');
+            }
+            if ($width !== null && count($row) !== $width) {
+                throw new InvalidArgumentException('vec.select espera una matriz rectangular.');
+            }
+            $width = count($row);
+        }
+        $selectedrows = self::selectIndices($rows, count($matrix), 'rows');
+        $selectedcols = self::selectIndices($cols, $width, 'cols');
+        $result = [];
+        foreach ($selectedrows as $i) {
+            $selectedrow = [];
+            foreach ($selectedcols as $j) {
+                $selectedrow[] = $matrix[$i][$j];
+            }
+            $result[] = $selectedrow;
+        }
+        if (count($selectedrows) === 1) {
+            return $result[0];
+        }
+        return $result;
+    }
+
+    /** Validate and retain the order of a list of indices. */
+    private static function selectIndices($indices, int $size, string $axis): array {
+        if ($indices === '*') {
+            return $size ? range(0, $size - 1) : [];
+        }
+        if (!is_array($indices) || !array_is_list($indices)) {
+            throw new InvalidArgumentException("Los índices $axis de vec.select deben ser un array o '*'.");
+        }
+        $result = [];
+        foreach ($indices as $index) {
+            if (!($index instanceof Complex) && !is_int($index) && !is_float($index)) {
+                throw new InvalidArgumentException("Los índices $axis de vec.select deben ser enteros.");
+            }
+            try {
+                $number = JPScripter::toNumber($index);
+            } catch (Complex_Exception $e) {
+                throw new InvalidArgumentException("Los índices $axis de vec.select deben ser enteros reales.", 0, $e);
+            }
+            if (!is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
+                    $number > PHP_INT_MAX || (float)$number !== (float)(int)$number || $number >= $size) {
+                throw new OutOfRangeException("Índice $axis fuera de rango en vec.select.");
+            }
+            $result[] = (int)$number;
+        }
+        return $result;
+    }
     /**
      * Builtin function to transpose a matrix (array of arrays).
      */
@@ -200,16 +310,14 @@ class BuiltinFunctions {
             $end = $start;
             }
         $end = JPScripter::toNumber($end);
+        if ($step !== null) {
+            $step = JPScripter::toNumber($step);
+        }
         if ($step === null || $step == 0) {
             if ($start > $end) {
                 $step = -1;
             } else {
                 $step = 1;
-            }
-        } else {
-            $step = JPScripter::toNumber($step);
-            if ($step == 0) {
-                throw new RuntimeException("range() step no puede ser 0");
             }
         }
         $result = [];

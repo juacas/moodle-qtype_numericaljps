@@ -7,18 +7,25 @@
 </head>
 <body id="jpsEditorBody">
   <div id="toolbar">
-    <span id="jpscontext_uuid_badge" class="badge" title="Context UUID" style="margin-right:12px;">UUID:</span>
-    <!-- Context name (editable) -->
-    <label class="badge" for="jpsContextName" style="margin-right:6px;" title="Title of the context">Nombre:</label>
-    <input id="jpsContextName" type="text" placeholder="Nombre del contexto"
-           style="min-width:220px; padding:4px 6px; border:1px solid var(--border); border-radius:3px; background: var(--bg); color: inherit;" />
-
-    <!-- Existing toolbar buttons -->
-    <button id="saveBtn" class="btn btn-outline-secondary" title="Save">Save</button>
-    <button id="saveCopyBtn" class="btn btn-outline-secondary" title="Save as copy">Save as copy</button>
-    <button id="exitBtn" class="btn btn-outline-secondary" title="Exit">Exit</button>
-    <button id="sampleBtn" class="btn icon-btn" title="Load sample code">{{#pix}} icons8-user-manual-48, qtype_numericaljps {{/pix}}</button>
-    <button id="themeToggleBtn" class="btn icon-btn" title="Toggle light/dark theme">{{#pix}}icons8-change-theme-48, qtype_numericaljps {{/pix}}</button>
+    <div class="jps-toolbar-fields">
+      <span id="jpscontext_uuid_badge" class="badge" title="Context UUID">UUID:</span>
+      <label class="badge" for="jpsContextName" title="Title of the context">Nombre:</label>
+      <input id="jpsContextName" type="text" placeholder="Nombre del contexto" />
+      <label class="badge" for="jpsContextDescription">Descripción:</label>
+      <input id="jpsContextDescription" type="text" placeholder="Descripción opcional" />
+    </div>
+    <div class="jps-toolbar-actions">
+      <button id="saveBtn" class="jps-toolbar-button" title="Save">Save</button>
+      <button id="saveCopyBtn" class="jps-toolbar-button" title="Save as copy">Save as copy</button>
+      <button id="filesBtn" class="jps-toolbar-button jps-toolbar-button-icon" type="button" title="Gestionar adjuntos de datos" aria-label="Gestionar adjuntos de datos">📎</button>
+      <span id="dirtyIndicator" class="jps-dirty-indicator" role="status"
+            title="JPScript modificado. No olvides grabar antes de cerrar."
+            aria-label="JPScript modificado. No olvides grabar antes de cerrar." hidden>⚠</span>
+      <button id="exitBtn" class="jps-toolbar-button" title="Exit">Exit</button>
+      <button id="sampleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Load sample code">{{#pix}} icons8-user-manual-48, qtype_numericaljps {{/pix}}</button>
+      <button id="themeToggleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Toggle light/dark theme">{{#pix}}icons8-change-theme-48, qtype_numericaljps {{/pix}}</button>
+    </div>
+    <div id="contextSharedWarning" class="jps-context-shared-warning" role="status"{{^sharedwarning}} hidden{{/sharedwarning}}>{{sharedwarning}}</div>
   </div>
 
 <!-- Loading spinner overlay -->
@@ -34,7 +41,7 @@
             <div id="editorTitle" class="panel-heading"
                  style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span>Script (JPScript)</span>
-                <span class="script-actions">
+                <span class="script-actions" style="display:flex;align-items:center;gap:4px;">
                     <button id="runBtn" class="icon-btn" title="Run script">▶</button>
                     <button id="continueBtn" class="icon-btn" title="Continue to next breakpoint" disabled>⏭</button>
                     <button id="stopDebugBtn" class="icon-btn" title="Stop debug session" disabled>⏹</button>
@@ -81,9 +88,10 @@
         <div id="plotPanel" class="panel plotPanel">
             <h2 class="panel-heading">
                 <span>Plots</span>
-                <span>
-                    <button id="showPlotsBtn" class="icon-btn" title="Show plots from result">📊</button>
-                    <button id="clearPlotsBtn" class="icon-btn" title="Clear plots">🗑</button>
+                <span class="jps-plot-actions">
+                    <button id="addPlotBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Añadir plot" aria-label="Añadir plot">＋</button>
+                    <button id="migratePlotsBtn" class="jps-toolbar-button" title="Migrar plotdefs del script" hidden>Migrar</button>
+                    <button id="showPlotsBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Actualizar visualizaciones" aria-label="Actualizar visualizaciones">⟳</button>
                 </span>
             </h2>
             <div id="plotsContainer" style="flex:1 1 auto; min-height:0; overflow:auto; padding:6px;">
@@ -105,7 +113,15 @@
             </span>
         </h2>
         <div id="consoleToolbar">
-            <input id="consoleCmd" placeholder="Command (e.g. inc(); counter = counter + 1; print(counter);)" />
+            <div class="console-command-wrapper">
+                <input id="consoleCmd" type="text" autocomplete="off" aria-autocomplete="list"
+                    aria-controls="consoleSuggestions" aria-expanded="false"
+                    placeholder="Command (e.g. inc(); counter = counter + 1; print(counter);)" />
+                <div id="consoleCompletion" hidden>
+                    <div id="consoleSuggestions" role="listbox"></div>
+                    <div id="consoleCompletionHelp" role="status" aria-live="polite" hidden></div>
+                </div>
+            </div>
             <button id="consoleExecBtn" title="Execute command">Exec</button>
         </div>
         <div class="panel-body" style="display:flex; flex-direction:column; padding:0;">
@@ -115,7 +131,7 @@
 </div>
 
 <script>
-    // Optional: fail-safe hide spinner after long delay
+    // Optional: fail-safe hide spinner after long delay.
     setTimeout(function(){ var el = document.getElementById('jpsLoading'); if (el) { el.classList.add('hide'); } }, 20000);
 </script>
 </body>

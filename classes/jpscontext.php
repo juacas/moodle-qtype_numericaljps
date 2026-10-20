@@ -39,6 +39,8 @@ class jpscontext {
     public $uuid;
     /** @var string name of the context */
     public $name;
+    /** @var string Optional human-readable description. */
+    public $description;
     /** @var int  */
     public $version;
     /** @var int */
@@ -51,6 +53,10 @@ class jpscontext {
     public $script;
     /** @var array */
     public $inputvars;
+    /** @var array<string,array{format:string,content:string}> */
+    public $files;
+    /** @var array<string,array{engine:string,definition:array}> Persistent plot definitions. */
+    public $plots;
     /** @var array */
     public $outputvars;
     /** @var array */
@@ -59,6 +65,10 @@ class jpscontext {
     public $outputplots;
     /** @var int optional. Not persisted. Calculated by jpscontextmanager. */
     public $usecount;
+    /** @var int optional. Referencing question definitions. */
+    public $definitioncount;
+    /** @var int optional. Non-preview activity usages of linked questions. */
+    public $activitycount;
     /**
      *  'terminated' exited normally or by a breakpoint.
      *  'steps'      number of steps executed.
@@ -79,13 +89,19 @@ class jpscontext {
         $this->id = null;
         $this->uuid = null;
         $this->name = '';
+        $this->description = '';
         $this->version = 0;
         $this->lastrun = 0;
         $this->script = '';
         $this->inputvars = [];
+        $this->files = [];
+        $this->plots = [];
         $this->outputvars = [];
         $this->outputconsole = [];
         $this->outputplots = [];
+        $this->usecount = 0;
+        $this->definitioncount = 0;
+        $this->activitycount = 0;
     }
     /**
      * Serialize to JSON.
@@ -95,10 +111,15 @@ class jpscontext {
             'ctx_id' => $this->id,
             'uuid' => $this->uuid,
             'name' => $this->name,
+            'description' => $this->description,
             'context_version' => (int) $this->version,
             'last_run' => (int) $this->lastrun,
+            'timecreated' => (int)$this->timecreated,
+            'timemodified' => (int)$this->timemodified,
             'script' => $this->script,
             'input_vars' => $this->inputvars,
+            'files' => (object)$this->files,
+            'plots' => (object)$this->plots,
             'output_vars' => $this->outputvars,
             'output_console' => $this->outputconsole ?? [],
             'output_plots' => $this->outputplots ?? [],
@@ -115,13 +136,19 @@ class jpscontext {
         $this->id = $data['ctx_id'] ?? null;
         $this->uuid = isset($data['uuid']) ? $data['uuid'] : null;
         $this->name = $data['name'] ?? '';
+        $this->description = $data['description'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
+        $this->timecreated = $data['timecreated'] ?? 0;
+        $this->timemodified = $data['timemodified'] ?? 0;
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
+        $this->files = $data['files'] ?? [];
+        $this->plots = $data['plots'] ?? [];
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
+        $this->runtimeinfo = $data['runtimeinfo'] ?? null;
     }
     /**
      * Deserialize from array.
@@ -131,13 +158,19 @@ class jpscontext {
         $this->id = $data['ctx_id'] ?? null;
         $this->uuid = isset($data['uuid']) ? $data['uuid'] : self::uuidv4();
         $this->name = $data['name'] ?? '';
+        $this->description = $data['description'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
+        $this->timecreated = $data['timecreated'] ?? 0;
+        $this->timemodified = $data['timemodified'] ?? 0;
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
+        $this->files = $data['files'] ?? [];
+        $this->plots = $data['plots'] ?? [];
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
+        $this->runtimeinfo = $data['runtimeinfo'] ?? null;
     }
     /**
      * Create jpscontext from array.
@@ -157,6 +190,79 @@ class jpscontext {
     public static function from_json(string $json): jpscontext {
         $ctx = new jpscontext();
         $ctx->load_json($json);
+        return $ctx;
+    }
+
+    /**
+     * Validate a portable context file and ignore its platform-local database ID.
+     * This does not execute the script or materialise plot references.
+     * @param string $json Complete exported context.
+     * @return jpscontext Validated context, ready for UUID-based storage.
+     */
+    public static function from_import_json(string $json): jpscontext {
+        // Some text editors add a UTF-8 byte order mark to JSON files.
+        $json = preg_replace('/^\xEF\xBB\xBF/', '', $json);
+        try {
+            $data = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \moodle_exception('contextui_invalidjson', 'qtype_numericaljps');
+        }
+        $invalid = static function(string $field): void {
+            throw new \moodle_exception('contextui_invalidcontextfield', 'qtype_numericaljps', '', $field);
+        };
+        if (!($data instanceof \stdClass)) {
+            $invalid('context');
+        }
+        foreach (['name', 'script'] as $field) {
+            if (!isset($data->$field) || !is_string($data->$field)) {
+                $invalid($field);
+            }
+        }
+        if (\core_text::strlen($data->name) > 255) {
+            $invalid('name');
+        }
+        if (isset($data->description) && !is_string($data->description)) {
+            $invalid('description');
+        }
+        if (isset($data->uuid) && (!is_string($data->uuid) ||
+                !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $data->uuid))) {
+            $invalid('uuid');
+        }
+        foreach (['context_version', 'last_run', 'timecreated', 'timemodified'] as $field) {
+            if (isset($data->$field) && (!is_int($data->$field) || $data->$field < 0)) {
+                $invalid($field);
+            }
+        }
+        foreach (['input_vars', 'output_vars', 'files', 'plots', 'output_console', 'output_plots', 'runtimeinfo'] as $field) {
+            if (isset($data->$field) && !is_array($data->$field) && !($data->$field instanceof \stdClass)) {
+                $invalid($field);
+            }
+        }
+        foreach (['output_console', 'output_plots'] as $field) {
+            if (isset($data->$field) && !is_array($data->$field)) {
+                $invalid($field);
+            }
+        }
+        $ctx = self::from_json($json);
+        $ctx->id = null;
+        if ($ctx->uuid !== null) {
+            $ctx->uuid = strtolower($ctx->uuid);
+        }
+        require_once(__DIR__ . '/../JPScript/DataFiles.php');
+        \JPScriptDataFiles::validate($ctx->files);
+        foreach ($ctx->plots as $id => $record) {
+            // PHP converts numeric object keys to integer array keys when decoding JSON.
+            $id = (string)$id;
+            if ($id === '' || str_contains($id, '[') || str_contains($id, ']') ||
+                    preg_match('/[[:cntrl:]]/', $id) ||
+                    in_array($id, ['__proto__', 'constructor', 'prototype'], true) ||
+                    !is_array($record) || !isset($record['engine'], $record['definition']) ||
+                    !in_array($record['engine'], ['mathplot', 'plotly', 'iframe'], true) ||
+                    !is_array($record['definition']) ||
+                    ($record['definition'] && array_is_list($record['definition']))) {
+                $invalid('plots.' . $id);
+            }
+        }
         return $ctx;
     }
     /**
@@ -192,11 +298,32 @@ class jpscontext {
     }
     /**
      * Get plot definitions from context.
-     * Curently stored in outputvars['plotdefs'].
+     * Resolve persistent definitions using the final output variables.
      * @return array
      */
     public function get_plots(): array {
-        return self::extract_plots($this->outputvars ?? []);
+        if (empty($this->plots)) {
+            return self::extract_plots($this->outputvars ?? []);
+        }
+        $plots = [];
+        foreach ($this->plots as $id => $record) {
+            if (!is_string($id) || $id === '' || !is_array($record)) {
+                continue;
+            }
+            $definition = $record['definition'] ?? [];
+            if (!is_array($definition)) {
+                continue;
+            }
+            $definition['name'] = $id;
+            $definition['engine'] = $record['engine'] ?? 'mathplot';
+            $missing = plotbindings::missingrefs($definition, $this->outputvars ?? []);
+            if ($missing) {
+                $plots[$id] = ['__error' => 'Variables no disponibles: ' . implode(', ', $missing)];
+                continue;
+            }
+            $plots[$id] = plotbindings::materialize($definition, $this->outputvars ?? []);
+        }
+        return $plots;
     }
     /**
      * Extract plots from outputvars ensuring neme=>plot structure.
@@ -207,6 +334,7 @@ class jpscontext {
         $plots = [];
         if (isset($vars['plotdefs']) && is_array($vars['plotdefs'])) {
             foreach ($vars['plotdefs'] as $name => $plotdef) {
+                $plotdef = plotbindings::materialize($plotdef, $vars);
                 if (!isset($name) && !isset($plotdef['name'])) {
                     continue;
                 }

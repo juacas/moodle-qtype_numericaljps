@@ -44,10 +44,15 @@ class jpscripter {
      */
     private int $endTime;
     /**
-     * Execution time in milliseconds
+     * Execution time in microseconds
      * @var float
      */
     private float $executionTimeMs;
+    /**
+     * Parse time in microseconds
+     * @var float
+     */
+    private float $parseTime;
 
     /**
      * Constructor.
@@ -62,17 +67,27 @@ class jpscripter {
      * @return object The result of the script execution. Not a jpscontext, but an object with 'vars' and 'output' properties.
      */
     public function run_script(): object {
-        // Timer start.
-        $this->startTime = time();
+        require_once($GLOBALS['CFG']->dirroot . '/question/type/numericaljps/JPScript/DataFiles.php');
+        // Timer start in microseconds.
+        $starttime = microtime(true);
+        // Store start time in seconds as timestamp.
+        $this->startTime = $starttime * 1000000;
+        \JPScriptDataFiles::validate($this->context->files);
+
         $script = $this->context->script;
         $env = (object)[
             'vars' => $this->context->inputvars,
+            'files' => $this->context->files,
         ];
+        // Create a new interpreter instance and load the script.
         $interp = new \JPScripterInterpreter($script);
+        // Parse time in milliseconds.
+        $this->parseTime = (int) ((microtime(true) - $starttime) * 1000);
         $result = $interp->runScript($env);
         // Timer end.
-        $this->endTime = time();
-        $this->executionTimeMs = ($this->endTime - $this->startTime) * 1000;
+        $endtime = microtime(true);
+        $this->endTime = (int) (microtime(true)*1000000); // Store end time in seconds as timestamp.
+        $this->executionTimeMs = (int) ((microtime(true) - $starttime) * 1000); // Execution time in milliseconds.
         // Build a new jpscontext with updated vars.
         $ctx = $this->context;
         $outputvars = [];
@@ -80,17 +95,27 @@ class jpscripter {
         foreach ($result->vars as $varname => $value) {
             $outputvars[$varname] = $value;
         }
-        $ctx->outputvars = $outputvars;
+        $ctx->outputvars = plotbindings::compact($outputvars, $interp->ast);
+        if (!empty($ctx->plots)) {
+            // Definitions are persisted independently once a context has been migrated.
+            unset($ctx->outputvars['plotdefs']);
+        }
+
+        $lastvalue = $result->lastValue ?? null;
+        if (isset($outputvars['plotdefs']) && $lastvalue === $outputvars['plotdefs']) {
+            $lastvalue = $ctx->outputvars['plotdefs'] ?? null;
+        }
 
         $ctx->outputconsole = $result->output;
         $ctx->lastrun = $this->endTime;
         $ctx->runtimeinfo = (object)[
             'terminated' => $result->terminated,
             'steps' => $result->steps,
-            'lastValue' => $result->lastValue,
+            'lastValue' => $lastvalue,
             'line' => $result->line,
             'col' => $result->col,
             'executionTimeMs' => $this->executionTimeMs,
+            'parseTime' => $this->parseTime,
             'lastrun' => $this->endTime,
             'error' => $result->error ?? null,
             'reason' => $result->reason ?? null,

@@ -1,0 +1,121 @@
+/** Floating fullscreen control shared by plot renderers. */
+define([], function() {
+    'use strict';
+
+    const controls = new WeakMap();
+
+    /** Attach a fullscreen button to a rendered plot. */
+    function attach(container, resize, position) {
+        destroy(container);
+        const saved = {};
+        ['position', 'inset', 'width', 'height', 'zIndex', 'background', 'overflow'].forEach(key => {
+            saved[key] = container.style[key];
+        });
+        const computedPosition = window.getComputedStyle ? window.getComputedStyle(container).position : 'static';
+        if (!container.style.position || computedPosition === 'static') { container.style.position = 'relative'; }
+        const restoreStyles = keepAnchor => {
+            ['position', 'inset', 'width', 'height', 'zIndex', 'background', 'overflow'].forEach(key => {
+                container.style[key] = saved[key];
+            });
+            // Keep each plot as the containing block for its own floating button.
+            if (keepAnchor && (!saved.position || computedPosition === 'static')) {
+                container.style.position = 'relative';
+            }
+        };
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'jps-plot-fullscreen';
+        Object.assign(button.style, {
+            position: 'absolute', top: '8px', zIndex: '10000', width: '36px', height: '36px',
+            border: '1px solid #687481', borderRadius: '4px', background: 'rgba(255, 255, 255, .94)',
+            color: '#263747', cursor: 'pointer', fontSize: '22px', lineHeight: '1'
+        });
+        button.style[position === 'left' ? 'left' : 'right'] = '8px';
+        let fallback = false;
+        let expanded = false;
+        let disposed = false;
+        const notifyResize = value => {
+            if (typeof resize === 'function') {
+                const schedule = window.requestAnimationFrame || (callback => window.setTimeout(callback, 0));
+                schedule(() => { if (!disposed) { resize(value); } });
+            }
+        };
+        const update = () => {
+            if (disposed) { return; }
+            const next = fallback || document.fullscreenElement === container;
+            if (next !== expanded) {
+                expanded = next;
+                if (next) {
+                    Object.assign(container.style, {
+                        width: '100vw', height: '100vh', background: '#fff', overflow: 'hidden'
+                    });
+                } else {
+                    restoreStyles(true);
+                }
+                notifyResize(next);
+            }
+            button.textContent = next ? '❐' : '⛶';
+            button.title = next ? 'Restaurar tamaño' : 'Pantalla completa';
+            button.setAttribute('aria-label', button.title);
+        };
+        const restoreFallback = () => {
+            fallback = false;
+            update();
+        };
+        const enterFallback = () => {
+            if (disposed) { return; }
+            fallback = true;
+            Object.assign(container.style, {position: 'fixed', inset: '0', zIndex: '2147483647'});
+            update();
+        };
+        const onKeydown = event => {
+            if (event.key === 'Escape' && (fallback || document.fullscreenElement === container)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (fallback) { restoreFallback(); }
+                else { Promise.resolve(document.exitFullscreen()).catch(() => {}); }
+            }
+        };
+        button.addEventListener('click', () => {
+            if (fallback) {
+                restoreFallback();
+            } else if (document.fullscreenElement === container) {
+                Promise.resolve(document.exitFullscreen()).catch(() => {});
+            } else if (typeof container.requestFullscreen === 'function') {
+                try {
+                    Promise.resolve(container.requestFullscreen()).then(update).catch(enterFallback);
+                } catch (error) {
+                    enterFallback();
+                }
+            } else {
+                enterFallback();
+            }
+        });
+        document.addEventListener('fullscreenchange', update);
+        document.addEventListener('keydown', onKeydown, true);
+        update();
+        container.appendChild(button);
+        const control = {destroy: () => {
+            if (disposed) { return; }
+            disposed = true;
+            document.removeEventListener('fullscreenchange', update);
+            document.removeEventListener('keydown', onKeydown, true);
+            if (document.fullscreenElement === container && document.exitFullscreen) {
+                Promise.resolve(document.exitFullscreen()).catch(() => {});
+            }
+            restoreStyles(false);
+            button.remove();
+            controls.delete(container);
+        }};
+        controls.set(container, control);
+        return control;
+    }
+
+    /** Remove a plot's fullscreen control. */
+    function destroy(container) {
+        const control = controls.get(container);
+        if (control) { control.destroy(); }
+    }
+
+    return {attach, destroy};
+});
