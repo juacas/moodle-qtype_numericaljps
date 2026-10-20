@@ -39,6 +39,18 @@ describe('plotSourceEditor', () => {
         ]);
     });
 
+    test('locates keyed legacy plots using their map keys even when name is missing or different', () => {
+        const source = 'plotdefs = {"Graff": {name: "grafff", samples: []}, areas: {engine: "plotly", figure: {data: []}}};';
+        expect(editor.locateCollection(source).kind).toBe('object');
+        expect(editor.locateArray(source)).toBeNull();
+        const items = editor.locateItems(source);
+        expect(items.map(item => [item.name, item.engine])).toEqual([
+            ['Graff', 'mathplot'], ['areas', 'plotly']
+        ]);
+        expect(items.map(item => source.slice(item.start, item.end))).toEqual(items.map(item => item.text));
+        expect(editor.locatePlot(source, 'areas').key).toBe('areas');
+    });
+
     test('inserts a Plotly plot into an existing plotdefs array', () => {
         const source = 'plotdefs = [{name: "legacy", samples: []}];';
         const result = editor.insertPlot(source, 'plotly', 'visual');

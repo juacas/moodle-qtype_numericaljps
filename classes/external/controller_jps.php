@@ -94,20 +94,12 @@ class controller_jps extends external_api {
     /**
      * Summary of load_jpscontext
      * @param string $id
-     * @return array jpscontext as array
+     * @param int $courseid Course in which the management capability is checked.
+     * @return string Complete context JSON, matching the external service schema.
      */
-    public static function load_jpscontext(string $id, int $courseid): array {
+    public static function load_jpscontext(string $id, int $courseid): string {
         self::validate_parameters(self::load_jpscontext_parameters(), ['id' => $id, 'courseid' => $courseid]);
-        $context = context_course::instance($courseid);
-        self::validate_context($context);
-        require_capability('qtype/numericaljps:managecontexts', $context);
-
-        global $USER;
-        $ctx = jpscontextmanager::get_context_by_id((int)$id, false, (int)$USER->id);
-        if (!$ctx) {
-            throw new \moodle_exception('invalidrecord', 'error');
-        }
-        return (array)json_decode($ctx->to_json(), true);
+        return self::owned_context((int)$id, $courseid)->to_json();
     }
     /**
      * Return definition for load_jpscontext.
@@ -179,6 +171,7 @@ class controller_jps extends external_api {
             [
             'courseid' => new external_value(PARAM_INT, 'Course id'),
             'context' => new external_value(PARAM_RAW, 'jpscontext as string'),
+            'import' => new external_value(PARAM_BOOL, 'Validate as an imported context file', VALUE_DEFAULT, false),
             ]
         );
     }
@@ -188,15 +181,17 @@ class controller_jps extends external_api {
      * If no existing context with same UUID, store as version 1.
      * @param int $courseid
      * @param string $jpscontextjson
+     * @param bool $import Whether the JSON comes from an uploaded context file.
      * @return string jpscontext as JSON string
      */
-    public static function save_jpscontext(int $courseid, string $jpscontextjson): string {
+    public static function save_jpscontext(int $courseid, string $jpscontextjson, bool $import = false): string {
         global $USER;
-        self::validate_parameters(self::save_jpscontext_parameters(), ['courseid' => $courseid, 'context' => $jpscontextjson]);
-        $context = context_course::instance($courseid);
+        self::validate_parameters(self::save_jpscontext_parameters(),
+            ['courseid' => $courseid, 'context' => $jpscontextjson, 'import' => $import]);
+        $context = $courseid ? context_course::instance($courseid) : system::instance();
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
-        $jpscontext = jpscontext::from_json($jpscontextjson);
+        $jpscontext = $import ? jpscontext::from_import_json($jpscontextjson) : jpscontext::from_json($jpscontextjson);
         $jpscontext = jpscontextmanager::store_as_new_version(ctx: $jpscontext, user: $USER, courseid: $courseid);
         return self::saved_context_json($jpscontext);
     }

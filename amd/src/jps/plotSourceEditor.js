@@ -320,11 +320,11 @@ define([], function() {
     }
 
     /**
-     * Locate the last literal assignment to plotdefs.
+     * Locate the last literal array or object assignment to plotdefs.
      * @param {string} source JPScript source.
-     * @returns {Object|null} Array bounds, if present.
+     * @returns {Object|null} Collection bounds and kind, if present.
      */
-    function locateArray(source) {
+    function locateCollection(source) {
         let found = null;
         for (let p = 0; p < source.length;) {
             if (source[p] === '"' || source[p] === "'") {
@@ -349,14 +349,25 @@ define([], function() {
             let valueStart = skipSpace(source, p);
             if (source[valueStart] !== '=' || source[valueStart + 1] === '=') { continue; }
             valueStart = skipSpace(source, valueStart + 1);
-            if (source[valueStart] !== '[') { continue; }
-            const end = findMatching(source, valueStart, '[', ']');
+            const open = source[valueStart];
+            if (open !== '[' && open !== '{') { continue; }
+            const end = findMatching(source, valueStart, open, open === '[' ? ']' : '}');
             if (end !== -1) {
-                found = {start: valueStart, end: end};
+                found = {start: valueStart, end: end, kind: open === '[' ? 'array' : 'object'};
                 p = end + 1;
             }
         }
         return found;
+    }
+
+    /**
+     * Locate a legacy array assignment for source insertion.
+     * @param {string} source JPScript source.
+     * @returns {Object|null} Array bounds, if present.
+     */
+    function locateArray(source) {
+        const collection = locateCollection(source);
+        return collection && collection.kind === 'array' ? {start: collection.start, end: collection.end} : null;
     }
 
     /**
@@ -382,15 +393,30 @@ define([], function() {
     }
 
     /**
-     * Locate object entries in the plotdefs array.
+     * Locate plot objects in a plotdefs array or a map keyed by plot identifier.
      * @param {string} source JPScript source.
      * @param {Object} variables Output variables used for names.
      * @returns {Array} Plot source items.
      */
     function locateItems(source, variables) {
-        const arr = locateArray(source);
+        const arr = locateCollection(source);
         if (!arr) { return []; }
         const out = [];
+        if (arr.kind === 'object') {
+            try {
+                const ast = parseObject(source.slice(arr.start, arr.end + 1));
+                ast.entries.forEach(entry => {
+                    if (entry.node.type !== 'object') { return; }
+                    const start = arr.start + entry.node.start;
+                    const end = arr.start + entry.node.end;
+                    const engine = entry.node.entries.find(value => value.key === 'engine');
+                    out.push({start, end, text: source.slice(start, end), name: entry.key, key: entry.key,
+                        engine: engine && engine.node.type === 'literal' && typeof engine.node.value === 'string' ?
+                            engine.node.value.toLowerCase() : 'mathplot'});
+                });
+            } catch (ignore) {}
+            return out;
+        }
         let p = arr.start + 1;
         while (p < arr.end) {
             p = skipSpace(source, p);
@@ -523,6 +549,7 @@ define([], function() {
 
     return {
         parseObject: parseObject,
+        locateCollection: locateCollection,
         locateArray: locateArray,
         locateItems: locateItems,
         locatePlot: locatePlot,

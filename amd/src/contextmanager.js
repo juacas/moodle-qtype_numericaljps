@@ -64,6 +64,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                 usages: 'get_jpscontext_usages',
                 definitions: 'get_jpscontext_definitions',
                 plots: 'get_jpscontext_plots',
+                export: 'load_jpscontext',
+                import: 'save_jpscontext',
                 description: 'update_jpscontext_description',
                 delete: 'delete_jpscontext'
             };
@@ -204,6 +206,35 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         return show(options.context, options.opener);
     }
 
+    async function exportContext(options) {
+        const button = options.opener;
+        if (button) { button.disabled = true; }
+        try {
+            const ctx = await createDetailViews(options.courseid).request('export', {id: String(options.context.id)});
+            const blob = new Blob([JSON.stringify(ctx, null, 2) + '\n'], {type: 'application/json;charset=utf-8'});
+            const url = window.URL.createObjectURL(blob);
+            const link = node('a');
+            const name = Array.from(ctx.name || ctx.uuid || 'jpscontext')
+                .filter(char => char.charCodeAt(0) >= 32).join('').replace(/[\\/:*?"<>|]/g, '_');
+            link.href = url;
+            link.download = (name || 'jpscontext') + '.json';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
+        } catch (error) { report(error); }
+        finally { if (button) { button.disabled = false; } }
+    }
+
+    function readContextFile(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new window.FileReader();
+            reader.onload = () => resolve(String(reader.result).replace(/^\uFEFF/, ''));
+            reader.onerror = () => reject(new Error(t('filereaderror')));
+            reader.readAsText(file, 'UTF-8');
+        });
+    }
+
     function open(options) {
         const modal = dialog(t('title'), document.activeElement);
         const {request, usages, definitions, variables, plots} = createDetailViews(options.courseid, options.cmid);
@@ -221,6 +252,19 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         search.setAttribute('aria-label', search.placeholder);
         const newButton = node('button', 'btn btn-primary', t('create'));
         newButton.type = 'button';
+        const importButton = node('button', 'btn btn-outline-secondary jps-context-import');
+        importButton.type = 'button';
+        importButton.title = t('import');
+        importButton.setAttribute('aria-label', t('import'));
+        const importIcon = node('i', 'fa fa-upload');
+        importIcon.setAttribute('aria-hidden', 'true');
+        importButton.appendChild(importIcon);
+        const fileInput = node('input');
+        fileInput.type = 'file';
+        fileInput.accept = '.json,application/json';
+        fileInput.hidden = true;
+        fileInput.setAttribute('aria-label', t('import'));
+        importButton.onclick = () => fileInput.click();
         const viewControls = node('div', 'btn-group jps-context-view-controls');
         viewControls.setAttribute('role', 'group');
         viewControls.setAttribute('aria-label', t('viewgroup'));
@@ -237,9 +281,43 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                 button.appendChild(symbol);
                 viewControls.appendChild(button);
             });
-        toolbar.append(search, newButton, viewControls);
+        toolbar.append(search, newButton, importButton, fileInput, viewControls);
+        const importStatus = node('div', 'jps-context-import-status');
+        importStatus.setAttribute('role', 'status');
+        importStatus.hidden = true;
         const list = node('div', 'jps-context-list');
-        modal.body.append(toolbar, list);
+        modal.body.append(toolbar, importStatus, list);
+
+        fileInput.onchange = async () => {
+            const file = fileInput.files[0];
+            if (!file) { return; }
+            importButton.disabled = true;
+            try {
+                const json = await readContextFile(file);
+                let data;
+                try { data = JSON.parse(json); }
+                catch (error) { throw new Error(t('invalidjson')); }
+                contexts = await request('collection');
+                const existing = data && typeof data.uuid === 'string' && contexts.find(ctx =>
+                    String(ctx.uuid).toLowerCase() === data.uuid.toLowerCase());
+                if (existing && !window.confirm(t('importreplace', existing.name) + '\n' +
+                        ContextCard.usageWarning(existing))) { return; }
+                const saved = await request('import', {context: json, import: true});
+                query = '';
+                search.value = '';
+                const updated = applyIDESave(saved, saved.ctx_id, true);
+                if (options.onSaved) { options.onSaved(updated); }
+                importStatus.replaceChildren(node('div', 'alert alert-success', t('imported', saved.name)));
+                if (saved.sharedwarning) {
+                    importStatus.appendChild(node('div', 'alert alert-warning', saved.sharedwarning));
+                }
+                importStatus.hidden = false;
+            } catch (error) { report(error); }
+            finally {
+                importButton.disabled = false;
+                fileInput.value = '';
+            }
+        };
 
         const filtered = () => contexts.filter(ctx =>
             (ctx.name + ' ' + ctx.description).toLocaleLowerCase().includes(query))
@@ -367,6 +445,9 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
             );
             cell.lastElementChild.title = t('delete');
             cell.lastElementChild.setAttribute('aria-label', t('delete'));
+            cell.appendChild(ContextCard.downloadButton(opener => exportContext({
+                courseid: options.courseid, context: ctx, opener
+            })));
             return cell;
         }
 
@@ -410,6 +491,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                         },
                         onSelect: () => select(ctx),
                         onEdit: () => edit(ctx),
+                        onExport: opener => exportContext({courseid: options.courseid, context: ctx, opener}),
                         onDelete: () => remove(ctx)
                     });
                     cards.appendChild(card);
@@ -491,5 +573,5 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         search.focus();
     }
 
-    return {open, openDetail};
+    return {open, openDetail, exportContext};
 });

@@ -141,6 +141,7 @@ define([], function() {
         edit.title = usageWarning(ctx) || t('edit');
         if (options.onEdit) { edit.onclick = options.onEdit; }
         actions.appendChild(edit);
+        actions.appendChild(downloadButton(options.onExport));
         if (options.onDelete) {
             const remove = node('button', 'btn btn-outline-danger btn-sm', '🗑');
             remove.type = 'button';
@@ -163,5 +164,23 @@ define([], function() {
         return counts.definitions > 1 || counts.activities > 1 ? t('sharedwarning', counts) : '';
     }
 
-    return {render, identity, metric, mergeMetadata, usageWarning};
+    /**
+     * Create the download action shared by cards and table rows.
+     * @param {function} onExport Optional export handler receiving the button.
+     * @returns {HTMLElement} Download button.
+     */
+    function downloadButton(onExport) {
+        const button = node('button', 'btn btn-outline-secondary btn-sm jps-context-export');
+        button.type = 'button';
+        button.dataset.jpsAction = 'export';
+        button.title = t('export');
+        button.setAttribute('aria-label', t('export'));
+        const icon = node('i', 'fa fa-download');
+        icon.setAttribute('aria-hidden', 'true');
+        button.appendChild(icon);
+        if (onExport) { button.onclick = event => onExport(event.currentTarget); }
+        return button;
+    }
+
+    return {render, identity, metric, mergeMetadata, usageWarning, downloadButton};
 });

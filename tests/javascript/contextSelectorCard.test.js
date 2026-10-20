@@ -12,6 +12,7 @@ test('manager selection updates the hidden context ID and its visible card', () 
   let selector;
   let managerOptions;
   let detailOptions;
+  let exportOptions;
   const ajax = {call: jest.fn(() => [Promise.resolve({vars: [], plotdefs: {}})])};
   const translations = {script: 'Script', outputvars: 'Output vars'};
   let contextCard;
@@ -26,7 +27,8 @@ test('manager selection updates the hidden context ID and its visible card', () 
     M,
     require: (names, callback) => callback({
       open: options => { managerOptions = options; },
-      openDetail: options => { detailOptions = options; }
+      openDetail: options => { detailOptions = options; },
+      exportContext: options => { exportOptions = options; }
     })
   }, {filename: file});
   selector.init('id_jpscontextid', 'id_managejpscontexts', 3);
@@ -46,6 +48,9 @@ test('manager selection updates the hidden context ID and its visible card', () 
     .toContain('3');
   expect(document.querySelectorAll('#jps-selected-context-card .jps-context-metric')).toHaveLength(4);
   expect(document.querySelector('#jps-selected-context-card [data-jps-action="edit"]')).not.toBeNull();
+  document.querySelector('#jps-selected-context-card [data-jps-action="export"] .fa-download').click();
+  expect(exportOptions).toEqual(expect.objectContaining({courseid: 3,
+    context: expect.objectContaining({id: 7, uuid: 'uuid-7'})}));
   document.querySelector('#jps-selected-context-card [data-jps-detail="variables"]').click();
   expect(detailOptions.type).toBe('variables');
   document.querySelector('#jps-selected-context-card [data-jps-detail="definitions"]').click();

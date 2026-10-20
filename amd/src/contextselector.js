@@ -16,7 +16,7 @@
  * JavaScript for the JPS variable inspector. Injects a collapsible div
  * with variable badges after each editor field.
  *
- * @package    qtype_numericaljps
+ * @module     qtype_numericaljps/contextselector
  * @copyright  2023-2024 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -249,7 +249,11 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         return promise;
     }
 
-    /** A missing context is represented by an empty field (or 0 in older forms). */
+    /**
+     * A missing context is represented by an empty field (or 0 in older forms).
+     * @param {string|number} value Context ID from the form.
+     * @returns {boolean} Whether the value is a persisted context ID.
+     */
     function hasContextId(value) {
         return /^[1-9][0-9]*$/.test(String(value || ''));
     }
@@ -904,6 +908,14 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                     return;
                 }
                 const detail = event.target.closest('[data-jps-detail]');
+                const download = event.target.closest('[data-jps-action="export"]');
+                if (download && hasContextId(selectEl.value)) {
+                    event.preventDefault();
+                    require(['qtype_numericaljps/contextmanager'], Manager => Manager.exportContext({
+                        courseid, context: selectedMeta, opener: download
+                    }));
+                    return;
+                }
                 if (detail && hasContextId(selectEl.value)) {
                     event.preventDefault();
                     require(['qtype_numericaljps/contextmanager'], Manager => Manager.openDetail({

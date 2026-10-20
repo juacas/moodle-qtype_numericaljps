@@ -114,6 +114,8 @@ class jpscontext {
             'description' => $this->description,
             'context_version' => (int) $this->version,
             'last_run' => (int) $this->lastrun,
+            'timecreated' => (int)$this->timecreated,
+            'timemodified' => (int)$this->timemodified,
             'script' => $this->script,
             'input_vars' => $this->inputvars,
             'files' => (object)$this->files,
@@ -137,6 +139,8 @@ class jpscontext {
         $this->description = $data['description'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
+        $this->timecreated = $data['timecreated'] ?? 0;
+        $this->timemodified = $data['timemodified'] ?? 0;
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
         $this->files = $data['files'] ?? [];
@@ -144,6 +148,7 @@ class jpscontext {
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
+        $this->runtimeinfo = $data['runtimeinfo'] ?? null;
     }
     /**
      * Deserialize from array.
@@ -156,6 +161,8 @@ class jpscontext {
         $this->description = $data['description'] ?? '';
         $this->version = $data['context_version'] ?? 0;
         $this->lastrun = $data['last_run'] ?? 0;
+        $this->timecreated = $data['timecreated'] ?? 0;
+        $this->timemodified = $data['timemodified'] ?? 0;
         $this->script = $data['script'] ?? '';
         $this->inputvars = $data['input_vars'] ?? [];
         $this->files = $data['files'] ?? [];
@@ -163,6 +170,7 @@ class jpscontext {
         $this->outputvars = $data['output_vars'] ?? [];
         $this->outputconsole = $data['output_console'] ?? [];
         $this->outputplots = $data['output_plots'] ?? [];
+        $this->runtimeinfo = $data['runtimeinfo'] ?? null;
     }
     /**
      * Create jpscontext from array.
@@ -182,6 +190,79 @@ class jpscontext {
     public static function from_json(string $json): jpscontext {
         $ctx = new jpscontext();
         $ctx->load_json($json);
+        return $ctx;
+    }
+
+    /**
+     * Validate a portable context file and ignore its platform-local database ID.
+     * This does not execute the script or materialise plot references.
+     * @param string $json Complete exported context.
+     * @return jpscontext Validated context, ready for UUID-based storage.
+     */
+    public static function from_import_json(string $json): jpscontext {
+        // Some text editors add a UTF-8 byte order mark to JSON files.
+        $json = preg_replace('/^\xEF\xBB\xBF/', '', $json);
+        try {
+            $data = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \moodle_exception('contextui_invalidjson', 'qtype_numericaljps');
+        }
+        $invalid = static function(string $field): void {
+            throw new \moodle_exception('contextui_invalidcontextfield', 'qtype_numericaljps', '', $field);
+        };
+        if (!($data instanceof \stdClass)) {
+            $invalid('context');
+        }
+        foreach (['name', 'script'] as $field) {
+            if (!isset($data->$field) || !is_string($data->$field)) {
+                $invalid($field);
+            }
+        }
+        if (\core_text::strlen($data->name) > 255) {
+            $invalid('name');
+        }
+        if (isset($data->description) && !is_string($data->description)) {
+            $invalid('description');
+        }
+        if (isset($data->uuid) && (!is_string($data->uuid) ||
+                !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $data->uuid))) {
+            $invalid('uuid');
+        }
+        foreach (['context_version', 'last_run', 'timecreated', 'timemodified'] as $field) {
+            if (isset($data->$field) && (!is_int($data->$field) || $data->$field < 0)) {
+                $invalid($field);
+            }
+        }
+        foreach (['input_vars', 'output_vars', 'files', 'plots', 'output_console', 'output_plots', 'runtimeinfo'] as $field) {
+            if (isset($data->$field) && !is_array($data->$field) && !($data->$field instanceof \stdClass)) {
+                $invalid($field);
+            }
+        }
+        foreach (['output_console', 'output_plots'] as $field) {
+            if (isset($data->$field) && !is_array($data->$field)) {
+                $invalid($field);
+            }
+        }
+        $ctx = self::from_json($json);
+        $ctx->id = null;
+        if ($ctx->uuid !== null) {
+            $ctx->uuid = strtolower($ctx->uuid);
+        }
+        require_once(__DIR__ . '/../JPScript/DataFiles.php');
+        \JPScriptDataFiles::validate($ctx->files);
+        foreach ($ctx->plots as $id => $record) {
+            // PHP converts numeric object keys to integer array keys when decoding JSON.
+            $id = (string)$id;
+            if ($id === '' || str_contains($id, '[') || str_contains($id, ']') ||
+                    preg_match('/[[:cntrl:]]/', $id) ||
+                    in_array($id, ['__proto__', 'constructor', 'prototype'], true) ||
+                    !is_array($record) || !isset($record['engine'], $record['definition']) ||
+                    !in_array($record['engine'], ['mathplot', 'plotly', 'iframe'], true) ||
+                    !is_array($record['definition']) ||
+                    ($record['definition'] && array_is_list($record['definition']))) {
+                $invalid('plots.' . $id);
+            }
+        }
         return $ctx;
     }
     /**

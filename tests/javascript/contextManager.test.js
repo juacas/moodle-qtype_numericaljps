@@ -13,6 +13,8 @@ function loadManager(responses, renderer) {
     get_jpscontext_definitions: 'definitions',
     get_jpscontext_plots: 'plots',
     get_output_varnames: 'variables',
+    load_jpscontext: 'export',
+    save_jpscontext: 'import',
     update_jpscontext_description: 'description',
     delete_jpscontext: 'delete'
   };
@@ -27,6 +29,8 @@ function loadManager(responses, renderer) {
   window.requirejs = {config: jest.fn()};
   const translations = {
     selected: 'Seleccionado', script: 'Script', outputvars: 'Output vars', create: 'Crear nuevo',
+    export: 'Descargar contexto JSON', import: 'Cargar contexto JSON', imported: 'Contexto {$a} importado.',
+    importreplace: 'Actualizar {$a}?', invalidjson: 'JSON no válido', filereaderror: 'No se pudo leer el fichero',
     nousages: 'Este contexto no está vinculado a preguntas.', editdetails: 'Editar descripción',
     delete: 'Borrar contexto', inuse_title: 'Contexto en uso',
     inuse_message: 'No se puede borrar: {$a->definitions} definiciones; {$a->activities} usos.',
@@ -73,6 +77,105 @@ const contexts = [
   {id: 1, uuid: 'uuid-a', name: 'Alfa', description: 'primero', version: 1,
     timecreated: 100, timemodified: 150, usecount: 0, scriptsize: 100, outputvars: 1, outputplots: 0}
 ];
+
+test('download exports the complete server context and is available in cards and rows', async () => {
+  document.body.innerHTML = '';
+  const full = {ctx_id: 2, uuid: 'uuid-b', name: 'Beta/contexto', context_version: 3,
+    description: 'Descripción', script: 'x = 3;', output_vars: {x: 3}, input_vars: {seed: 1},
+    files: {'data.csv': {format: 'csv', content: 'x,y\n1,2'}},
+    plots: {chart: {engine: 'iframe', definition: {params: {x: {ref: 'x'}}}}},
+    runtimeinfo: {steps: 3}, output_console: ['3']};
+  let blob;
+  window.URL.createObjectURL = jest.fn(value => { blob = value; return 'blob:context'; });
+  window.URL.revokeObjectURL = jest.fn();
+  let downloaded;
+  const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function() {
+    downloaded = {name: this.download, href: this.href};
+  });
+  const {manager, ajax, Notification} = loadManager({collection: contexts, export: full});
+  manager.open({courseid: 3, selected: '', editorUrl: '/jpseditor.php'});
+  await flush();
+  const button = document.querySelector('.jps-context-export');
+  expect(button.querySelector('.fa-download')).not.toBeNull();
+  await button.onclick({currentTarget: button});
+  const text = await new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsText(blob);
+  });
+  expect(JSON.parse(text)).toEqual(full);
+  expect(downloaded).toEqual({name: 'Beta_contexto.json', href: 'blob:context'});
+  expect(button.disabled).toBe(false);
+  expect(document.querySelector('a[download]')).toBeNull();
+  expect(ajax.call).toHaveBeenCalledWith([{methodname: 'qtype_numericaljps_load_jpscontext',
+    args: {courseid: 3, id: '1'}}]);
+  expect(Notification.alert).not.toHaveBeenCalled();
+  await flush();
+  expect(window.URL.revokeObjectURL).toHaveBeenCalledWith('blob:context');
+  document.querySelector('[data-view="table"]').click();
+  expect(document.querySelectorAll('.jps-context-table .jps-context-export .fa-download')).toHaveLength(2);
+  click.mockRestore();
+});
+
+test('upload imports through the context API and updates the collection and callback', async () => {
+  document.body.innerHTML = '';
+  const raw = JSON.stringify({uuid: 'uuid-new', name: 'Importado', script: 'x=1;'});
+  const saved = {ctx_id: 8, uuid: 'uuid-new', name: 'Importado', script: 'x=1;', context_version: 1,
+    output_vars: {x: 1}, plots: {}, description: ''};
+  const onSaved = jest.fn();
+  const {manager, ajax, Notification} = loadManager({collection: contexts, import: saved});
+  manager.open({courseid: 3, selected: '', onSaved});
+  await flush();
+  expect(document.querySelector('.jps-context-import .fa-upload')).not.toBeNull();
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {value: [new File([raw], 'context.json')]});
+  await input.onchange();
+  expect(ajax.call).toHaveBeenCalledWith([{methodname: 'qtype_numericaljps_save_jpscontext',
+    args: {courseid: 3, context: raw, import: true}}]);
+  expect(document.querySelectorAll('.jps-context-card')).toHaveLength(3);
+  expect(document.querySelector('.jps-context-recently-edited').textContent).toContain('Importado');
+  expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 8, name: 'Importado'}));
+  expect(document.querySelector('.jps-context-import-status').textContent).toContain('Contexto Importado importado.');
+  expect(document.querySelector('.jps-context-import').disabled).toBe(false);
+  expect(Notification.alert).not.toHaveBeenCalled();
+});
+
+test('upload asks before replacing an existing UUID and preserves a single card', async () => {
+  document.body.innerHTML = '';
+  const saved = {ctx_id: 1, uuid: 'uuid-a', name: 'Alfa nueva', context_version: 2, script: '', description: '',
+    sharedwarning: 'Cambios compartidos'};
+  const {manager, ajax} = loadManager({collection: contexts, import: saved});
+  manager.open({courseid: 3, selected: '1'});
+  await flush();
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {value: [new File([
+    JSON.stringify({uuid: 'UUID-A', name: 'Alfa nueva', script: ''})
+  ], 'context.json')]});
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  await input.onchange();
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Alfa'));
+  expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname === 'qtype_numericaljps_save_jpscontext')).toBe(false);
+  confirm.mockReturnValue(true);
+  await input.onchange();
+  expect(document.querySelectorAll('.jps-context-card')).toHaveLength(2);
+  expect(document.querySelector('.jps-context-current').textContent).toContain('Alfa nueva');
+  expect(document.querySelector('.jps-context-import-status .alert-warning').textContent).toBe('Cambios compartidos');
+  confirm.mockRestore();
+});
+
+test('invalid JSON cannot save or change the collection', async () => {
+  document.body.innerHTML = '';
+  const {manager, ajax, Notification} = loadManager({collection: contexts});
+  manager.open({courseid: 3, selected: ''});
+  await flush();
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {value: [new File(['{invalid'], 'context.json')]});
+  await input.onchange();
+  expect(Notification.alert).toHaveBeenCalledWith(expect.anything(), 'JSON no válido', expect.anything());
+  expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname === 'qtype_numericaljps_save_jpscontext')).toBe(false);
+  expect(document.querySelectorAll('.jps-context-card')).toHaveLength(2);
+  expect(document.querySelector('.jps-context-import').disabled).toBe(false);
+});
 
 test('collection filters title and description, switches layout, and selects a context', async () => {
   document.body.innerHTML = '<button id="opener">Abrir</button>';

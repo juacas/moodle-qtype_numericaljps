@@ -68,8 +68,12 @@ describe('persistent plot definitions', () => {
   test('detects inline legacy plots without matching comments, strings or empty lists', () => {
     const {api} = loadController(context());
     expect(api.hasLegacyPlots('plotdefs = [{name: "legacy", samples: []}];')).toBe(true);
+    expect(api.hasLegacyPlots('plotdefs = {areas: {samples: []}};')).toBe(true);
     expect(api.hasLegacyPlots('plotdefs = [];')).toBe(false);
+    expect(api.hasLegacyPlots('plotdefs = {};')).toBe(false);
     expect(api.hasLegacyPlots('// plotdefs = [{name: "fake"}]\nmessage = "plotdefs = [{name: 1}]";'))
+      .toBe(false);
+    expect(api.hasLegacyPlots('// plotdefs = {fake: {samples: []}}\nmessage = "plotdefs = {fake: {}}";'))
       .toBe(false);
     expect(api.hasLegacyPlots('xs = [1, 2];')).toBe(false);
   });
@@ -192,6 +196,42 @@ describe('persistent plot definitions', () => {
     const {api} = loadController(ctx);
     expect(() => api.migrateLegacy(script)).toThrow(/chart\.samples\[0\]\.y_data.*variable final/);
     expect(ctx.plots).toEqual({});
+  });
+
+  test('migration accepts a keyed map, preserving identifiers, refs and the surrounding script', () => {
+    const script = `xs = [1, 2];
+plotdefs = {
+  Graff: {name: "grafff", samples: [{x_data: xs, y_data: [3, 4]}]},
+  areas: {samples: [{points: [{x: -10 + 4, y: 0}]}]}
+};
+remaining = 9;`;
+    const ctx = {script, plots: {}, output_vars: {xs: [1, 2], plotdefs: {
+      Graff: {name: 'grafff', samples: [{x_data: {ref: 'xs'}, y_data: [3, 4]}]},
+      areas: {samples: [{points: [{x: -6, y: 0}]}]}
+    }}};
+    const {api, onChange} = loadController(ctx);
+    const migrated = api.migrateLegacy(script);
+    expect(Object.keys(ctx.plots)).toEqual(['Graff', 'areas']);
+    expect(ctx.plots.Graff.definition.samples[0].x_data).toEqual({ref: 'xs'});
+    expect(ctx.plots.Graff.definition.name).toBeUndefined();
+    expect(ctx.plots.areas.definition.samples[0].points[0].x).toBe(-6);
+    expect(migrated).toContain('xs = [1, 2];');
+    expect(migrated).toContain('remaining = 9;');
+    expect(api.hasLegacyPlots(migrated)).toBe(false);
+    expect(ctx.output_vars.plotdefs).toBeUndefined();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  test('keyed-map migration rejects stale arithmetic outputs without modifying the context', () => {
+    const script = 'plotdefs = {areas: {samples: [{points: [{x: -10 + 4, y: 0}]}]}};';
+    const ctx = {script, plots: {}, output_vars: {plotdefs: {
+      areas: {samples: [{points: [{x: -10, y: 0}]}]}
+    }}};
+    const {api, onChange} = loadController(ctx);
+    expect(() => api.migrateLegacy(script)).toThrow(/areas\.samples\[0\]\.points\[0\]\.x.*Ejecute JPScript de nuevo/);
+    expect(ctx.plots).toEqual({});
+    expect(ctx.output_vars.plotdefs).toBeDefined();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   test('migration accepts Areas with arithmetic coordinates and source comments', () => {

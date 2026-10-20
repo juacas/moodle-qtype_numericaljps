@@ -116,7 +116,7 @@ define([
 
     async function insertNewPlot() {
         if (!context) { return; }
-        if (!ids().length && SourceEditor.locateArray(context.script || '')) {
+        if (!ids().length && SourceEditor.locateCollection(context.script || '')) {
             throw new Error('Migra primero los plotdefs existentes desde el botón Migrar del panel Plots.');
         }
         const engine = await askEngine();
@@ -228,14 +228,15 @@ define([
     function migrateLegacy(script) {
         const vars = outputVars;
         const definitions = vars.plotdefs;
-        if (ids().length || !Array.isArray(definitions) || !definitions.length) {
+        if (ids().length || !definitions || typeof definitions !== 'object' || !Object.keys(definitions).length) {
             throw new Error('No hay definiciones antiguas pendientes de migrar.');
         }
-        const match = SourceEditor.locateArray(script);
+        const match = SourceEditor.locateCollection(script);
         const items = SourceEditor.locateItems(script, vars);
-        if (!match || items.length !== definitions.length ||
+        if (!match || (match.kind === 'array' && !Array.isArray(definitions)) ||
+                items.length !== Object.keys(definitions).length ||
                 (script.match(/\bplotdefs\b/g) || []).length !== 1) {
-            throw new Error('La asignación de plotdefs no es una lista literal aislada. Revísala antes de migrar.');
+            throw new Error('La asignación de plotdefs no es una lista u objeto literal aislado. Revísala antes de migrar.');
         }
         function problem(node, value, path) {
             if (node.type === 'expression') {
@@ -281,7 +282,11 @@ define([
         }
         const next = {};
         items.forEach((item, index) => {
-            const definition = clone(definitions[index]);
+            const key = match.kind === 'object' ? item.key : index;
+            if (!Object.prototype.hasOwnProperty.call(definitions, key)) {
+                throw new Error('El plot "' + item.name + '" no coincide con la última ejecución. Ejecute JPScript de nuevo.');
+            }
+            const definition = clone(definitions[key]);
             const ast = SourceEditor.parseObject(item.text);
             if (!item.name) {
                 throw new Error('El plot #' + (index + 1) +
