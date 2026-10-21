@@ -147,9 +147,10 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
 
                     return saveContext(finalCtx)
                     .then(async(savedCtx) => {
-                        const warning = el('contextSharedWarning');
+                        const warning = el('contextSharedWarningIcon');
                         if (warning) {
-                            warning.textContent = savedCtx.sharedwarning || '';
+                            warning.title = savedCtx.sharedwarning || '';
+                            warning.setAttribute('aria-label', savedCtx.sharedwarning || '');
                             warning.hidden = !savedCtx.sharedwarning;
                         }
                         // Tell opener to update with the saved context.
@@ -183,6 +184,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
 
             }
             if (exit) {
+                disableCloseGuard();
                 IDE.showToast('JPScript guardando.', 'info', 1000);
                 window.close();
                 return;

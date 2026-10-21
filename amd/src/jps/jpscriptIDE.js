@@ -17,9 +17,10 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/plotCodeController',
   'qtype_numericaljps/jps/plotBindings',
   'qtype_numericaljps/jps/plotFullscreen',
+  'qtype_numericaljps/contextdiff',
 ],
 (Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController, PlotBindings,
-  PlotFullscreen) => {
+  PlotFullscreen, ContextDiff) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -45,6 +46,7 @@ define('jpscriptIDE', [
      * @returns
      */
     function el(id) { return document.getElementById(id); }
+    const getString = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
 
     let lastPlotDefs = {};
     let commandHistory = [];
@@ -996,6 +998,12 @@ define('jpscriptIDE', [
       } else if (uuidSpan) {
         uuidSpan.textContent = 'UUID Will be assigned on first save.';
       }
+      const sharedWarning = el('contextSharedWarningIcon');
+      if (sharedWarning && Object.prototype.hasOwnProperty.call(activejpscontext, 'sharedwarning')) {
+        sharedWarning.title = activejpscontext.sharedwarning || '';
+        sharedWarning.setAttribute('aria-label', activejpscontext.sharedwarning || '');
+        sharedWarning.hidden = !activejpscontext.sharedwarning;
+      }
       // Render input vars.
       renderInputVars(activejpscontext);
       // Load code in editor.
@@ -1037,12 +1045,52 @@ define('jpscriptIDE', [
       // Update Exit button callback. Call with null context.
       const exitBtn = el('exitBtn');
       if (exitBtn !== null) {
-        exitBtn.onclick = () => {
+        exitBtn.onclick = async() => {
+          const context = getContext();
+          checkDirty();
+          if (!isDirtyFlag) {
+            onIDECallback(context, 'exit');
+            return;
+          }
+          const previous = savedcontext ? savedcontext.clone() : {};
+          const inlinePlotLabel = name => getString('inlineplot', name);
+          const action = await ContextDiff.review({
+            title: getString('unsavedtitle'),
+            message: getString('unsavedmessage'),
+            warning: context.sharedwarning || '',
+            previous,
+            incoming: context,
+            previousLabel: getString('currentscript'),
+            incomingLabel: getString('unsavedscript'),
+            translate: key => getString(key),
+            opener: exitBtn,
+            sections: [
+              {title: getString('contextdetails'),
+                previous: {name: previous.name, description: previous.description},
+                incoming: {name: context.name, description: context.description}},
+              {title: getString('inputvariables'), previous: previous.input_vars, incoming: context.input_vars},
+              {title: getString('attachments'), previous: previous.files, incoming: context.files},
+              {title: getString('plots'), previous: ContextDiff.plotEntries(previous, inlinePlotLabel),
+                incoming: ContextDiff.plotEntries(context, inlinePlotLabel)}
+            ],
+            buttons: [
+              {value: 'cancel', label: getString('cancel'), className: 'btn btn-outline-secondary'},
+              {value: 'discard', label: getString('discardexit'), className: 'btn btn-outline-danger'},
+              {value: 'save', label: getString('saveandexit'), className: 'btn btn-primary'}
+            ]
+          });
+          if (action === 'cancel' || action === null) { return; }
           try {
-            onIDECallback(getContext(), 'exit');
-            } catch (e) {
-              window.console.error('Exit error: ' + e.message);
+            if (action === 'save') {
+              const saved = await onIDECallback(context, 'save');
+              if (!saved) { return; }
+              setContext(saved);
+              clearDirty();
             }
+            onIDECallback(action === 'save' ? getContext() : context, 'exit');
+          } catch (e) {
+            window.console.error('Exit error: ' + e.message);
+          }
         };
       }
       // Update Save button callback.
@@ -1223,33 +1271,12 @@ define('jpscriptIDE', [
       // Activa el guard de cierre al iniciar.
       updateContext();
       const wasDirty = isDirtyFlag;
-      isDirtyFlag = force || !compareContexts(savedcontext, activejpscontext);
+      isDirtyFlag = force || !ContextDiff.areEqual(savedcontext, activejpscontext);
       if (isDirtyFlag && !wasDirty) {
         onIDECallback(activejpscontext, 'dirty');
       }
       updateExitSaveButtons();
       return isDirtyFlag;
-    }
-    /**
-     * Compare contexts field by field.
-     * @param {object} ctx1
-     * @param {object} ctx2
-     * @returns {boolean} true if equal, false if different.
-     */
-    function compareContexts(ctx1, ctx2) {
-      if (!ctx1 || !ctx2) {return false;}
-      // Compare only relevant fields.
-      const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'files', 'plots', 'name', 'description'];
-      for (const key of keys) {
-        const val1 = ctx1[key];
-        const val2 = ctx2[key];
-        const valStr1 = (typeof val1 === 'string') ? val1 : JSON.stringify(val1);
-        const valStr2 = (typeof val2 === 'string') ? val2 : JSON.stringify(val2);
-        if (valStr1 !== valStr2) {
-          return false;
-        }
-      }
-      return true;
     }
     /**
      * Clear the modified flag, take a copy of the context and refresh Save buttons.

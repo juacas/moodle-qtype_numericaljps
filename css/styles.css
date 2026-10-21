@@ -86,16 +86,19 @@ body#jpsEditorBody.light #toolbar {
 #jpsEditorBody #toolbar .jps-toolbar-fields { min-width: 0; }
 #jpsEditorBody #toolbar .jps-toolbar-actions { margin-left: auto; }
 
-#jpsEditorBody .jps-context-shared-warning {
-    flex-basis: 100%;
-    padding: 8px 12px;
-    border: 1px solid #b88922;
-    border-radius: 4px;
-    background: #fff3cd;
-    color: #664d03;
+#jpsEditorBody .jps-context-shared-warning-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    color: #b02a37;
+    font-size: 18px;
+    line-height: 1;
+    cursor: help;
 }
 
-#jpsEditorBody .jps-context-shared-warning[hidden] { display: none; }
+#jpsEditorBody .jps-context-shared-warning-icon[hidden] { display: none; }
 
 #jpsEditorBody #toolbar .jps-toolbar-button,
 #jpsEditorBody #plotPanel .jps-toolbar-button {

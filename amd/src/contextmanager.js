@@ -1,7 +1,8 @@
 /** Collection browser for the current user's JPScript contexts. */
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
 define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
-    'qtype_numericaljps/contextcard'], function(Ajax, Notification, ContextSelector, ContextCard) {
+    'qtype_numericaljps/contextcard', 'qtype_numericaljps/contextdiff'],
+function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
     'use strict';
 
     const t = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
@@ -326,166 +327,29 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         return input;
     }
 
-    let monacoPromise;
-    function loadMonaco() {
-        if (window.monaco && window.monaco.editor && window.monaco.editor.createDiffEditor) {
-            return Promise.resolve(window.monaco);
-        }
-        if (!monacoPromise) {
-            const base = M.cfg.wwwroot + '/question/type/numericaljps/javascript/monaco/vs';
-            window.requirejs.config({paths: {vs: base}});
-            if (!window.MonacoEnvironment) {
-                window.MonacoEnvironment = {getWorkerUrl: () => base + '/base/worker/workerMain.js'};
-            }
-            monacoPromise = new Promise((resolve, reject) => {
-                require(['vs/editor/editor.main'], () => {
-                    if (window.monaco && window.monaco.editor && window.monaco.editor.createDiffEditor) {
-                        resolve(window.monaco);
-                    } else { reject(new Error(t('diffunavailable'))); }
-                }, reject);
-            }).catch(error => {
-                monacoPromise = null;
-                throw error;
-            });
-        }
-        return monacoPromise;
-    }
-
-    function registerJPScript(monaco) {
-        if (monaco.languages.getLanguages().some(language => language.id === 'jpscript')) { return; }
-        monaco.languages.register({id: 'jpscript'});
-        monaco.languages.setMonarchTokensProvider('jpscript', {tokenizer: {root: [
-            [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/, 'keyword'],
-            [/\/\/.*$|#.*$/, 'comment'],
-            [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, 'string'],
-            [/\b\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?\b/, 'number'],
-            [/[{}()\[\]]/, '@brackets']
-        ]}});
-    }
-
-    function stableValue(value) {
-        if (Array.isArray(value)) { return value.map(stableValue); }
-        if (value && typeof value === 'object') {
-            return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]));
-        }
-        return value;
-    }
-
-    function addChangeSummary(parent, title, previous, incoming) {
-        const oldItems = previous && typeof previous === 'object' ? previous : {};
-        const newItems = incoming && typeof incoming === 'object' ? incoming : {};
-        const changes = [];
-        const has = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
-        new Set([...Object.keys(oldItems), ...Object.keys(newItems)]).forEach(name => {
-            let kind;
-            if (!has(oldItems, name)) { kind = 'added'; }
-            else if (!has(newItems, name)) { kind = 'removed'; }
-            else if (JSON.stringify(stableValue(oldItems[name])) !== JSON.stringify(stableValue(newItems[name]))) {
-                kind = 'changed';
-            }
-            if (kind) { changes.push({name, kind}); }
-        });
-        const section = node('section', 'jps-import-review-changes');
-        section.appendChild(node('h3', '', title));
-        if (!changes.length) {
-            section.appendChild(node('p', 'jps-import-review-unchanged', t('nochanges')));
-        } else {
-            const list = node('ul');
-            changes.forEach(({name, kind}) => {
-                const item = node('li', 'jps-import-review-' + kind);
-                item.appendChild(node('span', 'jps-import-review-change-kind', t(kind)));
-                item.appendChild(node('span', '', name));
-                list.appendChild(item);
-            });
-            section.appendChild(list);
-        }
-        parent.appendChild(section);
-    }
-
-    function plotEntries(context) {
-        const plots = Object.assign({}, context.plots || {});
-        const inline = context.output_vars && context.output_vars.plotdefs;
-        if (Array.isArray(inline)) {
-            inline.forEach((definition, index) => {
-                const name = definition && definition.name !== undefined ? definition.name : String(index);
-                plots[t('inlineplot', name)] = definition;
-            });
-        } else if (inline && typeof inline === 'object') {
-            Object.entries(inline).forEach(([name, definition]) => {
-                plots[t('inlineplot', name)] = definition;
-            });
-        }
-        return plots;
-    }
-
     /** Review the current and incoming context before replacing the saved version. */
     function confirmImport(ctx, previous, incoming, message, opener) {
-        return new Promise(resolve => {
-            let diffEditor;
-            let originalModel;
-            let modifiedModel;
-            let settled = false;
-            const view = dialog(t('importreviewtitle'), opener, () => {
-                if (diffEditor) { diffEditor.dispose(); }
-                if (originalModel) { originalModel.dispose(); }
-                if (modifiedModel) { modifiedModel.dispose(); }
-                if (!settled) { resolve(false); }
-            });
-            view.body.parentElement.classList.add('jps-import-review-dialog');
-            const content = node('div', 'jps-import-review-layout');
-            const details = node('div', 'jps-import-review-details');
-            details.appendChild(node('p', 'jps-import-review-operation', message));
-            const warning = ContextCard.usageWarning(ctx);
-            if (warning) { details.appendChild(node('div', 'alert alert-warning', warning)); }
-            addChangeSummary(details, t('attachments'), previous.files, incoming.files);
-            addChangeSummary(details, t('plots'), plotEntries(previous), plotEntries(incoming));
-            const code = node('section', 'jps-import-review-code');
-            code.appendChild(node('h3', '', t('scriptdiff')));
-            const labels = node('div', 'jps-import-review-code-labels');
-            labels.append(node('span', '', t('currentscript')), node('span', '', t('importedscript')));
-            code.appendChild(labels);
-            const host = node('div', 'jps-import-review-monaco');
-            host.textContent = t('loading');
-            code.appendChild(host);
-            content.append(details, code);
-            const controls = node('div', 'jps-import-review-controls');
-            const cancel = node('button', 'btn btn-outline-secondary', t('cancel'));
-            cancel.type = 'button';
-            cancel.onclick = () => view.dismiss();
-            const confirm = node('button', 'btn btn-primary', t('confirmimport'));
-            confirm.type = 'button';
-            confirm.disabled = true;
-            confirm.onclick = () => {
-                settled = true;
-                resolve(true);
-                view.dismiss();
-            };
-            controls.append(cancel, confirm);
-            view.body.append(content, controls);
-            const oldCode = typeof previous.script === 'string' ? previous.script : '';
-            const newCode = typeof incoming.script === 'string' ? incoming.script : '';
-            loadMonaco().then(monaco => {
-                if (!host.isConnected) { return; }
-                registerJPScript(monaco);
-                host.replaceChildren();
-                originalModel = monaco.editor.createModel(oldCode, 'jpscript');
-                modifiedModel = monaco.editor.createModel(newCode, 'jpscript');
-                diffEditor = monaco.editor.createDiffEditor(host, {
-                    automaticLayout: true, readOnly: true, originalEditable: false,
-                    renderSideBySide: true, minimap: {enabled: false}, scrollBeyondLastLine: false
-                });
-                diffEditor.setModel({original: originalModel, modified: modifiedModel});
-                confirm.disabled = false;
-            }).catch(() => {
-                if (!host.isConnected) { return; }
-                host.replaceChildren();
-                host.classList.add('jps-import-review-fallback');
-                host.append(node('pre', 'jps-import-review-removed', oldCode),
-                    node('pre', 'jps-import-review-added', newCode));
-                confirm.disabled = false;
-            });
-            cancel.focus();
-        });
+        const translate = (key, value) => t(key, value);
+        return ContextDiff.review({
+            title: t('importreviewtitle'),
+            message,
+            warning: ContextCard.usageWarning(ctx),
+            previous,
+            incoming,
+            previousLabel: t('currentscript'),
+            incomingLabel: t('importedscript'),
+            translate,
+            opener,
+            sections: [
+                {title: t('attachments'), previous: previous.files, incoming: incoming.files},
+                {title: t('plots'), previous: ContextDiff.plotEntries(previous, name => t('inlineplot', name)),
+                    incoming: ContextDiff.plotEntries(incoming, name => t('inlineplot', name))}
+            ],
+            buttons: [
+                {value: 'cancel', label: t('cancel'), className: 'btn btn-outline-secondary'},
+                {value: 'confirm', label: t('confirmimport'), className: 'btn btn-primary'}
+            ]
+        }).then(action => action === 'confirm');
     }
 
     /** Import one selected file through the context API, with explicit UUID choices. */

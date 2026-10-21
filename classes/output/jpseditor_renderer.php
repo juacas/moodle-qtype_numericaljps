@@ -36,6 +36,32 @@ class jpseditor_renderer extends plugin_renderer_base {
         $data = $page->export_for_template($this);
         // Load the plugin CSS via PAGE requires (keeps it out of the template).
         $this->page->requires->css(new \moodle_url($CFG->wwwroot . '/question/type/numericaljps/css/styles.css'));
+        $this->page->requires->css(new \moodle_url($CFG->wwwroot . '/question/type/numericaljps/css/contextselector.css'));
+        $this->page->requires->strings_for_js([
+            'contextui_close',
+            'contextui_scriptdiff',
+            'contextui_difflinear',
+            'contextui_diffcolumns',
+            'contextui_diffprevious',
+            'contextui_diffnext',
+            'contextui_currentscript',
+            'contextui_loading',
+            'contextui_nochanges',
+            'contextui_added',
+            'contextui_removed',
+            'contextui_changed',
+            'contextui_cancel',
+            'contextui_attachments',
+            'contextui_plots',
+            'contextui_inlineplot',
+            'contextui_unsavedtitle',
+            'contextui_unsavedmessage',
+            'contextui_unsavedscript',
+            'contextui_saveandexit',
+            'contextui_discardexit',
+            'contextui_contextdetails',
+            'contextui_inputvariables',
+        ], 'qtype_numericaljps');
         // Require Monaco editor .
         // IMPORTANT: Do NOT load Monaco's vs/loader.js to avoid overriding Moodle's RequireJS.
         // $this->page->requies->js(new \moodle_url('/question/type/numericaljps/amd/build/lib/monaco/vs/loader.js'), true);.

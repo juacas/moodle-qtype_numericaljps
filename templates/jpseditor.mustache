@@ -8,6 +8,9 @@
 <body id="jpsEditorBody">
   <div id="toolbar">
     <div class="jps-toolbar-fields">
+      <span id="contextSharedWarningIcon" class="jps-context-shared-warning-icon" role="img" tabindex="0"
+            aria-label="{{sharedwarning}}" title="{{sharedwarning}}" data-bs-toggle="tooltip"
+            data-bs-placement="bottom"{{^sharedwarning}} hidden{{/sharedwarning}}>⚠️</span>
       <span id="jpscontext_uuid_badge" class="badge" title="Context UUID">UUID:</span>
       <label class="badge" for="jpsContextName" title="Title of the context">Nombre:</label>
       <input id="jpsContextName" type="text" placeholder="Nombre del contexto" />
@@ -25,7 +28,6 @@
       <button id="sampleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Load sample code">{{#pix}} icons8-user-manual-48, qtype_numericaljps {{/pix}}</button>
       <button id="themeToggleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Toggle light/dark theme">{{#pix}}icons8-change-theme-48, qtype_numericaljps {{/pix}}</button>
     </div>
-    <div id="contextSharedWarning" class="jps-context-shared-warning" role="status"{{^sharedwarning}} hidden{{/sharedwarning}}>{{sharedwarning}}</div>
   </div>
 
 <!-- Loading spinner overlay -->

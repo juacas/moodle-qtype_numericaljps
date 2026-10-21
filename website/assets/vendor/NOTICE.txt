@@ -1,0 +1,8 @@
+Visualization libraries bundled for the live demonstrations
+
+D3.js 7.9.0: BSD 3-Clause License. https://github.com/d3/d3/blob/main/LICENSE
+Math.js 13.0.2: Apache License 2.0. https://github.com/josdejong/mathjs/blob/develop/LICENSE
+Plotly.js 2.27.0: MIT License. https://github.com/plotly/plotly.js/blob/master/LICENSE
+RequireJS 2.3.x: MIT License. https://github.com/requirejs/requirejs/blob/master/LICENSE
+
+The MathPlotWidget modules are from this plugin and are licensed under the plugin's GPL-3.0-or-later license.

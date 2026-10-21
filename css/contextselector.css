@@ -40,10 +40,10 @@
 
 .jps-context-header h2 { margin: 0; font-size: 1.2rem; }
 .jps-context-body { padding: 1rem; overflow: auto; }
-.jps-import-review-dialog { width: min(1400px, 100%); }
-.jps-import-review-dialog .jps-context-body { min-height: 0; }
-.jps-import-review-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 1rem; }
-.jps-import-review-details { min-width: 0; overflow-wrap: anywhere; }
+.jps-import-review-dialog { width: min(1400px, 100%); height: 96vh; max-height: 96vh; }
+.jps-import-review-dialog .jps-context-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
+.jps-import-review-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 1rem; }
+.jps-import-review-details { min-width: 0; overflow: auto; overflow-wrap: anywhere; }
 .jps-import-review-operation { white-space: pre-wrap; }
 .jps-import-review-changes { margin-top: 1.25rem; }
 .jps-import-review-changes h3,
@@ -55,17 +55,25 @@
 .jps-import-review-removed .jps-import-review-change-kind { color: #b42318; }
 .jps-import-review-changed .jps-import-review-change-kind { color: #875e00; }
 .jps-import-review-unchanged { color: var(--bs-secondary-color, #667085); }
-.jps-import-review-code { min-width: 0; }
+.jps-import-review-code { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
+.jps-import-review-view-tabs { display: flex; gap: .35rem; margin: .5rem 0 0; border-bottom: 1px solid var(--bs-border-color, #d0d5dd); }
+.jps-import-review-view-bar { display: flex; align-items: end; justify-content: space-between; gap: .75rem; }
+.jps-import-review-view-tab { border: 1px solid transparent; border-bottom: 0; border-radius: .35rem .35rem 0 0; padding: .35rem .7rem; background: transparent; color: var(--bs-secondary-color, #667085); }
+.jps-import-review-view-tab.active { border-color: var(--bs-border-color, #d0d5dd); background: #1e1e1e; color: #fff; }
+.jps-import-review-diff-navigation { display: flex; gap: .25rem; padding-bottom: .25rem; }
+.jps-import-review-diff-nav { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--bs-border-color, #c8ced6); border-radius: .25rem; background: #1e1e1e; color: #d4d4d4; }
+.jps-import-review-diff-nav:hover:not(:disabled) { background: #343434; color: #fff; }
+.jps-import-review-diff-nav:disabled { opacity: .45; }
 .jps-import-review-code-labels { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; font-size: .85rem; font-weight: 600; }
-.jps-import-review-monaco { height: min(58vh, 520px); min-height: 280px; border: 1px solid var(--bs-border-color, #d0d5dd); }
+.jps-import-review-linear .jps-import-review-code-labels { display: none; }
+.jps-import-review-monaco { flex: 1; height: auto; min-height: 280px; border: 1px solid var(--bs-border-color, #d0d5dd); }
 .jps-import-review-controls { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 .jps-import-review-fallback { display: grid; grid-template-columns: 1fr 1fr; overflow: auto; }
 .jps-import-review-fallback pre { min-width: 0; margin: 0; padding: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .jps-import-review-fallback .jps-import-review-removed { background: #ffebe9; color: #7d1a16; }
 .jps-import-review-fallback .jps-import-review-added { background: #dafbe1; color: #116329; }
 @media (max-width: 820px) {
-    .jps-import-review-layout { grid-template-columns: 1fr; }
-    .jps-import-review-monaco { height: min(46vh, 400px); }
+    .jps-import-review-layout { grid-template-columns: 1fr; grid-template-rows: minmax(8rem, 0.4fr) minmax(0, 1fr); }
 }
 .jps-context-toolbar { margin-bottom: 1rem; }
 .jps-context-toolbar input { flex: 1; min-width: 12rem; }
@@ -217,3 +225,11 @@
 .badge-insert-btn:active {
     background-color: #1e7e34 !important;
 }
+
+/* Keep context review diffs aligned with the JPScript Monaco palette. */
+.jps-import-review-code-labels { color: #d4d4d4; background: #1e1e1e; padding: .45rem .6rem; }
+.jps-import-review-monaco { background: #1e1e1e; }
+.jps-import-review-fallback { background: #1e1e1e; }
+.jps-import-review-fallback .jps-import-review-removed { background: #58302f; color: #f1c9c7; }
+.jps-import-review-fallback .jps-import-review-added { background: #285638; color: #c5e7ce; }
+.jps-import-review-linear .jps-import-review-fallback { grid-template-columns: 1fr; }
