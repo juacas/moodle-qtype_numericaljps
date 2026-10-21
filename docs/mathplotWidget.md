@@ -231,8 +231,8 @@ Array unificado para puntos, segmentos y áreas:
         {
             expr: 'sin(x)',      // Expresión matemática (usa Math.js)
             domain: [-5, 5],     // Dominio [min, max]
-            step: 0.1,           // Paso de muestreo (alternativo a samples)
-            samples: 100,        // Número de muestras (alternativo a step)
+            step: 0.1,           // Separación exacta entre puntos; tiene prioridad sobre samples
+            samples: 100,        // Sin step: número de puntos. Con step: máximo de puntos calculados
             label: 'sin(x)',     // Etiqueta opcional
             color: 'red',        // Color de la línea
             width: 2,            // Grosor de la línea
@@ -241,6 +241,8 @@ Array unificado para puntos, segmentos y áreas:
     ]
 }
 ```
+
+`step` y `samples` controlan juntos el muestreo. Si `step` es un número positivo, los puntos se generan con esa separación desde el inicio del dominio y `samples` limita cuántos se calculan. El extremo final solo se incluye si coincide con esa separación y cabe dentro del límite. Si no se especifica un `step` positivo, `samples` indica el número de puntos repartidos uniformemente por el dominio.
 
 ## Ejemplos de Uso
 

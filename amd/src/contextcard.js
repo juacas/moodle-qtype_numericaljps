@@ -142,6 +142,7 @@ define([], function() {
         if (options.onEdit) { edit.onclick = options.onEdit; }
         actions.appendChild(edit);
         actions.appendChild(downloadButton(options.onExport));
+        actions.appendChild(uploadButton(options.onImport));
         if (options.onDelete) {
             const remove = node('button', 'btn btn-outline-danger btn-sm', '🗑');
             remove.type = 'button';
@@ -182,5 +183,23 @@ define([], function() {
         return button;
     }
 
-    return {render, identity, metric, mergeMetadata, usageWarning, downloadButton};
+    /**
+     * Create the upload action to replace a context without changing its UUID.
+     * @param {function} onImport Optional import handler receiving the button.
+     * @returns {HTMLElement} Upload button.
+     */
+    function uploadButton(onImport) {
+        const button = node('button', 'btn btn-outline-secondary btn-sm jps-context-replace');
+        button.type = 'button';
+        button.dataset.jpsAction = 'import';
+        button.title = t('replace');
+        button.setAttribute('aria-label', t('replace'));
+        const icon = node('i', 'fa fa-upload');
+        icon.setAttribute('aria-hidden', 'true');
+        button.appendChild(icon);
+        if (onImport) { button.onclick = event => onImport(event.currentTarget); }
+        return button;
+    }
+
+    return {render, identity, metric, mergeMetadata, usageWarning, downloadButton, uploadButton};
 });

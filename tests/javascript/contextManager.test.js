@@ -6,6 +6,7 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function loadManager(responses, renderer) {
   const file = path.resolve(__dirname, '../../amd/src/contextmanager.js');
+  delete window.monaco;
   let manager;
   const actions = {
     get_jpscontext_collection: 'collection',
@@ -20,7 +21,8 @@ function loadManager(responses, renderer) {
   };
   const ajax = {call: jest.fn(([call]) => {
     const action = actions[call.methodname.replace('qtype_numericaljps_', '')];
-    const result = responses[action];
+    const value = typeof responses[action] === 'function' ? responses[action](call) : responses[action];
+    const result = action === 'export' && value === undefined ? {script: 'old = 1;', files: {}, plots: {}} : value;
     return [result instanceof Error ? Promise.reject(result) :
       Promise.resolve(action === 'delete' || action === 'variables' ? result : JSON.stringify(result))];
   })};
@@ -31,6 +33,13 @@ function loadManager(responses, renderer) {
     selected: 'Seleccionado', script: 'Script', outputvars: 'Output vars', create: 'Crear nuevo',
     export: 'Descargar contexto JSON', import: 'Cargar contexto JSON', imported: 'Contexto {$a} importado.',
     importreplace: 'Actualizar {$a}?', invalidjson: 'JSON no válido', filereaderror: 'No se pudo leer el fichero',
+    replace: 'Sustituir contexto', importtarget: 'Sustituir todo el contenido de {$a}, conservando su UUID?',
+    importforeignuuid: 'El UUID pertenece a otro usuario. Importar con un UUID nuevo y propio?',
+    importreviewtitle: 'Revisar importación de contexto', scriptdiff: 'Cambios en JPScript',
+    inlineplot: 'Inline: {$a}',
+    currentscript: 'Código actual', importedscript: 'Código del archivo', attachments: 'Adjuntos',
+    nochanges: 'Sin cambios', added: 'Añadido', removed: 'Eliminado', changed: 'Modificado',
+    cancel: 'Cancelar', confirmimport: 'Confirmar importación', diffunavailable: 'Sin comparador',
     nousages: 'Este contexto no está vinculado a preguntas.', editdetails: 'Editar descripción',
     delete: 'Borrar contexto', inuse_title: 'Contexto en uso',
     inuse_message: 'No se puede borrar: {$a->definitions} definiciones; {$a->activities} usos.',
@@ -78,6 +87,24 @@ const contexts = [
     timecreated: 100, timemodified: 150, usecount: 0, scriptsize: 100, outputvars: 1, outputplots: 0}
 ];
 
+async function answerReview(accept) {
+  let review;
+  for (let i = 0; i < 10; i++) {
+    review = document.querySelector('.jps-import-review-dialog');
+    if (review) { break; }
+    await flush();
+  }
+  expect(review).not.toBeNull();
+  const action = review.querySelector(accept ? '.jps-import-review-controls .btn-primary' :
+    '.jps-import-review-controls .btn-outline-secondary');
+  if (accept) {
+    for (let i = 0; i < 10 && action.disabled; i++) { await flush(); }
+  }
+  expect(action.disabled).toBe(false);
+  action.click();
+  await flush();
+}
+
 test('download exports the complete server context and is available in cards and rows', async () => {
   document.body.innerHTML = '';
   const full = {ctx_id: 2, uuid: 'uuid-b', name: 'Beta/contexto', context_version: 3,
@@ -114,6 +141,7 @@ test('download exports the complete server context and is available in cards and
   expect(window.URL.revokeObjectURL).toHaveBeenCalledWith('blob:context');
   document.querySelector('[data-view="table"]').click();
   expect(document.querySelectorAll('.jps-context-table .jps-context-export .fa-download')).toHaveLength(2);
+  expect(document.querySelectorAll('.jps-context-table .jps-context-replace .fa-upload')).toHaveLength(2);
   click.mockRestore();
 });
 
@@ -151,16 +179,93 @@ test('upload asks before replacing an existing UUID and preserves a single card'
   Object.defineProperty(input, 'files', {value: [new File([
     JSON.stringify({uuid: 'UUID-A', name: 'Alfa nueva', script: ''})
   ], 'context.json')]});
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
-  await input.onchange();
-  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Alfa'));
+  const confirm = jest.spyOn(window, 'confirm');
+  const cancelled = input.onchange();
+  await answerReview(false);
+  await cancelled;
+  expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname ===
+    'qtype_numericaljps_load_jpscontext')).toBe(true);
+  expect(document.querySelector('.jps-import-review-dialog')).toBeNull();
   expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname === 'qtype_numericaljps_save_jpscontext')).toBe(false);
-  confirm.mockReturnValue(true);
-  await input.onchange();
+  const accepted = input.onchange();
+  await answerReview(true);
+  await accepted;
+  expect(confirm).not.toHaveBeenCalled();
   expect(document.querySelectorAll('.jps-context-card')).toHaveLength(2);
   expect(document.querySelector('.jps-context-current').textContent).toContain('Alfa nueva');
   expect(document.querySelector('.jps-context-import-status .alert-warning').textContent).toBe('Cambios compartidos');
   confirm.mockRestore();
+});
+
+test('review shows a Monaco script diff, usage warning and attachment and plot changes', async () => {
+  document.body.innerHTML = '';
+  const source = {script: 'old = 1;\nprint(old);', files: {
+    'removed.csv': {format: 'csv', content: 'a\n1'},
+    'modified.json': {format: 'json', content: '{"a":1}'},
+    'same.json': {format: 'json', content: '{}'}
+  }, output_vars: {plotdefs: [{name: 'legacy', engine: 'plotly', figure: {data: [1]}}]},
+  plots: {old: {engine: 'plotly', definition: {data: []}},
+    same: {engine: 'iframe', definition: {url: 'https://example.test', params: {a: 1, b: 2}}}}};
+  const incoming = {uuid: 'uuid-a', name: 'Nuevo', script: 'old = 2;\nprint(old);', files: {
+    'added.csv': {format: 'csv', content: 'a\n2'},
+    'modified.json': {format: 'json', content: '{"a":2}'},
+    'same.json': {format: 'json', content: '{}'}
+  }, output_vars: {plotdefs: [{name: 'legacy', engine: 'plotly', figure: {data: [2]}}]},
+  plots: {new: {engine: 'plotly', definition: {data: []}},
+    same: {definition: {params: {b: 2, a: 1}, url: 'https://example.test'}, engine: 'iframe'}}};
+  const ctx = Object.assign({}, contexts[1], {definitioncount: 2, activitycount: 2});
+  const {manager, ajax} = loadManager({collection: [ctx], export: source});
+  const models = [];
+  const editor = {setModel: jest.fn(), dispose: jest.fn()};
+  const register = jest.fn();
+  const tokens = jest.fn();
+  const createDiffEditor = jest.fn(() => editor);
+  window.monaco = {languages: {getLanguages: () => [], register, setMonarchTokensProvider: tokens},
+    editor: {createModel: jest.fn((value, language) => {
+      const model = {value, language, dispose: jest.fn()};
+      models.push(model);
+      return model;
+    }), createDiffEditor}};
+  manager.open({courseid: 3, selected: '1'});
+  await flush();
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {value: [new File([JSON.stringify(incoming)], 'update.json')]});
+  const importing = input.onchange();
+  let review;
+  for (let i = 0; i < 10; i++) {
+    review = document.querySelector('.jps-import-review-dialog');
+    if (review) { break; }
+    await flush();
+  }
+  expect(review).not.toBeNull();
+  expect(review.querySelector('.jps-import-review-operation').textContent).toContain('Actualizar Alfa');
+  expect(review.querySelector('.alert-warning').textContent).toContain('2 preguntas');
+  const sections = review.querySelectorAll('.jps-import-review-changes');
+  expect(sections[0].textContent).toContain('Añadidoadded.csv');
+  expect(sections[0].textContent).toContain('Eliminadoremoved.csv');
+  expect(sections[0].textContent).toContain('Modificadomodified.json');
+  expect(sections[0].textContent).not.toContain('same.json');
+  expect(sections[1].textContent).toContain('Añadidonew');
+  expect(sections[1].textContent).toContain('Eliminadoold');
+  expect(sections[1].textContent).toContain('ModificadoInline: legacy');
+  expect(sections[1].textContent).not.toContain('same');
+  expect(models.map(model => [model.value, model.language])).toEqual([
+    [source.script, 'jpscript'], [incoming.script, 'jpscript']
+  ]);
+  expect(register).toHaveBeenCalledWith({id: 'jpscript'});
+  expect(tokens).toHaveBeenCalled();
+  expect(createDiffEditor).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    readOnly: true, renderSideBySide: true
+  }));
+  expect(editor.setModel).toHaveBeenCalledWith({original: models[0], modified: models[1]});
+  expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname ===
+    'qtype_numericaljps_save_jpscontext')).toBe(false);
+  review.querySelector('.jps-import-review-controls .btn-outline-secondary').click();
+  await importing;
+  expect(editor.dispose).toHaveBeenCalled();
+  expect(models.every(model => model.dispose.mock.calls.length === 1)).toBe(true);
+  expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname ===
+    'qtype_numericaljps_save_jpscontext')).toBe(false);
 });
 
 test('invalid JSON cannot save or change the collection', async () => {
@@ -175,6 +280,110 @@ test('invalid JSON cannot save or change the collection', async () => {
   expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname === 'qtype_numericaljps_save_jpscontext')).toBe(false);
   expect(document.querySelectorAll('.jps-context-card')).toHaveLength(2);
   expect(document.querySelector('.jps-context-import').disabled).toBe(false);
+});
+
+test('card upload targets that context even when the file belongs to a different UUID', async () => {
+  document.body.innerHTML = '';
+  const raw = JSON.stringify({uuid: 'foreign-uuid', name: 'Nueva versión de otra persona', script: 'x=9;'});
+  const saved = {ctx_id: 1, uuid: 'uuid-a', name: 'Nueva versión de otra persona', script: 'x=9;',
+    context_version: 2, description: '', output_vars: {x: 9}, plots: {}};
+  const onSaved = jest.fn();
+  const confirm = jest.spyOn(window, 'confirm');
+  const {manager, ajax, Notification} = loadManager({collection: contexts, import: saved});
+  manager.open({courseid: 3, selected: '1', onSaved});
+  await flush();
+  const upload = document.querySelector('.jps-context-current [data-jps-action="import"]');
+  upload.querySelector('.fa-upload').click();
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {value: [new File([raw], 'update.json')]});
+  const importing = input.onchange();
+  await answerReview(true);
+  await importing;
+  expect(confirm).not.toHaveBeenCalled();
+  expect(ajax.call).toHaveBeenCalledWith([{methodname: 'qtype_numericaljps_save_jpscontext',
+    args: {courseid: 3, context: raw, import: true, targetid: 1}}]);
+  expect(document.querySelectorAll('.jps-context-card')).toHaveLength(2);
+  expect(document.querySelector('.jps-context-current').textContent).toContain('uuid-a · v2');
+  expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 1, uuid: 'uuid-a'}));
+  expect(Notification.alert).not.toHaveBeenCalled();
+  confirm.mockRestore();
+});
+
+test('cancelling replacement leaves the target intact and general upload does not retain its target', async () => {
+  document.body.innerHTML = '';
+  const confirm = jest.spyOn(window, 'confirm');
+  const saved = {ctx_id: 8, uuid: 'new-uuid', name: 'Otro', context_version: 1};
+  const {manager, ajax} = loadManager({collection: contexts, import: saved});
+  manager.open({courseid: 3, selected: '1'});
+  await flush();
+  document.querySelector('.jps-context-current [data-jps-action="import"]').click();
+  const input = document.querySelector('input[type="file"]');
+  const raw = JSON.stringify({uuid: 'new-uuid', name: 'Otro', script: ''});
+  Object.defineProperty(input, 'files', {value: [new File([raw], 'update.json')]});
+  const importing = input.onchange();
+  await answerReview(false);
+  await importing;
+  expect(document.querySelector('.jps-context-current').textContent).toContain('Alfa');
+  expect(ajax.call.mock.calls.some(([calls]) => calls[0].methodname === 'qtype_numericaljps_save_jpscontext')).toBe(false);
+  document.querySelector('.jps-context-import').click();
+  await input.onchange();
+  expect(ajax.call).toHaveBeenCalledWith([{methodname: 'qtype_numericaljps_save_jpscontext',
+    args: {courseid: 3, context: raw, import: true}}]);
+  expect(confirm).not.toHaveBeenCalled();
+  confirm.mockRestore();
+});
+
+test.each([true, false])('foreign UUID offers a fresh UUID and honours the answer %s', async accept => {
+  document.body.innerHTML = '';
+  const conflict = Object.assign(new Error('UUID belongs to another user'), {errorcode: 'contextui_foreignuuid'});
+  const saved = {ctx_id: 8, uuid: 'fresh-uuid', name: 'Copia', context_version: 1, description: ''};
+  const save = jest.fn().mockReturnValueOnce(conflict).mockReturnValue(saved);
+  const onSaved = jest.fn();
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(accept);
+  const {manager, ajax, Notification} = loadManager({collection: contexts, import: save});
+  manager.open({courseid: 3, selected: '', onSaved});
+  await flush();
+  const raw = JSON.stringify({uuid: 'foreign-uuid', name: 'Copia', script: ''});
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {value: [new File([raw], 'shared.json')]});
+  await input.onchange();
+  expect(confirm).toHaveBeenCalledWith('El UUID pertenece a otro usuario. Importar con un UUID nuevo y propio?');
+  expect(save).toHaveBeenCalledTimes(accept ? 2 : 1);
+  if (accept) {
+    expect(ajax.call).toHaveBeenLastCalledWith([{methodname: 'qtype_numericaljps_save_jpscontext',
+      args: {courseid: 3, context: raw, import: true, newuuid: true}}]);
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 8, uuid: 'fresh-uuid'}));
+    expect(document.querySelectorAll('.jps-context-card')).toHaveLength(3);
+  } else {
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('.jps-context-card')).toHaveLength(2);
+  }
+  expect(Notification.alert).not.toHaveBeenCalled();
+  expect(document.querySelector('.jps-context-import').disabled).toBe(false);
+  confirm.mockRestore();
+});
+
+test('standalone card upload updates its callback and removes the temporary file picker', async () => {
+  document.body.innerHTML = '<button id="upload"></button>';
+  const saved = {ctx_id: 1, uuid: 'uuid-a', name: 'Renovado', context_version: 2};
+  const {manager, ajax} = loadManager({import: saved});
+  const onSaved = jest.fn();
+  const confirm = jest.spyOn(window, 'confirm');
+  const opener = document.getElementById('upload');
+  manager.importContext({courseid: 3, context: contexts[1], opener, onSaved});
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {value: [new File(['{"name":"Renovado","script":""}'], 'update.json')]});
+  const importing = input.onchange();
+  await answerReview(true);
+  await importing;
+  expect(onSaved).toHaveBeenCalledWith(saved);
+  expect(ajax.call).toHaveBeenCalledWith([{methodname: 'qtype_numericaljps_save_jpscontext',
+    args: expect.objectContaining({targetid: 1, import: true})}]);
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  expect(opener.disabled).toBe(false);
+  expect(document.querySelector('.jps-context-overlay')).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
+  confirm.mockRestore();
 });
 
 test('collection filters title and description, switches layout, and selects a context', async () => {

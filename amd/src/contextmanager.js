@@ -56,6 +56,49 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         return {body, dismiss};
     }
 
+    /** Open the shared name and description editor for a context. */
+    function editContextDetails(courseid, ctx, anchor, onSaved) {
+        const editor = dialog(t('editdetailsfor', ctx.name), anchor);
+        const warning = ContextCard.usageWarning(ctx);
+        if (warning) { editor.body.appendChild(node('div', 'alert alert-warning', warning)); }
+        const nameLabel = node('label', 'form-label', t('name'));
+        const nameInput = node('input', 'form-control');
+        nameInput.type = 'text';
+        nameInput.maxLength = 255;
+        nameInput.value = ctx.name || '';
+        nameInput.id = 'jps-context-name-input';
+        nameLabel.htmlFor = nameInput.id;
+        const descriptionLabel = node('label', 'form-label mt-3', t('description'));
+        const descriptionInput = node('textarea', 'form-control');
+        descriptionInput.rows = 5;
+        descriptionInput.value = ctx.description || '';
+        descriptionInput.id = 'jps-context-description-input';
+        descriptionLabel.htmlFor = descriptionInput.id;
+        const save = node('button', 'btn btn-primary mt-3', t('save'));
+        save.type = 'button';
+        editor.body.append(nameLabel, nameInput, descriptionLabel, descriptionInput, save);
+        save.onclick = async () => {
+            if (!nameInput.value.trim()) {
+                nameInput.setCustomValidity(t('namerequired'));
+                nameInput.reportValidity();
+                return;
+            }
+            save.disabled = true;
+            try {
+                const response = await Ajax.call([{
+                    methodname: 'qtype_numericaljps_update_jpscontext_description',
+                    args: {id: Number(ctx.id), courseid, name: nameInput.value.trim(),
+                        description: descriptionInput.value}
+                }])[0];
+                const saved = JSON.parse(response);
+                editor.dismiss();
+                if (onSaved) { await onSaved(saved); }
+            } catch (error) { save.disabled = false; report(error); }
+        };
+        nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
+        nameInput.focus();
+    }
+
     function createDetailViews(courseid, cmid) {
         /** Call the registered Moodle AJAX services. */
         async function request(action, args = {}) {
@@ -76,8 +119,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
             return action === 'delete' ? result : JSON.parse(result);
         }
         const detail = (action, id) => request(action, {id: Number(id)});
-        function questionLink(row) {
-            const link = node('a', '', row.questionname + ' (#' + row.questionid + ')');
+        function questionLink(row, label) {
+            const link = node('a', '', label || row.questionname + ' (#' + row.questionid + ')');
             const path = cmid ? '/question/bank/editquestion/question.php?id=' +
                 encodeURIComponent(row.questionid) + '&cmid=' + encodeURIComponent(cmid) :
                 '/question/bank/previewquestion/preview.php?id=' +
@@ -96,13 +139,50 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                 if (!rows.length) { view.body.textContent = t('nodefinitions'); return; }
                 const table = node('table', 'table table-striped');
                 const head = node('tr');
-                head.appendChild(node('th', '', t('question')));
+                [t('question'), t('version'), t('category'), t('questionbank')]
+                    .forEach(label => head.appendChild(node('th', '', label)));
                 table.appendChild(head);
+                const grouped = new Map();
                 rows.forEach(row => {
+                    const entryid = row.questionbankentryid || row.questionid;
+                    if (!grouped.has(entryid)) {
+                        grouped.set(entryid, {versions: []});
+                    }
+                    const group = grouped.get(entryid);
+                    group.versions.push(row);
+                    group.latest = row;
+                });
+                grouped.forEach(group => {
+                    const row = group.latest;
                     const tr = node('tr');
                     const question = node('td');
                     question.appendChild(questionLink(row));
                     tr.appendChild(question);
+                    const versions = node('td');
+                    group.versions.forEach((version, index) => {
+                        if (index) { versions.appendChild(document.createTextNode(', ')); }
+                        versions.appendChild(questionLink(version,
+                            version.version == null ? '—' : 'v' + version.version));
+                    });
+                    tr.appendChild(versions);
+                    const category = node('td');
+                    if (row.categoryname && row.categoryurl) {
+                        const link = node('a', '', row.categoryname);
+                        link.href = row.categoryurl;
+                        link.target = '_blank';
+                        link.rel = 'noopener';
+                        category.appendChild(link);
+                    } else { category.textContent = row.categoryname || '—'; }
+                    tr.appendChild(category);
+                    const bank = node('td');
+                    if (row.bankname && row.bankurl) {
+                        const link = node('a', '', row.bankname);
+                        link.href = row.bankurl;
+                        link.target = '_blank';
+                        link.rel = 'noopener';
+                        bank.appendChild(link);
+                    } else { bank.textContent = row.bankname || '—'; }
+                    tr.appendChild(bank);
                     table.appendChild(tr);
                 });
                 view.body.appendChild(table);
@@ -117,7 +197,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                 if (!rows.length) { view.body.textContent = t('noactivityusages'); return; }
                 const table = node('table', 'table table-striped');
                 const head = node('tr');
-                [t('question'), t('usage'), t('activity')].forEach(label => head.appendChild(node('th', '', label)));
+                [t('question'), t('usage'), t('activity'), t('activitytitle')]
+                    .forEach(label => head.appendChild(node('th', '', label)));
                 table.appendChild(head);
                 rows.forEach(row => {
                     const tr = node('tr');
@@ -125,14 +206,15 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                     question.appendChild(questionLink(row));
                     tr.appendChild(question);
                     tr.appendChild(node('td', '', row.usageid ? '#' + row.usageid + ' · ' + row.component : t('noattempt')));
-                    const activity = node('td');
-                    if (row.cmid && row.activity) {
-                        const link = node('a', '', row.activity + ' (#' + row.cmid + ')');
+                    tr.appendChild(node('td', '', row.activity || '—'));
+                    const activitytitle = node('td');
+                    if (row.cmid && row.activity && row.activitytitle) {
+                        const link = node('a', '', row.activitytitle + ' (#' + row.cmid + ')');
                         link.href = M.cfg.wwwroot + '/mod/' + encodeURIComponent(row.activity) + '/view.php?id=' + row.cmid;
                         link.target = '_blank';
-                        activity.appendChild(link);
-                    } else { activity.textContent = '—'; }
-                    tr.appendChild(activity);
+                        activitytitle.appendChild(link);
+                    } else { activitytitle.textContent = '—'; }
+                    tr.appendChild(activitytitle);
                     table.appendChild(tr);
                 });
                 view.body.appendChild(table);
@@ -235,6 +317,236 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         });
     }
 
+    function contextFileInput() {
+        const input = node('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.hidden = true;
+        input.setAttribute('aria-label', t('import'));
+        return input;
+    }
+
+    let monacoPromise;
+    function loadMonaco() {
+        if (window.monaco && window.monaco.editor && window.monaco.editor.createDiffEditor) {
+            return Promise.resolve(window.monaco);
+        }
+        if (!monacoPromise) {
+            const base = M.cfg.wwwroot + '/question/type/numericaljps/javascript/monaco/vs';
+            window.requirejs.config({paths: {vs: base}});
+            if (!window.MonacoEnvironment) {
+                window.MonacoEnvironment = {getWorkerUrl: () => base + '/base/worker/workerMain.js'};
+            }
+            monacoPromise = new Promise((resolve, reject) => {
+                require(['vs/editor/editor.main'], () => {
+                    if (window.monaco && window.monaco.editor && window.monaco.editor.createDiffEditor) {
+                        resolve(window.monaco);
+                    } else { reject(new Error(t('diffunavailable'))); }
+                }, reject);
+            }).catch(error => {
+                monacoPromise = null;
+                throw error;
+            });
+        }
+        return monacoPromise;
+    }
+
+    function registerJPScript(monaco) {
+        if (monaco.languages.getLanguages().some(language => language.id === 'jpscript')) { return; }
+        monaco.languages.register({id: 'jpscript'});
+        monaco.languages.setMonarchTokensProvider('jpscript', {tokenizer: {root: [
+            [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/, 'keyword'],
+            [/\/\/.*$|#.*$/, 'comment'],
+            [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, 'string'],
+            [/\b\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?\b/, 'number'],
+            [/[{}()\[\]]/, '@brackets']
+        ]}});
+    }
+
+    function stableValue(value) {
+        if (Array.isArray(value)) { return value.map(stableValue); }
+        if (value && typeof value === 'object') {
+            return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]));
+        }
+        return value;
+    }
+
+    function addChangeSummary(parent, title, previous, incoming) {
+        const oldItems = previous && typeof previous === 'object' ? previous : {};
+        const newItems = incoming && typeof incoming === 'object' ? incoming : {};
+        const changes = [];
+        const has = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
+        new Set([...Object.keys(oldItems), ...Object.keys(newItems)]).forEach(name => {
+            let kind;
+            if (!has(oldItems, name)) { kind = 'added'; }
+            else if (!has(newItems, name)) { kind = 'removed'; }
+            else if (JSON.stringify(stableValue(oldItems[name])) !== JSON.stringify(stableValue(newItems[name]))) {
+                kind = 'changed';
+            }
+            if (kind) { changes.push({name, kind}); }
+        });
+        const section = node('section', 'jps-import-review-changes');
+        section.appendChild(node('h3', '', title));
+        if (!changes.length) {
+            section.appendChild(node('p', 'jps-import-review-unchanged', t('nochanges')));
+        } else {
+            const list = node('ul');
+            changes.forEach(({name, kind}) => {
+                const item = node('li', 'jps-import-review-' + kind);
+                item.appendChild(node('span', 'jps-import-review-change-kind', t(kind)));
+                item.appendChild(node('span', '', name));
+                list.appendChild(item);
+            });
+            section.appendChild(list);
+        }
+        parent.appendChild(section);
+    }
+
+    function plotEntries(context) {
+        const plots = Object.assign({}, context.plots || {});
+        const inline = context.output_vars && context.output_vars.plotdefs;
+        if (Array.isArray(inline)) {
+            inline.forEach((definition, index) => {
+                const name = definition && definition.name !== undefined ? definition.name : String(index);
+                plots[t('inlineplot', name)] = definition;
+            });
+        } else if (inline && typeof inline === 'object') {
+            Object.entries(inline).forEach(([name, definition]) => {
+                plots[t('inlineplot', name)] = definition;
+            });
+        }
+        return plots;
+    }
+
+    /** Review the current and incoming context before replacing the saved version. */
+    function confirmImport(ctx, previous, incoming, message, opener) {
+        return new Promise(resolve => {
+            let diffEditor;
+            let originalModel;
+            let modifiedModel;
+            let settled = false;
+            const view = dialog(t('importreviewtitle'), opener, () => {
+                if (diffEditor) { diffEditor.dispose(); }
+                if (originalModel) { originalModel.dispose(); }
+                if (modifiedModel) { modifiedModel.dispose(); }
+                if (!settled) { resolve(false); }
+            });
+            view.body.parentElement.classList.add('jps-import-review-dialog');
+            const content = node('div', 'jps-import-review-layout');
+            const details = node('div', 'jps-import-review-details');
+            details.appendChild(node('p', 'jps-import-review-operation', message));
+            const warning = ContextCard.usageWarning(ctx);
+            if (warning) { details.appendChild(node('div', 'alert alert-warning', warning)); }
+            addChangeSummary(details, t('attachments'), previous.files, incoming.files);
+            addChangeSummary(details, t('plots'), plotEntries(previous), plotEntries(incoming));
+            const code = node('section', 'jps-import-review-code');
+            code.appendChild(node('h3', '', t('scriptdiff')));
+            const labels = node('div', 'jps-import-review-code-labels');
+            labels.append(node('span', '', t('currentscript')), node('span', '', t('importedscript')));
+            code.appendChild(labels);
+            const host = node('div', 'jps-import-review-monaco');
+            host.textContent = t('loading');
+            code.appendChild(host);
+            content.append(details, code);
+            const controls = node('div', 'jps-import-review-controls');
+            const cancel = node('button', 'btn btn-outline-secondary', t('cancel'));
+            cancel.type = 'button';
+            cancel.onclick = () => view.dismiss();
+            const confirm = node('button', 'btn btn-primary', t('confirmimport'));
+            confirm.type = 'button';
+            confirm.disabled = true;
+            confirm.onclick = () => {
+                settled = true;
+                resolve(true);
+                view.dismiss();
+            };
+            controls.append(cancel, confirm);
+            view.body.append(content, controls);
+            const oldCode = typeof previous.script === 'string' ? previous.script : '';
+            const newCode = typeof incoming.script === 'string' ? incoming.script : '';
+            loadMonaco().then(monaco => {
+                if (!host.isConnected) { return; }
+                registerJPScript(monaco);
+                host.replaceChildren();
+                originalModel = monaco.editor.createModel(oldCode, 'jpscript');
+                modifiedModel = monaco.editor.createModel(newCode, 'jpscript');
+                diffEditor = monaco.editor.createDiffEditor(host, {
+                    automaticLayout: true, readOnly: true, originalEditable: false,
+                    renderSideBySide: true, minimap: {enabled: false}, scrollBeyondLastLine: false
+                });
+                diffEditor.setModel({original: originalModel, modified: modifiedModel});
+                confirm.disabled = false;
+            }).catch(() => {
+                if (!host.isConnected) { return; }
+                host.replaceChildren();
+                host.classList.add('jps-import-review-fallback');
+                host.append(node('pre', 'jps-import-review-removed', oldCode),
+                    node('pre', 'jps-import-review-added', newCode));
+                confirm.disabled = false;
+            });
+            cancel.focus();
+        });
+    }
+
+    /** Import one selected file through the context API, with explicit UUID choices. */
+    async function importContextFile(file, options) {
+        const json = await readContextFile(file);
+        let data;
+        try { data = JSON.parse(json); }
+        catch (error) { throw new Error(t('invalidjson')); }
+        const {request} = createDetailViews(options.courseid);
+        const args = {context: json, import: true};
+        let collection;
+        if (options.context) {
+            const ctx = options.context;
+            const previous = await request('export', {id: String(ctx.id)});
+            if (!await confirmImport(ctx, previous, data, t('importtarget', ctx.name), options.opener)) { return null; }
+            args.targetid = Number(ctx.id);
+        } else {
+            collection = await request('collection');
+            const existing = data && typeof data.uuid === 'string' && collection.find(ctx =>
+                String(ctx.uuid).toLowerCase() === data.uuid.toLowerCase());
+            if (existing) {
+                const previous = await request('export', {id: String(existing.id)});
+                if (!await confirmImport(existing, previous, data, t('importreplace', existing.name), options.opener)) {
+                    return null;
+                }
+            }
+        }
+        let saved;
+        try {
+            saved = await request('import', args);
+        } catch (error) {
+            if (options.context || error.errorcode !== 'contextui_foreignuuid') { throw error; }
+            if (!window.confirm(t('importforeignuuid'))) { return null; }
+            saved = await request('import', Object.assign({}, args, {newuuid: true}));
+        }
+        return {saved, collection};
+    }
+
+    /** Select a replacement JSON file from a context card outside the manager. */
+    function importContext(options) {
+        const input = contextFileInput();
+        document.body.appendChild(input);
+        input.oncancel = () => input.remove();
+        input.onchange = async () => {
+            const button = options.opener;
+            if (button) { button.disabled = true; }
+            try {
+                if (!input.files[0]) { return; }
+                const result = await importContextFile(input.files[0], options);
+                if (!result) { return; }
+                ContextSelector.invalidateCache(String(result.saved.ctx_id));
+                if (options.onSaved) { options.onSaved(result.saved); }
+            } catch (error) { report(error); }
+            finally {
+                if (button) { button.disabled = false; }
+                input.remove();
+            }
+        };
+        input.click();
+    }
+
     function open(options) {
         const modal = dialog(t('title'), document.activeElement);
         const {request, usages, definitions, variables, plots} = createDetailViews(options.courseid, options.cmid);
@@ -244,6 +556,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         let sortKey = 'name';
         let descending = false;
         let recentlyEditedId = null;
+        let importTarget = null;
+        let importOpener = null;
         let initialDetail = options.initialDetail;
         const toolbar = node('div', 'jps-context-toolbar');
         const search = node('input', 'form-control');
@@ -259,12 +573,13 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         const importIcon = node('i', 'fa fa-upload');
         importIcon.setAttribute('aria-hidden', 'true');
         importButton.appendChild(importIcon);
-        const fileInput = node('input');
-        fileInput.type = 'file';
-        fileInput.accept = '.json,application/json';
-        fileInput.hidden = true;
-        fileInput.setAttribute('aria-label', t('import'));
-        importButton.onclick = () => fileInput.click();
+        const fileInput = contextFileInput();
+        const chooseImport = (ctx, opener) => {
+            importTarget = ctx;
+            importOpener = opener;
+            fileInput.click();
+        };
+        importButton.onclick = () => chooseImport(null, importButton);
         const viewControls = node('div', 'btn-group jps-context-view-controls');
         viewControls.setAttribute('role', 'group');
         viewControls.setAttribute('aria-label', t('viewgroup'));
@@ -291,18 +606,18 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         fileInput.onchange = async () => {
             const file = fileInput.files[0];
             if (!file) { return; }
+            const target = importTarget;
+            const opener = importOpener;
+            importTarget = null;
+            importOpener = null;
             importButton.disabled = true;
+            if (opener) { opener.disabled = true; }
             try {
-                const json = await readContextFile(file);
-                let data;
-                try { data = JSON.parse(json); }
-                catch (error) { throw new Error(t('invalidjson')); }
-                contexts = await request('collection');
-                const existing = data && typeof data.uuid === 'string' && contexts.find(ctx =>
-                    String(ctx.uuid).toLowerCase() === data.uuid.toLowerCase());
-                if (existing && !window.confirm(t('importreplace', existing.name) + '\n' +
-                        ContextCard.usageWarning(existing))) { return; }
-                const saved = await request('import', {context: json, import: true});
+                const result = await importContextFile(file,
+                    {courseid: options.courseid, context: target, opener});
+                if (!result) { return; }
+                const {saved, collection} = result;
+                if (collection) { contexts = collection; }
                 query = '';
                 search.value = '';
                 const updated = applyIDESave(saved, saved.ctx_id, true);
@@ -315,6 +630,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
             } catch (error) { report(error); }
             finally {
                 importButton.disabled = false;
+                if (opener) { opener.disabled = false; }
                 fileInput.value = '';
             }
         };
@@ -387,46 +703,12 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         }
 
         async function editDetails(ctx, anchor) {
-            const editor = dialog(t('editdetailsfor', ctx.name), anchor);
-            const warning = ContextCard.usageWarning(ctx);
-            if (warning) {
-                editor.body.appendChild(node('div', 'alert alert-warning', warning));
-            }
-            const nameLabel = node('label', 'form-label', t('name'));
-            const nameInput = node('input', 'form-control');
-            nameInput.type = 'text';
-            nameInput.maxLength = 255;
-            nameInput.value = ctx.name || '';
-            nameInput.id = 'jps-context-name-input';
-            nameLabel.htmlFor = nameInput.id;
-            const descriptionLabel = node('label', 'form-label mt-3', t('description'));
-            const descriptionInput = node('textarea', 'form-control');
-            descriptionInput.rows = 5;
-            descriptionInput.value = ctx.description || '';
-            descriptionInput.id = 'jps-context-description-input';
-            descriptionLabel.htmlFor = descriptionInput.id;
-            const save = node('button', 'btn btn-primary mt-3', t('save'));
-            save.type = 'button';
-            editor.body.append(nameLabel, nameInput, descriptionLabel, descriptionInput, save);
-            save.onclick = async () => {
-                if (!nameInput.value.trim()) {
-                    nameInput.setCustomValidity(t('namerequired'));
-                    nameInput.reportValidity();
-                    return;
-                }
-                save.disabled = true;
-                try {
-                    const saved = await request('description', {id: ctx.id, name: nameInput.value.trim(),
-                        description: descriptionInput.value});
-                    editor.dismiss();
-                    await reload();
-                    const updated = contexts.find(item => String(item.id) === String(saved.ctx_id));
-                    options.onSaved(updated ? Object.assign({ctx_id: updated.id,
-                        context_version: updated.version}, updated) : saved);
-                } catch (error) { save.disabled = false; report(error); }
-            };
-            nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
-            nameInput.focus();
+            editContextDetails(options.courseid, ctx, anchor, async saved => {
+                await reload();
+                const updated = contexts.find(item => String(item.id) === String(saved.ctx_id));
+                options.onSaved(updated ? Object.assign({ctx_id: updated.id,
+                    context_version: updated.version}, updated) : saved);
+            });
         }
 
         function action(label, handler, className) {
@@ -448,6 +730,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
             cell.appendChild(ContextCard.downloadButton(opener => exportContext({
                 courseid: options.courseid, context: ctx, opener
             })));
+            cell.appendChild(ContextCard.uploadButton(opener => chooseImport(ctx, opener)));
             return cell;
         }
 
@@ -492,6 +775,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
                         onSelect: () => select(ctx),
                         onEdit: () => edit(ctx),
                         onExport: opener => exportContext({courseid: options.courseid, context: ctx, opener}),
+                        onImport: opener => chooseImport(ctx, opener),
                         onDelete: () => remove(ctx)
                     });
                     cards.appendChild(card);
@@ -573,5 +857,5 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
         search.focus();
     }
 
-    return {open, openDetail, exportContext};
+    return {open, openDetail, exportContext, importContext, editContextDetails};
 });

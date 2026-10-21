@@ -717,11 +717,30 @@ define(['d3', 'math'], function (d3, math) {
 
     MathPlotWidget.prototype._evaluateFunction = function (expr, domain, step, samples) {
         var data = [];
-        var numSamples = samples || Math.ceil((domain[1] - domain[0]) / (step || 0.1));
-        var dx = (domain[1] - domain[0]) / (numSamples - 1);
+        var start = Number(domain && domain[0]);
+        var end = Number(domain && domain[1]);
+        if (!isFinite(start) || !isFinite(end)) { return data; }
 
-        for (var i = 0; i < numSamples; i++) {
-            var x = domain[0] + i * dx;
+        var requestedSamples = Number(samples);
+        var hasSampleLimit = isFinite(requestedSamples) && requestedSamples > 0;
+        var sampleLimit = hasSampleLimit ? Math.max(1, Math.floor(requestedSamples)) : null;
+        var interval = Number(step);
+        var hasStep = isFinite(interval) && interval > 0;
+        var count;
+        var dx;
+
+        if (hasStep) {
+            var span = Math.abs(end - start);
+            var pointsAtStep = Math.floor(span / interval + 1e-10) + 1;
+            count = hasSampleLimit ? Math.min(sampleLimit, pointsAtStep) : pointsAtStep;
+            dx = (end >= start ? 1 : -1) * interval;
+        } else {
+            count = sampleLimit || 100;
+            dx = count > 1 ? (end - start) / (count - 1) : 0;
+        }
+
+        for (var i = 0; i < count; i++) {
+            var x = start + i * dx;
             try {
                 var y = math.evaluate(expr, { x: x });
                 if (isFinite(y)) {

@@ -845,7 +845,12 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
             if (String(id) !== String(selectedMeta.id)) { selectedMeta = {}; }
             selectedMeta = ContextCard.mergeMetadata(selectedMeta, Object.assign({}, ctx, {id}));
             card.dataset.contextMeta = JSON.stringify(selectedMeta);
-            ContextCard.render(card, selectedMeta, {selected: true});
+            ContextCard.render(card, selectedMeta, {
+                selected: true,
+                onEditDetails: anchor => require(['qtype_numericaljps/contextmanager'], Manager => {
+                    Manager.editContextDetails(courseid, selectedMeta, anchor, applyResult);
+                })
+            });
         }
         /**
          * Store the selected context and refresh the card and variable inspectors.
@@ -908,6 +913,14 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                     return;
                 }
                 const detail = event.target.closest('[data-jps-detail]');
+                const upload = event.target.closest('[data-jps-action="import"]');
+                if (upload && hasContextId(selectEl.value)) {
+                    event.preventDefault();
+                    require(['qtype_numericaljps/contextmanager'], Manager => Manager.importContext({
+                        courseid, context: selectedMeta, opener: upload, onSaved: applyResult
+                    }));
+                    return;
+                }
                 const download = event.target.closest('[data-jps-action="export"]');
                 if (download && hasContextId(selectEl.value)) {
                     event.preventDefault();

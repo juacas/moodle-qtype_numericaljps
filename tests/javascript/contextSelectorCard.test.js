@@ -13,6 +13,7 @@ test('manager selection updates the hidden context ID and its visible card', () 
   let managerOptions;
   let detailOptions;
   let exportOptions;
+  let importOptions;
   const ajax = {call: jest.fn(() => [Promise.resolve({vars: [], plotdefs: {}})])};
   const translations = {script: 'Script', outputvars: 'Output vars'};
   let contextCard;
@@ -28,7 +29,8 @@ test('manager selection updates the hidden context ID and its visible card', () 
     require: (names, callback) => callback({
       open: options => { managerOptions = options; },
       openDetail: options => { detailOptions = options; },
-      exportContext: options => { exportOptions = options; }
+      exportContext: options => { exportOptions = options; },
+      importContext: options => { importOptions = options; }
     })
   }, {filename: file});
   selector.init('id_jpscontextid', 'id_managejpscontexts', 3);
@@ -66,6 +68,12 @@ test('manager selection updates the hidden context ID and its visible card', () 
   expect(open.mock.calls[0][0]).toContain('jpscontextid=7');
   open.mockRestore();
   expect(ajax.call).toHaveBeenCalled();
+  document.querySelector('#jps-selected-context-card [data-jps-action="import"] .fa-upload').click();
+  expect(importOptions).toEqual(expect.objectContaining({courseid: 3,
+    context: expect.objectContaining({id: 7, uuid: 'uuid-7'}), onSaved: expect.any(Function)}));
+  importOptions.onSaved({ctx_id: 7, uuid: 'uuid-7', name: 'Actualizado desde JSON', context_version: 3});
+  expect(document.getElementById('jps-selected-context-card').textContent).toContain('Actualizado desde JSON');
+  expect(document.getElementById('id_jpscontextid').value).toBe('7');
 });
 
 test('an unselected context never requests variables for ID zero', () => {

@@ -29,6 +29,41 @@ use qtype_numericaljps\jpscontext;
  */
 class jpscontextmanager {
     /**
+     * Import a complete context, optionally replacing an owned context or assigning a new UUID.
+     * Local identifiers, versions and timestamps are managed by store_as_new_version().
+     * @param string $json Exported context JSON.
+     * @param mixed $user Owner of the imported context.
+     * @param int|null $courseid Course associated with the context.
+     * @param int $targetid Owned context to replace while retaining its UUID, or zero for a general import.
+     * @param bool $newuuid Import a separate context with a freshly generated UUID.
+     * @return jpscontext Saved context.
+     */
+    public static function import_context(string $json, $user, ?int $courseid, int $targetid = 0,
+            bool $newuuid = false): jpscontext {
+        global $USER;
+        if ($targetid < 0 || ($targetid && $newuuid)) {
+            throw new \invalid_parameter_exception('Choose either a target context or a new UUID.');
+        }
+        $ctx = jpscontext::from_import_json($json);
+        $userid = (int)($user->id ?? $USER->id);
+        if ($targetid) {
+            $target = self::get_context_by_id($targetid, false, $userid);
+            if (!$target) {
+                throw new moodle_exception('invalidrecord', 'error');
+            }
+            $ctx->uuid = $target->uuid;
+        } else if ($newuuid) {
+            $ctx->uuid = jpscontext::uuidv4();
+        } else {
+            $existing = self::get_context_by_uuid($ctx->uuid);
+            if ($existing && !self::get_context_by_id((int)$existing->id, false, $userid)) {
+                throw new moodle_exception('contextui_foreignuuid', 'qtype_numericaljps');
+            }
+        }
+        return self::store_as_new_version($ctx, $user, $courseid);
+    }
+
+    /**
      * Store a jpscontext object.
      * Ignores $ctx->version and timestamps, always store as new version.
      * If context with same UUID exists, increment version.
@@ -275,14 +310,76 @@ class jpscontextmanager {
         global $DB;
         $references = self::question_references_sql();
         $records = $DB->get_records_sql(
-            "SELECT DISTINCT q.id AS questionid, q.name AS questionname
+            "SELECT DISTINCT q.id AS questionid, q.name AS questionname,
+                             COALESCE(qbe.id, q.id) AS questionbankentryid, qv.version,
+                             qc.id AS categoryid, qc.name AS categoryname,
+                             qc.contextid AS bankcontextid
                FROM ($references) op
                JOIN {question} q ON q.id = op.questionid
+          LEFT JOIN {question_versions} qv ON qv.questionid = q.id
+          LEFT JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+          LEFT JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
               WHERE op.contextid = :contextid
-           ORDER BY q.name, q.id",
+           ORDER BY questionbankentryid, qv.version, q.id",
             ['contextid' => $contextid]
         );
-        return array_values($records);
+        $result = [];
+        $banknames = [];
+        $bankurls = [];
+        $categoryurls = [];
+        foreach ($records as $record) {
+            $bankcontextid = (int)($record->bankcontextid ?? 0);
+            if ($bankcontextid && !array_key_exists($bankcontextid, $banknames)) {
+                $bankcontext = \context::instance_by_id($bankcontextid, IGNORE_MISSING);
+                $banknames[$bankcontextid] = $bankcontext ? $bankcontext->get_context_name(false) : '';
+                $cmid = 0;
+                if ($bankcontext && $bankcontext->contextlevel === CONTEXT_MODULE) {
+                    $cmid = (int)$bankcontext->instanceid;
+                } else if ($bankcontext && $bankcontext->contextlevel === CONTEXT_COURSE) {
+                    $defaultbank = \core_question\local\bank\question_bank_helper::get_default_question_bank_activity_name();
+                    $module = $DB->get_record('modules', ['name' => $defaultbank], 'id');
+                    if ($module) {
+                        $cm = $DB->get_record('course_modules', [
+                            'course' => (int)$bankcontext->instanceid,
+                            'module' => (int)$module->id,
+                            'deletioninprogress' => 0,
+                        ], 'id');
+                        $cmid = $cm ? (int)$cm->id : 0;
+                    }
+                }
+                if ($cmid) {
+                    $bankurls[$bankcontextid] = (new \moodle_url('/question/edit.php', ['cmid' => $cmid]))->out(false);
+                } else if ($bankcontext && $bankcontext->contextlevel === CONTEXT_COURSE) {
+                    $bankurls[$bankcontextid] = (new \moodle_url('/question/banks.php', [
+                        'courseid' => (int)$bankcontext->instanceid,
+                    ]))->out(false);
+                } else {
+                    global $SITE;
+                    $bankurls[$bankcontextid] = (new \moodle_url('/question/banks.php', [
+                        'courseid' => (int)$SITE->id,
+                    ]))->out(false);
+                }
+                if ($cmid) {
+                    $categoryurls[$bankcontextid] = (new \moodle_url('/question/edit.php', [
+                        'cmid' => $cmid,
+                        'cat' => (int)$record->categoryid . ',' . $bankcontextid,
+                    ]))->out(false);
+                } else {
+                    $categoryurls[$bankcontextid] = $bankurls[$bankcontextid];
+                }
+            }
+            $result[] = [
+                'questionid' => (int)$record->questionid,
+                'questionname' => $record->questionname,
+                'questionbankentryid' => (int)$record->questionbankentryid,
+                'version' => isset($record->version) ? (int)$record->version : null,
+                'categoryname' => $record->categoryname ?? '',
+                'categoryurl' => $categoryurls[$bankcontextid] ?? '',
+                'bankname' => $banknames[$bankcontextid] ?? '',
+                'bankurl' => $bankurls[$bankcontextid] ?? '',
+            ];
+        }
+        return $result;
     }
 
     /** Activity usages for linked question definitions; question previews are excluded. */
@@ -307,15 +404,22 @@ class jpscontextmanager {
             'previewcomponent' => 'core_question_preview',
         ]);
         $result = [];
+        $activitytitles = [];
         foreach ($rows as $row) {
             $key = $row->questionid . ':' . ($row->usageid ?? '');
+            $cmid = (int)($row->cmid ?? 0);
+            if ($cmid && !array_key_exists($cmid, $activitytitles)) {
+                $cm = get_coursemodule_from_id($row->activity, $cmid);
+                $activitytitles[$cmid] = $cm ? $cm->name : '';
+            }
             $result[$key] = [
                 'questionid' => (int)$row->questionid,
                 'questionname' => $row->questionname,
                 'usageid' => (int)($row->usageid ?? 0),
                 'component' => $row->component ?? '',
                 'activity' => $row->activity ?? '',
-                'cmid' => (int)($row->cmid ?? 0),
+                'activitytitle' => $activitytitles[$cmid] ?? '',
+                'cmid' => $cmid,
             ];
         }
         $rows->close();

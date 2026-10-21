@@ -24,8 +24,8 @@ define([
         'Línea': 'Patrón de línea: continua, discontinua, punteada o punto y raya.',
         'Curva': 'Interpolación usada para unir los puntos de una serie de segmentos.',
         'Expresión': 'Expresión matemática en x evaluada por Math.js, por ejemplo sin(x).',
-        'Muestras': 'Número de puntos con los que se aproxima la función.',
-        'Paso': 'Distancia entre puntos de muestreo de la función; alternativa a Muestras.',
+        'Muestras': 'Sin Paso, es el número de puntos. Con Paso, limita el máximo de puntos calculados.',
+        'Paso': 'Separación exacta entre puntos. Si se define, tiene prioridad sobre Muestras; Muestras solo limita el máximo de puntos.',
         'Ancho': 'Ancho del plot en píxeles o auto para adaptarse al contenedor.',
         'Alto': 'Alto del plot en píxeles o auto para adaptarse al contenedor.',
         'Fondo': 'Color de fondo de la gráfica.',
@@ -597,16 +597,18 @@ define([
                     value => { fn.domain[0] = value; refreshPreview(); });
                 field(panel, 'Dominio hasta', fn.domain[1], 'number', null,
                     value => { fn.domain[1] = value; refreshPreview(); });
-                field(panel, 'Muestras', fn.samples || 100, 'number', null,
+                const sampling = element('div', 'jps-math-sampling-group');
+                field(sampling, 'Paso', fn.step, 'number', null,
+                    value => setValue(fn, 'step', value));
+                field(sampling, 'Muestras', fn.samples || 100, 'number', null,
                     value => setValue(fn, 'samples', value));
+                panel.appendChild(sampling);
                 colorField(panel, 'Color', fn.color || '#2176bd',
                     value => setValue(fn, 'color', value));
                 field(panel, 'Grosor', fn.width || 2, 'number', null,
                     value => setValue(fn, 'width', value));
                 field(panel, 'Línea', fn.lineStyle || 'solid', 'select', lineStyles,
                     value => setValue(fn, 'lineStyle', value));
-                field(panel, 'Paso', fn.step, 'number', null,
-                    value => setValue(fn, 'step', value));
             });
         }
 
@@ -620,20 +622,32 @@ define([
                 value => setValue(draft, 'backgroundColor', value));
             field(view, 'Cuadrícula', draft.showGrid == null ? true : draft.showGrid,
                 'boolean', null, value => setValue(draft, 'showGrid', value));
-            [['autoScale', 'Escala automática'], ['forceAspectRatio', 'Proporción 1:1'],
+            [['forceAspectRatio', 'Proporción 1:1'],
                 ['showPointLabels', 'Etiquetas de puntos'],
                 ['showCursorReadout', 'Coordenadas del cursor'], ['enableZoomPan', 'Zoom y desplazamiento'],
                 ['highlightAxes', 'Resaltar ejes']].forEach(([key, label]) =>
                 field(view, label, draft[key], 'boolean', null, value => setValue(draft, key, value)));
-            [['xDomain', 'Dominio X'], ['yDomain', 'Dominio Y']].forEach(([key, label]) => {
-                const domain = draft[key] || [null, null];
-                field(view, label + ' desde', domain[0], 'number', null, value => {
-                    draft[key] = draft[key] || [null, null]; draft[key][0] = value; refreshPreview();
-                });
-                field(view, label + ' hasta', domain[1], 'number', null, value => {
-                    draft[key] = draft[key] || [null, null]; draft[key][1] = value; refreshPreview();
-                });
+            const domains = card(view, 'Escala y dominios');
+            const domainControls = [];
+            const updateDomainControls = autoScale => domainControls.forEach(control => {
+                control.disabled = autoScale;
             });
+            field(domains, 'Escala automática', draft.autoScale, 'boolean', null, value => {
+                setValue(draft, 'autoScale', value);
+                updateDomainControls(value);
+            });
+            [['xDomain', 0, 'Dominio X desde'], ['yDomain', 0, 'Dominio Y desde'],
+                ['xDomain', 1, 'Dominio X hasta'], ['yDomain', 1, 'Dominio Y hasta']]
+                .forEach(([key, index, label]) => {
+                    const domain = draft[key] || [null, null];
+                    const control = field(domains, label, domain[index], 'number', null, value => {
+                        draft[key] = draft[key] || [null, null];
+                        draft[key][index] = value;
+                        refreshPreview();
+                    });
+                    domainControls.push(control);
+                });
+            updateDomainControls(Boolean(draft.autoScale));
             const grid = card(controls, 'Cuadrícula y zoom');
             [['gridTickSize', 'Paso cuadrícula'], ['zoomScaleExtent', 'Límites zoom']]
                 .forEach(([key, label]) => {

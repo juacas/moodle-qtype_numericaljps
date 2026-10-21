@@ -99,4 +99,81 @@ final class context_transfer_test extends \advanced_testcase {
         $this->expectException(\moodle_exception::class);
         \qtype_numericaljps\external\controller_jps::save_jpscontext(SITEID, $ctx->to_json(), true);
     }
+
+    public function test_targeted_import_replaces_all_contents_and_preserves_target_uuid(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        global $USER;
+        $target = new jpscontext();
+        $target->name = 'Original';
+        $target->script = 'obsolete = 0;';
+        $target->outputvars = ['obsolete' => 0];
+        $target->plots = ['obsolete' => ['engine' => 'mathplot', 'definition' => []]];
+        $target = jpscontextmanager::store_as_new_version($target, $USER, SITEID);
+        $other = $this->getDataGenerator()->create_user();
+        $source = jpscontextmanager::store_as_new_version($this->context(), $other, SITEID);
+        $source = jpscontextmanager::get_context_by_id((int)$source->id);
+        $sourcejson = $source->to_json();
+        $service = \qtype_numericaljps\external\controller_jps::class;
+        $saved = json_decode($service::save_jpscontext(SITEID, $sourcejson, true, (int)$target->id), true);
+        $this->assertSame((int)$target->id, (int)$saved['ctx_id']);
+        $this->assertSame($target->uuid, $saved['uuid']);
+        $this->assertSame(2, $saved['context_version']);
+        $this->assertSame($target->timecreated, $saved['timecreated']);
+        $reloaded = json_decode($service::load_jpscontext((string)$target->id, SITEID), true);
+        $expected = json_decode($sourcejson, true);
+        foreach (['name', 'description', 'script', 'input_vars', 'output_vars', 'files', 'plots',
+                'output_console', 'output_plots', 'runtimeinfo', 'last_run'] as $field) {
+            $this->assertSame($expected[$field], $reloaded[$field], $field);
+        }
+        $this->assertSame($sourcejson, jpscontextmanager::get_context_by_id((int)$source->id)->to_json());
+    }
+
+    public function test_foreign_uuid_can_be_imported_as_a_separate_owned_context(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        global $DB, $USER;
+        $other = $this->getDataGenerator()->create_user();
+        $source = jpscontextmanager::store_as_new_version($this->context(), $other, SITEID);
+        $service = \qtype_numericaljps\external\controller_jps::class;
+        try {
+            $service::save_jpscontext(SITEID, $source->to_json(), true);
+            $this->fail('A foreign UUID must require an explicit new-UUID choice.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('contextui_foreignuuid', $e->errorcode);
+        }
+        $copy = json_decode($service::save_jpscontext(SITEID, $source->to_json(), true, 0, true), true);
+        $this->assertNotSame($source->uuid, $copy['uuid']);
+        $this->assertNotSame((int)$source->id, (int)$copy['ctx_id']);
+        $this->assertSame(1, $copy['context_version']);
+        $this->assertSame((int)$USER->id, (int)$DB->get_field('qtype_numericaljps_context', 'userid',
+            ['id' => $copy['ctx_id']]));
+        $this->assertSame($source->files, $copy['files']);
+        $this->assertSame($source->plots, $copy['plots']);
+        $this->assertSame(1, jpscontextmanager::get_context_by_id((int)$source->id)->version);
+    }
+
+    public function test_targeted_import_cannot_replace_another_users_context(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $other = $this->getDataGenerator()->create_user();
+        $target = jpscontextmanager::store_as_new_version($this->context(), $other, SITEID);
+        $this->expectException(\moodle_exception::class);
+        \qtype_numericaljps\external\controller_jps::save_jpscontext(SITEID,
+            $this->context()->to_json(), true, (int)$target->id);
+    }
+
+    public function test_import_identity_options_cannot_be_mixed_or_used_for_normal_saves(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $service = \qtype_numericaljps\external\controller_jps::class;
+        foreach ([[true, 1, true], [false, 1, false], [false, 0, true], [true, -1, false]] as $options) {
+            try {
+                $service::save_jpscontext(SITEID, $this->context()->to_json(), ...$options);
+                $this->fail('Invalid identity options accepted');
+            } catch (\invalid_parameter_exception $e) {
+                $this->assertNotEmpty($e->getMessage());
+            }
+        }
+    }
 }

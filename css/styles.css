@@ -964,6 +964,14 @@ body#jpsEditorBody.light .plot-widget-canvas {
     color: #fff;
 }
 
+.jps-math-sampling-group {
+    margin: 8px 10px;
+    border: 1px solid #c9d7e7;
+    border-radius: 4px;
+    background: #f7faff;
+    overflow: hidden;
+}
+
 .jps-math-remove {
     border: 0;
     background: transparent;
@@ -995,6 +1003,7 @@ body#jpsEditorBody.light .plot-widget-canvas {
 }
 
 .jps-math-field input[type="checkbox"] { margin-left: auto; }
+.jps-math-field input:disabled { background: #eef1f4; color: #8793a0; cursor: not-allowed; }
 .jps-math-inline-row { display: flex; align-items: center; position: relative; gap: 6px; margin: 0 10px 8px; }
 .jps-math-inline-row .jps-math-inline { width: 100%; margin: 0; }
 .jps-math-color-controls { display: flex; flex: 1 1 auto; flex-wrap: wrap; min-width: 0; gap: 5px; }

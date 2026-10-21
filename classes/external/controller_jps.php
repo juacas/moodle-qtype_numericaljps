@@ -172,6 +172,8 @@ class controller_jps extends external_api {
             'courseid' => new external_value(PARAM_INT, 'Course id'),
             'context' => new external_value(PARAM_RAW, 'jpscontext as string'),
             'import' => new external_value(PARAM_BOOL, 'Validate as an imported context file', VALUE_DEFAULT, false),
+            'targetid' => new external_value(PARAM_INT, 'Owned context to replace while retaining its UUID', VALUE_DEFAULT, 0),
+            'newuuid' => new external_value(PARAM_BOOL, 'Import with a freshly generated UUID', VALUE_DEFAULT, false),
             ]
         );
     }
@@ -182,17 +184,28 @@ class controller_jps extends external_api {
      * @param int $courseid
      * @param string $jpscontextjson
      * @param bool $import Whether the JSON comes from an uploaded context file.
+     * @param int $targetid Owned context to replace while retaining its UUID.
+     * @param bool $newuuid Import with a new UUID instead of the one in the file.
      * @return string jpscontext as JSON string
      */
-    public static function save_jpscontext(int $courseid, string $jpscontextjson, bool $import = false): string {
+    public static function save_jpscontext(int $courseid, string $jpscontextjson, bool $import = false,
+            int $targetid = 0, bool $newuuid = false): string {
         global $USER;
         self::validate_parameters(self::save_jpscontext_parameters(),
-            ['courseid' => $courseid, 'context' => $jpscontextjson, 'import' => $import]);
+            ['courseid' => $courseid, 'context' => $jpscontextjson, 'import' => $import,
+                'targetid' => $targetid, 'newuuid' => $newuuid]);
         $context = $courseid ? context_course::instance($courseid) : system::instance();
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
-        $jpscontext = $import ? jpscontext::from_import_json($jpscontextjson) : jpscontext::from_json($jpscontextjson);
-        $jpscontext = jpscontextmanager::store_as_new_version(ctx: $jpscontext, user: $USER, courseid: $courseid);
+        if ($import) {
+            $jpscontext = jpscontextmanager::import_context($jpscontextjson, $USER, $courseid, $targetid, $newuuid);
+        } else {
+            if ($targetid || $newuuid) {
+                throw new \invalid_parameter_exception('Context import options require an imported context file.');
+            }
+            $jpscontext = jpscontextmanager::store_as_new_version(
+                ctx: jpscontext::from_json($jpscontextjson), user: $USER, courseid: $courseid);
+        }
         return self::saved_context_json($jpscontext);
     }
     /** Include current usage metadata and a non-blocking advisory after saving. */
