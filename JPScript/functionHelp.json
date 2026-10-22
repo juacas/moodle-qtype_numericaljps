@@ -59,12 +59,6 @@
     "example": "n = len([4, 5, 6]);",
     "output": "n = 3"
   },
-  "count": {
-    "signature": "count(array, modo?)",
-    "description": "número de elementos; el modo opcional usa las constantes de recuento de PHP.",
-    "example": "n = count([4, 5, 6]);",
-    "output": "n = 3"
-  },
   "range": {
     "signature": "range(inicio, fin?, paso?)",
     "description": "progresión numérica que incluye el extremo final cuando se alcanza; con un solo argumento empieza en cero. Los argumentos deben ser números escalares; los arrays producen un error de tipos.",
@@ -366,34 +360,16 @@
     "example": "seedRandom(userid + attemptid);\ntest_var = random();",
     "output": "seedRandom(userid + attemptid) = null; test_var = valor aleatorio reproducible para este usuario e intento."
   },
-  "rand": {
-    "signature": "rand(mínimo?, máximo?)",
-    "description": "entero aleatorio; con ambos límites, el intervalo es inclusivo.",
-    "example": "seedRandom(userid + attemptid);\ntest_var = rand(1, 6);",
-    "output": "seedRandom(userid + attemptid) = null; test_var = entero aleatorio entre 1 y 6, reproducible para este usuario e intento."
-  },
   "seedRandom": {
     "signature": "seedRandom(semilla?, modo?)",
     "description": "inicializa el generador de `random`; devuelve `null`.",
     "example": "seedRandom(userid + attemptid);",
     "output": "null; generador inicializado con una semilla reproducible para este usuario e intento."
   },
-  "srand": {
-    "signature": "srand(semilla?, modo?)",
-    "description": "inicializa el generador de `random`; devuelve `null`.",
-    "example": "srand(42);",
-    "output": "null; generador inicializado con semilla 42."
-  },
   "str.len": {
     "signature": "str.len(texto)",
     "description": "longitud en bytes.",
     "example": "n = str.len(\"hola\");",
-    "output": "n = 4"
-  },
-  "str.strlen": {
-    "signature": "str.strlen(texto)",
-    "description": "longitud en bytes.",
-    "example": "n = str.strlen(\"hola\");",
     "output": "n = 4"
   },
   "str.strpos": {
@@ -426,22 +402,10 @@
     "example": "s = str.lower(\"HOLA\");",
     "output": "s = \"hola\""
   },
-  "str.strtolower": {
-    "signature": "str.strtolower(texto)",
-    "description": "convierte letras ASCII a minúsculas.",
-    "example": "s = str.strtolower(\"HOLA\");",
-    "output": "s = \"hola\""
-  },
   "str.upper": {
     "signature": "str.upper(texto)",
     "description": "convierte letras ASCII a mayúsculas.",
     "example": "s = str.upper(\"hola\");",
-    "output": "s = \"HOLA\""
-  },
-  "str.strtoupper": {
-    "signature": "str.strtoupper(texto)",
-    "description": "convierte letras ASCII a mayúsculas.",
-    "example": "s = str.strtoupper(\"hola\");",
     "output": "s = \"HOLA\""
   },
   "str.trim": {
@@ -486,34 +450,16 @@
     "example": "s = str.replace(\"a\", \"o\", \"casa\");",
     "output": "s = \"coso\""
   },
-  "str.str_replace": {
-    "signature": "str.str_replace(buscado, reemplazo, texto)",
-    "description": "sustituye todas las apariciones; buscado y reemplazo también pueden ser arrays.",
-    "example": "s = str.str_replace(\"a\", \"o\", \"casa\");",
-    "output": "s = \"coso\""
-  },
   "str.repeat": {
     "signature": "str.repeat(texto, veces)",
     "description": "repite una cadena.",
     "example": "s = str.repeat(\"ab\", 3);",
     "output": "s = \"ababab\""
   },
-  "str.str_repeat": {
-    "signature": "str.str_repeat(texto, veces)",
-    "description": "repite una cadena.",
-    "example": "s = str.str_repeat(\"ab\", 3);",
-    "output": "s = \"ababab\""
-  },
   "str.split": {
     "signature": "str.split(texto, longitud?)",
     "description": "divide en fragmentos de esa longitud en bytes; por defecto, uno.",
     "example": "v = str.split(\"abcd\", 2);",
-    "output": "v = [\"ab\",\"cd\"]"
-  },
-  "str.str_split": {
-    "signature": "str.str_split(texto, longitud?)",
-    "description": "divide en fragmentos de esa longitud en bytes; por defecto, uno.",
-    "example": "v = str.str_split(\"abcd\", 2);",
     "output": "v = [\"ab\",\"cd\"]"
   },
   "str.strcmp": {
@@ -552,12 +498,6 @@
     "example": "s = str.printf(\"Hola %s\", \"Ana\");",
     "output": "s = \"Hola Ana\""
   },
-  "str.sprintf": {
-    "signature": "str.sprintf(formato, ...valores)",
-    "description": "devuelve una cadena formateada; `str.printf` es alias de `sprintf` y no imprime.",
-    "example": "s = str.sprintf(\"Hola %s\", \"Ana\");",
-    "output": "s = \"Hola Ana\""
-  },
   "str.intval": {
     "signature": "str.intval(valor, base?)",
     "description": "convierte a entero según PHP; para elegir base, pase una cadena.",
@@ -574,12 +514,6 @@
     "signature": "str.val(valor)",
     "description": "convierte a cadena mediante PHP.",
     "example": "s = str.val(\"texto\");",
-    "output": "s = \"texto\""
-  },
-  "str.strval": {
-    "signature": "str.strval(valor)",
-    "description": "convierte a cadena mediante PHP.",
-    "example": "s = str.strval(\"texto\");",
     "output": "s = \"texto\""
   },
   "str.is_numeric": {
@@ -702,22 +636,10 @@
     "example": "math.seedRandom(userid + attemptid);\ntest_var = math.random();",
     "output": "math.seedRandom(userid + attemptid) = null; test_var = valor aleatorio reproducible para este usuario e intento."
   },
-  "math.rand": {
-    "signature": "math.rand(mínimo?, máximo?)",
-    "description": "entero aleatorio de PHP, con límites inclusivos.",
-    "example": "math.seedRandom(userid + attemptid);\ntest_var = math.rand(1, 6);",
-    "output": "math.seedRandom(userid + attemptid) = null; test_var = entero aleatorio entre 1 y 6, reproducible para este usuario e intento."
-  },
   "math.seedRandom": {
     "signature": "math.seedRandom(semilla?, modo?)",
     "description": "inicializa el generador compartido con `random`.",
     "example": "math.seedRandom(userid + attemptid);",
     "output": "null; generador inicializado con una semilla reproducible para este usuario e intento."
-  },
-  "math.srand": {
-    "signature": "math.srand(semilla?, modo?)",
-    "description": "inicializa el generador compartido con `random`.",
-    "example": "math.srand(42);",
-    "output": "null; generador inicializado con semilla 42."
   }
 }

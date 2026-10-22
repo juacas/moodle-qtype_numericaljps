@@ -145,13 +145,13 @@ resultado = doble(4);
 
 Los números de JPScript se representan con `Complex`. El intérprete convierte automáticamente los `int` y `float` de las variables de entrada y de los resultados de funciones PHP, también dentro de arrays anidados. Conserva las claves, las cadenas numéricas, los booleanos y `null`. Al llamar a una función PHP con parámetros `int` o `float`, convierte de nuevo los valores reales al tipo requerido; un valor con parte imaginaria no puede convertirse a real. Estas reglas se centralizan en `JPScripter::normalizeNumbers()` y en el adaptador de llamadas PHP, documentados con PHPDoc.
 
-Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Las funciones con prefijo se llaman con punto, por ejemplo `str.upper("hola")`. El anexo al final del README detalla los parámetros y aporta un ejemplo de cada función o grupo de alias.
+Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Las funciones con prefijo se llaman con punto, por ejemplo `str.upper("hola")`. El anexo al final del README detalla los parámetros y aporta un ejemplo de cada función registrada.
 
 | Grupo | Funciones |
 | --- | --- |
 | Salida y control | `print(...)` escribe en la consola; `halt(mensaje)` termina; `info()` da metadatos, `info("functions")` enumera los nombres disponibles. `bp(pasos)` es una ayuda interna para los puntos de interrupción del IDE. |
-| Conversión y arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)` (alias `count`), `range(inicio, fin, paso)`, `sample(array, nombreFuncion)`. |
-| Matemáticas | `min(...)`, `max(...)`, `round(x, decimales)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)` (alias `rand`), `seedRandom(semilla)` (alias `srand`). |
+| Conversión y arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)`, `range(inicio, fin, paso)`, `sample(array, nombreFuncion)`. |
+| Matemáticas | `min(...)`, `max(...)`, `round(x, decimales)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)`, `seedRandom(semilla)`. |
 | Vectores y matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, muestra)`, `vec.stddev(v, muestra)`, `vec.min(v)`, `vec.max(v)`, `vec.size(datos)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(datos,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
 | Adjuntos (`data.`) | `load(nombre, omitirCabecera)`, `column(matriz, índice)` (**Caducada**), `attribute(array, ruta)`, `loadNumber(nombre, columna, omitirCabecera)`, `loadTimes(nombreCsv, columna, formato, omitirCabecera)`, `loadAttribute(nombre, ruta)`, `parseTimes(textos, formato, zonaHoraria)`. |
 | Cadenas (`str.`) | `len`, `strpos`, `stripos`, `strrpos`, `substr`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `explode`, `implode`, `join`, `replace`, `repeat`, `split`, `strcmp`, `strncmp`, `strcasecmp`, `substr_count`, `chunk_split`, `printf`, `intval`, `floatval`, `val`, `is_numeric`, `number_format`. |
@@ -162,7 +162,7 @@ Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScr
 
 Las estadísticas `vec.mean`, `vec.median`, `vec.variance`, `vec.stddev`, `vec.min` y `vec.max` aceptan vectores no vacíos de números reales. `vec.variance` y `vec.stddev` usan la definición poblacional por defecto; pasar `true` como segundo argumento usa la fórmula muestral. Para CSV con una columna de fechas, `data.parseTimes(textos, formato, zonaHoraria?)` interpreta textos con tokens de formato PHP, rechaza fechas inválidas y devuelve cadenas ISO 8601 en UTC, por ejemplo `2026-10-18T22:00:00.000Z`. Con el formato `"timestamp"` convierte segundos Unix enteros a esas cadenas. `data.loadTimes(nombreCsv, columna, formato, omitirCabecera?)` aplica el mismo formato a una columna CSV indicada por ordinal desde 1. MathPlot detecta cadenas ISO 8601 en X; para tratar números como timestamps Unix en segundos se fija `axes.xType = "date"`. Plotly detecta las cadenas ISO 8601; para números se declara `layout.xaxis.type = "date"`. Las etiquetas de MathPlot se personalizan con `axes.xDateFormat` (formato D3, por defecto `%Y-%m-%d`).
 
-El registro también acepta alias de algunas funciones PHP, como `str.strlen`, `str.strtolower`, `str.strtoupper`, `str.str_replace`, `str.str_repeat`, `str.str_split`, `str.sprintf`, `str.strval`, `math.rand` y `math.srand`. `info("functions")` devuelve la lista completa de nombres registrados.
+`info("functions")` devuelve la lista completa de nombres registrados.
 
 ### Números complejos, vectores y matrices
 
@@ -317,7 +317,7 @@ Este catálogo corresponde a los nombres devueltos por `info("functions")` en es
 | `str` / `toString` | `(valor)`: convierte a texto; los arrays se codifican como JSON. | `texto = toString([1, 2]);` |
 | `toNumber` | `(valor)`: convierte números, booleanos y cadenas numéricas; sobre un array aplica la conversión recursivamente. Una cadena no numérica da `0`. | `valores = toNumber(["1.5", "2"]);` |
 | `array` | `(...valores)`: construye un array con los argumentos. | `v = array(2, 4, 6);` |
-| `len` / `count` | `(array, modo?)`: número de elementos; el modo opcional usa las constantes de recuento de PHP. | `n = len([4, 5, 6]);` |
+| `len` | `(array, modo?)`: número de elementos; el modo opcional usa las constantes de recuento de PHP. | `n = len([4, 5, 6]);` |
 | `range` | `(inicio, fin?, paso?)`: progresión numérica que incluye el extremo final cuando se alcanza; con un solo argumento empieza en cero. | `v = range(1, 5, 2);` |
 | `min` | `(...valores)`: menor valor tras conversión numérica; admite los argumentos que acepta `min` de PHP. | `m = min(3, 8, 2);` |
 | `max` | `(...valores)`: mayor valor tras conversión numérica. | `m = max(3, 8, 2);` |
@@ -371,39 +371,39 @@ Las funciones de esta tabla sin prefijo usan la implementación de números comp
 | `ln` | `(z)`: logaritmo complejo natural. | `l = ln(e);` |
 | `logbase` | `(z, base)`: logaritmo complejo de `z` en la base indicada. | `l = logbase(8, 2);` |
 | `exp` | `(z)`: exponencial compleja. | `v = exp(1);` |
-| `random` / `rand` | `(mínimo?, máximo?)`: entero aleatorio; con ambos límites, el intervalo es inclusivo. | `test_var = random();` |
-| `seedRandom` / `srand` | `(semilla?, modo?)`: inicializa el generador de `random`; devuelve `null`. | `seedRandom(userid + attemptid);` |
+| `random` | `(mínimo?, máximo?)`: entero aleatorio; con ambos límites, el intervalo es inclusivo. | `test_var = random();` |
+| `seedRandom` | `(semilla?, modo?)`: inicializa el generador de `random`; devuelve `null`. | `seedRandom(userid + attemptid);` |
 
 ### Cadenas (`str.*`)
 
-Estas funciones delegan en las operaciones de cadenas de PHP. Las longitudes y posiciones se miden en bytes, no en caracteres Unicode. Los alias largos nombran la función PHP correspondiente.
+Estas funciones delegan en las operaciones de cadenas de PHP. Las longitudes y posiciones se miden en bytes, no en caracteres Unicode.
 
 | Función | Parámetros y funcionamiento | Ejemplo |
 | --- | --- | --- |
-| `str.len` / `str.strlen` | `(texto)`: longitud en bytes. | `n = str.len("hola");` |
+| `str.len` | `(texto)`: longitud en bytes. | `n = str.len("hola");` |
 | `str.strpos` | `(texto, buscado, desde?)`: posición de la primera coincidencia, o `false`. | `p = str.strpos("casa", "sa");` |
 | `str.stripos` | `(texto, buscado, desde?)`: primera coincidencia sin distinguir mayúsculas, o `false`. | `p = str.stripos("Casa", "ca");` |
 | `str.strrpos` | `(texto, buscado, desde?)`: posición de la última coincidencia, o `false`. | `p = str.strrpos("banana", "an");` |
 | `str.substr` | `(texto, desde, longitud?)`: extrae un tramo por posición y longitud en bytes. | `s = str.substr("abcdef", 2, 3);` |
-| `str.lower` / `str.strtolower` | `(texto)`: convierte letras ASCII a minúsculas. | `s = str.lower("HOLA");` |
-| `str.upper` / `str.strtoupper` | `(texto)`: convierte letras ASCII a mayúsculas. | `s = str.upper("hola");` |
+| `str.lower` | `(texto)`: convierte letras ASCII a minúsculas. | `s = str.lower("HOLA");` |
+| `str.upper` | `(texto)`: convierte letras ASCII a mayúsculas. | `s = str.upper("hola");` |
 | `str.trim` | `(texto, caracteres?)`: quita espacios, o los caracteres indicados, de ambos extremos. | `s = str.trim(" hola ");` |
 | `str.ltrim` | `(texto, caracteres?)`: quita caracteres del extremo izquierdo. | `s = str.ltrim("---hola", "-");` |
 | `str.rtrim` | `(texto, caracteres?)`: quita caracteres del extremo derecho. | `s = str.rtrim("hola---", "-");` |
 | `str.explode` | `(separador, texto, límite?)`: divide el texto en un array. | `partes = str.explode(",", "a,b,c");` |
 | `str.implode` / `str.join` | `(separador, array)`: une elementos con el separador. | `s = str.join("-", ["a", "b"]);` |
-| `str.replace` / `str.str_replace` | `(buscado, reemplazo, texto)`: sustituye todas las apariciones; buscado y reemplazo también pueden ser arrays. | `s = str.replace("a", "o", "casa");` |
-| `str.repeat` / `str.str_repeat` | `(texto, veces)`: repite una cadena. | `s = str.repeat("ab", 3);` |
-| `str.split` / `str.str_split` | `(texto, longitud?)`: divide en fragmentos de esa longitud en bytes; por defecto, uno. | `v = str.split("abcd", 2);` |
+| `str.replace` | `(buscado, reemplazo, texto)`: sustituye todas las apariciones; buscado y reemplazo también pueden ser arrays. | `s = str.replace("a", "o", "casa");` |
+| `str.repeat` | `(texto, veces)`: repite una cadena. | `s = str.repeat("ab", 3);` |
+| `str.split` | `(texto, longitud?)`: divide en fragmentos de esa longitud en bytes; por defecto, uno. | `v = str.split("abcd", 2);` |
 | `str.strcmp` | `(a, b)`: comparación lexicográfica sensible a mayúsculas; resultado negativo, cero o positivo. | `c = str.strcmp("a", "b");` |
 | `str.strncmp` | `(a, b, longitud)`: compara solo los primeros bytes indicados. | `c = str.strncmp("abc", "abd", 2);` |
 | `str.strcasecmp` | `(a, b)`: compara sin distinguir mayúsculas. | `c = str.strcasecmp("Casa", "casa");` |
 | `str.substr_count` | `(texto, buscado, desde?, longitud?)`: cuenta apariciones en el tramo indicado. | `n = str.substr_count("banana", "an");` |
 | `str.chunk_split` | `(texto, longitud?, separador?)`: inserta un separador tras cada fragmento, incluido el último. | `s = str.chunk_split("abcd", 2, "-");` |
-| `str.printf` / `str.sprintf` | `(formato, ...valores)`: devuelve una cadena formateada; `str.printf` es alias de `sprintf` y no imprime. | `s = str.printf("Hola %s", "Ana");` |
+| `str.printf` | `(formato, ...valores)`: devuelve una cadena formateada; no imprime. | `s = str.printf("Hola %s", "Ana");` |
 | `str.intval` | `(valor, base?)`: convierte a entero según PHP; para elegir base, pase una cadena. | `n = str.intval("ff", 16);` |
 | `str.floatval` | `(valor)`: convierte a número real según PHP. | `x = str.floatval("1.5");` |
-| `str.val` / `str.strval` | `(valor)`: convierte a cadena mediante PHP. | `s = str.val("texto");` |
+| `str.val` | `(valor)`: convierte a cadena mediante PHP. | `s = str.val("texto");` |
 | `str.is_numeric` | `(valor)`: indica si el valor es numérico o una cadena numérica. | `ok = str.is_numeric("1.5");` |
 | `str.number_format` | `(número, decimales?, separadorDecimal?, separadorMiles?)`: devuelve texto con el formato numérico indicado. | `s = str.number_format(1234.5, 2, ",", ".");` |
 
@@ -436,7 +436,7 @@ Este grupo usa funciones matemáticas reales de PHP. A diferencia de `sin`, `sqr
 | `math.log` | `(x, base?)`: logaritmo natural o de la base indicada. | `l = math.log(8, 2);` |
 | `math.exp` | `(x)`: exponencial real. | `v = math.exp(1);` |
 | `math.abs` | `(x)`: valor absoluto real. | `v = math.abs(-3);` |
-| `math.random` / `math.rand` | `(mínimo?, máximo?)`: entero aleatorio de PHP, con límites inclusivos. | `dado = math.rand(1, 6);` |
-| `math.seedRandom` / `math.srand` | `(semilla?, modo?)`: inicializa el generador compartido con `random`. | `math.seedRandom(userid + attemptid);` |
+| `math.random` | `(mínimo?, máximo?)`: entero aleatorio de PHP, con límites inclusivos. | `dado = math.random(1, 6);` |
+| `math.seedRandom` | `(semilla?, modo?)`: inicializa el generador compartido con `random`. | `math.seedRandom(userid + attemptid);` |
 
 Licencia: GPL v3 o posterior, como el resto del plugin Moodle.

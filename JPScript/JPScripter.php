@@ -1168,9 +1168,6 @@ class JPScripter {
 
             $cache[$label] = $ref;
 
-            if ($fnName !== null) {
-                $cache[strtolower($fnName)] = $ref;
-            }
         }
 
         return $this->extensionFunctionCache[$aliasKey] = $cache;
