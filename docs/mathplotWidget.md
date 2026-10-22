@@ -87,6 +87,8 @@ Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimension
 {
     axes: {
         xLabel: 'x',             // Etiqueta del eje X
+        xType: 'auto',            // 'auto', 'number' o 'date'; auto detecta cadenas ISO 8601
+        xDateFormat: '%Y-%m-%d', // Formato D3 para marcas X cuando se usan timestamps
         yLabel: 'y',             // Etiqueta del eje Y
         style: 'frame',          // 'frame' o 'arrow'
         color: '#000',           // Color de líneas de ejes y tics
@@ -101,6 +103,8 @@ Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimension
     highlightAxesOpacity: 1      // Opacidad de los ejes resaltados
 }
 ```
+
+`data.parseTimes` y `data.loadTimes` devuelven cadenas ISO 8601 UTC. MathPlot las reconoce en `points[].x` y en `x_data`, las convierte a coordenadas temporales y muestra etiquetas de fecha en el eje X. Para un vector numérico de timestamps Unix en segundos, indique `axes: {xType: 'date'}`. Use `axes.xDateFormat` para personalizar las marcas, por ejemplo `%d/%m/%Y` o `%Y-%m-%d %H:%M`.
 
 #### Estilos de Ejes
 

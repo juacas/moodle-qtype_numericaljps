@@ -24,6 +24,8 @@ define(['d3', 'math'], function (d3, math) {
             gridTickSize: null,         // [xStep, yStep] separación en unidades de datos
             axes: {
                 xLabel: 'x',
+                xType: 'auto',             // 'auto', 'number' or 'date'
+                xDateFormat: '%Y-%m-%d',  // D3 time-format string when X contains timestamps
                 yLabel: 'y',
                 style: 'frame',
                 color: '#000',
@@ -48,6 +50,8 @@ define(['d3', 'math'], function (d3, math) {
         // Merge axes options with defaults
         this.opts.axes = Object.assign({
             xLabel: 'x',
+            xType: 'auto',
+            xDateFormat: '%Y-%m-%d',
             yLabel: 'y',
             style: 'frame',
             color: '#000',
@@ -210,6 +214,8 @@ define(['d3', 'math'], function (d3, math) {
     };
 
     MathPlotWidget.prototype.render = function () {
+        this.dateXAxis = this.opts.axes.xType === 'date' ||
+            (this.opts.axes.xType !== 'number' && this._hasDateCoordinates());
         if (this.opts.autoScale) {
             var domains = this._computeDomains();
             this.currentXDomain = domains.xDomain;
@@ -246,6 +252,49 @@ define(['d3', 'math'], function (d3, math) {
         if (this.opts.showCursorReadout && !this.cursorGroup) {
             this._setupCursorReadout();
         }
+    };
+
+    /** Return true for an ISO 8601 date-time string with a timezone. */
+    MathPlotWidget.prototype._isIsoDateTime = function (value) {
+        return typeof value === 'string' &&
+            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(value) &&
+            Number.isFinite(Date.parse(value));
+    };
+
+    /** Convert ISO dates or native Date values to Unix seconds for the linear plot scale. */
+    MathPlotWidget.prototype._xCoordinate = function (value) {
+        if (this._isIsoDateTime(value)) { return Date.parse(value) / 1000; }
+        if (value instanceof Date) { return value.getTime() / 1000; }
+        return Number(value);
+    };
+
+    /** Detect date-valued X coordinates before domains and scales are computed. */
+    MathPlotWidget.prototype._hasDateCoordinates = function () {
+        var found = false;
+        this.opts.samples.forEach(function (sample) {
+            if (found) { return; }
+            if (Array.isArray(sample.points) && sample.points.some(function (point) {
+                return this._isIsoDateTime(point && point.x);
+            }, this)) {
+                found = true;
+                return;
+            }
+            if (Array.isArray(sample.x_data) && sample.x_data.some(function (value) {
+                return this._isIsoDateTime(value);
+            }, this)) {
+                found = true;
+            }
+        }, this);
+        return found;
+    };
+
+    /** Format a Unix-seconds tick using the configured D3 time format. */
+    MathPlotWidget.prototype._formatXTick = function (value) {
+        if (!this.dateXAxis) {
+            return String(value);
+        }
+        var format = this.opts.axes.xDateFormat || '%Y-%m-%d';
+        return d3.timeFormat(format)(new Date(Number(value) * 1000));
     };
 
     MathPlotWidget.prototype._setupZoom = function () {
@@ -321,7 +370,7 @@ define(['d3', 'math'], function (d3, math) {
 
             var txt = self.opts.cursorFormatter
                 ? self.opts.cursorFormatter(xData, yData)
-                : ('x=' + xData.toFixed(3) + '  y=' + yData.toFixed(3));
+                : ('x=' + self._formatXTick(xData) + '  y=' + yData.toFixed(3));
 
             self.cursorText.text(txt);
 
@@ -353,6 +402,7 @@ define(['d3', 'math'], function (d3, math) {
     };
 
     MathPlotWidget.prototype._computeDomains = function () {
+        var self = this;
         var xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
 
         // From samples
@@ -360,8 +410,9 @@ define(['d3', 'math'], function (d3, math) {
             // Check points array
             if (sample.points && Array.isArray(sample.points)) {
                 sample.points.forEach(function (pt) {
-                    if (pt.x < xMin) { xMin = pt.x; }
-                    if (pt.x > xMax) { xMax = pt.x; }
+                    var x = self._xCoordinate(pt.x);
+                    if (x < xMin) { xMin = x; }
+                    if (x > xMax) { xMax = x; }
                     if (pt.y < yMin) { yMin = pt.y; }
                     if (pt.y > yMax) { yMax = pt.y; }
                 });
@@ -372,7 +423,7 @@ define(['d3', 'math'], function (d3, math) {
                 Array.isArray(sample.x_data) && Array.isArray(sample.y_data)) {
                 var minLen = Math.min(sample.x_data.length, sample.y_data.length);
                 for (var i = 0; i < minLen; i++) {
-                    var x = sample.x_data[i];
+                    var x = self._xCoordinate(sample.x_data[i]);
                     var y = sample.y_data[i];
                     if (x < xMin) { xMin = x; }
                     if (x > xMax) { xMax = x; }
@@ -575,7 +626,7 @@ define(['d3', 'math'], function (d3, math) {
                 .attr('y', y0 + (axisOnTop ? tickSize + 14 : tickSize + 12))
                 .attr('text-anchor', 'middle')
                 .style('font', font).style('fill', labelColor)
-                .text(tick.toFixed(tick % 1 === 0 ? 0 : 1));
+                .text(self._formatXTick(tick));
         });
 
         this.yScale.ticks().forEach(function (tick) {
@@ -619,9 +670,11 @@ define(['d3', 'math'], function (d3, math) {
     };
 
     MathPlotWidget.prototype._drawFrameAxes = function (color, width, dashArray, font, labelColor) {
+        var self = this;
         this.gAxesFrame = this.gAxes.append('g').attr('class', 'axes-frame');
 
         var xAxis = d3.axisBottom(this.xScale);
+        xAxis.tickFormat(function (value) { return self._formatXTick(value); });
         var yAxis = d3.axisLeft(this.yScale);
 
         var xAxisGroup = this.gAxesFrame.append('g')
@@ -779,13 +832,15 @@ define(['d3', 'math'], function (d3, math) {
 
             var allPoints = [];
             if (sample.points && Array.isArray(sample.points)) {
-                allPoints = allPoints.concat(sample.points);
+                allPoints = allPoints.concat(sample.points.map(function (point) {
+                    return Object.assign({}, point, {x: self._xCoordinate(point.x)});
+                }));
             }
             if (sample.x_data && sample.y_data &&
                 Array.isArray(sample.x_data) && Array.isArray(sample.y_data)) {
                 var minLen = Math.min(sample.x_data.length, sample.y_data.length);
                 for (var i = 0; i < minLen; i++) {
-                    allPoints.push({ x: sample.x_data[i], y: sample.y_data[i] });
+                    allPoints.push({ x: self._xCoordinate(sample.x_data[i]), y: sample.y_data[i] });
                 }
             }
             if (!allPoints.length) { return; }

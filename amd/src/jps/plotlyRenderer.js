@@ -5,12 +5,31 @@ define([
 ], function(PlotCodeController, PlotlyRuntime, PlotFullscreen) {
     'use strict';
 
+    const isIsoDateTime = value => typeof value === 'string' &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(value) &&
+        Number.isFinite(Date.parse(value));
+
     const getFigure = function(definition) {
         const figure = (definition && definition.figure) ? definition.figure : definition || {};
-        const layout = figure.layout || {};
+        const layout = Object.assign({}, figure.layout || {});
+        const data = (Array.isArray(figure.data) ? figure.data : []).map(trace =>
+            Object.assign({}, trace, Array.isArray(trace.x) ? {x: trace.x.slice()} : {}));
+        data.forEach(trace => {
+            if (!Array.isArray(trace.x)) { return; }
+            const axisId = typeof trace.xaxis === 'string' ? trace.xaxis : 'x';
+            const axisKey = axisId === 'x' ? 'xaxis' : 'xaxis' + axisId.slice(1);
+            const axis = Object.assign({}, layout[axisKey] || {});
+            const hasIsoDate = trace.x.some(isIsoDateTime);
+            if (axis.type === 'date' || hasIsoDate) {
+                axis.type = 'date';
+                // JPScript timestamps use seconds; Plotly date coordinates use milliseconds.
+                trace.x = trace.x.map(value => typeof value === 'number' ? value * 1000 : value);
+                layout[axisKey] = axis;
+            }
+        });
         const title = typeof layout.title === 'string' ? {text: layout.title} : layout.title;
         return {
-            data: Array.isArray(figure.data) ? figure.data : [],
+            data,
             layout: Object.assign({}, layout, {
                 margin: Object.assign({}, layout.margin || {}, {
                     l: 65, r: 45, b: 30, t: 45, autoexpand: true

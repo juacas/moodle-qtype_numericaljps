@@ -78,6 +78,7 @@ define('jpscriptEditor', function(){
       language:'jpscript',
       automaticLayout:true,
       minimap:{enabled:true},
+      parameterHints:{enabled:true},
       fontSize:13,
       lineNumbers:'on',
       glyphMargin: false
@@ -434,6 +435,94 @@ define('jpscriptEditor', function(){
           });
         });
         return { suggestions };
+      }
+    });
+
+    /**
+     * Find the innermost documented function call and its current argument index.
+     * @param {string} source Current editor content.
+     * @param {number} offset Cursor offset in the editor content.
+     * @returns {{name: string, argument: number}|null} Active documented call, if any.
+     */
+    function activeFunctionArgument(source, offset) {
+      const delimiters = [];
+      let quote = null;
+      let escaped = false;
+      let lineComment = false;
+      for (let i = 0; i < offset; i++) {
+        const ch = source[i];
+        const next = source[i + 1];
+        if (lineComment) {
+          if (ch === '\n') { lineComment = false; }
+          continue;
+        }
+        if (quote) {
+          if (escaped) { escaped = false; }
+          else if (ch === '\\') { escaped = true; }
+          else if (ch === quote) { quote = null; }
+          continue;
+        }
+        if (ch === '/' && next === '/') { lineComment = true; i++; continue; }
+        if (ch === '#') { lineComment = true; continue; }
+        if (ch === '"' || ch === "'") { quote = ch; continue; }
+        if (ch === '(' || ch === '[' || ch === '{') {
+          delimiters.push({type: ch, index: i, argument: 0});
+        } else if (ch === ')' || ch === ']' || ch === '}') {
+          const expected = ch === ')' ? '(' : (ch === ']' ? '[' : '{');
+          for (let j = delimiters.length - 1; j >= 0; j--) {
+            if (delimiters[j].type === expected) {
+              delimiters.length = j;
+              break;
+            }
+          }
+        } else if (ch === ',' && delimiters.length && delimiters[delimiters.length - 1].type === '(') {
+          delimiters[delimiters.length - 1].argument++;
+        }
+      }
+      for (let i = delimiters.length - 1; i >= 0; i--) {
+        const delimiter = delimiters[i];
+        if (delimiter.type !== '(') { continue; }
+        const beforeCall = source.slice(0, delimiter.index);
+        const match = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*$/.exec(beforeCall);
+        if (match && functionHelp[match[1]]) {
+          return {name: match[1], argument: delimiter.argument};
+        }
+      }
+      return null;
+    }
+
+    /** Show documented parameter names and function help while editing arguments. */
+    monaco.languages.registerSignatureHelpProvider('jpscript', {
+      signatureHelpTriggerCharacters: ['(', ','],
+      signatureHelpRetriggerCharacters: [','],
+      provideSignatureHelp: (model, position) => {
+        const source = model.getValue();
+        const activeCall = activeFunctionArgument(source, model.getOffsetAt(position));
+        if (!activeCall) { return null; }
+        const help = functionHelp[activeCall.name];
+        const signature = help.signature;
+        const open = signature.indexOf('(');
+        const close = signature.lastIndexOf(')');
+        const parameterNames = open >= 0 && close > open
+          ? signature.slice(open + 1, close).split(',').map(parameter => parameter.trim()).filter(Boolean)
+          : [];
+        const documentation = `${help.description}`
+          + (help.example ? `\n\nEjemplo: ${help.example}` : '')
+          + (help.output ? `\n\nResultado: ${help.output}` : '');
+        return {
+          value: {
+            signatures: [{
+              label: signature,
+              documentation,
+              parameters: parameterNames.map(label => ({label, documentation: help.description}))
+            }],
+            activeSignature: 0,
+            activeParameter: parameterNames.length
+              ? Math.min(activeCall.argument, parameterNames.length - 1)
+              : 0
+          },
+          dispose: () => {}
+        };
       }
     });
 

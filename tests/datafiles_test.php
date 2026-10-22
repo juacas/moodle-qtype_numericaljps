@@ -46,14 +46,17 @@ final class datafiles_test extends \advanced_testcase {
             'numbers.csv' => ['format' => 'csv', 'content' => "name,value\na,1.5\nb,-2e1\n"],
             'people.json' => ['format' => 'json', 'content' => '[{"profile":{"city":"Madrid"}}]'],
         ];
-        $this->assertSame([1.5, -20.0], \JPScriptDataFiles::loadNumber($files, 'numbers.csv', 1, true));
+        $this->assertSame([1.5, -20.0], \JPScriptDataFiles::loadNumber($files, 'numbers.csv', 2, true));
         $this->assertSame(['Madrid'], \JPScriptDataFiles::loadAttribute($files, 'people.json', 'profile.city'));
 
-        $script = 'values = data.loadNumber("numbers.csv", 1, true); '
+        $script = 'values = data.loadNumber("numbers.csv", 2, true); '
             . 'cities = data.loadAttribute("people.json", "profile.city");';
         $result = (new \JPScripterInterpreter($script))->runScript((object)['vars' => [], 'files' => $files]);
         $this->assertFalse($result->terminated);
-        $this->assertSame([1.5, -20.0], $result->vars['values']);
+        $this->assertEquals([1.5, -20.0], array_map(
+            static fn(\Complex $value) => $value->toNumber(),
+            $result->vars['values']
+        ));
         $this->assertSame(['Madrid'], $result->vars['cities']);
     }
 

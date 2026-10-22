@@ -23,8 +23,8 @@ final class vec_size_test extends \advanced_testcase {
         $script = 'row = vec.size([1, 2, 3]); col = vec.size([[1], [2], [3]]);';
         $result = (new \JPScripterInterpreter($script))->runScript((object)['vars' => []]);
         $this->assertFalse($result->terminated);
-        $this->assertSame([1, 3], $result->vars['row']);
-        $this->assertSame([3, 1], $result->vars['col']);
+        $this->assertSame([1.0, 3.0], \JPScripter::toNumber($result->vars['row']));
+        $this->assertSame([3.0, 1.0], \JPScripter::toNumber($result->vars['col']));
     }
 
     public function test_irregular_matrix_is_rejected(): void {

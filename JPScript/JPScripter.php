@@ -61,6 +61,12 @@ class JPScripter {
                 'max' => ['method' => 'BuiltinFunctions::max'],
                 'round' => ['method' => 'BuiltinFunctions::round'],
                 'vec.sum' => ['method' => 'BuiltinFunctions::vec_sum'],
+                'vec.mean' => ['method' => 'BuiltinFunctions::vec_mean'],
+                'vec.median' => ['method' => 'BuiltinFunctions::vec_median'],
+                'vec.variance' => ['method' => 'BuiltinFunctions::vec_variance'],
+                'vec.stddev' => ['method' => 'BuiltinFunctions::vec_stddev'],
+                'vec.min' => ['method' => 'BuiltinFunctions::vec_min'],
+                'vec.max' => ['method' => 'BuiltinFunctions::vec_max'],
                 'vec.size' => ['method' => 'BuiltinFunctions::vec_size'],
                 'vec.dot' => ['method' => 'BuiltinFunctions::vec_dot'],
                 'vec.flip' => ['method' => 'BuiltinFunctions::vec_flip'],
@@ -73,7 +79,9 @@ class JPScripter {
                 'data.column' => ['name' => 'data.column', 'extension' => 'builtin'],
                 'data.attribute' => ['name' => 'data.attribute', 'extension' => 'builtin'],
                 'data.loadNumber' => ['name' => 'data.loadNumber', 'extension' => 'builtin'],
+                'data.loadTimes' => ['name' => 'data.loadTimes', 'extension' => 'builtin'],
                 'data.loadAttribute' => ['name' => 'data.loadAttribute', 'extension' => 'builtin'],
+                'data.parseTimes' => ['name' => 'data.parseTimes', 'extension' => 'builtin'],
             ],
         ],
         'basicmath' => [
@@ -176,9 +184,23 @@ class JPScripter {
     /** @var array<string,array<string,callable>> */
     private array $extensionFunctionCache = [];
 
+    /**
+     * Initialize the runtime and normalize PHP numbers supplied as input variables.
+     *
+     * Numeric inputs enter the runtime once, before expressions or vector functions
+     * consume them. Function results use the same normalization at the call boundary.
+     *
+     * @param Environment $env Variable scopes, updated with normalized global values.
+     * @param array $output Console lines collected during execution.
+     * @param JPScriptExecutionControl|null $executionControl Execution limit and counter.
+     * @param array $dataFiles Attached CSV and JSON files.
+     */
     public function __construct(Environment $env, array &$output, ?JPScriptExecutionControl $executionControl = null,
             array $dataFiles = []) {
         $this->env      = $env;
+        foreach ($env->allGlobals() as $name => $value) {
+            $env->setGlobal($name, self::normalizeNumbers($value));
+        }
         $this->output   =& $output;
         JPScriptDataFiles::validate($dataFiles);
         $this->dataFiles = $dataFiles;
@@ -272,13 +294,13 @@ class JPScripter {
             // Increment/Decrement as statements
             case 'increment':
                 $current = $this->evalExpr($node['target']);
-                $newValue = self::toNumber($current) + 1;
+                $newValue = Complex::create(self::toNumber($current) + 1, 0);
                 $this->assignTarget($node['target'], $newValue);
                 break;
 
             case 'decrement':
                 $current = $this->evalExpr($node['target']);
-                $newValue = self::toNumber($current) - 1;
+                $newValue = Complex::create(self::toNumber($current) - 1, 0);
                 $this->assignTarget($node['target'], $newValue);
                 break;
 
@@ -543,15 +565,15 @@ class JPScripter {
             // NEW: Increment/Decrement as expressions
             case 'increment':
                 $current = $this->evalExpr($node['target']);
-                $newValue = self::toNumber($current) + 1;
-                $this->assignTarget($node['target'], Complex::create($newValue, 0));
+                $newValue = Complex::create(self::toNumber($current) + 1, 0);
+                $this->assignTarget($node['target'], $newValue);
                 // Prefix returns new value, postfix returns old
                 return $node['prefix'] ? $newValue : $current;
 
             case 'decrement':
                 $current = $this->evalExpr($node['target']);
-                $newValue = self::toNumber($current) - 1;
-                $this->assignTarget($node['target'], Complex::create($newValue, 0));
+                $newValue = Complex::create(self::toNumber($current) - 1, 0);
+                $this->assignTarget($node['target'], $newValue);
                 // Prefix returns new value, postfix returns old
                 return $node['prefix'] ? $newValue : $current;
 
@@ -631,17 +653,10 @@ class JPScripter {
                     $args[] = $this->evalExpr($a);
                 }
                 $name = $node['name'];
-                $result = null;
                 if (array_key_exists($name, $this->functions)) {
-                    $result = $this->callUserFunction($name, $args);
-                } else {
-                    $result = $this->callBuiltin($name, $args);
+                    return $this->callUserFunction($name, $args);
                 }
-                // If result is numeric, convert to Complex.
-                if (is_int($result) || is_float($result)) {
-                    return Complex::create($result, 0);
-                }
-                return $result;
+                return self::normalizeNumbers($this->callBuiltin($name, $args));
 
             case 'assignExpr':
                 $value = $this->evalExpr($node['expr']);
@@ -707,16 +722,57 @@ class JPScripter {
         throw new RuntimeException("Operador binario no soportado: $op");
     }
 
+    /**
+     * Convert PHP numbers to the runtime's Complex representation, including nested arrays.
+     *
+     * Array keys and shapes are preserved. Existing Complex instances are reused;
+     * strings (including numeric strings), booleans, null and other objects are left
+     * unchanged. Call this at PHP-to-JPScript boundaries, rather than on every read
+     * or arithmetic operation, to avoid repeatedly walking vectors and matrices.
+     *
+     * @param mixed $value A PHP input or the result of a built-in function.
+     * @return mixed The value with every int/float leaf converted to Complex.
+     */
+    public static function normalizeNumbers(mixed $value): mixed {
+        if (is_int($value) || is_float($value)) {
+            return Complex::create($value, 0);
+        }
+        if (is_array($value)) {
+            foreach ($value as $key => $element) {
+                $value[$key] = self::normalizeNumbers($element);
+            }
+        }
+        return $value;
+    }
+
+    /**
+     * Evaluate script truthiness; Complex zero is false, including normalized PHP zero.
+     *
+     * @param mixed $v Script value used in a condition or a logical expression.
+     * @return bool Whether the value is truthy.
+     */
     public static function isTruthy($v): bool {
         // FIX: asegurar evaluación booleana consistente
         if ($v === null) return false;
         if (is_bool($v)) return $v;
+        if ($v instanceof Complex) return $v->getReal() != 0 || $v->getIm() != 0;
         if (is_numeric($v)) return $v != 0;
         if (is_string($v)) return $v !== '';
         if (is_array($v)) return count($v) > 0;
         return (bool)$v;
     }
 
+    /**
+     * Convert script values to native real numbers for PHP functions and index checks.
+     *
+     * Arrays are converted recursively with their keys preserved. A Complex value
+     * must have a zero imaginary component; its toNumber() method rejects lossy
+     * conversion. Numeric strings and booleans retain the existing scalar coercion.
+     *
+     * @param mixed $v A scalar or an array of values to convert.
+     * @return float|array A native real number or an array of native numbers.
+     * @throws Complex_Exception If a Complex value has a nonzero imaginary component.
+     */
     public static function toNumber($v): float|array {
         if (is_array($v)) {
             $result = [];
@@ -814,12 +870,29 @@ class JPScripter {
                     throw new InvalidArgumentException('La opción de cabecera de data.loadNumber debe ser booleana.');
                 }
                 return JPScriptDataFiles::loadNumber($this->dataFiles, $args[0],
-                    self::requireColumnIndex($args[1] ?? null, 'data.loadNumber'), $args[2] ?? false);
+                    self::requireCsvColumnOrdinal($args[1] ?? null, 'data.loadNumber'), $args[2] ?? false);
+            case 'data.loadTimes':
+                if (!isset($args[0], $args[2]) || !is_string($args[0]) || !is_string($args[2])) {
+                    throw new InvalidArgumentException('data.loadTimes espera el nombre de un CSV, un ordinal de columna y un formato de fecha.');
+                }
+                if (isset($args[3]) && !is_bool($args[3])) {
+                    throw new InvalidArgumentException('La opción de cabecera de data.loadTimes debe ser booleana.');
+                }
+                return JPScriptDataFiles::loadTimes($this->dataFiles, $args[0],
+                    self::requireCsvColumnOrdinal($args[1] ?? null, 'data.loadTimes'), $args[2], $args[3] ?? false);
             case 'data.loadAttribute':
                 if (!isset($args[0], $args[1]) || !is_string($args[0]) || !is_string($args[1])) {
                     throw new InvalidArgumentException('data.loadAttribute espera un adjunto JSON y un atributo.');
                 }
                 return JPScriptDataFiles::loadAttribute($this->dataFiles, $args[0], $args[1]);
+            case 'data.parseTimes':
+                if (!isset($args[0], $args[1]) || !is_array($args[0]) || !is_string($args[1])) {
+                    throw new InvalidArgumentException('data.parseTimes espera un array de textos y un formato PHP.');
+                }
+                if (isset($args[2]) && !is_string($args[2])) {
+                    throw new InvalidArgumentException('La zona horaria de data.parseTimes debe ser texto.');
+                }
+                return JPScriptDataFiles::parseTimes($args[0], $args[1], $args[2] ?? null);
             /**
              * Output function: appends stringified arguments to output array.
              */
@@ -920,7 +993,7 @@ class JPScripter {
         return array_values(array_unique(array_merge(
             array_keys($this->extensionFunctionCache['functions'] ?? []),
             ['print', 'info', 'sample', 'halt', 'bp', 'data.load', 'data.column', 'data.attribute',
-                'data.loadNumber', 'data.loadAttribute']
+                'data.loadNumber', 'data.loadTimes', 'data.loadAttribute', 'data.parseTimes']
         )));
     }
 
@@ -937,6 +1010,35 @@ class JPScripter {
         return (int)$number;
     }
 
+    /** Validate a one-based CSV column ordinal. */
+    private static function requireCsvColumnOrdinal($value, string $function): int {
+        if (!($value instanceof Complex) && !is_int($value) && !is_float($value)) {
+            throw new InvalidArgumentException("$function espera un ordinal de columna CSV.");
+        }
+        $number = self::toNumber($value);
+        if (!is_numeric($number) || !is_finite((float)$number) || $number < 1 ||
+                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number) {
+            throw new InvalidArgumentException("$function espera un ordinal de columna CSV entero desde 1.");
+        }
+        return (int)$number;
+    }
+
+    /**
+     * Adapt runtime arguments to a registered PHP function's declared parameter types.
+     *
+     * Complex parameters retain their value; real Complex arguments become native
+     * int/float values for PHP numeric parameters. Integer parameters use an explicit
+     * cast to avoid PHP's implicit float-to-int precision-loss deprecations. Non-real
+     * complex numbers cannot be passed to real numeric parameters.
+     * Internal PHP functions with mixed parameters also receive real Complex values
+     * as native numbers (for example intval and is_numeric).
+     *
+     * @param string $name Registered function name.
+     * @param array $args Arguments evaluated by the interpreter.
+     * @param bool $handled Set to true when the registered function is found.
+     * @return mixed Raw PHP result; the expression call boundary normalizes it.
+     * @throws Complex_Exception If a non-real number is required to be real.
+     */
     private function invokeInstalledFunction(string $name, array $args, bool &$handled) {
         $handled = false;
         // Check if function exists as user-defined in context.
@@ -959,6 +1061,7 @@ class JPScripter {
             }
             $type = $param->getType();
             $numericdetected = false;
+            $integerrequired = false;
             // If type is reflectionUnionType, find named type inside and detect numerics.
             if ($type instanceof \ReflectionUnionType) {
                 foreach ($type->getTypes() as $t) {
@@ -981,12 +1084,18 @@ class JPScripter {
                 // If the parameter type is number and the argument is Complex, convert to number.
                 if ($typename === 'float' || $typename === 'int') {
                     $numericdetected = true;
+                    $integerrequired = $typename === 'int';
+                }
+                if ($typename === 'mixed' && $method->isInternal() && $args[$i] instanceof Complex &&
+                        $args[$i]->getIm() == 0) {
+                    $numericdetected = true;
                 }
             }
             // Convert Complex to number.
             if ($numericdetected) {
                 if ($args[$i] instanceof \Complex) {
-                    $args[$i] = self::toNumber($args[$i]);
+                    $number = self::toNumber($args[$i]);
+                    $args[$i] = $integerrequired ? (int)$number : $number;
                 }
             }
         }
@@ -1095,6 +1204,16 @@ class JPScripter {
         }
     }
 
+    /**
+     * Adapt an argument to a PHP method explicitly accepting Complex.
+     *
+     * Existing Complex values are reused. Legacy inputs also accept numeric or
+     * complex strings and arrays containing real/imaginary components. Runtime
+     * normalization itself only converts native int/float leaves.
+     *
+     * @param mixed $value Argument for a Complex parameter.
+     * @return Complex The argument in the method's required representation.
+     */
     private function toComplexValue($value): \Complex {
         $this->ensureComplexLibrary();
 

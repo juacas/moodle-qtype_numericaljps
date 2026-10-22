@@ -396,6 +396,15 @@ class controller_jps extends external_api {
         require_capability('qtype/numericaljps:execjpscripts', system::instance());
 
         $ctx = jpscontext::from_json($jpscontext);
+        // The editor runs unsaved contexts directly, so initialize the same built-in
+        // inputs as the context-ID runner and the question-attempt execution path.
+        global $USER;
+        jpscontextmanager::add_default_initial_vars(
+            jpscontext: $ctx,
+            step: null,
+            question: null,
+            user: $USER
+        );
         $ctx = self::run_engine($ctx);
         return $ctx->to_json();
     }

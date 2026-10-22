@@ -44,6 +44,13 @@ La tolerancia de una respuesta puede ser nominal (`0.1`), relativa (`5%`) o geom
 
 Al ejecutar la pregunta se añaden a las variables de entrada `attemptstepid`, `questionid` y `attemptid`. Si se conoce el usuario, también se añaden `userid`, `firstname` y `lastname`. En el IDE, los identificadores de intento y pregunta toman el valor `0` cuando no existe un intento. Son datos de entrada; el script puede calcular otras variables a partir de ellos.
 
+Para que los valores aleatorios sean reproducibles para cada usuario y cada intento, inicializa el generador con `userid` y `attemptid` antes de llamar a `random`. No uses `attemptstepid` como semilla: cambia en cada paso de respuesta.
+
+```jps
+seedRandom(userid + attemptid);
+test_var = random();
+```
+
 ## IDE de JPScript
 
 El editor se abre desde el selector de contextos de la pregunta y dispone de:
@@ -136,6 +143,8 @@ resultado = doble(4);
 
 ### Funciones disponibles
 
+Los números de JPScript se representan con `Complex`. El intérprete convierte automáticamente los `int` y `float` de las variables de entrada y de los resultados de funciones PHP, también dentro de arrays anidados. Conserva las claves, las cadenas numéricas, los booleanos y `null`. Al llamar a una función PHP con parámetros `int` o `float`, convierte de nuevo los valores reales al tipo requerido; un valor con parte imaginaria no puede convertirse a real. Estas reglas se centralizan en `JPScripter::normalizeNumbers()` y en el adaptador de llamadas PHP, documentados con PHPDoc.
+
 Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Las funciones con prefijo se llaman con punto, por ejemplo `str.upper("hola")`. El anexo al final del README detalla los parámetros y aporta un ejemplo de cada función o grupo de alias.
 
 | Grupo | Funciones |
@@ -143,13 +152,15 @@ Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScr
 | Salida y control | `print(...)` escribe en la consola; `halt(mensaje)` termina; `info()` da metadatos, `info("functions")` enumera los nombres disponibles. `bp(pasos)` es una ayuda interna para los puntos de interrupción del IDE. |
 | Conversión y arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)` (alias `count`), `range(inicio, fin, paso)`, `sample(array, nombreFuncion)`. |
 | Matemáticas | `min(...)`, `max(...)`, `round(x, decimales)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)` (alias `rand`), `seedRandom(semilla)` (alias `srand`). |
-| Vectores y matrices | `vec.sum(v)`, `vec.size(datos)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(datos,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
-| Adjuntos (`data.`) | `load(nombre, omitirCabecera)`, `column(matriz, índice)` (**Caducada**), `attribute(array, ruta)`, `loadNumber(nombre, columna, omitirCabecera)`, `loadAttribute(nombre, ruta)`. |
+| Vectores y matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, muestra)`, `vec.stddev(v, muestra)`, `vec.min(v)`, `vec.max(v)`, `vec.size(datos)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(datos,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
+| Adjuntos (`data.`) | `load(nombre, omitirCabecera)`, `column(matriz, índice)` (**Caducada**), `attribute(array, ruta)`, `loadNumber(nombre, columna, omitirCabecera)`, `loadTimes(nombreCsv, columna, formato, omitirCabecera)`, `loadAttribute(nombre, ruta)`, `parseTimes(textos, formato, zonaHoraria)`. |
 | Cadenas (`str.`) | `len`, `strpos`, `stripos`, `strrpos`, `substr`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `explode`, `implode`, `join`, `replace`, `repeat`, `split`, `strcmp`, `strncmp`, `strcasecmp`, `substr_count`, `chunk_split`, `printf`, `intval`, `floatval`, `val`, `is_numeric`, `number_format`. |
 | Fechas (`date.`) | `date`, `time`, `getdate`, `strtotime`, `timestamp`. |
 | Matemáticas PHP (`math.`) | `intdiv`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sqrt`, `pow`, `log`, `exp`, `abs`, `random`, `seedRandom`. |
 
 `range()` incluye el extremo final cuando la progresión llega a él. `str.explode(separador, texto)` y `str.implode(separador, array)` siguen el orden de argumentos de PHP. Las funciones sin prefijo de números complejos operan con el tipo numérico de JPScript; el grupo `math.` expone funciones matemáticas de PHP. `sample(valores, "doble")` aplica una función indicada por su nombre a cada elemento. Para ver el catálogo efectivo en la instalación, ejecute `print(info("functions"));`. `info("functionHelp")` devuelve la signatura, descripción, ejemplo y resultado de cada función; el IDE los muestra en el autocompletado. Los resultados de operaciones aleatorias o dependientes de la hora se indican como rangos o valores variables; los ejemplos con adjuntos indican el contenido supuesto del fichero.
+
+Las estadísticas `vec.mean`, `vec.median`, `vec.variance`, `vec.stddev`, `vec.min` y `vec.max` aceptan vectores no vacíos de números reales. `vec.variance` y `vec.stddev` usan la definición poblacional por defecto; pasar `true` como segundo argumento usa la fórmula muestral. Para CSV con una columna de fechas, `data.parseTimes(textos, formato, zonaHoraria?)` interpreta textos con tokens de formato PHP, rechaza fechas inválidas y devuelve cadenas ISO 8601 en UTC, por ejemplo `2026-10-18T22:00:00.000Z`. Con el formato `"timestamp"` convierte segundos Unix enteros a esas cadenas. `data.loadTimes(nombreCsv, columna, formato, omitirCabecera?)` aplica el mismo formato a una columna CSV indicada por ordinal desde 1. MathPlot detecta cadenas ISO 8601 en X; para tratar números como timestamps Unix en segundos se fija `axes.xType = "date"`. Plotly detecta las cadenas ISO 8601; para números se declara `layout.xaxis.type = "date"`. Las etiquetas de MathPlot se personalizan con `axes.xDateFormat` (formato D3, por defecto `%Y-%m-%d`).
 
 El registro también acepta alias de algunas funciones PHP, como `str.strlen`, `str.strtolower`, `str.strtoupper`, `str.str_replace`, `str.str_repeat`, `str.str_split`, `str.sprintf`, `str.strval`, `math.rand` y `math.srand`. `info("functions")` devuelve la lista completa de nombres registrados.
 
@@ -249,21 +260,23 @@ El botón 📎 de la barra del IDE abre el gestor de adjuntos. Los nombres apare
 ```jps
 datos = data.load("medidas.csv", true); // true omite la primera fila de cabecera.
 primerasColumnas = vec.select(datos, "*", [0, 1]); // Matriz con dos columnas.
-xs = data.loadNumber("medidas.csv", 0, true); // Vector numérico.
-ys = data.loadNumber("medidas.csv", 1, true);
+xs = data.loadNumber("medidas.csv", 1, true); // Vector numérico.
+ys = data.loadNumber("medidas.csv", 2, true);
+tiempos = data.loadTimes("medidas.csv", 1, "Y-m-d\\TH:i:s.v\\Z", true); // Primera columna ISO 8601 en UTC.
+tiemposUnix = data.parseTimes([1792360800], "timestamp");
 
 personas = data.load("personas.json");
 nombres = data.attribute(personas, "nombre");
 ciudades = data.attribute(personas, "direccion.ciudad");
 
 // Extracción directa sin variable intermedia:
-xs = data.loadNumber("medidas.csv", 0, true);
+xs = data.loadNumber("medidas.csv", 1, true);
 ciudades = data.loadAttribute("personas.json", "direccion.ciudad");
 ```
 
 `data.load(nombre)` devuelve una matriz de cadenas para CSV, o el valor decodificado para JSON. En CSV se respetan las comillas, separadores y saltos de línea dentro de celdas; las filas deben tener el mismo número de columnas. La primera fila se conserva salvo que se indique `true` como segundo argumento. **`data.column` está Caducada**: use `vec.select(matriz, "*", [índice])` para obtener una matriz de una columna; `data.column` devolvía un vector plano. `data.attribute(array, ruta)` devuelve un vector de atributos. Las funciones solo pueden leer adjuntos incluidos en el contexto; no acceden a rutas ni URL.
 
-`data.loadNumber(nombreCsv, columna, omitirCabecera?)` devuelve directamente una columna CSV convertida a números y señala los valores no numéricos. `data.loadAttribute(nombreJson, ruta)` extrae directamente un atributo de cada objeto del array JSON. Los índices de columna comienzan en cero; `omitirCabecera` es opcional y vale `false` por defecto.
+`data.loadNumber(nombreCsv, columna, omitirCabecera?)` devuelve directamente una columna CSV convertida a números y señala los valores no numéricos. El ordinal de columna comienza en 1 (1 es la primera columna). `data.loadTimes(nombreCsv, columna, formato, omitirCabecera?)` interpreta la columna indicada por ordinal desde 1 como fechas y devuelve cadenas ISO 8601 en UTC; el formato `"timestamp"` convierte segundos Unix enteros. `data.loadAttribute(nombreJson, ruta)` extrae directamente un atributo de cada objeto del array JSON. El ordinal de `data.loadNumber` comienza en 1; en cambio, `data.column` y los índices de matrices empiezan en cero. `omitirCabecera` es opcional y vale `false` por defecto.
 
 ## Intérprete por línea de comandos
 
@@ -324,7 +337,8 @@ Este catálogo corresponde a los nombres devueltos por `info("functions")` en es
 | `data.load` | `(nombre, omitirCabecera?)`: carga un CSV como matriz de cadenas o un JSON como valor decodificado. `true` como segundo argumento omite la primera fila del CSV; por defecto es `false`. | `filas = data.load("medidas.csv", true);` |
 | `data.column` **Caducada** | `(matriz, índice)`: extrae una columna como vector plano. Use `vec.select(matriz, "*", [índice])` para conservarla como matriz de una columna. | `columna = vec.select(filas, "*", [0]);` |
 | `data.attribute` | `(arrayObjetos, ruta)`: devuelve un vector con el atributo de cada objeto; una ruta con puntos accede a objetos anidados. | `nombres = data.attribute(personas, "nombre");` |
-| `data.loadNumber` | `(nombreCsv, columna, omitirCabecera?)`: carga directamente una columna CSV como vector numérico; falla ante un valor no numérico. | `xs = data.loadNumber("medidas.csv", 0, true);` |
+| `data.loadNumber` | `(nombreCsv, columna, omitirCabecera?)`: carga directamente una columna CSV como vector numérico; falla ante un valor no numérico. | `xs = data.loadNumber("medidas.csv", 1, true);` |
+| `data.loadTimes` | `(nombreCsv, columna, formato, omitirCabecera?)`: carga la columna CSV indicada por ordinal desde 1 como fechas y devuelve cadenas ISO 8601 UTC. `"timestamp"` convierte segundos Unix enteros; los demás formatos siguen los tokens PHP. | `fechas = data.loadTimes("fechas.csv", 1, "Y-m-d\\TH:i:s.v\\Z", true);` |
 | `data.loadAttribute` | `(nombreJson, ruta)`: carga un array JSON y extrae directamente el atributo indicado de cada objeto. | `nombres = data.loadAttribute("personas.json", "nombre");` |
 
 ### Matemáticas y números complejos
@@ -357,8 +371,8 @@ Las funciones de esta tabla sin prefijo usan la implementación de números comp
 | `ln` | `(z)`: logaritmo complejo natural. | `l = ln(e);` |
 | `logbase` | `(z, base)`: logaritmo complejo de `z` en la base indicada. | `l = logbase(8, 2);` |
 | `exp` | `(z)`: exponencial compleja. | `v = exp(1);` |
-| `random` / `rand` | `(mínimo?, máximo?)`: entero aleatorio; con ambos límites, el intervalo es inclusivo. | `dado = random(1, 6);` |
-| `seedRandom` / `srand` | `(semilla?, modo?)`: inicializa el generador de `random`; devuelve `null`. | `seedRandom(42);` |
+| `random` / `rand` | `(mínimo?, máximo?)`: entero aleatorio; con ambos límites, el intervalo es inclusivo. | `test_var = random();` |
+| `seedRandom` / `srand` | `(semilla?, modo?)`: inicializa el generador de `random`; devuelve `null`. | `seedRandom(userid + attemptid);` |
 
 ### Cadenas (`str.*`)
 
@@ -423,6 +437,6 @@ Este grupo usa funciones matemáticas reales de PHP. A diferencia de `sin`, `sqr
 | `math.exp` | `(x)`: exponencial real. | `v = math.exp(1);` |
 | `math.abs` | `(x)`: valor absoluto real. | `v = math.abs(-3);` |
 | `math.random` / `math.rand` | `(mínimo?, máximo?)`: entero aleatorio de PHP, con límites inclusivos. | `dado = math.rand(1, 6);` |
-| `math.seedRandom` / `math.srand` | `(semilla?, modo?)`: inicializa el generador compartido con `random`. | `math.seedRandom(42);` |
+| `math.seedRandom` / `math.srand` | `(semilla?, modo?)`: inicializa el generador compartido con `random`. | `math.seedRandom(userid + attemptid);` |
 
 Licencia: GPL v3 o posterior, como el resto del plugin Moodle.

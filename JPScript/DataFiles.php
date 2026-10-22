@@ -78,12 +78,15 @@ class JPScriptDataFiles {
         return $result;
     }
 
-    /** Read a CSV column directly and convert its values to numbers. */
-    public static function loadNumber(array $files, string $name, int $index, bool $header = false): array {
+    /** Read a one-based CSV column ordinal directly and convert its values to numbers. */
+    public static function loadNumber(array $files, string $name, int $column, bool $header = false): array {
         if (!isset($files[$name]) || $files[$name]['format'] !== 'csv') {
             throw new InvalidArgumentException("data.loadNumber requiere un adjunto CSV: '$name'.");
         }
-        $values = self::column(self::load($files, $name, $header), $index);
+        if ($column < 1) {
+            throw new InvalidArgumentException('data.loadNumber espera un ordinal de columna CSV que empiece en 1.');
+        }
+        $values = self::column(self::load($files, $name, $header), $column - 1);
         foreach ($values as $row => &$value) {
             if (!is_numeric($value) || !is_finite((float)$value)) {
                 throw new InvalidArgumentException("Valor no numérico en la fila $row de '$name'.");
@@ -92,6 +95,94 @@ class JPScriptDataFiles {
         }
         unset($value);
         return $values;
+    }
+
+    /**
+     * Load and parse date values from a one-based CSV column ordinal.
+     *
+     * @param array $files Data attachments in the current JPScript context.
+     * @param string $name CSV attachment name.
+     * @param int $column One-based CSV column ordinal.
+     * @param string $format PHP date format, or "timestamp" for integer Unix seconds.
+     * @param bool $header Whether to skip the first row.
+     * @return string[] Parsed timestamps in ISO 8601 UTC format.
+     */
+    public static function loadTimes(array $files, string $name, int $column, string $format, bool $header = false): array {
+        if (!isset($files[$name]) || $files[$name]['format'] !== 'csv') {
+            throw new InvalidArgumentException("data.loadTimes requiere un adjunto CSV: '$name'.");
+        }
+        if ($column < 1) {
+            throw new InvalidArgumentException('data.loadTimes espera un ordinal de columna CSV que empiece en 1.');
+        }
+        return self::parseTimes(self::column(self::load($files, $name, $header), $column - 1), $format);
+    }
+
+    /**
+     * Parse a vector of date strings into ISO 8601 UTC strings.
+     *
+     * The format uses PHP DateTime format tokens. Unspecified fields are reset
+     * to their epoch defaults, and malformed or normalized dates are rejected.
+     *
+     * @param array $values Date strings, or integer Unix timestamps when format is "timestamp".
+     * @param string $format PHP DateTime format string, or the special value "timestamp".
+     * @param string|null $timezone Optional PHP timezone name; defaults to Moodle's timezone.
+     * @return string[] Parsed values as ISO 8601 UTC strings.
+     */
+    public static function parseTimes(array $values, string $format, ?string $timezone = null): array {
+        if ($format === '') {
+            throw new InvalidArgumentException('data.parseTimes requiere un formato de fecha.');
+        }
+        if (strtolower($format) === 'timestamp') {
+            $parsed = [];
+            foreach ($values as $index => $value) {
+                if ($value instanceof Complex) {
+                    $number = $value->getReal();
+                    $valid = $value->getIm() == 0.0 && is_finite($number) && floor($number) == $number;
+                } else if (is_int($value)) {
+                    $number = $value;
+                    $valid = true;
+                } else if (is_string($value) && preg_match('/^-?\d+$/D', $value)) {
+                    $number = filter_var($value, FILTER_VALIDATE_INT);
+                    $valid = $number !== false;
+                } else {
+                    $valid = false;
+                }
+                if (!$valid) {
+                    throw new InvalidArgumentException("Timestamp entero no válido en el elemento $index de data.parseTimes.");
+                }
+                try {
+                    $date = new DateTimeImmutable('@' . sprintf('%.0f', $number));
+                } catch (Throwable $error) {
+                    throw new InvalidArgumentException("Timestamp fuera de rango en el elemento $index de data.parseTimes.", 0, $error);
+                }
+                $parsed[] = self::toIso8601($date);
+            }
+            return $parsed;
+        }
+        try {
+            $zone = new DateTimeZone($timezone ?? date_default_timezone_get());
+        } catch (Throwable $error) {
+            throw new InvalidArgumentException('Zona horaria no válida para data.parseTimes.', 0, $error);
+        }
+        $format = str_starts_with($format, '!') ? $format : '!' . $format;
+        $parsed = [];
+        foreach ($values as $index => $value) {
+            if (!is_string($value)) {
+                throw new InvalidArgumentException("data.parseTimes espera texto; elemento $index no válido.");
+            }
+            $date = DateTimeImmutable::createFromFormat($format, $value, $zone);
+            $errors = DateTimeImmutable::getLastErrors();
+            if ($date === false || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))) {
+                throw new InvalidArgumentException("Fecha no válida en el elemento $index de data.parseTimes.");
+            }
+            $parsed[] = self::toIso8601($date);
+        }
+        return $parsed;
+    }
+
+    /** Format a date as an ISO 8601 instant in UTC with millisecond precision. */
+    private static function toIso8601(DateTimeImmutable $date): string {
+        return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\\TH:i:s.v\\Z');
     }
 
     /** Extract an attribute, including a dotted nested path, from every object. */

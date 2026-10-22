@@ -96,6 +96,109 @@ class BuiltinFunctions {
     }
 
     /**
+     * Return the arithmetic mean of a non-empty real-valued vector.
+     *
+     * The result follows JPScript's numeric convention and is a Complex value.
+     *
+     * @param array $values Flat series of real numeric values.
+     * @return Complex Arithmetic mean.
+     */
+    public static function vec_mean(array $values): Complex {
+        $numbers = self::realSeries($values, 'vec.mean');
+        return Complex::create(array_sum($numbers) / count($numbers), 0);
+    }
+
+    /**
+     * Return the median of a non-empty real-valued vector.
+     *
+     * @param array $values Flat series of real numeric values.
+     * @return Complex Median.
+     */
+    public static function vec_median(array $values): Complex {
+        $numbers = self::realSeries($values, 'vec.median');
+        sort($numbers, SORT_NUMERIC);
+        $middle = intdiv(count($numbers), 2);
+        $median = count($numbers) % 2
+            ? $numbers[$middle]
+            : ($numbers[$middle - 1] + $numbers[$middle]) / 2;
+        return Complex::create($median, 0);
+    }
+
+    /**
+     * Return population variance, or sample variance when requested.
+     *
+     * @param array $values Flat series of real numeric values.
+     * @param bool $sample When true, divide by n - 1; otherwise divide by n.
+     * @return Complex Variance.
+     */
+    public static function vec_variance(array $values, bool $sample = false): Complex {
+        $numbers = self::realSeries($values, 'vec.variance');
+        $count = count($numbers);
+        if ($sample && $count < 2) {
+            throw new InvalidArgumentException('vec.variance requiere al menos dos valores para la varianza muestral.');
+        }
+        $mean = array_sum($numbers) / $count;
+        $sumofsquares = 0.0;
+        foreach ($numbers as $number) {
+            $difference = $number - $mean;
+            $sumofsquares += $difference * $difference;
+        }
+        return Complex::create($sumofsquares / ($sample ? $count - 1 : $count), 0);
+    }
+
+    /**
+     * Return the population standard deviation, or sample deviation when requested.
+     *
+     * @param array $values Flat series of real numeric values.
+     * @param bool $sample When true, use the sample variance denominator.
+     * @return Complex Standard deviation.
+     */
+    public static function vec_stddev(array $values, bool $sample = false): Complex {
+        $variance = self::vec_variance($values, $sample);
+        return Complex::create(sqrt($variance->getReal()), 0);
+    }
+
+    /**
+     * Return the smallest value in a non-empty real-valued vector.
+     *
+     * @param array $values Flat series of real numeric values.
+     * @return Complex Minimum.
+     */
+    public static function vec_min(array $values): Complex {
+        return Complex::create(min(self::realSeries($values, 'vec.min')), 0);
+    }
+
+    /**
+     * Return the largest value in a non-empty real-valued vector.
+     *
+     * @param array $values Flat series of real numeric values.
+     * @return Complex Maximum.
+     */
+    public static function vec_max(array $values): Complex {
+        return Complex::create(max(self::realSeries($values, 'vec.max')), 0);
+    }
+
+    /** Validate and convert a non-empty numeric vector for real-valued statistics. */
+    private static function realSeries(array $values, string $function): array {
+        if ($values === []) {
+            throw new InvalidArgumentException("$function requiere una serie no vacía.");
+        }
+        $numbers = [];
+        foreach ($values as $index => $value) {
+            if (is_array($value) || is_bool($value) || $value === null ||
+                    (!is_int($value) && !is_float($value) && !$value instanceof Complex)) {
+                throw new InvalidArgumentException("$function espera valores numéricos escalares; elemento $index no válido.");
+            }
+            $number = JPScripter::toNumber($value);
+            if (!is_finite((float)$number)) {
+                throw new InvalidArgumentException("$function no admite valores no finitos; elemento $index no válido.");
+            }
+            $numbers[] = (float)$number;
+        }
+        return $numbers;
+    }
+
+    /**
      * Return [rows, columns]. A flat vector is one row; [] has no dimensions.
      * Matrix rows must be lists of equal length.
      * @param mixed $data Vector or matrix.
@@ -305,6 +408,16 @@ class BuiltinFunctions {
      * range(start, end, step): generate array of numbers from start to end (exclusive) with given step. If step is 0, treat as 1. If only one argument, treat as end with start=0.
      */
     public static function range($start = 0, $end = null, $step = null) {
+        foreach (['inicio' => $start, 'fin' => $end, 'paso' => $step] as $name => $value) {
+            // A null end/step means the optional argument was omitted.
+            if ($value === null) {
+                continue;
+            }
+            if (is_array($value) || (!is_numeric($value) && !($value instanceof Complex) && !is_bool($value))) {
+                $type = get_debug_type($value);
+                throw new TypeError("range() espera un número escalar para {$name}; se recibió {$type}.");
+            }
+        }
         $start = JPScripter::toNumber($start);
         if ($end === null) {
             $end = $start;

@@ -1,3 +1,8 @@
+// Repeatable random values per user and attempt.
+seedRandom(userid + attemptid);
+test_var = random();
+print("test_var: " + test_var);
+
 // Sample JPScript code
 complex= 2+2.5i;
 print("max:" + max(2, 2.1));
