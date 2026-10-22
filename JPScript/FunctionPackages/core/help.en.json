@@ -1,0 +1,98 @@
+{
+  "print": {
+    "signature": "print(...values)",
+    "description": "Writes each value to the console as text.",
+    "example": "print(\"Área\", 12);",
+    "output": "Console:\nÁrea\n12"
+  },
+  "info": {
+    "signature": "info(section?)",
+    "description": "Without an argument, returns version and counts; \"functions\" lists functions, \"functionHelp\" returns signatures and help, and \"extensions\" lists packages.",
+    "example": "version = info().version;",
+    "output": "version = \"1.0.0\""
+  },
+  "sample": {
+    "signature": "sample(array, functionName)",
+    "description": "Calls the named function for every item; an array item is spread into arguments.",
+    "example": "raices = sample([1, 4], \"sqrt\");",
+    "output": "raices = [1,2]"
+  },
+  "halt": {
+    "signature": "halt(message?)",
+    "description": "Stops execution immediately with an optional reason.",
+    "example": "halt(\"fin\");",
+    "output": "Execution stopped with reason “fin”."
+  },
+  "bp": {
+    "signature": "bp(minimumSteps?)",
+    "description": "Stops execution if the step count exceeds the minimum; used by the debugger.",
+    "example": "bp(20);",
+    "output": "null; execution continues until the step count exceeds 20."
+  },
+  "str": {
+    "signature": "str(value)",
+    "description": "Converts a value to text; arrays are encoded as JSON.",
+    "example": "texto = str([1, 2]);",
+    "output": "texto = \"[1,2]\""
+  },
+  "toString": {
+    "signature": "toString(value)",
+    "description": "Converts a value to text; arrays are encoded as JSON.",
+    "example": "texto = toString([1, 2]);",
+    "output": "texto = \"[1,2]\""
+  },
+  "toNumber": {
+    "signature": "toNumber(value)",
+    "description": "Converts numbers, booleans and numeric strings; converts arrays recursively. A nonnumeric string becomes zero.",
+    "example": "valores = toNumber([\"1.5\", \"2\"]);",
+    "output": "valores = [1.5,2]"
+  },
+  "array": {
+    "signature": "array(...values)",
+    "description": "Builds an array from the arguments.",
+    "example": "v = array(2, 4, 6);",
+    "output": "v = [2,4,6]"
+  },
+  "len": {
+    "signature": "len(array, mode?)",
+    "description": "Counts elements; the optional mode uses PHP count constants.",
+    "example": "n = len([4, 5, 6]);",
+    "output": "n = 3"
+  },
+  "range": {
+    "signature": "range(start, end?, step?)",
+    "description": "Returns a numeric progression, including the end when reached. One argument starts at zero. Arguments must be numbers.",
+    "example": "v = range(1, 5, 2);",
+    "output": "v = [1,3,5]"
+  },
+  "min": {
+    "signature": "min(...values)",
+    "description": "Returns the smallest value after numeric conversion; accepts the arguments supported by PHP min.",
+    "example": "m = min(3, 8, 2);",
+    "output": "m = 2"
+  },
+  "max": {
+    "signature": "max(...values)",
+    "description": "Returns the largest value after numeric conversion.",
+    "example": "m = max(3, 8, 2);",
+    "output": "m = 8"
+  },
+  "round": {
+    "signature": "round(numberOrArray, decimals?)",
+    "description": "Rounds a complex number or each array element; defaults to zero decimal places.",
+    "example": "r = round(3.14159, 2);",
+    "output": "r = 3.14"
+  },
+  "toPoints": {
+    "signature": "toPoints(xs, ys)",
+    "description": "Pairs values up to the shorter array length into {x, y} objects.",
+    "example": "p = toPoints([1, 2], [3, 4]);",
+    "output": "p = [{\"x\":1,\"y\":3},{\"x\":2,\"y\":4}]"
+  },
+  "fromPoints": {
+    "signature": "fromPoints(points)",
+    "description": "Extracts x_data and y_data from an array of objects with x and y properties.",
+    "example": "s = fromPoints([{x: 1, y: 3}]);",
+    "output": "s = {\"x_data\":[1],\"y_data\":[3]}"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "date.date": {
+    "signature": "date.date(format, timestamp?)",
+    "description": "Formats a date; uses the current time when no timestamp is given.",
+    "example": "s = date.date(\"Y-m-d\", 0);",
+    "output": "s = \"1970-01-01\" in UTC; depends on the time zone."
+  },
+  "date.time": {
+    "signature": "date.time()",
+    "description": "Current Unix timestamp in seconds.",
+    "example": "ahora = date.time();",
+    "output": "ahora = current Unix timestamp (seconds)."
+  },
+  "date.timestamp": {
+    "signature": "date.timestamp()",
+    "description": "Current Unix timestamp in seconds.",
+    "example": "ahora = date.timestamp();",
+    "output": "ahora = current Unix timestamp (seconds)."
+  },
+  "date.getdate": {
+    "signature": "date.getdate(timestamp?)",
+    "description": "Returns an array with the parts of a date.",
+    "example": "partes = date.getdate(0);",
+    "output": "partes = {\"seconds\":0,\"minutes\":0,\"hours\":0,\"mday\":1,\"wday\":4,\"mon\":1,\"year\":1970,\"yday\":0,\"weekday\":\"Thursday\",\"month\":\"January\",\"0\":0} (in UTC; depends on the time zone)."
+  },
+  "date.strtotime": {
+    "signature": "date.strtotime(text, baseTimestamp?)",
+    "description": "Parses a date or time expression and returns a timestamp or false.",
+    "example": "t = date.strtotime(\"2026-01-15\");",
+    "output": "t = 1768435200 in UTC; depends on the time zone."
+  }
+}

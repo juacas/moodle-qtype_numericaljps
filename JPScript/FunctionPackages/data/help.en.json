@@ -1,0 +1,45 @@
+{
+  "data.load": {
+    "signature": "data.load(name, skipHeader?)",
+    "description": "Loads CSV as a string matrix or JSON as decoded values. The optional true argument skips a CSV header.",
+    "example": "filas = data.load(\"medidas.csv\", true);",
+    "output": "filas = [[\"1\",\"2\"],[\"3\",\"4\"]] (if medidas.csv contains «x,y\n1,2\n3,4»)"
+  },
+  "data.column": {
+    "signature": "data.column(matrix, index)",
+    "description": "Extracts a column as a flat vector. Use vec.select(matrix, \"*\", [index]) to keep it as a column matrix.",
+    "example": "columna = vec.select([[\"x\", \"y\"], [\"1\", \"2\"]], \"*\", [0]);",
+    "deprecated": true,
+    "output": "columna = [[\"x\"],[\"1\"]]"
+  },
+  "data.attribute": {
+    "signature": "data.attribute(objects, path)",
+    "description": "Returns one attribute per object; a dotted path accesses nested objects.",
+    "example": "nombres = data.attribute([{nombre: \"Ana\"}, {nombre: \"Luis\"}], \"nombre\");",
+    "output": "nombres = [\"Ana\",\"Luis\"]"
+  },
+  "data.loadNumber": {
+    "signature": "data.loadNumber(csvName, columnFrom1, skipHeader?)",
+    "description": "Loads a CSV column using a one-based ordinal as a numeric vector; invalid numeric cells cause an error.",
+    "example": "xs = data.loadNumber(\"medidas.csv\", 2, true);",
+    "output": "xs = [2,4] (if medidas.csv contains «x,y\n1,2\n3,4»)."
+  },
+  "data.loadTimes": {
+    "signature": "data.loadTimes(csvName, columnFrom1, format, skipHeader?)",
+    "description": "Loads a CSV column using a one-based ordinal and returns ISO 8601 UTC strings. Use \"timestamp\" for Unix seconds.",
+    "example": "fechas = data.loadTimes(\"fechas.csv\", 1, \"Y-m-d\\\\TH:i:s.v\\\\Z\", true);",
+    "output": "fechas = [\"2026-10-18T22:00:00.000Z\"]"
+  },
+  "data.loadAttribute": {
+    "signature": "data.loadAttribute(jsonName, path)",
+    "description": "Loads a JSON array and extracts the specified attribute from each object.",
+    "example": "nombres = data.loadAttribute(\"personas.json\", \"nombre\");",
+    "output": "nombres = [\"Ana\",\"Luis\"] (if personas.json contains [{\"nombre\":\"Ana\"},{\"nombre\":\"Luis\"}])"
+  },
+  "data.parseTimes": {
+    "signature": "data.parseTimes(values, format, timezone?)",
+    "description": "Parses dates using PHP format tokens and returns ISO 8601 UTC strings. Use \"timestamp\" to convert Unix seconds.",
+    "example": "fechas = data.parseTimes([\"2026-10-18T22:00:00.000Z\"], \"Y-m-d\\\\TH:i:s.v\\\\Z\", \"UTC\");",
+    "output": "fechas = [\"2026-10-18T22:00:00.000Z\"] (timezone is used only to parse the input date)"
+  }
+}

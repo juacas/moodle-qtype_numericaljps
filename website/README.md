@@ -3,6 +3,8 @@
 This folder contains the static English website and its Spanish mirror in `es/`.
 The pages are generated from the bilingual content in `build.py` and published
 by `.github/workflows/pages.yml` to GitHub Pages.
+The language reference function tables come from the English and Spanish help
+catalogs beside each class in `JPScript/FunctionPackages/`.
 
 To rebuild locally from the plugin root:
 

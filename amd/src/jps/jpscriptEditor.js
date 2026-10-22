@@ -240,6 +240,9 @@ define('jpscriptEditor', function(){
    * @param {Object} functionHelp - Signatures and usage documentation, keyed by function name.
    */
   function setupAutoComplete(functionList = [], functionHelp = {}){
+    const helpLabels = document.documentElement.lang.toLowerCase().startsWith('es')
+      ? {example: 'Ejemplo', output: 'Resultado'}
+      : {example: 'Example', output: 'Output'};
     /**
      * Build a documented completion item for a built-in function.
      * @param {string} name Full function name.
@@ -256,8 +259,8 @@ define('jpscriptEditor', function(){
       if (help) {
         item.detail = help.signature;
         item.documentation = {
-          value: `${help.description}\n\n**Ejemplo**\n\n\`\`\`jpscript\n${help.example}\n\`\`\``
-            + (help.output ? `\n\n**Resultado**\n\n\`\`\`text\n${help.output}\n\`\`\`` : '')
+          value: `${help.description}\n\n**${helpLabels.example}**\n\n\`\`\`jpscript\n${help.example}\n\`\`\``
+            + (help.output ? `\n\n**${helpLabels.output}**\n\n\`\`\`text\n${help.output}\n\`\`\`` : '')
         };
         if (help.deprecated && monaco.languages.CompletionItemTag) {
           item.tags = [monaco.languages.CompletionItemTag.Deprecated];
@@ -507,8 +510,8 @@ define('jpscriptEditor', function(){
           ? signature.slice(open + 1, close).split(',').map(parameter => parameter.trim()).filter(Boolean)
           : [];
         const documentation = `${help.description}`
-          + (help.example ? `\n\nEjemplo: ${help.example}` : '')
-          + (help.output ? `\n\nResultado: ${help.output}` : '');
+          + (help.example ? `\n\n${helpLabels.example}: ${help.example}` : '')
+          + (help.output ? `\n\n${helpLabels.output}: ${help.output}` : '');
         return {
           value: {
             signatures: [{

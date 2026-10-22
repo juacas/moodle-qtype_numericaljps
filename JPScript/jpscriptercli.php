@@ -1,5 +1,12 @@
 <?php
-require_once 'JPScripter.php'; // Carga la clase como librería
+// This entry point accepts scripts and local file paths from standard input.
+// It must never be exposed through a web server, including PHP's built-in one.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
+require_once __DIR__ . '/JPScripter.php';
 /* =======================
  *  MAIN: JSON in/out
  * ======================= */
@@ -44,7 +51,8 @@ try {
     $output = [];
     $env    = new Environment($globals);
     $limit = isset($data['executionLimit']) ? (string)$data['executionLimit'] : '10000';
-    $interp = new JPScripter($env, $output, JPScriptExecutionControl::fromSetting($limit), $files);
+    $language = isset($data['language']) ? (string)$data['language'] : null;
+    $interp = new JPScripter($env, $output, JPScriptExecutionControl::fromSetting($limit), $files, null, $language);
     $interp->execProgram($ast);
 
     $result = [

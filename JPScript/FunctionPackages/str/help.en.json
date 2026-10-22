@@ -1,0 +1,164 @@
+{
+  "str.len": {
+    "signature": "str.len(text)",
+    "description": "Length in bytes.",
+    "example": "n = str.len(\"hola\");",
+    "output": "n = 4"
+  },
+  "str.strpos": {
+    "signature": "str.strpos(text, search, offset?)",
+    "description": "Position of the first match, or false.",
+    "example": "p = str.strpos(\"casa\", \"sa\");",
+    "output": "p = 2"
+  },
+  "str.stripos": {
+    "signature": "str.stripos(text, search, offset?)",
+    "description": "First match without case sensitivity, or false.",
+    "example": "p = str.stripos(\"Casa\", \"ca\");",
+    "output": "p = 0"
+  },
+  "str.strrpos": {
+    "signature": "str.strrpos(text, search, offset?)",
+    "description": "Position of the last match, or false.",
+    "example": "p = str.strrpos(\"banana\", \"an\");",
+    "output": "p = 3"
+  },
+  "str.substr": {
+    "signature": "str.substr(text, offset, length?)",
+    "description": "Extracts a byte range by position and length.",
+    "example": "s = str.substr(\"abcdef\", 2, 3);",
+    "output": "s = \"cde\""
+  },
+  "str.lower": {
+    "signature": "str.lower(text)",
+    "description": "Converts ASCII letters to lowercase.",
+    "example": "s = str.lower(\"HOLA\");",
+    "output": "s = \"hola\""
+  },
+  "str.upper": {
+    "signature": "str.upper(text)",
+    "description": "Converts ASCII letters to uppercase.",
+    "example": "s = str.upper(\"hola\");",
+    "output": "s = \"HOLA\""
+  },
+  "str.trim": {
+    "signature": "str.trim(text, characters?)",
+    "description": "Removes whitespace or specified characters from both ends.",
+    "example": "s = str.trim(\" hola \");",
+    "output": "s = \"hola\""
+  },
+  "str.ltrim": {
+    "signature": "str.ltrim(text, characters?)",
+    "description": "Removes characters from the left end.",
+    "example": "s = str.ltrim(\"---hola\", \"-\");",
+    "output": "s = \"hola\""
+  },
+  "str.rtrim": {
+    "signature": "str.rtrim(text, characters?)",
+    "description": "Removes characters from the right end.",
+    "example": "s = str.rtrim(\"hola---\", \"-\");",
+    "output": "s = \"hola\""
+  },
+  "str.explode": {
+    "signature": "str.explode(separator, text, limit?)",
+    "description": "Splits text into an array.",
+    "example": "partes = str.explode(\",\", \"a,b,c\");",
+    "output": "partes = [\"a\",\"b\",\"c\"]"
+  },
+  "str.implode": {
+    "signature": "str.implode(separator, array)",
+    "description": "Joins array elements with a separator.",
+    "example": "s = str.implode(\"-\", [\"a\", \"b\"]);",
+    "output": "s = \"a-b\""
+  },
+  "str.join": {
+    "signature": "str.join(separator, array)",
+    "description": "Joins array elements with a separator.",
+    "example": "s = str.join(\"-\", [\"a\", \"b\"]);",
+    "output": "s = \"a-b\""
+  },
+  "str.replace": {
+    "signature": "str.replace(search, replacement, text)",
+    "description": "Replaces all occurrences; search and replacement may also be arrays.",
+    "example": "s = str.replace(\"a\", \"o\", \"casa\");",
+    "output": "s = \"coso\""
+  },
+  "str.repeat": {
+    "signature": "str.repeat(text, count)",
+    "description": "Repeats a string.",
+    "example": "s = str.repeat(\"ab\", 3);",
+    "output": "s = \"ababab\""
+  },
+  "str.split": {
+    "signature": "str.split(text, length?)",
+    "description": "Splits into byte chunks of the specified length; defaults to one.",
+    "example": "v = str.split(\"abcd\", 2);",
+    "output": "v = [\"ab\",\"cd\"]"
+  },
+  "str.strcmp": {
+    "signature": "str.strcmp(a, b)",
+    "description": "Case-sensitive lexical comparison; returns a negative value, zero or a positive value.",
+    "example": "c = str.strcmp(\"a\", \"b\");",
+    "output": "c = -1"
+  },
+  "str.strncmp": {
+    "signature": "str.strncmp(a, b, length)",
+    "description": "Compares only the specified initial bytes.",
+    "example": "c = str.strncmp(\"abc\", \"abd\", 2);",
+    "output": "c = 0"
+  },
+  "str.strcasecmp": {
+    "signature": "str.strcasecmp(a, b)",
+    "description": "Compares without case sensitivity.",
+    "example": "c = str.strcasecmp(\"Casa\", \"casa\");",
+    "output": "c = 0"
+  },
+  "str.substr_count": {
+    "signature": "str.substr_count(text, search, offset?, length?)",
+    "description": "Counts occurrences in the specified range.",
+    "example": "n = str.substr_count(\"banana\", \"an\");",
+    "output": "n = 2"
+  },
+  "str.chunk_split": {
+    "signature": "str.chunk_split(text, length?, separator?)",
+    "description": "Inserts a separator after every chunk, including the last one.",
+    "example": "s = str.chunk_split(\"abcd\", 2, \"-\");",
+    "output": "s = \"ab-cd-\""
+  },
+  "str.printf": {
+    "signature": "str.printf(format, ...values)",
+    "description": "Returns formatted text; it is an alias of sprintf and does not write to the console.",
+    "example": "s = str.printf(\"Hola %s\", \"Ana\");",
+    "output": "s = \"Hola Ana\""
+  },
+  "str.intval": {
+    "signature": "str.intval(value, base?)",
+    "description": "Converts to an integer using PHP rules; pass a string to select a base.",
+    "example": "n = str.intval(\"ff\", 16);",
+    "output": "n = 255"
+  },
+  "str.floatval": {
+    "signature": "str.floatval(value)",
+    "description": "Converts to a real number using PHP rules.",
+    "example": "x = str.floatval(\"1.5\");",
+    "output": "x = 1.5"
+  },
+  "str.val": {
+    "signature": "str.val(value)",
+    "description": "Converts to a string using PHP rules.",
+    "example": "s = str.val(\"texto\");",
+    "output": "s = \"texto\""
+  },
+  "str.is_numeric": {
+    "signature": "str.is_numeric(value)",
+    "description": "Reports whether the value is numeric or a numeric string.",
+    "example": "ok = str.is_numeric(\"1.5\");",
+    "output": "ok = true"
+  },
+  "str.number_format": {
+    "signature": "str.number_format(number, decimals?, decimalSeparator?, thousandsSeparator?)",
+    "description": "Returns text with the specified numeric format.",
+    "example": "s = str.number_format(1234.5, 2, \",\", \".\");",
+    "output": "s = \"1.234,50\""
+  }
+}

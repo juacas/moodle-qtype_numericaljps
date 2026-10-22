@@ -1,0 +1,86 @@
+{
+  "math.intdiv": {
+    "signature": "math.intdiv(a, b)",
+    "description": "PHP integer division.",
+    "example": "q = math.intdiv(7, 2);",
+    "output": "q = 3"
+  },
+  "math.sin": {
+    "signature": "math.sin(x)",
+    "description": "Real sine in radians.",
+    "example": "s = math.sin(1);",
+    "output": "s ≈ 0.841471"
+  },
+  "math.cos": {
+    "signature": "math.cos(x)",
+    "description": "Real cosine in radians.",
+    "example": "c = math.cos(1);",
+    "output": "c ≈ 0.540302"
+  },
+  "math.tan": {
+    "signature": "math.tan(x)",
+    "description": "Real tangent in radians.",
+    "example": "t = math.tan(1);",
+    "output": "t ≈ 1.557408"
+  },
+  "math.asin": {
+    "signature": "math.asin(x)",
+    "description": "Real inverse sine.",
+    "example": "a = math.asin(0.5);",
+    "output": "a ≈ 0.523599"
+  },
+  "math.acos": {
+    "signature": "math.acos(x)",
+    "description": "Real inverse cosine.",
+    "example": "a = math.acos(0.5);",
+    "output": "a ≈ 1.047198"
+  },
+  "math.atan": {
+    "signature": "math.atan(x)",
+    "description": "Real inverse tangent.",
+    "example": "a = math.atan(1);",
+    "output": "a ≈ 0.785398"
+  },
+  "math.sqrt": {
+    "signature": "math.sqrt(x)",
+    "description": "Real square root; a negative argument does not produce a complex number.",
+    "example": "r = math.sqrt(9);",
+    "output": "r = 3"
+  },
+  "math.pow": {
+    "signature": "math.pow(base, exponent)",
+    "description": "PHP real power; use numeric strings when passing JPScript numeric literals.",
+    "example": "p = math.pow(\"2\", \"3\");",
+    "output": "p = 8"
+  },
+  "math.log": {
+    "signature": "math.log(x, base?)",
+    "description": "Natural logarithm or logarithm in the specified base.",
+    "example": "l = math.log(8, 2);",
+    "output": "l = 3"
+  },
+  "math.exp": {
+    "signature": "math.exp(x)",
+    "description": "Real exponential.",
+    "example": "v = math.exp(1);",
+    "output": "v ≈ 2.718282"
+  },
+  "math.abs": {
+    "signature": "math.abs(x)",
+    "description": "Real absolute value.",
+    "example": "v = math.abs(-3);",
+    "output": "v = 3"
+  },
+  "math.random": {
+    "signature": "math.random(minimum?, maximum?)",
+    "description": "PHP random integer with inclusive bounds.",
+    "example": "math.seedRandom(userid + attemptid);\ntest_var = math.random();",
+    "output": "math.seedRandom(userid + attemptid) = null; test_var = a random value reproducible for this user and attempt."
+  },
+  "math.seedRandom": {
+    "signature": "math.seedRandom(seed?, mode?)",
+    "description": "Initializes the generator shared with random.",
+    "example": "math.seedRandom(userid + attemptid);",
+    "output": "null; generator initialized with a reproducible seed for this user and attempt."
+  }
+}

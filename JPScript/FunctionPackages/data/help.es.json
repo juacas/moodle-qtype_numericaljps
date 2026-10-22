@@ -1,0 +1,45 @@
+{
+  "data.load": {
+    "signature": "data.load(nombre, omitirCabecera?)",
+    "description": "carga un CSV como matriz de cadenas o un JSON como valor decodificado. `true` como segundo argumento omite la primera fila del CSV; por defecto es `false`.",
+    "example": "filas = data.load(\"medidas.csv\", true);",
+    "output": "filas = [[\"1\",\"2\"],[\"3\",\"4\"]] (si medidas.csv contiene «x,y\\n1,2\\n3,4»)"
+  },
+  "data.column": {
+    "signature": "data.column(matriz, índice)",
+    "description": "extrae una columna como vector plano. Use `vec.select(matriz, \"*\", [índice])` para conservarla como matriz de una columna.",
+    "example": "columna = vec.select([[\"x\", \"y\"], [\"1\", \"2\"]], \"*\", [0]);",
+    "deprecated": true,
+    "output": "columna = [[\"x\"],[\"1\"]]"
+  },
+  "data.attribute": {
+    "signature": "data.attribute(arrayObjetos, ruta)",
+    "description": "devuelve un vector con el atributo de cada objeto; una ruta con puntos accede a objetos anidados.",
+    "example": "nombres = data.attribute([{nombre: \"Ana\"}, {nombre: \"Luis\"}], \"nombre\");",
+    "output": "nombres = [\"Ana\",\"Luis\"]"
+  },
+  "data.loadNumber": {
+    "signature": "data.loadNumber(nombreCsv, columnaDesde1, omitirCabecera?)",
+    "description": "carga directamente una columna CSV indicada con ordinal desde 1 como vector numérico; falla ante un valor no numérico.",
+    "example": "xs = data.loadNumber(\"medidas.csv\", 2, true);",
+    "output": "xs = [2,4] (si medidas.csv contiene «x,y\\n1,2\\n3,4»)."
+  },
+  "data.loadTimes": {
+    "signature": "data.loadTimes(nombreCsv, columnaDesde1, formato, omitirCabecera?)",
+    "description": "carga la columna CSV indicada con ordinal desde 1, la interpreta como fechas y devuelve cadenas ISO 8601 UTC; usa \"timestamp\" para convertir segundos Unix enteros.",
+    "example": "fechas = data.loadTimes(\"fechas.csv\", 1, \"Y-m-d\\\\TH:i:s.v\\\\Z\", true);",
+    "output": "fechas = [\"2026-10-18T22:00:00.000Z\"]"
+  },
+  "data.loadAttribute": {
+    "signature": "data.loadAttribute(nombreJson, ruta)",
+    "description": "carga un array JSON y extrae directamente el atributo indicado de cada objeto.",
+    "example": "nombres = data.loadAttribute(\"personas.json\", \"nombre\");",
+    "output": "nombres = [\"Ana\",\"Luis\"] (si personas.json contiene [{\"nombre\":\"Ana\"},{\"nombre\":\"Luis\"}])"
+  },
+  "data.parseTimes": {
+    "signature": "data.parseTimes(textos, formato, zonaHoraria?)",
+    "description": "interpreta fechas con tokens de formato PHP y devuelve cadenas ISO 8601 en UTC. Si formato es \"timestamp\", convierte segundos Unix enteros a cadenas ISO 8601 UTC.",
+    "example": "fechas = data.parseTimes([\"2026-10-18T22:00:00.000Z\"], \"Y-m-d\\\\TH:i:s.v\\\\Z\", \"UTC\");",
+    "output": "fechas = [\"2026-10-18T22:00:00.000Z\"] (la zona horaria solo se usa para interpretar la fecha de entrada)"
+  }
+}

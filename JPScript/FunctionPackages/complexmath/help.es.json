@@ -1,0 +1,158 @@
+{
+  "intdiv": {
+    "signature": "intdiv(a, b)",
+    "description": "cociente entero de dos enteros; división por cero produce error.",
+    "example": "q = intdiv(7, 2);",
+    "output": "q = 3"
+  },
+  "abs": {
+    "signature": "abs(z)",
+    "description": "módulo de un número complejo.",
+    "example": "m = abs(3+4i);",
+    "output": "m = 5"
+  },
+  "abs2": {
+    "signature": "abs2(z)",
+    "description": "cuadrado del módulo.",
+    "example": "m2 = abs2(3+4i);",
+    "output": "m2 = 25"
+  },
+  "arg": {
+    "signature": "arg(z)",
+    "description": "argumento o ángulo de `z`, en radianes.",
+    "example": "a = arg(1+1i);",
+    "output": "a ≈ 0.785398"
+  },
+  "real": {
+    "signature": "real(z)",
+    "description": "componente real.",
+    "example": "r = real(3+4i);",
+    "output": "r = 3"
+  },
+  "imag": {
+    "signature": "imag(z)",
+    "description": "componente imaginaria.",
+    "example": "iPart = imag(3+4i);",
+    "output": "iPart = 4"
+  },
+  "conj": {
+    "signature": "conj(z)",
+    "description": "conjugado complejo.",
+    "example": "c = conj(3+4i);",
+    "output": "c = 3-4i"
+  },
+  "floor": {
+    "signature": "floor(x)",
+    "description": "entero inferior mediante `floor` de PHP; requiere valor real.",
+    "example": "n = floor(2.9);",
+    "output": "n = 2"
+  },
+  "ceil": {
+    "signature": "ceil(x)",
+    "description": "entero superior mediante `ceil` de PHP; requiere valor real.",
+    "example": "n = ceil(2.1);",
+    "output": "n = 3"
+  },
+  "sin": {
+    "signature": "sin(z)",
+    "description": "seno complejo.",
+    "example": "s = sin(1);",
+    "output": "s ≈ 0.841471"
+  },
+  "cos": {
+    "signature": "cos(z)",
+    "description": "coseno complejo.",
+    "example": "c = cos(1);",
+    "output": "c ≈ 0.540302"
+  },
+  "tan": {
+    "signature": "tan(z)",
+    "description": "tangente compleja.",
+    "example": "t = tan(1);",
+    "output": "t ≈ 1.557408"
+  },
+  "asin": {
+    "signature": "asin(z)",
+    "description": "arco seno complejo.",
+    "example": "a = asin(0.5);",
+    "output": "a ≈ 0.523599 (puede aparecer un residuo imaginario numérico)."
+  },
+  "acos": {
+    "signature": "acos(z)",
+    "description": "arco coseno complejo.",
+    "example": "a = acos(0.5);",
+    "output": "a ≈ 1.047198 (puede aparecer un residuo imaginario numérico)."
+  },
+  "atan": {
+    "signature": "atan(z)",
+    "description": "arco tangente compleja.",
+    "example": "a = atan(1);",
+    "output": "a ≈ 0.785398"
+  },
+  "sqrt": {
+    "signature": "sqrt(z)",
+    "description": "raíz cuadrada compleja principal.",
+    "example": "r = sqrt(-1);",
+    "output": "r = -0+1i (equivale a i)."
+  },
+  "sinh": {
+    "signature": "sinh(z)",
+    "description": "seno hiperbólico complejo.",
+    "example": "s = sinh(1);",
+    "output": "s ≈ 1.175201"
+  },
+  "cosh": {
+    "signature": "cosh(z)",
+    "description": "coseno hiperbólico complejo.",
+    "example": "c = cosh(1);",
+    "output": "c ≈ 1.543081"
+  },
+  "tanh": {
+    "signature": "tanh(z)",
+    "description": "tangente hiperbólica compleja.",
+    "example": "t = tanh(1);",
+    "output": "t ≈ 0.761594"
+  },
+  "pow": {
+    "signature": "pow(base, exponente)",
+    "description": "potencia compleja.",
+    "example": "p = pow(2, 3);",
+    "output": "p ≈ 8"
+  },
+  "log": {
+    "signature": "log(z)",
+    "description": "logaritmo complejo en base 10.",
+    "example": "l = log(100);",
+    "output": "l ≈ 2"
+  },
+  "ln": {
+    "signature": "ln(z)",
+    "description": "logaritmo complejo natural.",
+    "example": "l = ln(e);",
+    "output": "l = 1"
+  },
+  "logbase": {
+    "signature": "logbase(z, base)",
+    "description": "logaritmo complejo de `z` en la base indicada.",
+    "example": "l = logbase(8, 2);",
+    "output": "l ≈ 3"
+  },
+  "exp": {
+    "signature": "exp(z)",
+    "description": "exponencial compleja.",
+    "example": "v = exp(1);",
+    "output": "v ≈ 2.718282"
+  },
+  "random": {
+    "signature": "random(mínimo?, máximo?)",
+    "description": "entero aleatorio; con ambos límites, el intervalo es inclusivo.",
+    "example": "seedRandom(userid + attemptid);\ntest_var = random();",
+    "output": "seedRandom(userid + attemptid) = null; test_var = valor aleatorio reproducible para este usuario e intento."
+  },
+  "seedRandom": {
+    "signature": "seedRandom(semilla?, modo?)",
+    "description": "inicializa el generador de `random`; devuelve `null`.",
+    "example": "seedRandom(userid + attemptid);",
+    "output": "null; generador inicializado con una semilla reproducible para este usuario e intento."
+  }
+}

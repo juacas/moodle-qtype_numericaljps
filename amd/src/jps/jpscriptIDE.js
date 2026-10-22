@@ -708,7 +708,8 @@ define('jpscriptIDE', [
         }
         if (item.output) {
           const resultLabel = document.createElement('strong');
-          resultLabel.textContent = 'Resultado';
+          resultLabel.textContent = document.documentElement.lang.toLowerCase().startsWith('es')
+            ? 'Resultado' : 'Output';
           completionHelp.appendChild(resultLabel);
           const result = document.createElement('pre');
           result.textContent = item.output;
@@ -773,7 +774,8 @@ define('jpscriptIDE', [
         }
         functionList.forEach(name => {
           const help = functionHelp[name] || {};
-          add(name, help.signature || 'Función', help.description || '', help.example || '', help.output || '');
+          const fallback = document.documentElement.lang.toLowerCase().startsWith('es') ? 'Función' : 'Function';
+          add(name, help.signature || fallback, help.description || '', help.example || '', help.output || '');
         });
         const context = activejpscontext || {};
         [context.input_vars, context.output_vars, vars.collectVars(el('inputVarsBody'))].forEach(values => {

@@ -1,0 +1,86 @@
+{
+  "math.intdiv": {
+    "signature": "math.intdiv(a, b)",
+    "description": "división entera de PHP.",
+    "example": "q = math.intdiv(7, 2);",
+    "output": "q = 3"
+  },
+  "math.sin": {
+    "signature": "math.sin(x)",
+    "description": "seno real, en radianes.",
+    "example": "s = math.sin(1);",
+    "output": "s ≈ 0.841471"
+  },
+  "math.cos": {
+    "signature": "math.cos(x)",
+    "description": "coseno real, en radianes.",
+    "example": "c = math.cos(1);",
+    "output": "c ≈ 0.540302"
+  },
+  "math.tan": {
+    "signature": "math.tan(x)",
+    "description": "tangente real, en radianes.",
+    "example": "t = math.tan(1);",
+    "output": "t ≈ 1.557408"
+  },
+  "math.asin": {
+    "signature": "math.asin(x)",
+    "description": "arco seno real.",
+    "example": "a = math.asin(0.5);",
+    "output": "a ≈ 0.523599"
+  },
+  "math.acos": {
+    "signature": "math.acos(x)",
+    "description": "arco coseno real.",
+    "example": "a = math.acos(0.5);",
+    "output": "a ≈ 1.047198"
+  },
+  "math.atan": {
+    "signature": "math.atan(x)",
+    "description": "arco tangente real.",
+    "example": "a = math.atan(1);",
+    "output": "a ≈ 0.785398"
+  },
+  "math.sqrt": {
+    "signature": "math.sqrt(x)",
+    "description": "raíz cuadrada real; un argumento negativo no da un número complejo.",
+    "example": "r = math.sqrt(9);",
+    "output": "r = 3"
+  },
+  "math.pow": {
+    "signature": "math.pow(base, exponente)",
+    "description": "potencia real de PHP; use cadenas numéricas si parte de literales JPScript.",
+    "example": "p = math.pow(\"2\", \"3\");",
+    "output": "p = 8"
+  },
+  "math.log": {
+    "signature": "math.log(x, base?)",
+    "description": "logaritmo natural o de la base indicada.",
+    "example": "l = math.log(8, 2);",
+    "output": "l = 3"
+  },
+  "math.exp": {
+    "signature": "math.exp(x)",
+    "description": "exponencial real.",
+    "example": "v = math.exp(1);",
+    "output": "v ≈ 2.718282"
+  },
+  "math.abs": {
+    "signature": "math.abs(x)",
+    "description": "valor absoluto real.",
+    "example": "v = math.abs(-3);",
+    "output": "v = 3"
+  },
+  "math.random": {
+    "signature": "math.random(mínimo?, máximo?)",
+    "description": "entero aleatorio de PHP, con límites inclusivos.",
+    "example": "math.seedRandom(userid + attemptid);\ntest_var = math.random();",
+    "output": "math.seedRandom(userid + attemptid) = null; test_var = valor aleatorio reproducible para este usuario e intento."
+  },
+  "math.seedRandom": {
+    "signature": "math.seedRandom(semilla?, modo?)",
+    "description": "inicializa el generador compartido con `random`.",
+    "example": "math.seedRandom(userid + attemptid);",
+    "output": "null; generador inicializado con una semilla reproducible para este usuario e intento."
+  }
+}

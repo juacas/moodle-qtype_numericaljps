@@ -1,11 +1,54 @@
 #!/usr/bin/env python3
 """Build the static, bilingual Numerical JPScript project site."""
+import json
+import re
 from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+PACKAGE_ROOT = ROOT.parent / "JPScript" / "FunctionPackages"
+PACKAGES = json.loads((PACKAGE_ROOT / "manifest.json").read_text(encoding="utf-8"))
+
+
+def inline_help(value):
+    """Escape help prose and render its inline backtick code spans."""
+    return re.sub(r"`([^`]+)`", lambda match: f"<code>{match.group(1)}</code>", escape(value))
+
+
+def function_catalog(lang):
+    """Render package-owned function documentation in the requested language."""
+    spanish = lang == "es"
+    output_label = "Resultado" if spanish else "Output"
+    headings = ("Función", "Firma y descripción", "Ejemplo y resultado") if spanish else (
+        "Function", "Signature and description", "Example and output")
+    sections = []
+    for package_info in PACKAGES:
+        package = package_info["id"]
+        catalog = json.loads((PACKAGE_ROOT / package / f"help.{lang}.json").read_text(encoding="utf-8"))
+        rows = []
+        for name, help_entry in catalog.items():
+            example = escape(help_entry["example"])
+            result = escape(help_entry["output"])
+            rows.append(
+                f'<tr><td data-label="{headings[0]}"><code>{escape(name)}</code></td>'
+                f'<td data-label="{headings[1]}"><code>{escape(help_entry["signature"])}</code>'
+                f'<p>{inline_help(help_entry["description"])}</p></td>'
+                f'<td data-label="{headings[2]}"><pre class="catalog-example"><code>{example}</code></pre>'
+                f'<span class="example-output">{output_label}: <code>{result}</code></span></td></tr>'
+            )
+        title = package_info["title"][lang]
+        sections.append(
+            f'<h3>{escape(title)}</h3><div class="table-scroll string-reference"><table class="reference-table">'
+            f'<thead><tr><th>{headings[0]}</th><th>{headings[1]}</th><th>{headings[2]}</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>'
+        )
+    return "\n".join(sections)
+
+
 REFERENCE_EN = (ROOT / "language-reference-en.html").read_text(encoding="utf-8")
 REFERENCE_ES = (ROOT / "language-reference-es.html").read_text(encoding="utf-8")
+REFERENCE_EN = REFERENCE_EN.replace("<!-- FUNCTION_CATALOG -->", function_catalog("en"))
+REFERENCE_ES = REFERENCE_ES.replace("<!-- FUNCTION_CATALOG -->", function_catalog("es"))
 
 NAV = {
     "en": [

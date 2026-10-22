@@ -251,3 +251,5 @@ $string['contextui_insertvariable'] = 'Insert {$a}';
 $string['contextui_variablesfor'] = 'Output variables of {$a}';
 $string['contextui_viewvariables'] = 'View output variables';
 $string['contextui_novariables'] = 'No output variables.';
+require_once(__DIR__ . '/../../JPScript/FunctionPackages/LanguageStrings.php');
+jpscript_add_function_help_strings($string, 'en');

@@ -1,0 +1,98 @@
+{
+  "print": {
+    "signature": "print(...valores)",
+    "description": "añade cada valor a la consola, convirtiéndolo en texto.",
+    "example": "print(\"Área\", 12);",
+    "output": "Consola:\nÁrea\n12"
+  },
+  "info": {
+    "signature": "info(sección?)",
+    "description": "sin argumento devuelve versión y recuentos; `\"functions\"` enumera funciones, `\"functionHelp\"` devuelve signaturas y documentación, y `\"extensions\"` enumera grupos.",
+    "example": "version = info().version;",
+    "output": "version = \"1.0.0\""
+  },
+  "sample": {
+    "signature": "sample(array, nombreFunción)",
+    "description": "llama a la función indicada para cada elemento; si un elemento es un array, lo despliega como argumentos.",
+    "example": "raices = sample([1, 4], \"sqrt\");",
+    "output": "raices = [1,2]"
+  },
+  "halt": {
+    "signature": "halt(mensaje?)",
+    "description": "termina inmediatamente la ejecución con un motivo opcional.",
+    "example": "halt(\"fin\");",
+    "output": "Ejecución detenida con motivo «fin»."
+  },
+  "bp": {
+    "signature": "bp(pasosMínimos?)",
+    "description": "detiene la ejecución si el contador de pasos supera el mínimo; lo usa el depurador.",
+    "example": "bp(20);",
+    "output": "null; no se detiene si aún no se han superado 20 pasos."
+  },
+  "str": {
+    "signature": "str(valor)",
+    "description": "convierte a texto; los arrays se codifican como JSON.",
+    "example": "texto = str([1, 2]);",
+    "output": "texto = \"[1,2]\""
+  },
+  "toString": {
+    "signature": "toString(valor)",
+    "description": "convierte a texto; los arrays se codifican como JSON.",
+    "example": "texto = toString([1, 2]);",
+    "output": "texto = \"[1,2]\""
+  },
+  "toNumber": {
+    "signature": "toNumber(valor)",
+    "description": "convierte números, booleanos y cadenas numéricas; sobre un array aplica la conversión recursivamente. Una cadena no numérica da `0`.",
+    "example": "valores = toNumber([\"1.5\", \"2\"]);",
+    "output": "valores = [1.5,2]"
+  },
+  "array": {
+    "signature": "array(...valores)",
+    "description": "construye un array con los argumentos.",
+    "example": "v = array(2, 4, 6);",
+    "output": "v = [2,4,6]"
+  },
+  "len": {
+    "signature": "len(array, modo?)",
+    "description": "número de elementos; el modo opcional usa las constantes de recuento de PHP.",
+    "example": "n = len([4, 5, 6]);",
+    "output": "n = 3"
+  },
+  "range": {
+    "signature": "range(inicio, fin?, paso?)",
+    "description": "progresión numérica que incluye el extremo final cuando se alcanza; con un solo argumento empieza en cero. Los argumentos deben ser números escalares; los arrays producen un error de tipos.",
+    "example": "v = range(1, 5, 2);",
+    "output": "v = [1,3,5]"
+  },
+  "min": {
+    "signature": "min(...valores)",
+    "description": "menor valor tras conversión numérica; admite los argumentos que acepta `min` de PHP.",
+    "example": "m = min(3, 8, 2);",
+    "output": "m = 2"
+  },
+  "max": {
+    "signature": "max(...valores)",
+    "description": "mayor valor tras conversión numérica.",
+    "example": "m = max(3, 8, 2);",
+    "output": "m = 8"
+  },
+  "round": {
+    "signature": "round(númeroOArray, decimales?)",
+    "description": "redondea un número complejo o cada elemento de un array; por defecto, cero decimales.",
+    "example": "r = round(3.14159, 2);",
+    "output": "r = 3.14"
+  },
+  "toPoints": {
+    "signature": "toPoints(xs, ys)",
+    "description": "empareja hasta la menor longitud de los dos arrays en objetos `{x, y}`.",
+    "example": "p = toPoints([1, 2], [3, 4]);",
+    "output": "p = [{\"x\":1,\"y\":3},{\"x\":2,\"y\":4}]"
+  },
+  "fromPoints": {
+    "signature": "fromPoints(puntos)",
+    "description": "extrae `x_data` e `y_data` de un array de objetos con `x` e `y`.",
+    "example": "s = fromPoints([{x: 1, y: 3}]);",
+    "output": "s = {\"x_data\":[1],\"y_data\":[3]}"
+  }
+}

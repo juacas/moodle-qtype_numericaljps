@@ -1,0 +1,74 @@
+{
+  "vec.sum": {
+    "signature": "vec.sum(vectorOrMatrix)",
+    "description": "Adds all numeric elements, including rows of a matrix.",
+    "example": "s = vec.sum([[1, 2], [3, 4]]);",
+    "output": "s = 10"
+  },
+  "vec.mean": {
+    "signature": "vec.mean(series)",
+    "description": "Arithmetic mean of a nonempty series of real values.",
+    "example": "m = vec.mean([1, 2, 6]);",
+    "output": "m = 3"
+  },
+  "vec.median": {
+    "signature": "vec.median(series)",
+    "description": "Median of a nonempty series of real values.",
+    "example": "m = vec.median([1, 6, 2]);",
+    "output": "m = 2"
+  },
+  "vec.variance": {
+    "signature": "vec.variance(series, sample?)",
+    "description": "Population variance; when sample is true, uses n - 1 for sample variance.",
+    "example": "v = vec.variance([1, 2, 3]);",
+    "output": "v = 0.666667"
+  },
+  "vec.stddev": {
+    "signature": "vec.stddev(series, sample?)",
+    "description": "Population standard deviation; when sample is true, uses sample deviation.",
+    "example": "d = vec.stddev([1, 2, 3]);",
+    "output": "d ≈ 0.816497"
+  },
+  "vec.min": {
+    "signature": "vec.min(series)",
+    "description": "Smallest value in a nonempty series of real values.",
+    "example": "m = vec.min([3, 1, 2]);",
+    "output": "m = 1"
+  },
+  "vec.max": {
+    "signature": "vec.max(series)",
+    "description": "Largest value in a nonempty series of real values.",
+    "example": "m = vec.max([3, 1, 2]);",
+    "output": "m = 3"
+  },
+  "vec.size": {
+    "signature": "vec.size(data)",
+    "description": "Returns [rows, columns] for a row vector or rectangular matrix. An empty array has size [0, 0].",
+    "example": "dimensiones = vec.size([[1, 2], [3, 4]]);",
+    "output": "dimensiones = [2,2]"
+  },
+  "vec.dot": {
+    "signature": "vec.dot(a, b)",
+    "description": "Matrix product; vectors are treated as single-row matrices. Requires compatible dimensions.",
+    "example": "p = vec.dot([[1, 2]], [[3], [4]]);",
+    "output": "p = 11"
+  },
+  "vec.flip": {
+    "signature": "vec.flip(vectorOrMatrix)",
+    "description": "Transposes rows and columns; a vector is treated as one row.",
+    "example": "t = vec.flip([[1, 2], [3, 4]]);",
+    "output": "t = [[1,3],[2,4]]"
+  },
+  "vec.transpose": {
+    "signature": "vec.transpose(vectorOrMatrix)",
+    "description": "Transposes rows and columns; a vector is treated as one row.",
+    "example": "t = vec.transpose([[1, 2], [3, 4]]);",
+    "output": "t = [[1,3],[2,4]]"
+  },
+  "vec.select": {
+    "signature": "vec.select(data, rows?, cols?)",
+    "description": "Selects rows and columns; \"*\" or an omitted axis selects all indices. A flat vector is treated as one row.",
+    "example": "s = vec.select([[1, 2], [3, 4]], \"*\", [1]);",
+    "output": "s = [[2],[4]]"
+  }
+}

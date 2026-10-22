@@ -1,0 +1,74 @@
+{
+  "vec.sum": {
+    "signature": "vec.sum(vectorOMatriz)",
+    "description": "suma todos los elementos numéricos, incluidas las filas de una matriz.",
+    "example": "s = vec.sum([[1, 2], [3, 4]]);",
+    "output": "s = 10"
+  },
+  "vec.mean": {
+    "signature": "vec.mean(serie)",
+    "description": "media aritmética de una serie no vacía de valores reales.",
+    "example": "m = vec.mean([1, 2, 6]);",
+    "output": "m = 3"
+  },
+  "vec.median": {
+    "signature": "vec.median(serie)",
+    "description": "mediana de una serie no vacía de valores reales.",
+    "example": "m = vec.median([1, 6, 2]);",
+    "output": "m = 2"
+  },
+  "vec.variance": {
+    "signature": "vec.variance(serie, muestra?)",
+    "description": "varianza poblacional; si muestra es true, calcula la varianza muestral con divisor n - 1.",
+    "example": "v = vec.variance([1, 2, 3]);",
+    "output": "v = 0.666667"
+  },
+  "vec.stddev": {
+    "signature": "vec.stddev(serie, muestra?)",
+    "description": "desviación típica poblacional; si muestra es true, calcula la desviación muestral.",
+    "example": "d = vec.stddev([1, 2, 3]);",
+    "output": "d ≈ 0.816497"
+  },
+  "vec.min": {
+    "signature": "vec.min(serie)",
+    "description": "valor mínimo de una serie no vacía de valores reales.",
+    "example": "m = vec.min([3, 1, 2]);",
+    "output": "m = 1"
+  },
+  "vec.max": {
+    "signature": "vec.max(serie)",
+    "description": "valor máximo de una serie no vacía de valores reales.",
+    "example": "m = vec.max([3, 1, 2]);",
+    "output": "m = 3"
+  },
+  "vec.size": {
+    "signature": "vec.size(datos)",
+    "description": "devuelve `[filas, columnas]` de un vector fila o una matriz rectangular. `[]` devuelve `[0, 0]`; `[[]]` devuelve `[1, 0]`.",
+    "example": "dimensiones = vec.size([[1, 2], [3, 4]]);",
+    "output": "dimensiones = [2,2]"
+  },
+  "vec.dot": {
+    "signature": "vec.dot(a, b)",
+    "description": "producto matricial; los vectores se tratan como matrices de una fila. Exige dimensiones compatibles y devuelve un escalar para resultado 1×1.",
+    "example": "p = vec.dot([[1, 2]], [[3], [4]]);",
+    "output": "p = 11"
+  },
+  "vec.flip": {
+    "signature": "vec.flip(vectorOMatriz)",
+    "description": "transpone filas y columnas; un vector se trata como una fila.",
+    "example": "t = vec.flip([[1, 2], [3, 4]]);",
+    "output": "t = [[1,3],[2,4]]"
+  },
+  "vec.transpose": {
+    "signature": "vec.transpose(vectorOMatriz)",
+    "description": "transpone filas y columnas; un vector se trata como una fila.",
+    "example": "t = vec.transpose([[1, 2], [3, 4]]);",
+    "output": "t = [[1,3],[2,4]]"
+  },
+  "vec.select": {
+    "signature": "vec.select(datos, rows?, cols?)",
+    "description": "selecciona filas `rows` y columnas `cols`; `\"*\"` u omitir un eje selecciona todos sus índices. Un vector plano es una fila, igual que una matriz de una fila. Conserva orden y duplicados. Una sola fila se devuelve como vector; varias filas, incluso con una sola columna, se devuelven como matriz.",
+    "example": "s = vec.select([[1, 2], [3, 4]], \"*\", [1]);",
+    "output": "s = [[2],[4]]"
+  }
+}

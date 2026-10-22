@@ -1,6 +1,5 @@
 <?php
 
-use PHP_CodeSniffer\Tests\Core\File\GetMemberPropertiesTest;
 require_once('Environment.php');
 require_once('ReturnException.php');
 require_once('HaltException.php');
@@ -10,13 +9,14 @@ require_once('Complex.php');
 require_once('BuiltinFunctions.php');
 require_once('DataFiles.php');
 require_once('ExecutionControl.php');
+require_once('DefaultFunctionPackages.php');
 
 const JPSCRIPTER_VERSION = '1.0.0';
 const JPSCRIPTER_BUILD_DATE = '2025-12-10';
 /* =======================
 *  JPScripter
 * ======================= */
-class JPScripter {
+class JPScripter implements JPScriptFunctionContext {
     /* @var Environment Execution environment */
     private Environment $env;
     /** @var array printed lines */
@@ -43,146 +43,10 @@ class JPScripter {
     /** @var array<string,bool> Global variables declared with var, removed after execution. */
     private array $temporaryGlobals = [];
 
-    /** @var array<string,array{extension?:?string,functions:array<string,mixed>}> */
-    private array $extensionAdapters = [
-        'builtin' => [
-            'prefix' => '',
-            'functions' => [
-                'print' => ['name' => 'print', 'extension' => 'builtin'],
-                'info' => ['name' => 'info', 'extension' => 'builtin'],
-                'sample' => ['name' => 'sample', 'extension' => 'builtin'],
-                'halt' => ['name' => 'halt', 'extension' => 'builtin'],
-                'toPoints' => ['method' => 'BuiltinFunctions::to_points'],
-                'fromPoints' => ['method' => 'BuiltinFunctions::from_points'],
-                'str' => ['method' => 'BuiltinFunctions::to_string'],
-                'toString' => ['method' => 'BuiltinFunctions::to_string'],
-                'toNumber' => ['method' => 'BuiltinFunctions::to_number'],
-                'min' => ['method' => 'BuiltinFunctions::min'],
-                'max' => ['method' => 'BuiltinFunctions::max'],
-                'round' => ['method' => 'BuiltinFunctions::round'],
-                'vec.sum' => ['method' => 'BuiltinFunctions::vec_sum'],
-                'vec.mean' => ['method' => 'BuiltinFunctions::vec_mean'],
-                'vec.median' => ['method' => 'BuiltinFunctions::vec_median'],
-                'vec.variance' => ['method' => 'BuiltinFunctions::vec_variance'],
-                'vec.stddev' => ['method' => 'BuiltinFunctions::vec_stddev'],
-                'vec.min' => ['method' => 'BuiltinFunctions::vec_min'],
-                'vec.max' => ['method' => 'BuiltinFunctions::vec_max'],
-                'vec.size' => ['method' => 'BuiltinFunctions::vec_size'],
-                'vec.dot' => ['method' => 'BuiltinFunctions::vec_dot'],
-                'vec.flip' => ['method' => 'BuiltinFunctions::vec_flip'],
-                'vec.transpose' => ['method' => 'BuiltinFunctions::vec_flip'],
-                'vec.select' => ['method' => 'BuiltinFunctions::vec_select'],
-                'array' => ['method' => 'BuiltinFunctions::array'],
-                'len' => ['name' => 'count', 'extension' => 'standard'],
-                'range' => ['method' => 'BuiltinFunctions::range'],
-                'data.load' => ['name' => 'data.load', 'extension' => 'builtin'],
-                'data.column' => ['name' => 'data.column', 'extension' => 'builtin'],
-                'data.attribute' => ['name' => 'data.attribute', 'extension' => 'builtin'],
-                'data.loadNumber' => ['name' => 'data.loadNumber', 'extension' => 'builtin'],
-                'data.loadTimes' => ['name' => 'data.loadTimes', 'extension' => 'builtin'],
-                'data.loadAttribute' => ['name' => 'data.loadAttribute', 'extension' => 'builtin'],
-                'data.parseTimes' => ['name' => 'data.parseTimes', 'extension' => 'builtin'],
-            ],
-        ],
-        'basicmath' => [
-            'prefix' => '',
-            'functions' => [
-                'intdiv' => ['name' => 'intdiv', 'extension' => 'standard'],
-                'abs' => ['method' => 'Complex::absOp'],
-                'abs2' => ['method' => 'Complex::abs2Op'],
-                'arg' => ['method' => 'Complex::argOp'],
-                'real' => ['method' => 'Complex::realOp'],
-                'imag' => ['method' => 'Complex::imagOp'],
-                'conj' => ['method' => 'Complex::conjugate'],
-                'floor' => 'floor',
-                'ceil' => 'ceil',
-                'sin' => [ 'method' => 'Complex::sin'],
-                'cos' => [ 'method' => 'Complex::cos'],
-                'tan' => [ 'method' => 'Complex::tan'],
-                'asin' => [ 'method' => 'Complex::asin'],
-                'acos' => [ 'method' => 'Complex::acos'],
-                'atan' => [ 'method' => 'Complex::atan'],
-                'sqrt' => [ 'method' => 'Complex::sqrt'],
-                'sinh' => [ 'method' => 'Complex::sinh'],
-                'cosh' => [ 'method' => 'Complex::cosh'],
-                'tanh' => [ 'method' => 'Complex::tanh'],
-                'pow' => [ 'method' => 'Complex::pow'],
-                'log' => [ 'method' => 'Complex::log10'],
-                'ln' => [ 'method' => 'Complex::log'],
-                'logbase' => [ 'method' => 'Complex::logBase'],
-                'exp' => [ 'method' => 'Complex::exp'],
-                'random' => ['name' => 'rand', 'extension' => 'random'],
-                'seedRandom' => ['name' => 'srand', 'extension' => 'random'],
-            ],
-        ],
-        'str' => [
-            'extension' => 'standard',
-            'prefix' => 'str',
-            'functions' => [
-                'len' => ['name' => 'strlen', 'extension' => 'core'],
-                'strpos' => 'strpos',
-                'stripos' => 'stripos',
-                'strrpos' => 'strrpos',
-                'substr' => 'substr',
-                'lower' => 'strtolower',
-                'upper' => 'strtoupper',
-                'trim' => 'trim',
-                'ltrim' => 'ltrim',
-                'rtrim' => 'rtrim',
-                'explode' => 'explode',
-                'implode' => 'implode',
-                'join' => 'implode',
-                'replace' => 'str_replace',
-                'repeat' => 'str_repeat',
-                'split' => 'str_split',
-                'strcmp' => ['name' => 'strcmp', 'extension' => 'core'],
-                'strncmp' => ['name' => 'strncmp', 'extension' => 'core'],
-                'strcasecmp' => ['name' => 'strcasecmp', 'extension' => 'core'],
-                'substr_count' => 'substr_count',
-                'chunk_split' => 'chunk_split',
-                'printf' => 'sprintf',
-                'intval' => 'intval',
-                'floatval' => 'floatval',
-                'val' => 'strval',
-                'is_numeric' => 'is_numeric',
-                'number_format' => 'number_format',
-            ],
-        ],
-        'date' => [
-            'extension' => 'date',
-            'prefix' => 'date',
-            'functions' => [
-                'date' => 'date',
-                'time' => 'time',
-                'getdate' => 'getdate',
-                'strtotime' => 'strtotime',
-                'timestamp' => 'time',
-            ],
-        ],
-        'math' => [
-            'extension' => 'standard',
-            'prefix' => 'math',
-            'functions' => [
-                'intdiv' => 'intdiv',
-                'sin' => 'sin',
-                'cos' => 'cos',
-                'tan' => 'tan',
-                'asin' => 'asin',
-                'acos' => 'acos',
-                'atan' => 'atan',
-                'sqrt' => 'sqrt',
-                'pow' => 'pow',
-                'log' => 'log',
-                'exp' => 'exp',
-                'abs' => 'abs',
-                'random' => ['name' => 'rand', 'extension' => 'random'],
-                'seedRandom' => ['name' => 'srand', 'extension' => 'random'],
-            ],
-        ],
-    ];
-
-    /** @var array<string,array<string,callable>> */
-    private array $extensionFunctionCache = [];
+    /** Registry of installed packages and their explicitly declared names. */
+    private JPScriptFunctionRegistry $functionRegistry;
+    /** Language used for built-in function help. */
+    private string $functionLanguage;
 
     /**
      * Initialize the runtime and normalize PHP numbers supplied as input variables.
@@ -194,9 +58,11 @@ class JPScripter {
      * @param array $output Console lines collected during execution.
      * @param JPScriptExecutionControl|null $executionControl Execution limit and counter.
      * @param array $dataFiles Attached CSV and JSON files.
+     * @param JPScriptFunctionRegistry|null $functionRegistry Optional package installation.
+     * @param string|null $language Help language; defaults to Moodle language or English.
      */
     public function __construct(Environment $env, array &$output, ?JPScriptExecutionControl $executionControl = null,
-            array $dataFiles = []) {
+            array $dataFiles = [], ?JPScriptFunctionRegistry $functionRegistry = null, ?string $language = null) {
         $this->env      = $env;
         foreach ($env->allGlobals() as $name => $value) {
             $env->setGlobal($name, self::normalizeNumbers($value));
@@ -205,8 +71,8 @@ class JPScripter {
         JPScriptDataFiles::validate($dataFiles);
         $this->dataFiles = $dataFiles;
         $this->executionControl = $executionControl ?? JPScriptExecutionControl::fromSetting('10000');
-        // Pre-build callable function cache for extensions.
-        $this->buildExtensionFunctionCache();
+        $this->functionRegistry = $functionRegistry ?? JPScriptDefaultFunctionPackages::registry();
+        $this->functionLanguage = $language ?? (function_exists('current_language') ? current_language() : 'en');
     }
     public function getLastEvalResult() {
         return $this->lastEvalResult;
@@ -839,188 +705,59 @@ class JPScripter {
 
         return $result;
     }
-    /**
-     * Call a built-in function by name with arguments.
-     * Also call php functions from core and standar extensions.
-     */
+    /** Call a function through the installed package registry. */
     private function callBuiltin(string $name, array $args) {
-        switch ($name) {
-            case 'data.load':
-                if (!isset($args[0]) || !is_string($args[0])) {
-                    throw new InvalidArgumentException('data.load espera el nombre de un adjunto.');
-                }
-                if (isset($args[1]) && !is_bool($args[1])) {
-                    throw new InvalidArgumentException('La opción de cabecera de data.load debe ser booleana.');
-                }
-                return JPScriptDataFiles::load($this->dataFiles, $args[0], $args[1] ?? false);
-            case 'data.column':
-                // Caducada: use vec.select(matrix, '*', [index]) for matrix selection.
-                return JPScriptDataFiles::column($args[0] ?? null,
-                    self::requireColumnIndex($args[1] ?? null, 'data.column'));
-            case 'data.attribute':
-                if (!isset($args[1]) || !is_string($args[1])) {
-                    throw new InvalidArgumentException('data.attribute espera el nombre del atributo.');
-                }
-                return JPScriptDataFiles::attribute($args[0] ?? null, $args[1]);
-            case 'data.loadNumber':
-                if (!isset($args[0]) || !is_string($args[0])) {
-                    throw new InvalidArgumentException('data.loadNumber espera el nombre de un adjunto CSV.');
-                }
-                if (isset($args[2]) && !is_bool($args[2])) {
-                    throw new InvalidArgumentException('La opción de cabecera de data.loadNumber debe ser booleana.');
-                }
-                return JPScriptDataFiles::loadNumber($this->dataFiles, $args[0],
-                    self::requireCsvColumnOrdinal($args[1] ?? null, 'data.loadNumber'), $args[2] ?? false);
-            case 'data.loadTimes':
-                if (!isset($args[0], $args[2]) || !is_string($args[0]) || !is_string($args[2])) {
-                    throw new InvalidArgumentException('data.loadTimes espera el nombre de un CSV, un ordinal de columna y un formato de fecha.');
-                }
-                if (isset($args[3]) && !is_bool($args[3])) {
-                    throw new InvalidArgumentException('La opción de cabecera de data.loadTimes debe ser booleana.');
-                }
-                return JPScriptDataFiles::loadTimes($this->dataFiles, $args[0],
-                    self::requireCsvColumnOrdinal($args[1] ?? null, 'data.loadTimes'), $args[2], $args[3] ?? false);
-            case 'data.loadAttribute':
-                if (!isset($args[0], $args[1]) || !is_string($args[0]) || !is_string($args[1])) {
-                    throw new InvalidArgumentException('data.loadAttribute espera un adjunto JSON y un atributo.');
-                }
-                return JPScriptDataFiles::loadAttribute($this->dataFiles, $args[0], $args[1]);
-            case 'data.parseTimes':
-                if (!isset($args[0], $args[1]) || !is_array($args[0]) || !is_string($args[1])) {
-                    throw new InvalidArgumentException('data.parseTimes espera un array de textos y un formato PHP.');
-                }
-                if (isset($args[2]) && !is_string($args[2])) {
-                    throw new InvalidArgumentException('La zona horaria de data.parseTimes debe ser texto.');
-                }
-                return JPScriptDataFiles::parseTimes($args[0], $args[1], $args[2] ?? null);
-            /**
-             * Output function: appends stringified arguments to output array.
-             */
-            case 'print':
-                foreach ($args as $a) {
-                    $this->output[] = self::toString($a);
-                }
-                return null;
-            case 'info':
-                $section = $args[0] ?? '';
-                return $this->getMetadata($section);
-            /**
-             * sample(array, function): evaluates the function for each element of the array and returns an array of results.
-             * Each element is passed as argument to the function.
-             * Function is a user defined callable or a builtin function.
-             */
-            case 'sample':
-                $arr = $args[0] ?? [];
-                $fnName = $args[1] ?? null;
-                if (!is_array($arr)) {
-                    throw new RuntimeException("sample() espera un array como primer argumento");
-                }
-                if (!is_string($fnName)) {
-                    throw new RuntimeException("sample() espera un nombre de función como segundo argumento");
-                }
-                $result = [];
-                foreach ($arr as $elem) {
-                    $args = is_array($elem) ? $elem : [$elem];
-                    $result[] = $this->callBuiltin($fnName, $args);
-                }
-                return $result;
-
-            /**
-             * Halt execution immediately by throwing a HaltExecution exception with optional message. Used for debugging or to implement stop conditions in scripts.
-            */
-            case 'halt':
-                $msg = isset($args[0]) ? self::toString($args[0]) : null;
-                throw new HaltExecution($msg);
-            /**
-             * Breakpoint: throws HaltExecution if step count exceeds given minimum.
-             * Used for debugging by the frontend.
-             */
-            case 'bp':
-                $minsteps = isset($args[0]) ? (int)self::toNumber($args[0]) : 0;
-                if ($this->getStepCount() > $minsteps) {
-                    throw new HaltExecution('BP Reached');
-                }
-                return null;
-            default:
-                $handled = false;
-                $result = $this->invokeInstalledFunction($name, $args, $handled);
-                if ($handled) {
-                    return $result;
-                }
+        if (array_key_exists($name, $this->functions)) {
+            return $this->callUserFunction($name, $args);
         }
-        throw new RuntimeException(message: "Función no definida: $name");
+        $definition = $this->functionRegistry->get($name);
+        if ($definition === null) {
+            throw new RuntimeException("Función '{$name}' no disponible.");
+        }
+        if ($definition['special']) {
+            return $definition['package']->invokeSpecial($name, $args, $this);
+        }
+        return $this->invokeInstalledFunction($definition['reflection'], $args);
     }
-    /**
-     * Builtin function help to get metadata from JPScripter.
-     * @param string $section
-     * @return array<string,mixed>|string|null
-     */
+
+    /** Let a package call another named function without exposing interpreter internals. */
+    public function callFunction(string $name, array $args) {
+        return $this->callBuiltin($name, $args);
+    }
+
+    /** @return array<string, array{format:string,content:string}> */
+    public function getFunctionDataFiles(): array {
+        return $this->dataFiles;
+    }
+
+    public function appendFunctionOutput(string $value): void {
+        $this->output[] = $value;
+    }
+
+    /** Return metadata from the same registry used to dispatch calls. */
     public function getMetadata(string $section = ''): array|string|null {
         switch ($section) {
             case 'functions':
-                return $this->getAvailableFunctionNames();
+                return $this->functionRegistry->names();
             case 'functionHelp':
-                $help = json_decode(file_get_contents(__DIR__ . '/functionHelp.json'), true, 512, JSON_THROW_ON_ERROR);
-                return array_intersect_key($help, array_flip($this->getAvailableFunctionNames()));
+                return $this->functionRegistry->help($this->functionLanguage);
             case 'extensions':
-                $exts = [];
-                foreach ($this->extensionAdapters as $alias => $config) {
-                    $exts[] = [
-                        'pack' => $alias,
-                        'function_count' => count($config['functions'] ?? []),
-                    ];
-                }
-                return $exts;
+                return $this->functionRegistry->packages();
             case '':
                 return [
                     'version' => JPSCRIPTER_VERSION,
                     'built_at' => JPSCRIPTER_BUILD_DATE,
-                    'extensions' => count($this->extensionAdapters),
-                    'functions' => count($this->getAvailableFunctionNames()),
+                    'extensions' => count($this->functionRegistry->packages()),
+                    'functions' => count($this->functionRegistry->names()),
                 ];
             default:
                 return null;
         }
     }
-    /**
-     * Builtin function to return an array of function names available.
-     * Names are in the form 'prefix.method' or just 'method' for core functions.
-     * Get functions from all registered extensions and builtins.
-     * Returns array of strings.
-     * @return array<string>
-     */
+
+    /** @return string[] */
     public function getAvailableFunctionNames(): array {
-        return array_values(array_unique(array_merge(
-            array_keys($this->extensionFunctionCache['functions'] ?? []),
-            ['print', 'info', 'sample', 'halt', 'bp', 'data.load', 'data.column', 'data.attribute',
-                'data.loadNumber', 'data.loadTimes', 'data.loadAttribute', 'data.parseTimes']
-        )));
-    }
-
-    /** Validate a zero-based column index supplied by JPScript. */
-    private static function requireColumnIndex($value, string $function): int {
-        if (!($value instanceof Complex) && !is_int($value) && !is_float($value)) {
-            throw new InvalidArgumentException("$function espera un índice de columna.");
-        }
-        $number = self::toNumber($value);
-        if (!is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
-                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number) {
-            throw new InvalidArgumentException("$function espera un índice de columna no negativo.");
-        }
-        return (int)$number;
-    }
-
-    /** Validate a one-based CSV column ordinal. */
-    private static function requireCsvColumnOrdinal($value, string $function): int {
-        if (!($value instanceof Complex) && !is_int($value) && !is_float($value)) {
-            throw new InvalidArgumentException("$function espera un ordinal de columna CSV.");
-        }
-        $number = self::toNumber($value);
-        if (!is_numeric($number) || !is_finite((float)$number) || $number < 1 ||
-                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number) {
-            throw new InvalidArgumentException("$function espera un ordinal de columna CSV entero desde 1.");
-        }
-        return (int)$number;
+        return $this->functionRegistry->names();
     }
 
     /**
@@ -1033,26 +770,12 @@ class JPScripter {
      * Internal PHP functions with mixed parameters also receive real Complex values
      * as native numbers (for example intval and is_numeric).
      *
-     * @param string $name Registered function name.
+     * @param ReflectionFunctionAbstract $method Registered PHP callable.
      * @param array $args Arguments evaluated by the interpreter.
-     * @param bool $handled Set to true when the registered function is found.
      * @return mixed Raw PHP result; the expression call boundary normalizes it.
      * @throws Complex_Exception If a non-real number is required to be real.
      */
-    private function invokeInstalledFunction(string $name, array $args, bool &$handled) {
-        $handled = false;
-        // Check if function exists as user-defined in context.
-        if (array_key_exists($name, $this->functions)) {
-            $handled = true;
-            return $this->callUserFunction($name, $args);
-        }
-
-        if (!array_key_exists($name, $this->extensionFunctionCache['functions'] ?? [])) {
-            throw new RuntimeException("Función '{$name}' no disponible.");
-        }
-        $handled = true;
-        $method = $this->extensionFunctionCache['functions'][$name];
-        /** @var \ReflectionFunction $method */
+    private function invokeInstalledFunction(ReflectionFunctionAbstract $method, array $args) {
         $params = $method->getParameters();
         // Convert Complex arguments to php types if needed.
         foreach ($params as $i => $param) {
@@ -1102,99 +825,6 @@ class JPScripter {
         $callable = $method->getClosure();
         return $callable(...$args);
     }
-    /**
-     * Build a function cache for all extensions in extensionAdapters.
-     * Cache maps lowercase function names (with prefix if applicable) to their ReflectionFunction or ReflectionMethod objects.
-     * @param string $aliasKey
-     * @param array $config
-     * @throws RuntimeException
-     * @return array<ReflectionFunction|ReflectionMethod>
-     */
-    private function buildExtensionFunctionCache(): void {
-        foreach ($this->extensionAdapters as $alias => $config) {
-            $extensionfunctioncache = $this->buildExtensionFunctionCacheForAlias($alias, $config);
-            // Adds functions with prefix to the global cache for direct access.
-            $prefix = $config['prefix'] ?? '';
-            foreach ($extensionfunctioncache as $labelKey => $ref) {
-                if ($prefix !== '') {
-                    $functionname = $prefix . '.' . $labelKey;
-                } else {
-                    $functionname = $labelKey;
-                }
-                $this->extensionFunctionCache['functions'][$functionname] = $ref;
-            }
-        }
-    }
-    private function buildExtensionFunctionCacheForAlias(string $aliasKey, array $config): array {
-        $cache = [];
-        $functions = $config['functions'] ?? [];
-        $defaultExtension = $config['extension'] ?? null;
-
-        foreach ($functions as $label => $entry) {
-            $callable = null;
-            $fnName = null;
-            $expectedExtension = $defaultExtension;
-            // Reflection object for the function or method.
-            $ref = null;
-
-            if (is_string($entry)) {
-                $fnName = $entry;
-            } else if (is_array($entry)) {
-                if (isset($entry['method'])) {
-                    // Método estático en una clase.
-                    [$className, $methodName] = explode('::', $entry['method'], 2);
-                    $ref = new \ReflectionMethod($className, $methodName);
-                    if (!$ref->isStatic()) {
-                        throw new RuntimeException("Coding ERROR: Método {$entry['method']}' no es estático.");
-                    }
-                } else {
-                    // Nombre de función posiblemente con extensión esperada.
-                    $fnName = $entry['name'] ?? $entry['function'] ?? $label;
-                    if (isset($entry['extension'])) {
-                        $expectedExtension = $entry['extension'];
-                    }
-                }
-            } else {
-                continue;
-            }
-
-            if ($fnName !== null && $expectedExtension !== 'builtin') {
-                $ref = $this->createVerifiedReflection($fnName, $expectedExtension);
-            }
-
-            if ($ref === null) {
-                continue;
-            }
-
-            $cache[$label] = $ref;
-
-        }
-
-        return $this->extensionFunctionCache[$aliasKey] = $cache;
-    }
-
-    private function createVerifiedReflection(string $functionName, ?string $expectedExtension): ?\ReflectionFunction {
-        if (!function_exists($functionName)) {
-            return null;
-        }
-
-        $ref = new \ReflectionFunction($functionName);
-        if (!$ref->isInternal()) {
-            return null;
-        }
-
-        $ext = $ref->getExtensionName();
-        $ext = ($ext === null || $ext === false) ? 'unknown' : $ext;
-
-        $normalizedActual = strtolower($ext);
-
-        if ($expectedExtension !== null && strtolower($expectedExtension) !== $normalizedActual) {
-            throw new RuntimeException("Coding ERROR: Función '{$functionName}' no pertenece a la extensión autorizada '{$expectedExtension} ' (encontrada: '{$normalizedActual}')");
-        }
-
-        return $ref;
-    }
-
     private function ensureComplexLibrary(): void {
         if (!class_exists('\Complex') || !class_exists('\Complex')) {
             throw new RuntimeException('Math-Complex no está disponible en este entorno PHP.');

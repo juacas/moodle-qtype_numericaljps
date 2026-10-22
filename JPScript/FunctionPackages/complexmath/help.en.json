@@ -1,0 +1,158 @@
+{
+  "intdiv": {
+    "signature": "intdiv(a, b)",
+    "description": "Integer quotient; division by zero raises an error.",
+    "example": "q = intdiv(7, 2);",
+    "output": "q = 3"
+  },
+  "abs": {
+    "signature": "abs(z)",
+    "description": "Magnitude of a complex number.",
+    "example": "m = abs(3+4i);",
+    "output": "m = 5"
+  },
+  "abs2": {
+    "signature": "abs2(z)",
+    "description": "Squared magnitude of a complex number.",
+    "example": "m2 = abs2(3+4i);",
+    "output": "m2 = 25"
+  },
+  "arg": {
+    "signature": "arg(z)",
+    "description": "Argument or angle of a complex number in radians.",
+    "example": "a = arg(1+1i);",
+    "output": "a ≈ 0.785398"
+  },
+  "real": {
+    "signature": "real(z)",
+    "description": "Real component.",
+    "example": "r = real(3+4i);",
+    "output": "r = 3"
+  },
+  "imag": {
+    "signature": "imag(z)",
+    "description": "Imaginary component.",
+    "example": "iPart = imag(3+4i);",
+    "output": "iPart = 4"
+  },
+  "conj": {
+    "signature": "conj(z)",
+    "description": "Complex conjugate.",
+    "example": "c = conj(3+4i);",
+    "output": "c = 3-4i"
+  },
+  "floor": {
+    "signature": "floor(x)",
+    "description": "Lower integer using PHP floor; requires a real value.",
+    "example": "n = floor(2.9);",
+    "output": "n = 2"
+  },
+  "ceil": {
+    "signature": "ceil(x)",
+    "description": "Upper integer using PHP ceil; requires a real value.",
+    "example": "n = ceil(2.1);",
+    "output": "n = 3"
+  },
+  "sin": {
+    "signature": "sin(z)",
+    "description": "Complex sine.",
+    "example": "s = sin(1);",
+    "output": "s ≈ 0.841471"
+  },
+  "cos": {
+    "signature": "cos(z)",
+    "description": "Complex cosine.",
+    "example": "c = cos(1);",
+    "output": "c ≈ 0.540302"
+  },
+  "tan": {
+    "signature": "tan(z)",
+    "description": "Complex tangent.",
+    "example": "t = tan(1);",
+    "output": "t ≈ 1.557408"
+  },
+  "asin": {
+    "signature": "asin(z)",
+    "description": "Complex inverse sine.",
+    "example": "a = asin(0.5);",
+    "output": "a ≈ 0.523599 (a numerical imaginary residue may appear)."
+  },
+  "acos": {
+    "signature": "acos(z)",
+    "description": "Complex inverse cosine.",
+    "example": "a = acos(0.5);",
+    "output": "a ≈ 1.047198 (a numerical imaginary residue may appear)."
+  },
+  "atan": {
+    "signature": "atan(z)",
+    "description": "Complex inverse tangent.",
+    "example": "a = atan(1);",
+    "output": "a ≈ 0.785398"
+  },
+  "sqrt": {
+    "signature": "sqrt(z)",
+    "description": "Principal complex square root.",
+    "example": "r = sqrt(-1);",
+    "output": "r = -0+1i (equivalent to i)."
+  },
+  "sinh": {
+    "signature": "sinh(z)",
+    "description": "Complex hyperbolic sine.",
+    "example": "s = sinh(1);",
+    "output": "s ≈ 1.175201"
+  },
+  "cosh": {
+    "signature": "cosh(z)",
+    "description": "Complex hyperbolic cosine.",
+    "example": "c = cosh(1);",
+    "output": "c ≈ 1.543081"
+  },
+  "tanh": {
+    "signature": "tanh(z)",
+    "description": "Complex hyperbolic tangent.",
+    "example": "t = tanh(1);",
+    "output": "t ≈ 0.761594"
+  },
+  "pow": {
+    "signature": "pow(base, exponent)",
+    "description": "Complex power.",
+    "example": "p = pow(2, 3);",
+    "output": "p ≈ 8"
+  },
+  "log": {
+    "signature": "log(z)",
+    "description": "Base-10 complex logarithm.",
+    "example": "l = log(100);",
+    "output": "l ≈ 2"
+  },
+  "ln": {
+    "signature": "ln(z)",
+    "description": "Natural complex logarithm.",
+    "example": "l = ln(e);",
+    "output": "l = 1"
+  },
+  "logbase": {
+    "signature": "logbase(z, base)",
+    "description": "Complex logarithm in the specified base.",
+    "example": "l = logbase(8, 2);",
+    "output": "l ≈ 3"
+  },
+  "exp": {
+    "signature": "exp(z)",
+    "description": "Complex exponential.",
+    "example": "v = exp(1);",
+    "output": "v ≈ 2.718282"
+  },
+  "random": {
+    "signature": "random(minimum?, maximum?)",
+    "description": "Random integer; when both bounds are supplied, they are inclusive.",
+    "example": "seedRandom(userid + attemptid);\ntest_var = random();",
+    "output": "seedRandom(userid + attemptid) = null; test_var = a random value reproducible for this user and attempt."
+  },
+  "seedRandom": {
+    "signature": "seedRandom(seed?, mode?)",
+    "description": "Initializes the random generator; returns null.",
+    "example": "seedRandom(userid + attemptid);",
+    "output": "null; generator initialized with a reproducible seed for this user and attempt."
+  }
+}

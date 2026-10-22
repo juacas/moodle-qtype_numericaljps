@@ -22,16 +22,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class BuiltinFunctions {
-    public static function getbuiltinfunctions() {
-        return  [
-            'extension' => 'builtin',
-            'prefix' => '',
-            'functions' => [
-                'toPoints' => ['method' => self::toPoints],
-                'vec.sum' => ['method' => self::vecSum],
-            ],
-        ];
-    }
     /**
      * Convert from paired array to array of objects {x:val1, y:val2}
      */

@@ -28,6 +28,10 @@ class JPScripterInterpreter {
     var $context;
     /** @var string|null Optional limit override; otherwise use the Moodle setting or 10000 steps. */
     public ?string $executionLimit = null;
+    /** @var string|null Optional language for package help (for example en or es). */
+    public ?string $helpLanguage = null;
+    /** @var JPScriptFunctionRegistry|null Optional function package installation. */
+    public ?JPScriptFunctionRegistry $functionRegistry = null;
 
     public function __construct($script) {
         $this->load_script($script);
@@ -60,7 +64,8 @@ class JPScripterInterpreter {
                 $limit = get_config('qtype_numericaljps', 'executionlimit') ?: null;
             }
             $control = JPScriptExecutionControl::fromSetting($limit ?? '10000');
-            $this->interp = new JPScripter($env, $output, $control, $files);
+            $language = $this->helpLanguage ?? ($context->language ?? null);
+            $this->interp = new JPScripter($env, $output, $control, $files, $this->functionRegistry, $language);
             $this->interp->execProgram($this->ast);
 
             $result = [
