@@ -364,19 +364,19 @@
     "signature": "random(mínimo?, máximo?)",
     "description": "entero aleatorio; con ambos límites, el intervalo es inclusivo.",
     "example": "seedRandom(userid + attemptid);\ntest_var = random();",
-    "output": "dado = entero aleatorio entre 1 y 6"
+    "output": "seedRandom(userid + attemptid) = null; test_var = valor aleatorio reproducible para este usuario e intento."
   },
   "rand": {
     "signature": "rand(mínimo?, máximo?)",
     "description": "entero aleatorio; con ambos límites, el intervalo es inclusivo.",
-    "example": "dado = rand(1, 6);",
-    "output": "dado = entero aleatorio entre 1 y 6"
+    "example": "seedRandom(userid + attemptid);\ntest_var = rand(1, 6);",
+    "output": "seedRandom(userid + attemptid) = null; test_var = entero aleatorio entre 1 y 6, reproducible para este usuario e intento."
   },
   "seedRandom": {
     "signature": "seedRandom(semilla?, modo?)",
     "description": "inicializa el generador de `random`; devuelve `null`.",
     "example": "seedRandom(userid + attemptid);",
-    "output": "null; generador inicializado con semilla 42."
+    "output": "null; generador inicializado con una semilla reproducible para este usuario e intento."
   },
   "srand": {
     "signature": "srand(semilla?, modo?)",
@@ -699,20 +699,20 @@
   "math.random": {
     "signature": "math.random(mínimo?, máximo?)",
     "description": "entero aleatorio de PHP, con límites inclusivos.",
-    "example": "dado = math.random(1, 6);",
-    "output": "dado = entero aleatorio entre 1 y 6"
+    "example": "math.seedRandom(userid + attemptid);\ntest_var = math.random();",
+    "output": "math.seedRandom(userid + attemptid) = null; test_var = valor aleatorio reproducible para este usuario e intento."
   },
   "math.rand": {
     "signature": "math.rand(mínimo?, máximo?)",
     "description": "entero aleatorio de PHP, con límites inclusivos.",
-    "example": "dado = math.rand(1, 6);",
-    "output": "dado = entero aleatorio entre 1 y 6"
+    "example": "math.seedRandom(userid + attemptid);\ntest_var = math.rand(1, 6);",
+    "output": "math.seedRandom(userid + attemptid) = null; test_var = entero aleatorio entre 1 y 6, reproducible para este usuario e intento."
   },
   "math.seedRandom": {
     "signature": "math.seedRandom(semilla?, modo?)",
     "description": "inicializa el generador compartido con `random`.",
     "example": "math.seedRandom(userid + attemptid);",
-    "output": "null; generador inicializado con semilla 42."
+    "output": "null; generador inicializado con una semilla reproducible para este usuario e intento."
   },
   "math.srand": {
     "signature": "math.srand(semilla?, modo?)",

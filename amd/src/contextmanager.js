@@ -163,7 +163,7 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                     group.versions.forEach((version, index) => {
                         if (index) { versions.appendChild(document.createTextNode(', ')); }
                         versions.appendChild(questionLink(version,
-                            version.version == null ? '—' : 'v' + version.version));
+                            version.version === null || version.version === undefined ? '—' : 'v' + version.version));
                     });
                     tr.appendChild(versions);
                     const category = node('td');

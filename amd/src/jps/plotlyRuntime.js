@@ -5,15 +5,29 @@ define([], function() {
     const CDN_URL = 'https://cdn.plot.ly/plotly-' + VERSION + '.min.js';
     let runtimePromise = null;
 
+    /**
+     * Build the URL for the locally bundled Plotly runtime.
+     * @returns {string} Runtime URL.
+     */
     function localUrl() {
         const wwwroot = (window.M && M.cfg && M.cfg.wwwroot) ? M.cfg.wwwroot : '';
         return wwwroot + '/question/type/numericaljps/javascript/plotly-' + VERSION + '.min.js';
     }
 
+    /**
+     * Check whether an object exposes the Plotly methods used by this plugin.
+     * @param {*} Plotly Candidate runtime.
+     * @returns {boolean} Whether the runtime is usable.
+     */
     function validRuntime(Plotly) {
         return Plotly && typeof Plotly.newPlot === 'function' && typeof Plotly.react === 'function';
     }
 
+    /**
+     * Load and validate Plotly from a RequireJS URL.
+     * @param {string} url Runtime URL.
+     * @returns {Promise<Object>} Loaded Plotly runtime.
+     */
     function requireUrl(url) {
         return new Promise(function(resolve, reject) {
             if (typeof require !== 'function') {
@@ -30,6 +44,10 @@ define([], function() {
         });
     }
 
+    /**
+     * Resolve the shared Plotly runtime, preferring the local bundle.
+     * @returns {Promise<Object>} Loaded Plotly runtime.
+     */
     async function load() {
         if (validRuntime(window.JPSPlotlyRuntime)) {
             return window.JPSPlotlyRuntime;

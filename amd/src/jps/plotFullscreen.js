@@ -4,7 +4,13 @@ define([], function() {
 
     const controls = new WeakMap();
 
-    /** Attach a fullscreen button to a rendered plot. */
+    /**
+     * Attach a fullscreen button to a rendered plot.
+     * @param {HTMLElement} container Plot container.
+     * @param {Function} resize Callback to resize the plot.
+     * @param {Function} position Callback to position the control.
+     * @returns {Object} Fullscreen control handlers.
+     */
     function attach(container, resize, position) {
         destroy(container);
         const saved = {};
@@ -111,7 +117,11 @@ define([], function() {
         return control;
     }
 
-    /** Remove a plot's fullscreen control. */
+    /**
+     * Remove a plot's fullscreen control.
+     * @param {HTMLElement} container Plot container.
+     * @returns {void} No return value.
+     */
     function destroy(container) {
         const control = controls.get(container);
         if (control) { control.destroy(); }

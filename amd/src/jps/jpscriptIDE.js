@@ -207,10 +207,7 @@ define('jpscriptIDE', [
       container.appendChild(table);
     }
 
-    /**
-     * Render the result output, errors, and variables.
-     * @param {jpscontext} ctx - The context object.
-     */
+    /** Update the legacy plot migration button visibility. */
     function updateMigratePlotsButton() {
       const button = el('migratePlotsBtn');
       if (button) {
@@ -218,6 +215,10 @@ define('jpscriptIDE', [
       }
     }
 
+    /**
+     * Render the result output, errors, and variables.
+     * @param {jpscontext} ctx - The context object.
+     */
     function renderResult(ctx) {
       PlotCodeController.setOutputVars(ctx && ctx.output_vars);
       updateMigratePlotsButton();
@@ -1266,6 +1267,7 @@ define('jpscriptIDE', [
     /**
      * Compare savedcontext and jpscontext.
      * If different, mark the current context as modified and refresh Save buttons.
+     * @param {boolean} force Force the context to be marked dirty.
      */
     function checkDirty(force = false) {
       // Activa el guard de cierre al iniciar.

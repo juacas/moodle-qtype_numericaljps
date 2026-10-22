@@ -5,6 +5,9 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
     const allowedProtocols = ['http:', 'https:'];
     const instances = new WeakMap();
 
+    /**
+     * @param {Object} definition Plot definition.
+     */
     function aspectRatioFor(definition) {
         const value = String(definition && definition['aspect-ratio'] || '16:9').trim();
         const match = value.match(/^([0-9]+(?:\.[0-9]+)?)\s*[:/]\s*([0-9]+(?:\.[0-9]+)?)$/);
@@ -108,7 +111,11 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         return handle;
     }
 
-    /** Remove a rendered iframe and its fullscreen listener. */
+    /**
+     * Remove a rendered iframe and its fullscreen listener.
+     * @param {HTMLElement} container Plot container.
+     * @returns {void} No return value.
+     */
     function destroy(container) {
         const current = instances.get(container);
         if (current) { current.destroy(); }

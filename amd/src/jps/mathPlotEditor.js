@@ -11,6 +11,57 @@ define([
     const clone = value => JSON.parse(JSON.stringify(value));
     const defaultMargin = {top: 20, right: 30, bottom: 40, left: 50};
     let activeHelp = null;
+
+    /**
+     * Check whether a value is a date recognized by MathPlot.
+     * @param {*} value Candidate date string.
+     * @returns {boolean} Whether the value is a valid ISO date.
+     */
+    function isIsoDateValue(value) {
+        return typeof value === 'string' &&
+            /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(value) &&
+            Number.isFinite(Date.parse(value));
+    }
+
+    /**
+     * Determine whether the plot's horizontal axis uses dates.
+     * @param {Object} plot Draft plot definition.
+     * @returns {boolean} Whether date controls should be shown for X limits.
+     */
+    function usesDateXDomain(plot) {
+        if (plot.axes && plot.axes.xType === 'date') { return true; }
+        const domains = [plot.xDomain, plot.axes && plot.axes.xDomain];
+        if (domains.some(domain => Array.isArray(domain) && domain.some(isIsoDateValue))) { return true; }
+        return plot.samples.some(sample => {
+            if (Array.isArray(sample.x_data) && sample.x_data.some(isIsoDateValue)) { return true; }
+            return Array.isArray(sample.points) && sample.points.some(point => isIsoDateValue(point.x));
+        });
+    }
+
+    /**
+     * Format a date domain value for a local date-time input.
+     * @param {number|string|null} value Unix seconds or an ISO date string.
+     * @returns {string} Local date-time input value, or an empty string.
+     */
+    function toLocalDateTimeInput(value) {
+        const timestamp = typeof value === 'number' ? value * 1000 :
+            isIsoDateValue(value) ? Date.parse(value) : NaN;
+        if (!Number.isFinite(timestamp)) { return ''; }
+        const date = new Date(timestamp);
+        const local = new Date(timestamp - date.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 23);
+    }
+
+    /**
+     * Convert a local date-time input value to an ISO UTC timestamp.
+     * @param {string} value Local date-time input value.
+     * @returns {string|null} ISO timestamp, or null for an invalid value.
+     */
+    function fromLocalDateTimeInput(value) {
+        const timestamp = new Date(value).getTime();
+        return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+    }
+
     const help = {
         'Etiqueta': 'Nombre de la serie, función o punto que aparece en la gráfica.',
         'Valores X': 'Vector de coordenadas horizontales. Elige un array de output_vars o conserva la serie inline.',
@@ -24,8 +75,10 @@ define([
         'Línea': 'Patrón de línea: continua, discontinua, punteada o punto y raya.',
         'Curva': 'Interpolación usada para unir los puntos de una serie de segmentos.',
         'Expresión': 'Expresión matemática en x evaluada por Math.js, por ejemplo sin(x).',
-        'Muestras': 'Sin Paso, es el número de puntos. Con Paso, limita el máximo de puntos calculados.',
-        'Paso': 'Separación exacta entre puntos. Si se define, tiene prioridad sobre Muestras; Muestras solo limita el máximo de puntos.',
+        'Muestras': 'Sin Paso, es el número de puntos. Con Paso, limita el máximo de puntos ' +
+            'calculados.',
+        'Paso': 'Separación exacta entre puntos. Si se define, tiene prioridad sobre Muestras; ' +
+            'Muestras solo limita el máximo de puntos.',
         'Ancho': 'Ancho del plot en píxeles o auto para adaptarse al contenedor.',
         'Alto': 'Alto del plot en píxeles o auto para adaptarse al contenedor.',
         'Fondo': 'Color de fondo de la gráfica.',
@@ -48,14 +101,21 @@ define([
         'left': 'Margen izquierdo del área de dibujo en píxeles.'
     };
 
+    /**
+     * @param {string} label Field label.
+     */
     function helpMessage(label) {
         if (help[label]) { return help[label]; }
+        if (label.startsWith('Dominio X')) {
+            return 'Límite del eje X; acepta un número o una fecha ISO 8601, por ejemplo 2026-10-19.';
+        }
         if (label.startsWith('Dominio')) { return 'Límite del intervalo visible o calculado en el eje indicado.'; }
         if (label.startsWith('Paso cuadrícula')) { return 'Separación entre líneas de la cuadrícula en unidades de datos.'; }
         if (label.startsWith('Límites zoom')) { return 'Escala mínima o máxima permitida durante el zoom.'; }
         return 'Configura esta propiedad de MathPlotWidget.';
     }
 
+    /** @returns {void} No parameters. */
     function closeHelp() {
         if (!activeHelp) { return; }
         document.removeEventListener('click', activeHelp.onOutside, true);
@@ -65,6 +125,10 @@ define([
         activeHelp = null;
     }
 
+    /**
+     * @param {HTMLElement} button Help button.
+     * @param {HTMLElement} popover Help tooltip element.
+     */
     function placeHelp(button, popover) {
         const anchor = button.getBoundingClientRect();
         const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
@@ -78,6 +142,11 @@ define([
         popover.style.top = Math.max(8, Math.min(top, viewportHeight - height - 8)) + 'px';
     }
 
+    /**
+     * @param {HTMLElement} row Field container.
+     * @param {string} label Field label.
+     * @param {string} message Help text.
+     */
     function helpButton(row, label, message) {
         const button = element('button', 'jps-math-help', '?');
         button.type = 'button';
@@ -103,6 +172,11 @@ define([
         row.appendChild(button);
     }
 
+    /**
+     * @param {string} tag HTML tag name.
+     * @param {string} className CSS class name.
+     * @param {string} text Optional element text.
+     */
     function element(tag, className, text) {
         const node = document.createElement(tag);
         if (className) { node.className = className; }
@@ -110,6 +184,14 @@ define([
         return node;
     }
 
+    /**
+     * @param {HTMLElement} parent Field container.
+     * @param {string} label Field label.
+     * @param {*} value Initial value.
+     * @param {string} kind Input type.
+     * @param {Array|null} choices Select options.
+     * @param {Function} changed Value change callback.
+     */
     function field(parent, label, value, kind, choices, changed) {
         const row = element('div', 'jps-math-field');
         row.appendChild(element('span', '', label));
@@ -121,16 +203,17 @@ define([
                 option.value = choice.value === undefined ? choice : choice.value;
                 control.appendChild(option);
             });
-            control.value = value == null ? '' : String(value);
+        control.value = value === null || value === undefined ? '' : String(value);
         } else {
             control = element('input');
             control.type = kind === 'boolean' ? 'checkbox' : kind;
             if (kind === 'boolean') { control.checked = Boolean(value); }
-            else { control.value = value == null ? '' : String(value); }
+        else { control.value = value === null || value === undefined ? '' : String(value); }
             if (kind === 'number') { control.step = 'any'; }
         }
         control.setAttribute('aria-label', label);
-        control.addEventListener(kind === 'boolean' || kind === 'select' ? 'change' : 'input', () => {
+        const eventName = kind === 'boolean' || kind === 'select' || kind === 'datetime-local' ? 'change' : 'input';
+        control.addEventListener(eventName, () => {
             const next = kind === 'boolean' ? control.checked :
                 kind === 'number' ? (control.value === '' ? null : Number(control.value)) : control.value;
             if (kind === 'number' && next !== null && !Number.isFinite(next)) { return; }
@@ -142,6 +225,9 @@ define([
         return control;
     }
 
+    /**
+     * @param {string} value CSS color value.
+     */
     function pickerValue(value) {
         if (typeof value !== 'string' || !value.trim()) { return '#000000'; }
         if (/^#[0-9a-f]{6}$/i.test(value)) { return value; }
@@ -182,6 +268,12 @@ define([
         return computed ? Math.round(Math.min(1, Math.max(0, Number(computed[1]))) * 100) : 100;
     }
 
+    /**
+     * @param {HTMLElement} parent Field container.
+     * @param {string} label Field label.
+     * @param {string} value Initial color.
+     * @param {Function} changed Value change callback.
+     */
     function colorField(parent, label, value, changed) {
         const row = element('div', 'jps-math-field jps-math-color-field');
         row.appendChild(element('span', '', label));
@@ -228,6 +320,12 @@ define([
         parent.appendChild(row);
     }
 
+    /**
+     * @param {HTMLElement} parent Button container.
+     * @param {string} label Button label.
+     * @param {Function} action Click handler.
+     * @param {string} className Optional CSS class.
+     */
     function button(parent, label, action, className) {
         const node = element('button', className || 'jps-math-button', label);
         node.type = 'button';
@@ -236,6 +334,11 @@ define([
         return node;
     }
 
+    /**
+     * @param {HTMLElement} parent Card container.
+     * @param {string} title Card title.
+     * @param {Function|null} onRemove Optional remove handler.
+     */
     function card(parent, title, onRemove) {
         const wrapper = element('section', 'jps-math-card');
         const heading = element('div', 'jps-math-card-heading');
@@ -246,6 +349,11 @@ define([
         return wrapper;
     }
 
+    /**
+     * @param {Object} definition Plot definition.
+     * @param {Function} onApply Apply callback.
+     * @param {Object} options Editor options.
+     */
     function open(definition, onApply, options) {
         options = options || {};
         const draft = clone(definition);
@@ -295,6 +403,7 @@ define([
         const error = element('div', 'jps-math-error');
         actions.prepend(error);
 
+        /** @returns {void} No parameters. */
         function refreshPreview() {
             error.textContent = validationError || '';
             if (validationError) { return; }
@@ -315,6 +424,7 @@ define([
             }
         }
 
+        /** @returns {void} No parameters. */
         function close() {
             closeHelp();
             PlotFullscreen.destroy(preview);
@@ -326,6 +436,9 @@ define([
             overlay.remove();
         }
 
+        /**
+         * @param {KeyboardEvent} event Keyboard event.
+         */
         function escape(event) {
             if (event.key === 'Escape') {
                 event.preventDefault();
@@ -350,11 +463,22 @@ define([
             catch (ex) { error.textContent = ex.message; }
         }, 'btn btn-primary');
 
+        /**
+         * @param {Object} object Target object.
+         * @param {string} key Property name.
+         * @param {*} value New property value.
+         */
         function setValue(object, key, value) {
             object[key] = value;
             refreshPreview();
         }
 
+        /**
+         * @param {HTMLElement} parent Field container.
+         * @param {Object} sample Plot sample.
+         * @param {number} index Sample index.
+         * @param {string} key Vector property name.
+         */
         function vectorField(parent, sample, index, key) {
             const holder = element('div', 'jps-math-vector');
             const current = bindings[index] && bindings[index][key];
@@ -407,6 +531,10 @@ define([
             parent.appendChild(holder);
         }
 
+        /**
+         * @param {HTMLElement} parent Table container.
+         * @param {Object} sample Plot sample.
+         */
         function pointsTable(parent, sample) {
             const points = sample.points || [];
             const table = element('table', 'jps-math-points');
@@ -429,7 +557,7 @@ define([
                     const input = element('input');
                     input.type = key === 'label' ? 'text' : 'number';
                     if (key !== 'label') { input.step = 'any'; }
-                    input.value = point[key] == null ? '' :
+                    input.value = point[key] === null || point[key] === undefined ? '' :
                         typeof point[key] === 'object' ? JSON.stringify(point[key]) : String(point[key]);
                     input.addEventListener('input', () => {
                         point[key] = key === 'label' ? input.value : Number(input.value);
@@ -521,6 +649,7 @@ define([
             renderControls();
         }
 
+        /** @returns {void} No parameters. */
         function renderSamples() {
             button(controls, '+ Serie', () => {
                 draft.samples.push({label: 'Serie ' + (draft.samples.length + 1),
@@ -580,6 +709,7 @@ define([
             });
         }
 
+        /** @returns {void} No parameters. */
         function renderFunctions() {
             button(controls, '+ Función', () => {
                 draft.piecewiseFunctions.push({expr: 'sin(x)', domain: [-5, 5], samples: 100,
@@ -612,15 +742,16 @@ define([
             });
         }
 
+        /** @returns {void} No parameters. */
         function renderStyle() {
             const view = card(controls, 'Vista');
-            field(view, 'Ancho', draft.width == null ? 'auto' : draft.width, 'text', null,
+            field(view, 'Ancho', draft.width === null || draft.width === undefined ? 'auto' : draft.width, 'text', null,
                 value => setValue(draft, 'width', value === 'auto' ? value : Number(value)));
-            field(view, 'Alto', draft.height == null ? 'auto' : draft.height, 'text', null,
+            field(view, 'Alto', draft.height === null || draft.height === undefined ? 'auto' : draft.height, 'text', null,
                 value => setValue(draft, 'height', value === 'auto' ? value : Number(value)));
             field(view, 'Fondo', draft.backgroundColor || '#ffffff', 'text', null,
                 value => setValue(draft, 'backgroundColor', value));
-            field(view, 'Cuadrícula', draft.showGrid == null ? true : draft.showGrid,
+            field(view, 'Cuadrícula', draft.showGrid === null || draft.showGrid === undefined ? true : draft.showGrid,
                 'boolean', null, value => setValue(draft, 'showGrid', value));
             [['forceAspectRatio', 'Proporción 1:1'],
                 ['showPointLabels', 'Etiquetas de puntos'],
@@ -629,23 +760,46 @@ define([
                 field(view, label, draft[key], 'boolean', null, value => setValue(draft, key, value)));
             const domains = card(view, 'Escala y dominios');
             const domainControls = [];
-            const updateDomainControls = autoScale => domainControls.forEach(control => {
+            const updateDomainControls = autoScale => domainControls.forEach(({control}) => {
                 control.disabled = autoScale;
             });
             field(domains, 'Escala automática', draft.autoScale, 'boolean', null, value => {
+                if (!value && widget) {
+                    const automaticDomains = widget._computeDomains();
+                    const dateDomain = usesDateXDomain(draft);
+                    domainControls.forEach(({control, owner, key, index, isDate}) => {
+                        const current = owner[key] && owner[key][index];
+                        if (current !== null && current !== undefined && current !== '') { return; }
+                        const autoValue = automaticDomains[key][index];
+                        const domainValue = key === 'xDomain' && dateDomain ?
+                            new Date(autoValue * 1000).toISOString() : autoValue;
+                        owner[key] = owner[key] || [null, null];
+                        owner[key][index] = domainValue;
+                        control.value = isDate ? toLocalDateTimeInput(domainValue) : String(domainValue);
+                    });
+                }
                 setValue(draft, 'autoScale', value);
                 updateDomainControls(value);
             });
             [['xDomain', 0, 'Dominio X desde'], ['yDomain', 0, 'Dominio Y desde'],
                 ['xDomain', 1, 'Dominio X hasta'], ['yDomain', 1, 'Dominio Y hasta']]
                 .forEach(([key, index, label]) => {
-                    const domain = draft[key] || [null, null];
-                    const control = field(domains, label, domain[index], 'number', null, value => {
-                        draft[key] = draft[key] || [null, null];
-                        draft[key][index] = value;
+                    const domainOwner = key === 'xDomain' && !Array.isArray(draft.xDomain) &&
+                        Array.isArray(draft.axes.xDomain) ? draft.axes : draft;
+                    const domain = domainOwner[key] || [null, null];
+                    const dateDomain = key === 'xDomain' && usesDateXDomain(draft);
+                    const inputType = key === 'xDomain' ? (dateDomain ? 'datetime-local' : 'number') : 'number';
+                    const inputValue = dateDomain ? toLocalDateTimeInput(domain[index]) : domain[index];
+                    const control = field(domains, label, inputValue, inputType, null, value => {
+                        domainOwner[key] = domainOwner[key] || [null, null];
+                        domainOwner[key][index] = key === 'xDomain' ?
+                            (dateDomain ? fromLocalDateTimeInput(value) : (value === '' ? null : value)) : value;
                         refreshPreview();
                     });
-                    domainControls.push(control);
+                    if (dateDomain) {
+                        control.step = '0.001';
+                    }
+                    domainControls.push({control, owner: domainOwner, key, index, isDate: dateDomain});
                 });
             updateDomainControls(Boolean(draft.autoScale));
             const grid = card(controls, 'Cuadrícula y zoom');
@@ -676,7 +830,7 @@ define([
                 value => setValue(draft, 'highlightAxesColor', value));
             field(highlight, 'Grosor', draft.highlightAxesWidth || 2, 'number', null,
                 value => setValue(draft, 'highlightAxesWidth', value));
-            field(highlight, 'Opacidad', draft.highlightAxesOpacity == null ? 1 :
+            field(highlight, 'Opacidad', draft.highlightAxesOpacity === null || draft.highlightAxesOpacity === undefined ? 1 :
                 draft.highlightAxesOpacity, 'number', null,
             value => setValue(draft, 'highlightAxesOpacity', value));
             const margins = card(controls, 'Márgenes');
@@ -685,6 +839,7 @@ define([
                     value => setValue(draft.margin, side, value)));
         }
 
+        /** @returns {void} No parameters. */
         function renderControls() {
             closeHelp();
             nav.replaceChildren();

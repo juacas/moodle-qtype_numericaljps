@@ -221,7 +221,11 @@ define(['d3', 'math'], function (d3, math) {
             this.currentXDomain = domains.xDomain;
             this.currentYDomain = domains.yDomain;
         } else {
-            this.currentXDomain = this.opts.xDomain || [-5, 5];
+            var xDomain = this.opts.xDomain || [-5, 5];
+            this.currentXDomain = xDomain.map(function (value) {
+                if (value === null || value === undefined || value === '') { return value; }
+                return this.dateXAxis ? this._xCoordinate(value) : Number(value);
+            }, this);
             this.currentYDomain = this.opts.yDomain || [-5, 5];
         }
 
@@ -254,14 +258,22 @@ define(['d3', 'math'], function (d3, math) {
         }
     };
 
-    /** Return true for an ISO 8601 date-time string with a timezone. */
+    /**
+     * Return true for an ISO 8601 date or date-time string.
+     * @param {string} value Value to check.
+     * @returns {boolean} Whether the value is an ISO date or date-time.
+     */
     MathPlotWidget.prototype._isIsoDateTime = function (value) {
         return typeof value === 'string' &&
-            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(value) &&
+            /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))?$/.test(value) &&
             Number.isFinite(Date.parse(value));
     };
 
-    /** Convert ISO dates or native Date values to Unix seconds for the linear plot scale. */
+    /**
+     * Convert ISO dates or native Date values to Unix seconds for the linear plot scale.
+     * @param {string|number|Date} value X coordinate.
+     * @returns {number} X coordinate in Unix seconds or numeric units.
+     */
     MathPlotWidget.prototype._xCoordinate = function (value) {
         if (this._isIsoDateTime(value)) { return Date.parse(value) / 1000; }
         if (value instanceof Date) { return value.getTime() / 1000; }
@@ -271,6 +283,11 @@ define(['d3', 'math'], function (d3, math) {
     /** Detect date-valued X coordinates before domains and scales are computed. */
     MathPlotWidget.prototype._hasDateCoordinates = function () {
         var found = false;
+        if (Array.isArray(this.opts.xDomain) && this.opts.xDomain.some(function (value) {
+            return this._isIsoDateTime(value);
+        }, this)) {
+            return true;
+        }
         this.opts.samples.forEach(function (sample) {
             if (found) { return; }
             if (Array.isArray(sample.points) && sample.points.some(function (point) {
@@ -288,7 +305,11 @@ define(['d3', 'math'], function (d3, math) {
         return found;
     };
 
-    /** Format a Unix-seconds tick using the configured D3 time format. */
+    /**
+     * Format a Unix-seconds tick using the configured D3 time format.
+     * @param {number} value Tick value in Unix seconds.
+     * @returns {string} Formatted tick label.
+     */
     MathPlotWidget.prototype._formatXTick = function (value) {
         if (!this.dateXAxis) {
             return String(value);

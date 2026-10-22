@@ -6,6 +6,22 @@ define([], () => {
   const MAX_TOTAL_BYTES = 1048576;
   const bytes = (text) => new TextEncoder().encode(text).length;
 
+  /**
+   * Check for path separators and ASCII control characters in an attachment name.
+   * @param {string} name Attachment name.
+   * @returns {boolean} Whether the name contains a forbidden character.
+   */
+  function hasForbiddenNameCharacter(name) {
+    if (/[\\/]/.test(name)) { return true; }
+    return Array.from(name).some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    });
+  }
+
+  /**
+   * @param {string} text CSV content.
+   */
   function csvDelimiter(text) {
     let quoted = false, commas = 0, semicolons = 0;
     for (let i = 0; i < text.length; i++) {
@@ -22,6 +38,9 @@ define([], () => {
     return semicolons > commas ? ';' : ',';
   }
 
+  /**
+   * @param {string} text CSV content.
+   */
   function parseCsv(text) {
     const delimiter = csvDelimiter(text);
     const rows = [];
@@ -54,6 +73,10 @@ define([], () => {
     return rows;
   }
 
+  /**
+   * @param {string} content Attachment content.
+   * @param {string|null} hint Preferred format hint.
+   */
   function detect(content, hint = null) {
     const text = content.replace(/^\uFEFF/, '').trim();
     if (!text) { return null; }
@@ -65,6 +88,10 @@ define([], () => {
     return 'csv';
   }
 
+  /**
+   * @param {Object} files Attachment map.
+   * @param {Function} onChange Callback called after changes.
+   */
   function open(files, onChange) {
     const entries = Object.entries(files).map(([name, file]) => ({
       key: name, name, content: file.content, format: file.format, dirty: false
@@ -127,11 +154,18 @@ define([], () => {
     let csvSeparator = ',';
     let csvPage = 0;
 
+    /**
+     * @param {string} value Status message.
+     * @param {boolean} error Whether to show the message as an error.
+     */
     function message(value, error = false) {
       status.textContent = value;
       status.classList.toggle('error', error);
     }
 
+    /**
+     * @param {Object|null} entry Attachment entry.
+     */
     function formatOf(entry) {
       if (!entry || !entry.content.trim()) { return null; }
       try { return detect(entry.content, entry.format); } catch (error) {
@@ -140,10 +174,14 @@ define([], () => {
       }
     }
 
+    /** @returns {void} No parameters. */
     function disposeJsonEditor() {
       if (jsonEditor) { jsonEditor.dispose(); jsonEditor = null; }
     }
 
+    /**
+     * @param {string|null} knownFormat Known format of the edited entry.
+     */
     function changed(knownFormat = null) {
       selected.dirty = true;
       type.textContent = (knownFormat || formatOf(selected) || 'Sin tipo').toUpperCase();
@@ -151,6 +189,10 @@ define([], () => {
       message('Contenido modificado. Pulsa Guardar para aplicarlo.');
     }
 
+    /**
+     * @param {Array} rows CSV rows.
+     * @param {string} separator Column separator.
+     */
     function serializeCsv(rows, separator) {
       return rows.map((row) => row.map((value) => {
         const text = String(value);
@@ -158,6 +200,7 @@ define([], () => {
       }).join(separator)).join('\n') + '\n';
     }
 
+    /** @returns {void} No parameters. */
     function renderCsvTable() {
       formatted.replaceChildren();
       if (!csvRows || !csvRows.length) { return; }
@@ -181,21 +224,42 @@ define([], () => {
       const table = element('table', 'jps-files-csv-table');
       const headerRow = element('tr');
       headerRow.appendChild(element('th', '', '#'));
+      /**
+       * Create a handler that removes one CSV column.
+       * @param {number} column Column index.
+       * @returns {Function} Click handler.
+       */
+      function removeColumnHandler(column) {
+        return () => {
+          if (csvRows[0].length === 1) { message('Debe quedar al menos una columna.', true); return; }
+          csvRows.forEach((row) => row.splice(column, 1));
+          commitCsv(); renderCsvTable();
+        };
+      }
       for (let col = 0; col < csvRows[0].length; col++) {
         const th = element('th');
         th.appendChild(element('span', '', String(col + 1)));
         const remove = button('×');
         remove.title = 'Borrar columna ' + (col + 1);
         remove.setAttribute('aria-label', remove.title);
-        remove.onclick = () => {
-          if (csvRows[0].length === 1) { message('Debe quedar al menos una columna.', true); return; }
-          csvRows.forEach((row) => row.splice(col, 1));
-          commitCsv(); renderCsvTable();
-        };
+        remove.onclick = removeColumnHandler(col);
         th.appendChild(remove);
         headerRow.appendChild(th);
       }
       table.appendChild(headerRow);
+      /**
+       * Create a handler that removes one CSV row.
+       * @param {number} rowIndex Row index.
+       * @returns {Function} Click handler.
+       */
+      function removeRowHandler(rowIndex) {
+        return () => {
+          if (csvRows.length === 1) { message('Debe quedar al menos una fila.', true); return; }
+          csvRows.splice(rowIndex, 1);
+          csvPage = Math.min(csvPage, Math.floor((csvRows.length - 1) / 100));
+          commitCsv(); renderCsvTable();
+        };
+      }
       const start = csvPage * 100;
       csvRows.slice(start, start + 100).forEach((row, offset) => {
         const rowIndex = start + offset;
@@ -205,12 +269,7 @@ define([], () => {
         const remove = button('×');
         remove.title = 'Borrar fila ' + (rowIndex + 1);
         remove.setAttribute('aria-label', remove.title);
-        remove.onclick = () => {
-          if (csvRows.length === 1) { message('Debe quedar al menos una fila.', true); return; }
-          csvRows.splice(rowIndex, 1);
-          csvPage = Math.min(csvPage, Math.floor((csvRows.length - 1) / 100));
-          commitCsv(); renderCsvTable();
-        };
+        remove.onclick = removeRowHandler(rowIndex);
         rowHeader.appendChild(remove);
         tr.appendChild(rowHeader);
         row.forEach((value, col) => {
@@ -241,12 +300,14 @@ define([], () => {
       }
     }
 
+    /** @returns {void} No parameters. */
     function commitCsv() {
       selected.content = serializeCsv(csvRows, csvSeparator);
       editor.value = selected.content;
       changed('csv');
     }
 
+    /** @returns {void} No parameters. */
     function renderFormatted() {
       disposeJsonEditor();
       formatted.replaceChildren();
@@ -291,6 +352,7 @@ define([], () => {
       }
     }
 
+    /** @returns {void} No parameters. */
     function showTab() {
       const isFormatted = activeTab === 'formatted';
       formatted.hidden = !isFormatted;
@@ -301,6 +363,10 @@ define([], () => {
       type.textContent = (formatOf(selected) || 'Sin tipo').toUpperCase();
     }
 
+    /**
+     * @param {Object} entry Attachment entry.
+     * @param {HTMLElement} row Attachment row element.
+     */
     function editName(entry, row) {
       const input = element('input');
       input.type = 'text';
@@ -327,36 +393,55 @@ define([], () => {
       input.select();
     }
 
+    /** @returns {void} No parameters. */
     function renderList() {
       list.replaceChildren();
-      for (const entry of entries) {
-        const row = element('div', 'jps-files-row');
-        const select = button((entry.name || 'Nuevo adjunto') + (entry.dirty ? ' *' : ''));
-        select.title = 'Seleccionar; doble clic para cambiar el nombre';
-        select.className = entry === selected ? 'selected' : '';
-        select.onclick = () => {
+      /**
+       * Create a handler that selects an attachment.
+       * @param {Object} entry Attachment entry.
+       * @param {HTMLElement} select Selection button.
+       * @returns {Function} Click handler.
+       */
+      function selectEntryHandler(entry, select) {
+        return () => {
           selected = entry;
           editor.value = entry.content;
           showTab();
           for (const item of list.children) { item.firstChild.classList.remove('selected'); }
           select.classList.add('selected');
         };
-        select.ondblclick = () => { select.onclick(); editName(entry, row); };
-        const remove = button('×');
-        remove.title = 'Borrar ' + (entry.name || 'nuevo adjunto');
-        remove.setAttribute('aria-label', remove.title);
-        remove.onclick = () => {
+      }
+      /**
+       * Create a handler that removes an attachment.
+       * @param {Object} entry Attachment entry.
+       * @returns {Function} Click handler.
+       */
+      function removeEntryHandler(entry) {
+        return () => {
           if (entry.key !== null) { delete files[entry.key]; onChange(); }
           entries.splice(entries.indexOf(entry), 1);
           if (selected === entry) { selected = entries[0] || null; }
           renderSelection();
           message('Adjunto borrado. Guarda el contexto para conservar el cambio.');
         };
+      }
+      for (const entry of entries) {
+        const row = element('div', 'jps-files-row');
+        const select = button((entry.name || 'Nuevo adjunto') + (entry.dirty ? ' *' : ''));
+        select.title = 'Seleccionar; doble clic para cambiar el nombre';
+        select.className = entry === selected ? 'selected' : '';
+        select.onclick = selectEntryHandler(entry, select);
+        select.ondblclick = () => { select.onclick(); editName(entry, row); };
+        const remove = button('×');
+        remove.title = 'Borrar ' + (entry.name || 'nuevo adjunto');
+        remove.setAttribute('aria-label', remove.title);
+        remove.onclick = removeEntryHandler(entry);
         row.append(select, remove);
         list.appendChild(row);
       }
     }
 
+    /** @returns {void} No parameters. */
     function renderSelection() {
       editor.disabled = !selected;
       clear.disabled = !selected;
@@ -366,6 +451,7 @@ define([], () => {
       showTab();
     }
 
+    /** @returns {void} No parameters. */
     function saveSelected() {
       if (!selected) { return; }
       try {
@@ -375,7 +461,7 @@ define([], () => {
         let name = selected.name.trim();
         if (!name) { throw new Error('Asigna un nombre con doble clic en la lista.'); }
         if (!/\.(csv|json)$/i.test(name)) { name += '.' + format; }
-        if (bytes(name) > 120 || /[\\/\x00-\x1f\x7f]/.test(name) ||
+        if (bytes(name) > 120 || hasForbiddenNameCharacter(name) ||
             !name.toLowerCase().endsWith('.' + format)) {
           throw new Error('El nombre debe terminar en .' + format + ' y no contener rutas.');
         }
@@ -401,11 +487,15 @@ define([], () => {
       } catch (error) { message(error.message, true); }
     }
 
+    /** @returns {void} No parameters. */
     function close() {
       disposeJsonEditor();
       document.removeEventListener('keydown', onKeyDown);
       overlay.remove();
     }
+    /**
+     * @param {KeyboardEvent} event Keyboard event.
+     */
     function onKeyDown(event) { if (event.key === 'Escape') { close(); } }
     closeButton.onclick = close;
     document.addEventListener('keydown', onKeyDown);

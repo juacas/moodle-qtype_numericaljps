@@ -128,6 +128,26 @@ define('jpscriptValidation', [], function(){
       }
     });
 
+    // A dot in JPScript always introduces a qualified name or property.
+    // Report malformed member access here instead of leaving the PHP parser
+    // to produce a later, unrelated-looking error (for example, expected ';').
+    tokens.forEach((tok, idx) => {
+      if(tok.value !== '.') { return; }
+      const next = tokens[idx + 1];
+      if(next && next.type === 'identifier') { return; }
+
+      const msg = "Se esperaba identificador tras '.'";
+      errors.push(`Line ${tok.line}: ${msg}`);
+      markers.push({
+        severity: monaco.MarkerSeverity.Error,
+        startLineNumber: tok.line,
+        startColumn: tok.col,
+        endLineNumber: tok.line,
+        endColumn: tok.col + 1,
+        message: msg
+      });
+    });
+
     // Check for spaces in identifiers (adjacent identifiers without operator)
     for(let i = 0; i < tokens.length - 1; i++){
       const curr = tokens[i];

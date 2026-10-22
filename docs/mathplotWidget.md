@@ -62,6 +62,8 @@ new MathPlotWidget(container, options)
 }
 ```
 
+Cuando X contiene fechas ISO 8601, los límites también pueden definirse con fechas, por ejemplo `xDomain: ['2026-10-19', '2026-10-25']`. El editor MathPlot muestra un selector de fecha y hora en «Dominio X desde/hasta» y guarda los valores en ISO 8601 UTC.
+
 #### Force Aspect Ratio
 
 Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimensiones del área de dibujo para mantener la relación de aspecto definida por los dominios:
