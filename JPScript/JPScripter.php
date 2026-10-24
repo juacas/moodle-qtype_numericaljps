@@ -578,6 +578,19 @@ class JPScripter implements JPScriptFunctionContext {
                 return Complex::mult($left, $right);
             case '/':
                 return Complex::div($left, $right);
+            case '^':
+                // Keep real powers exactly real when the real domain permits it.
+                // Complex::pow uses polar coordinates and can otherwise introduce
+                // a tiny imaginary residue for cases such as (-2)^2.
+                if ($left instanceof Complex && $right instanceof Complex &&
+                        $left->getIm() == 0.0 && $right->getIm() == 0.0) {
+                    $base = $left->getReal();
+                    $exponent = $right->getReal();
+                    if ($base > 0 || ($base < 0 && floor($exponent) == $exponent)) {
+                        return Complex::create(pow($base, $exponent), 0);
+                    }
+                }
+                return Complex::pow($left, $right);
             case '==': return Complex::areEqual($left, $right);
             case '!=': return !Complex::areEqual($left, $right);
             case '<':  return self::toNumber($left) <  self::toNumber($right);

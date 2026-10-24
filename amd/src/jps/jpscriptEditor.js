@@ -28,7 +28,7 @@ define('jpscriptEditor', function(){
     // Tokenizer
     monaco.languages.setMonarchTokensProvider('jpscript',{
       keywords: JPSCRIPT_KEYWORDS,
-      operators:['=','+','-','*','/','%','==','!=','<','<=','>','>=','&&','||','!'],
+      operators:['=','+','-','*','/','%','^','==','!=','<','<=','>','>=','&&','||','!'],
       tokenizer:{
         root:[
           [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/,'keyword'],
@@ -40,7 +40,7 @@ define('jpscriptEditor', function(){
           [/\d*\.\d+(?:[eE][+\-]?\d+)?|\d+\.\d*(?:[eE][+\-]?\d+)?|\d+(?:[eE][+\-]?\d+)?/,'number'],
           [/\/\/.*$/,'comment'],
           [/#.*$/,'comment'],
-          [/!=|==|<=|>=|&&|\|\||[=+\-*\/%<>!]/,'operator'],
+          [/!=|==|<=|>=|&&|\|\||[=+\-*\/%^<>!]/,'operator'],
           [/,|;|\./,'delimiter']
         ],
         string_d:[ [/[^"\\]+/,'string'], [/\\./,'string.escape'], [/"/,'string','@pop'] ],

@@ -88,7 +88,7 @@ define('jpscriptValidation', [], function(){
         if(found) { continue; }
 
         // Single char operators and punctuation
-        if('+-*/%=<>!()[]{}:;,.'.includes(ch)){
+        if('+-*/%^=<>!()[]{}:;,.'.includes(ch)){
           tokens.push({type:'punctuation', value:ch, line:lineNum+1, col:col+1});
           col++;
           continue;

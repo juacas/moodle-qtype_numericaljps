@@ -33,3 +33,8 @@ test('accepts multiplication by a variable in object values', () => {
   const code = 'plot = {\n    x: 500 * Ts,\n    y: s0 * Ao\n};';
   expect(validation.validate(code).errors).toEqual([]);
 });
+
+test('accepts exponentiation in assignments and object values', () => {
+  const code = 'square = 2^2;\nplot = {x: 500 * Ts^2, y: s0^2 * Ao};';
+  expect(validation.validate(code).errors).toEqual([]);
+});

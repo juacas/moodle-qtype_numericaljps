@@ -542,7 +542,24 @@ class Parser {
             ];
         }
 
-        return $this->parsePostfix();
+        return $this->parsePower();
+    }
+
+    /** Parse exponentiation as right-associative and tighter than unary signs. */
+    private function parsePower(): array {
+        $node = $this->parsePostfix();
+        if ($this->current->type === 'POWER') {
+            $this->advance();
+            // Parse the right operand as unary so both 2^3^2 and 2^-2 work.
+            $right = $this->parseUnary();
+            return [
+                'type' => 'binary',
+                'op' => '^',
+                'left' => $node,
+                'right' => $right
+            ];
+        }
+        return $node;
     }
 
     private function parsePostfix(): array {

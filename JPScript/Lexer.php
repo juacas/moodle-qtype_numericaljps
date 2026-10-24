@@ -74,6 +74,7 @@ class Lexer {
             '*' => 'STAR',
             '/' => 'SLASH',
             '%' => 'MOD',
+            '^' => 'POWER',
             '=' => 'ASSIGN',
             '<' => 'LT',
             '>' => 'GT',
