@@ -253,12 +253,13 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array<mixed> $plots
      * @return string
      */
-    public static function apply_mathplot_widgets($text, $plots): string {
+    public static function apply_mathplot_widgets($text, $plots, array $functionvars = []): string {
         foreach ($plots as $plotname => $plotdef) {
             $text = self::insert_plot_in_text(
                 $text,
                 $plotname,
-                $plotdef
+                $plotdef,
+                $functionvars
             );
         }
         return $text;
@@ -270,7 +271,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param mixed $plotdef
      * @return array|string
      */
-    public static function insert_plot_in_text($text, $plotname, $plotdef) {
+    public static function insert_plot_in_text($text, $plotname, $plotdef, array $functionvars = []) {
         global $PAGE;
         $placeholder = '[plot-' . $plotname . ']';
         if (isset($plotdef['__error'])) {
@@ -279,7 +280,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
         }
         $plotdivid = 'mathplotwidget_' . $plotname . '_' . uniqid();
         $widgetdef = self::encodeURIComponent(json_encode($plotdef));
-        $div = html_writer::tag('div', "", ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef]);
+        $widgetscope = jpscontext::plot_scope($functionvars, $plotdef);
+        $widgetvars = self::encodeURIComponent(json_encode($widgetscope));
+        $div = html_writer::tag('div', "", ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef,
+            'data-jpsplotvars' => $widgetvars]);
         return str_replace($placeholder, $div, $text);
     }
     /**
@@ -320,9 +324,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $ctx = new jpscontext();
             $ctx->plots = $plotrecords;
             $ctx->outputvars = $vars;
-            $text = self::apply_mathplot_widgets($text, $ctx->get_plots());
+            $text = self::apply_mathplot_widgets($text, $ctx->get_plots(), $vars);
         } else {
-            $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars));
+            $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars), $vars);
         }
 
         return $text;
