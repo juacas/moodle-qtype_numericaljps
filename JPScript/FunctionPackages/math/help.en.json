@@ -71,6 +71,18 @@
     "example": "v = math.abs(-3);",
     "output": "v = 3"
   },
+  "math.toBaseString": {
+    "signature": "math.toBaseString(value, base, width?)",
+    "description": "Represent an integer in base 2..36. The optional width pads the digits with leading zeroes; a minus sign is not included in the width.",
+    "example": "binary = math.toBaseString(13, 2, 8);\nhex = math.toBaseString(255, 16);",
+    "output": "binary = \"00001101\"; hex = \"ff\""
+  },
+  "math.parseBaseInt": {
+    "signature": "math.parseBaseInt(text, base)",
+    "description": "Parse a signed integer string in base 2..36. Invalid digits and values outside the PHP integer range raise an error.",
+    "example": "decimal = math.parseBaseInt(\"ff\", 16);\nbinary = math.parseBaseInt(\"-101\", 2);",
+    "output": "decimal = 255; binary = -5"
+  },
   "math.random": {
     "signature": "math.random(minimum?, maximum?)",
     "description": "PHP random integer with inclusive bounds.",

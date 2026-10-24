@@ -286,7 +286,8 @@ define('jpscriptValidation', [], function(){
         // Check if it's not part of an expression
         let isExpression = false;
         for(let j = i - 1; j >= 0; j--){
-          if(tokens[j].value === '=' || tokens[j].value === '(' || tokens[j].value === '[') {
+          if(tokens[j].value === '=' || tokens[j].value === ':' ||
+              tokens[j].value === '(' || tokens[j].value === '[') {
             isExpression = true;
             break;
           }

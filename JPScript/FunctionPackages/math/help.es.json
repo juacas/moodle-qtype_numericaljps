@@ -71,6 +71,18 @@
     "example": "v = math.abs(-3);",
     "output": "v = 3"
   },
+  "math.toBaseString": {
+    "signature": "math.toBaseString(valor, base, ancho?)",
+    "description": "Representa un entero en base 2..36. El ancho opcional rellena con ceros a la izquierda; el signo menos no cuenta en el ancho.",
+    "example": "binario = math.toBaseString(13, 2, 8);\nhex = math.toBaseString(255, 16);",
+    "output": "binario = \"00001101\"; hex = \"ff\""
+  },
+  "math.parseBaseInt": {
+    "signature": "math.parseBaseInt(texto, base)",
+    "description": "Analiza una cadena de entero con signo en base 2..36. Los dígitos inválidos y los valores fuera del rango de enteros de PHP producen un error.",
+    "example": "decimal = math.parseBaseInt(\"ff\", 16);\nbinario = math.parseBaseInt(\"-101\", 2);",
+    "output": "decimal = 255; binario = -5"
+  },
   "math.random": {
     "signature": "math.random(mínimo?, máximo?)",
     "description": "entero aleatorio de PHP, con límites inclusivos.",

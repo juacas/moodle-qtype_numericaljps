@@ -463,7 +463,8 @@ define([
                 });
                 return result;
             });
-            MathPlotEditor.open(definition, (edited, nextBindings) => {
+            const sourceDefinition = Object.assign({}, clone(entry.definition), {name: id, engine: entry.engine});
+            MathPlotEditor.open(sourceDefinition, (edited, nextBindings) => {
                 edited.samples = (edited.samples || []).map((sample, index) => {
                     ['x_data', 'y_data'].forEach(key => {
                         if (nextBindings[index] && nextBindings[index][key]) {

@@ -39,6 +39,74 @@ define([
     }
 
     /**
+     * @param {*} value Candidate plot reference.
+     * @returns {boolean} Whether the value is a variable reference.
+     */
+    function isRef(value) {
+        return value && typeof value === 'object' && !Array.isArray(value) &&
+            Object.keys(value).length === 1 && typeof value.ref === 'string';
+    }
+
+    /**
+     * Resolve a reference path in the variable context.
+     * @param {string} path Dot separated variable path.
+     * @param {Object} vars Output variables.
+     * @returns {*} Referenced value, or undefined if absent.
+     */
+    function resolvePath(path, vars) {
+        let value = vars;
+        for (const key of path.split('.')) {
+            if (!value || typeof value !== 'object' || !Object.prototype.hasOwnProperty.call(value, key)) {
+                return undefined;
+            }
+            value = value[key];
+        }
+        return value;
+    }
+
+    /**
+     * Resolve plot references for the live preview without changing the saved definition.
+     * @param {*} value Plot value.
+     * @param {Object} vars Output variables.
+     * @returns {*} Value with references materialized.
+     */
+    function materialize(value, vars) {
+        if (Array.isArray(value)) { return value.map(item => materialize(item, vars)); }
+        if (isRef(value)) { return materialize(resolvePath(value.ref, vars), vars); }
+        if (value && typeof value === 'object') {
+            const result = {};
+            Object.keys(value).forEach(key => { result[key] = materialize(value[key], vars); });
+            return result;
+        }
+        return value;
+    }
+
+    /**
+     * @param {Object} vars Output variables.
+     * @returns {Array} Numeric variable names and object paths.
+     */
+    function numericVariableNames(vars) {
+        const names = [];
+        /**
+         * Collect numeric leaf paths in output variables.
+         * @param {*} value Current value.
+         * @param {string} prefix Current path.
+         * @param {number} depth Current nesting depth.
+         */
+        function visit(value, prefix, depth) {
+            if (depth > 8 || !value || typeof value !== 'object' || Array.isArray(value)) { return; }
+            Object.keys(value).forEach(key => {
+                if (!prefix && key === 'plotdefs') { return; }
+                const path = prefix ? prefix + '.' + key : key;
+                if (typeof value[key] === 'number' && Number.isFinite(value[key])) { names.push(path); }
+                else { visit(value[key], path, depth + 1); }
+            });
+        }
+        visit(vars, '', 0);
+        return names;
+    }
+
+    /**
      * Format a date domain value for a local date-time input.
      * @param {number|string|null} value Unix seconds or an ISO date string.
      * @returns {string} Local date-time input value, or an empty string.
@@ -362,23 +430,129 @@ define([
         draft.axes = draft.axes || {};
         draft.margin = draft.margin || {};
         const bindings = clone(options.bindings || []);
+        const outputVars = options.outputVars || {};
+        const numericNames = numericVariableNames(outputVars);
+        const pointNames = Object.keys(outputVars).filter(name => name !== 'plotdefs' &&
+            Array.isArray(outputVars[name]) && outputVars[name].length > 0 &&
+            outputVars[name].every(point => point && typeof point === 'object' && !Array.isArray(point) &&
+                Object.prototype.hasOwnProperty.call(point, 'x') && Object.prototype.hasOwnProperty.call(point, 'y')));
+        const inlinePoints = draft.samples.map(sample => Array.isArray(sample.points) ? clone(sample.points) : []);
+        const hasInlinePoints = draft.samples.map(sample => Array.isArray(sample.points));
+        draft.samples.forEach((sample, index) => {
+            ['x_data', 'y_data'].forEach(key => {
+                const bound = bindings[index] && bindings[index][key];
+                const resolved = bound ? resolvePath(bound, outputVars) : undefined;
+                if (Array.isArray(resolved)) {
+                    sample[key] = clone(resolved);
+                }
+            });
+        });
         const inlineValues = draft.samples.map(sample => ({
             x_data: clone(Array.isArray(sample.x_data) ? sample.x_data : []),
             y_data: clone(Array.isArray(sample.y_data) ? sample.y_data : [])
         }));
         const sampleModes = draft.samples.map(sample => {
-            if (Array.isArray(sample.points) && (Array.isArray(sample.x_data) || Array.isArray(sample.y_data))) {
-                return 'both';
-            }
+            if (isRef(sample.points)) { return 'points'; }
             return Array.isArray(sample.points) ? 'points' : 'vectors';
         });
-        const alternateData = draft.samples.map(() => ({}));
-        const outputVars = options.outputVars || {};
         const vectorNames = Object.keys(outputVars).filter(name =>
             /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) && name !== 'plotdefs' &&
             Array.isArray(outputVars[name]) && outputVars[name].every(item =>
                 item === null || typeof item === 'number' || typeof item === 'string')
         );
+
+        /**
+         * Render a numeric value with a fixed value / output-variable selector.
+         * @param {HTMLElement} parent Form container.
+         * @param {string} label Field label.
+         * @param {Object} owner Object that stores the value.
+         * @param {string} key Property name.
+         * @param {number|null} index Optional array index.
+         * @param {Object} fieldOptions Field options.
+         * @returns {Object} Controls for live enable/disable and value updates.
+         */
+        function numericField(parent, label, owner, key, index, fieldOptions) {
+            fieldOptions = fieldOptions || {};
+            const row = element('div', 'jps-math-field jps-math-number-ref-field');
+            row.appendChild(element('span', '', label));
+            let value = index === null ? owner[key] : (owner[key] || [])[index];
+            if (fieldOptions.allowAuto && (value === null || value === undefined || value === '')) { value = 'auto'; }
+            const refPath = isRef(value) ? value.ref : '';
+            const choices = [{label: 'Valor literal', value: ''}];
+            if (fieldOptions.allowAuto) { choices.push({label: 'Auto', value: '__auto__'}); }
+            numericNames.forEach(name => choices.push({label: name, value: name}));
+            if (refPath && !numericNames.includes(refPath)) { choices.push({label: refPath, value: refPath}); }
+            const selector = element('select', 'jps-math-number-source');
+            choices.forEach(choice => {
+                const option = element('option', '', choice.label);
+                option.value = choice.value;
+                selector.appendChild(option);
+            });
+            selector.value = refPath || (value === 'auto' ? '__auto__' : '');
+
+            const input = element('input');
+            input.type = fieldOptions.allowAuto ? 'text' : 'number';
+            if (!fieldOptions.allowAuto) { input.step = 'any'; }
+            const resolved = refPath ? resolvePath(refPath, outputVars) : value;
+            let literal = typeof resolved === 'number' && Number.isFinite(resolved) ? resolved :
+                fieldOptions.defaultValue === undefined ? null : fieldOptions.defaultValue;
+            input.value = literal === null ? '' : String(literal);
+            input.disabled = Boolean(refPath || value === 'auto');
+            input.setAttribute('aria-label', label);
+            selector.setAttribute('aria-label', label + ' fuente');
+
+            const store = next => {
+                if (index === null) { owner[key] = next; }
+                else {
+                    owner[key] = owner[key] || [null, null];
+                    owner[key][index] = next;
+                }
+            };
+            selector.addEventListener('change', () => {
+                const selected = selector.value;
+                if (selected === '__auto__') {
+                    input.disabled = true;
+                    store('auto');
+                } else if (selected) {
+                    input.disabled = true;
+                    const next = resolvePath(selected, outputVars);
+                    if (typeof next === 'number' && Number.isFinite(next)) {
+                        literal = next;
+                        input.value = String(next);
+                    }
+                    store({ref: selected});
+                } else {
+                    input.disabled = false;
+                    const current = index === null ? owner[key] : owner[key] && owner[key][index];
+                    if (isRef(current) || current === 'auto') { store(literal); }
+                }
+                refreshPreview();
+            });
+            input.addEventListener('input', () => {
+                const next = fieldOptions.allowAuto && input.value.trim().toLowerCase() === 'auto' ? 'auto' :
+                    input.value === '' ? null : Number(input.value);
+                if (next !== null && next !== 'auto' && !Number.isFinite(next)) { return; }
+                literal = next;
+                store(next);
+                if (next === 'auto') { selector.value = '__auto__'; input.disabled = true; }
+                refreshPreview();
+            });
+            row.append(selector, input);
+            helpButton(row, label);
+            parent.appendChild(row);
+            return {
+                input: input,
+                selector: selector,
+                disable: disabled => {
+                    input.disabled = disabled || Boolean(selector.value);
+                    selector.disabled = disabled;
+                },
+                setValue: next => {
+                    input.value = next === null || next === undefined ? '' : String(next);
+                    literal = next;
+                }
+            };
+        }
 
         const overlay = element('div', 'jps-math-editor-overlay');
         const dialog = element('div', 'jps-math-editor-dialog');
@@ -412,9 +586,10 @@ define([
                     width: 'auto', height: 'auto',
                     margin: Object.assign({}, defaultMargin, draft.margin)
                 });
-                if (widget) { widget.update(view); }
+                const previewDefinition = materialize(view, outputVars);
+                if (widget) { widget.update(previewDefinition); }
                 else {
-                    widget = new MathPlotWidget(preview, view);
+                    widget = new MathPlotWidget(preview, previewDefinition);
                     PlotFullscreen.attach(preview, () => widget.render());
                 }
                 previewError = null;
@@ -509,7 +684,7 @@ define([
             inline.type = 'text';
             inline.placeholder = '[0, 1, 2]';
             inline.title = 'Array JSON de valores';
-            inline.value = JSON.stringify(sample[key] || []);
+            inline.value = JSON.stringify(Array.isArray(sample[key]) ? sample[key] : []);
             inline.addEventListener('change', () => {
                 try {
                     const values = JSON.parse(inline.value);
@@ -534,9 +709,35 @@ define([
         /**
          * @param {HTMLElement} parent Table container.
          * @param {Object} sample Plot sample.
+         * @param {number} index Sample index.
          */
-        function pointsTable(parent, sample) {
-            const points = sample.points || [];
+        function pointsTable(parent, sample, index) {
+            const points = Array.isArray(sample.points) ? sample.points : [];
+            const pointChoices = [{label: 'Serie inline', value: ''}].concat(pointNames.map(name =>
+                ({label: name, value: name})));
+            const pointsRef = isRef(sample.points) ? sample.points.ref : '';
+            const pointsSelect = field(parent, 'Serie de puntos', pointsRef, 'select', pointChoices, name => {
+                validationError = null;
+                if (name) {
+                    sample.points = {ref: name};
+                } else {
+                    const resolved = pointsRef ? resolvePath(pointsRef, outputVars) : undefined;
+                    if (!hasInlinePoints[index]) {
+                        inlinePoints[index] = Array.isArray(resolved) ? clone(resolved) : [];
+                        hasInlinePoints[index] = true;
+                    }
+                    sample.points = clone(inlinePoints[index]);
+                }
+                refreshPreview();
+                renderControls();
+            });
+            if (pointsRef && !pointNames.includes(pointsRef)) {
+                const option = element('option', '', pointsRef);
+                option.value = pointsRef;
+                pointsSelect.appendChild(option);
+                pointsSelect.value = pointsRef;
+            }
+            if (pointsRef) { return; }
             const table = element('table', 'jps-math-points');
             const head = element('tr');
             ['X', 'Y', 'Etiqueta', 'Atributos', ''].forEach(text => {
@@ -603,50 +804,132 @@ define([
             button(parent, '+ Punto', () => {
                 sample.points = points;
                 points.push({x: 0, y: 0});
+                inlinePoints[index] = points;
+                hasInlinePoints[index] = true;
                 renderControls();
             });
         }
 
         /**
-         * Change the active data representation while keeping the other draft available.
+         * Ask how to handle data in the other representation before switching tabs.
+         * @param {string} sourceLabel Existing data format label.
+         * @param {Function} choose Callback receiving transform, ignore, or cancel.
+         */
+        function confirmFormatChange(sourceLabel, choose) {
+            const overlay = element('div', 'jps-math-format-warning-overlay');
+            const dialog = element('section', 'jps-math-format-warning');
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+            const heading = element('h2', '', 'Hay datos en ' + sourceLabel);
+            const text = 'La serie solo puede usar un formato de datos. Puedes transformar los datos al formato ' +
+                'de la pestaña seleccionada o descartar los datos de ' + sourceLabel + '.';
+            const message = element('p', '', text);
+            const actions = element('div', 'jps-math-format-warning-actions');
+            const previous = document.activeElement;
+            let settled = false;
+            const finish = action => {
+                if (settled) { return; }
+                settled = true;
+                document.removeEventListener('keydown', onKeyDown, true);
+                overlay.remove();
+                if (previous && previous.focus) { previous.focus(); }
+                choose(action);
+            };
+            const onKeyDown = event => {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    finish('cancel');
+                }
+            };
+            button(actions, 'Cancelar', () => finish('cancel'), 'btn btn-outline-secondary');
+            button(actions, 'Transformar los datos', () => finish('transform'), 'btn btn-primary');
+            const ignoredFormat = sourceLabel === 'Puntos X/Y' ? 'puntos' : 'arrays X/Y';
+            button(actions, 'Ignorar ' + ignoredFormat, () => finish('ignore'), 'btn btn-secondary');
+            dialog.append(heading, message, actions);
+            overlay.appendChild(dialog);
+            overlay.addEventListener('click', event => {
+                if (event.target === overlay) { finish('cancel'); }
+            });
+            document.addEventListener('keydown', onKeyDown, true);
+            document.body.appendChild(overlay);
+            actions.querySelector('button').focus();
+        }
+
+        /**
+         * Change the active data representation, converting or discarding the other data when needed.
          * @param {object} sample Series definition.
          * @param {number} index Series index.
          * @param {string} mode Target representation.
+         * @param {Function} onCancel Optional cancel callback.
          */
-        function switchSampleMode(sample, index, mode) {
-            if (sampleModes[index] === mode) { return; }
-            const alternate = alternateData[index];
-            if (mode === 'points') {
-                alternate.vectors = {
-                    x_data: clone(sample.x_data || []), y_data: clone(sample.y_data || []),
-                    bindings: clone(bindings[index] || {})
-                };
-                const x = sample.x_data || [];
-                const y = sample.y_data || [];
-                if (sampleModes[index] !== 'both') {
-                    sample.points = alternate.points ? clone(alternate.points) :
-                        Array.from({length: Math.min(x.length, y.length)}, (_, i) => ({x: x[i], y: y[i]}));
+        function switchSampleMode(sample, index, mode, onCancel) {
+            const targetPoints = mode === 'points';
+            const pointValue = sample.points;
+            const resolvedPoints = isRef(pointValue) ? resolvePath(pointValue.ref, outputVars) : pointValue;
+            const points = Array.isArray(resolvedPoints) ? resolvedPoints : [];
+            const xValues = Array.isArray(sample.x_data) ? sample.x_data : [];
+            const yValues = Array.isArray(sample.y_data) ? sample.y_data : [];
+            const hasPoints = isRef(pointValue) || (Array.isArray(pointValue) && pointValue.length > 0);
+            const hasVectors = xValues.length > 0 || yValues.length > 0 ||
+                Boolean(bindings[index] && (bindings[index].x_data || bindings[index].y_data));
+            const sourceHasData = targetPoints ? hasVectors : hasPoints;
+            const sourceLabel = targetPoints ? 'Arrays X/Y' : 'Puntos X/Y';
+
+            const applySwitch = action => {
+                if (targetPoints) {
+                    if (action === 'transform') {
+                        sample.points = Array.from({length: Math.min(xValues.length, yValues.length)}, (_, i) =>
+                            ({x: xValues[i], y: yValues[i]}));
+                        inlinePoints[index] = clone(sample.points);
+                        hasInlinePoints[index] = true;
+                    } else if (action === 'ignore') {
+                        if (Array.isArray(pointValue)) {
+                            sample.points = pointValue;
+                            inlinePoints[index] = clone(pointValue);
+                            hasInlinePoints[index] = true;
+                        } else if (!isRef(pointValue)) {
+                            sample.points = [];
+                            inlinePoints[index] = [];
+                            hasInlinePoints[index] = true;
+                        }
+                    } else if (!hasPoints) {
+                        sample.points = [];
+                        inlinePoints[index] = [];
+                        hasInlinePoints[index] = true;
+                    }
+                    delete sample.x_data;
+                    delete sample.y_data;
+                    bindings[index] = {};
+                } else {
+                    if (action === 'transform') {
+                        sample.x_data = points.map(point => point && point.x);
+                        sample.y_data = points.map(point => point && point.y);
+                    } else if (action === 'ignore') {
+                        sample.x_data = Array.isArray(sample.x_data) ? sample.x_data : [];
+                        sample.y_data = Array.isArray(sample.y_data) ? sample.y_data : [];
+                    } else if (!hasVectors) {
+                        sample.x_data = [];
+                        sample.y_data = [];
+                    }
+                    inlineValues[index] = {x_data: clone(sample.x_data), y_data: clone(sample.y_data)};
+                    delete sample.points;
+                    if (action === 'transform') { bindings[index] = {}; }
                 }
-                delete sample.x_data;
-                delete sample.y_data;
-                bindings[index] = {};
+                sampleModes[index] = mode;
+                validationError = null;
+                renderControls();
+            };
+
+            if (sampleModes[index] === mode && !sourceHasData) { return; }
+            if (sourceHasData) {
+                confirmFormatChange(sourceLabel, action => {
+                    if (action !== 'cancel') { applySwitch(action); }
+                    else if (onCancel) { onCancel(); }
+                });
             } else {
-                alternate.points = clone(sample.points || []);
-                const vectors = sampleModes[index] === 'both' ? {
-                    x_data: sample.x_data || [], y_data: sample.y_data || [], bindings: bindings[index] || {}
-                } : alternate.vectors || {
-                    x_data: sample.points.map(point => point.x),
-                    y_data: sample.points.map(point => point.y), bindings: {}
-                };
-                sample.x_data = clone(vectors.x_data);
-                sample.y_data = clone(vectors.y_data);
-                bindings[index] = clone(vectors.bindings);
-                inlineValues[index] = {x_data: clone(vectors.x_data), y_data: clone(vectors.y_data)};
-                delete sample.points;
+                applySwitch('switch');
             }
-            sampleModes[index] = mode;
-            validationError = null;
-            renderControls();
         }
 
         /** @returns {void} No parameters. */
@@ -657,7 +940,8 @@ define([
                 bindings.push({});
                 inlineValues.push({x_data: [0, 1, 2], y_data: [0, 1, 4]});
                 sampleModes.push('vectors');
-                alternateData.push({});
+                inlinePoints.push([]);
+                hasInlinePoints.push(false);
                 renderControls();
             }, 'jps-math-add');
             draft.samples.forEach((sample, index) => {
@@ -667,10 +951,12 @@ define([
                     bindings.splice(index, 1);
                     inlineValues.splice(index, 1);
                     sampleModes.splice(index, 1);
-                    alternateData.splice(index, 1);
+                    inlinePoints.splice(index, 1);
+                    hasInlinePoints.splice(index, 1);
                     renderControls();
                 });
                 field(panel, 'Etiqueta', sample.label, 'text', null, value => setValue(sample, 'label', value));
+                const dataControls = element('div', 'jps-math-series-data');
                 const tabs = element('div', 'jps-math-series-tabs');
                 tabs.setAttribute('role', 'tablist');
                 [['points', 'Puntos XY'], ['vectors', 'Arrays X/Y']].forEach(([mode, label]) => {
@@ -681,16 +967,27 @@ define([
                     tabButton.title = help['Formato de datos'];
                 });
                 helpButton(tabs, 'Formato de datos');
-                panel.appendChild(tabs);
-                if (sampleModes[index] === 'both') {
-                    panel.appendChild(element('p', 'jps-math-series-note',
-                        'Esta serie combina puntos y arrays. Elige una pestaña para usar solo ese formato.'));
+                dataControls.appendChild(tabs);
+                if (sampleModes[index] === 'points') {
+                    pointsTable(dataControls, sample, index);
+                } else {
+                    vectorField(dataControls, sample, index, 'x_data');
+                    vectorField(dataControls, sample, index, 'y_data');
                 }
-                if (sampleModes[index] === 'points' || sampleModes[index] === 'both') { pointsTable(panel, sample); }
-                if (sampleModes[index] === 'vectors' || sampleModes[index] === 'both') {
-                    vectorField(panel, sample, index, 'x_data');
-                    vectorField(panel, sample, index, 'y_data');
-                }
+                dataControls.addEventListener('focusin', event => {
+                    if (event.target.closest('.jps-math-series-tabs, .jps-math-help')) { return; }
+                    const hasPointData = isRef(sample.points) ||
+                        (Array.isArray(sample.points) && sample.points.length > 0);
+                    const hasVectorData = (Array.isArray(sample.x_data) && sample.x_data.length > 0) ||
+                        (Array.isArray(sample.y_data) && sample.y_data.length > 0) ||
+                        Boolean(bindings[index] && (bindings[index].x_data || bindings[index].y_data));
+                    const hasOtherData = sampleModes[index] === 'points' ? hasVectorData : hasPointData;
+                    if (hasOtherData) {
+                        const focusedControl = event.target;
+                        switchSampleMode(sample, index, sampleModes[index], () => focusedControl.blur());
+                    }
+                });
+                panel.appendChild(dataControls);
                 const style = sample.style;
                 field(panel, 'Forma', style.shape || 'circle', 'select', shapes,
                     value => setValue(style, 'shape', value));
@@ -745,10 +1042,8 @@ define([
         /** @returns {void} No parameters. */
         function renderStyle() {
             const view = card(controls, 'Vista');
-            field(view, 'Ancho', draft.width === null || draft.width === undefined ? 'auto' : draft.width, 'text', null,
-                value => setValue(draft, 'width', value === 'auto' ? value : Number(value)));
-            field(view, 'Alto', draft.height === null || draft.height === undefined ? 'auto' : draft.height, 'text', null,
-                value => setValue(draft, 'height', value === 'auto' ? value : Number(value)));
+            numericField(view, 'Ancho', draft, 'width', null, {allowAuto: true});
+            numericField(view, 'Alto', draft, 'height', null, {allowAuto: true});
             field(view, 'Fondo', draft.backgroundColor || '#ffffff', 'text', null,
                 value => setValue(draft, 'backgroundColor', value));
             field(view, 'Cuadrícula', draft.showGrid === null || draft.showGrid === undefined ? true : draft.showGrid,
@@ -761,21 +1056,21 @@ define([
             const domains = card(view, 'Escala y dominios');
             const domainControls = [];
             const updateDomainControls = autoScale => domainControls.forEach(({control}) => {
-                control.disabled = autoScale;
+                control.disable(autoScale);
             });
             field(domains, 'Escala automática', draft.autoScale, 'boolean', null, value => {
                 if (!value && widget) {
                     const automaticDomains = widget._computeDomains();
                     const dateDomain = usesDateXDomain(draft);
-                    domainControls.forEach(({control, owner, key, index, isDate}) => {
+                    domainControls.forEach(({control, owner, key, index}) => {
                         const current = owner[key] && owner[key][index];
-                        if (current !== null && current !== undefined && current !== '') { return; }
+                        if (current !== null && current !== undefined && current !== '' && current !== 'auto') { return; }
                         const autoValue = automaticDomains[key][index];
                         const domainValue = key === 'xDomain' && dateDomain ?
                             new Date(autoValue * 1000).toISOString() : autoValue;
                         owner[key] = owner[key] || [null, null];
                         owner[key][index] = domainValue;
-                        control.value = isDate ? toLocalDateTimeInput(domainValue) : String(domainValue);
+                        control.setValue(domainValue);
                     });
                 }
                 setValue(draft, 'autoScale', value);
@@ -788,16 +1083,22 @@ define([
                         Array.isArray(draft.axes.xDomain) ? draft.axes : draft;
                     const domain = domainOwner[key] || [null, null];
                     const dateDomain = key === 'xDomain' && usesDateXDomain(draft);
-                    const inputType = key === 'xDomain' ? (dateDomain ? 'datetime-local' : 'number') : 'number';
-                    const inputValue = dateDomain ? toLocalDateTimeInput(domain[index]) : domain[index];
-                    const control = field(domains, label, inputValue, inputType, null, value => {
-                        domainOwner[key] = domainOwner[key] || [null, null];
-                        domainOwner[key][index] = key === 'xDomain' ?
-                            (dateDomain ? fromLocalDateTimeInput(value) : (value === '' ? null : value)) : value;
-                        refreshPreview();
-                    });
-                    if (dateDomain) {
-                        control.step = '0.001';
+                    let control;
+                    if (dateDomain && !isRef(domain[index])) {
+                        const input = field(domains, label,
+                            toLocalDateTimeInput(domain[index]), 'datetime-local', null, value => {
+                                domainOwner[key] = domainOwner[key] || [null, null];
+                                domainOwner[key][index] = value === '' ? null : fromLocalDateTimeInput(value);
+                                refreshPreview();
+                            });
+                        input.step = '0.001';
+                        control = {
+                            input: input,
+                            disable: disabled => { input.disabled = disabled; },
+                            setValue: value => { input.value = toLocalDateTimeInput(value); }
+                        };
+                    } else {
+                        control = numericField(domains, label, domainOwner, key, index);
                     }
                     domainControls.push({control, owner: domainOwner, key, index, isDate: dateDomain});
                 });
@@ -805,13 +1106,8 @@ define([
             const grid = card(controls, 'Cuadrícula y zoom');
             [['gridTickSize', 'Paso cuadrícula'], ['zoomScaleExtent', 'Límites zoom']]
                 .forEach(([key, label]) => {
-                    const values = draft[key] || [null, null];
-                    field(grid, label + ' X / mín.', values[0], 'number', null, value => {
-                        draft[key] = draft[key] || [null, null]; draft[key][0] = value; refreshPreview();
-                    });
-                    field(grid, label + ' Y / máx.', values[1], 'number', null, value => {
-                        draft[key] = draft[key] || [null, null]; draft[key][1] = value; refreshPreview();
-                    });
+                    numericField(grid, label + ' X / mín.', draft, key, 0);
+                    numericField(grid, label + ' Y / máx.', draft, key, 1);
                 });
             const axes = card(controls, 'Ejes');
             field(axes, 'Estilo', draft.axes.style || 'frame', 'select', ['frame', 'arrow'],
@@ -821,22 +1117,17 @@ define([
                 field(axes, label, draft.axes[key], 'text', null, value => setValue(draft.axes, key, value)));
             field(axes, 'Color', draft.axes.color || '#000000', 'text', null,
                 value => setValue(draft.axes, 'color', value));
-            field(axes, 'Grosor', draft.axes.width || 1, 'number', null,
-                value => setValue(draft.axes, 'width', value));
+            numericField(axes, 'Grosor', draft.axes, 'width', null, {defaultValue: 1});
             field(axes, 'Línea', draft.axes.lineStyle || 'solid', 'select', lineStyles,
                 value => setValue(draft.axes, 'lineStyle', value));
             const highlight = card(controls, 'Ejes resaltados');
             field(highlight, 'Color', draft.highlightAxesColor || '#000000', 'text', null,
                 value => setValue(draft, 'highlightAxesColor', value));
-            field(highlight, 'Grosor', draft.highlightAxesWidth || 2, 'number', null,
-                value => setValue(draft, 'highlightAxesWidth', value));
-            field(highlight, 'Opacidad', draft.highlightAxesOpacity === null || draft.highlightAxesOpacity === undefined ? 1 :
-                draft.highlightAxesOpacity, 'number', null,
-            value => setValue(draft, 'highlightAxesOpacity', value));
+            numericField(highlight, 'Grosor', draft, 'highlightAxesWidth', null, {defaultValue: 2});
+            numericField(highlight, 'Opacidad', draft, 'highlightAxesOpacity', null, {defaultValue: 1});
             const margins = card(controls, 'Márgenes');
             ['top', 'right', 'bottom', 'left'].forEach(side =>
-                field(margins, side, draft.margin[side], 'number', null,
-                    value => setValue(draft.margin, side, value)));
+                numericField(margins, side, draft.margin, side, null));
         }
 
         /** @returns {void} No parameters. */

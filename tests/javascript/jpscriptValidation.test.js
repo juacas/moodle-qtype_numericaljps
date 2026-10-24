@@ -28,3 +28,8 @@ test('accepts var declarations and arithmetic in object values', () => {
   const code = 'var base = 10-5;\nresult = {sum: base+2, difference: 10 - 5};';
   expect(validation.validate(code).errors).toEqual([]);
 });
+
+test('accepts multiplication by a variable in object values', () => {
+  const code = 'plot = {\n    x: 500 * Ts,\n    y: s0 * Ao\n};';
+  expect(validation.validate(code).errors).toEqual([]);
+});
