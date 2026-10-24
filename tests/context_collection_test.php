@@ -95,6 +95,37 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame(['curve'], $data['plotdefs']);
     }
 
+    public function test_plot_service_returns_only_real_scalars_used_by_mathplot_functions(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        global $USER;
+        $course = $this->getDataGenerator()->create_course();
+        $context = new jpscontext();
+        $context->name = 'Plot function scope';
+        $context->outputvars = [
+            'amplitude' => 3,
+            'frequency' => 20,
+            'secret' => 999,
+            'vector' => [1, 2],
+            'complex' => '2+3i',
+        ];
+        $context->plots = [
+            'signal' => [
+                'engine' => 'mathplot',
+                'definition' => [
+                    'piecewiseFunctions' => [['expr' => 'amplitude * cos(2 * frequency * pi * x)']],
+                ],
+            ],
+        ];
+        $saved = jpscontextmanager::store_as_new_version($context, $USER, (int)$course->id);
+
+        $result = json_decode(\qtype_numericaljps\external\controller_jps::get_jpscontext_plots(
+            (int)$saved->id, (int)$course->id), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertArrayHasKey('signal', $result['plots']);
+        $this->assertSame(['amplitude' => 3, 'frequency' => 20], $result['functionvars']['signal']);
+    }
+
     public function test_variable_service_reports_script_error_instead_of_partial_variables(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -162,14 +193,20 @@ final class context_collection_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $ctx = new jpscontext();
         $ctx->name = 'Service context';
-        $ctx->plots = ['plot' => ['engine' => 'mathplot', 'definition' => ['samples' => []]]];
+        $ctx->plots = ['plot' => ['engine' => 'mathplot', 'definition' => [
+            'samples' => [],
+            'piecewiseFunctions' => [['expr' => 'Ac * cos(2 * fc * pi * x)']],
+        ]]];
+        $ctx->outputvars = ['Ac' => \Complex::create(5, 0), 'fc' => \Complex::create(10, 0),
+            'items' => [1, 2], 'text' => 'skip', 'imaginary' => \Complex::create(1, 2)];
         $saved = jpscontextmanager::store_as_new_version($ctx, $USER, $course->id);
 
         $service = \qtype_numericaljps\external\controller_jps::class;
         $collection = json_decode($service::get_jpscontext_collection((int)$course->id), true);
         $this->assertSame('Service context', $collection[0]['name']);
         $plots = json_decode($service::get_jpscontext_plots((int)$saved->id, (int)$course->id), true);
-        $this->assertArrayHasKey('plot', $plots);
+        $this->assertArrayHasKey('plot', $plots['plots']);
+        $this->assertSame(['Ac' => 5, 'fc' => 10], $plots['functionvars']['plot']);
         $this->assertSame([], json_decode($service::get_jpscontext_usages((int)$saved->id,
             (int)$course->id), true));
 

@@ -334,11 +334,15 @@ class controller_jps extends external_api {
 
     public static function get_jpscontext_plots(int $id, int $courseid): string {
         self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
-        return json_encode(self::owned_context($id, $courseid)->get_plots(), JSON_THROW_ON_ERROR);
+        $context = self::owned_context($id, $courseid);
+        return json_encode([
+            'plots' => $context->get_plots(),
+            'functionvars' => $context->get_plot_scope(),
+        ], JSON_THROW_ON_ERROR);
     }
 
     public static function get_jpscontext_plots_returns(): external_description {
-        return new external_value(PARAM_RAW, 'Resolved plots as JSON');
+        return new external_value(PARAM_RAW, 'Resolved plots and real scalar function variables as JSON');
     }
 
     public static function update_jpscontext_description_parameters(): external_function_parameters {

@@ -48,8 +48,14 @@
 .jps-import-review-changes { margin-top: 1.25rem; }
 .jps-import-review-changes h3,
 .jps-import-review-code h3 { font-size: 1rem; font-weight: 600; }
+.jps-import-review-section-select { display: block; width: 100%; padding: .25rem .35rem; border: 0; border-radius: .25rem; background: transparent; color: inherit; font-size: 1rem; font-weight: 600; text-align: left; }
+.jps-import-review-section-select:hover,
+.jps-import-review-section-select.active { background: var(--bs-tertiary-bg, #e9ecef); }
 .jps-import-review-changes ul { list-style: none; padding: 0; margin: .5rem 0; }
-.jps-import-review-changes li { display: flex; align-items: baseline; gap: .5rem; margin: .3rem 0; }
+.jps-import-review-changes li { margin: .3rem 0; }
+.jps-import-review-change-select { display: flex; width: 100%; align-items: baseline; gap: .5rem; padding: .2rem .35rem; border: 0; border-radius: .25rem; background: transparent; color: inherit; text-align: left; }
+.jps-import-review-change-select:hover,
+.jps-import-review-change-select.active { background: var(--bs-tertiary-bg, #e9ecef); }
 .jps-import-review-change-kind { flex: none; font-size: .8rem; font-weight: 600; }
 .jps-import-review-added .jps-import-review-change-kind { color: #157347; }
 .jps-import-review-removed .jps-import-review-change-kind { color: #b42318; }

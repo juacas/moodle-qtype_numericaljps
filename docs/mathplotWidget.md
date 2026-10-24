@@ -51,22 +51,28 @@ new MathPlotWidget(container, options)
 }
 ```
 
-### Dominios y Escalado
+### Escala, encuadre inicial y límites
 
 ```javascript
 {
-    xDomain: [-5, 5],        // Dominio del eje X [min, max] (null = auto)
-    yDomain: [-5, 5],        // Dominio del eje Y [min, max] (null = auto)
-    autoScale: false,        // Si true, calcula dominios automáticamente desde los datos
-    forceAspectRatio: false  // NEW: Forzar aspect ratio 1:1 basado en dominios
+    initialFrame: {          // Vista inicial, independiente de los límites interactivos
+        xDomain: [-5, 5],
+        yDomain: [-5, 5]
+    },
+    xDomain: [-10, 10],      // Límites X durante zoom y desplazamiento (null = sin límite)
+    yDomain: [-8, 8],        // Límites Y durante zoom y desplazamiento (null = sin límite)
+    autoScale: false,        // Si true, calcula el encuadre inicial desde los datos
+    forceAspectRatio: false  // Forzar aspect ratio 1:1 basado en el encuadre inicial
 }
 ```
 
-Cuando X contiene fechas ISO 8601, los límites también pueden definirse con fechas, por ejemplo `xDomain: ['2026-10-19', '2026-10-25']`. El editor MathPlot muestra un selector de fecha y hora en «Dominio X desde/hasta» y guarda los valores en ISO 8601 UTC.
+`initialFrame` fija la vista al abrir el plot. `xDomain` y `yDomain` limitan el área por la que se puede desplazar o ampliar el usuario. Se pueden dejar extremos vacíos para no restringir ese lado. Para mantener definiciones antiguas, si falta `initialFrame`, el widget usa `xDomain`/`yDomain` como encuadre inicial.
+
+Cuando X contiene fechas ISO 8601, el encuadre y los límites X también pueden definirse con fechas, por ejemplo `xDomain: ['2026-10-19', '2026-10-25']`. El editor MathPlot muestra selectores de fecha y hora y guarda los valores en ISO 8601 UTC.
 
 #### Force Aspect Ratio
 
-Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimensiones del área de dibujo para mantener la relación de aspecto definida por los dominios:
+Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimensiones del área de dibujo para mantener la relación de aspecto definida por el encuadre inicial:
 
 - Si `xDomain: [-5, 5]` y `yDomain: [-5, 5]` → 1 unidad en X = 1 unidad en Y en pantalla
 - Si `xDomain: [-10, 10]` y `yDomain: [-5, 5]` → el rango X es el doble del Y en pantalla
@@ -76,8 +82,7 @@ Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimension
 **Ejemplo:**
 ```javascript
 {
-    xDomain: [-5, 5],         // 10 unidades
-    yDomain: [-5, 5],         // 10 unidades
+    initialFrame: {xDomain: [-5, 5], yDomain: [-5, 5]},
     forceAspectRatio: true    // Mantiene escala 1:1
 }
 // Resultado: círculos se ven circulares, cuadrados se ven cuadrados
@@ -134,6 +139,18 @@ Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimension
     showGrid: true           // Mostrar/ocultar cuadrícula
 }
 ```
+
+### Leyenda
+
+`legendPosition` muestra en una caja las etiquetas definidas para las series y las funciones. Las series usan `sample.label` (texto o `{text: ...}`) y las funciones usan `label`. Los elementos sin etiqueta no aparecen.
+
+```javascript
+{
+    legendPosition: 'none' // 'none', 'footer', 'header' o 'top-right'
+}
+```
+
+La posición puede cambiarse en **Estilo y ejes → Leyenda**. La caja permanece anclada al área de visualización al hacer zoom o desplazar el gráfico.
 
 ### Zoom y Pan
 
@@ -249,6 +266,14 @@ Array unificado para puntos, segmentos y áreas:
 ```
 
 `step` y `samples` controlan juntos el muestreo. Si `step` es un número positivo, los puntos se generan con esa separación desde el inicio del dominio y `samples` limita cuántos se calculan. El extremo final solo se incluye si coincide con esa separación y cabe dentro del límite. Si no se especifica un `step` positivo, `samples` indica el número de puntos repartidos uniformemente por el dominio.
+
+El dominio puede ser parcial o estar vacío, por ejemplo `domain: [null, null]`. Los extremos vacíos no restringen la función: se evalúa en el intervalo X que está visible en ese momento. Al hacer zoom o desplazar la vista, se vuelve a evaluar solo el tramo visible. El renderizador limita cada función a 20000 evaluaciones y dibuja las muestras como un trazo SVG continuo. Si la densidad de muestras supera el ancho del plot, el trazo puede verse más denso, pero no se agregan las muestras por columnas.
+
+Los campos numéricos literales del editor también aceptan expresiones Math.js con variables escalares reales del contexto, por ejemplo `Ac / 2`, `2 * fc` o `plot_xmax + 1`. Las constantes universales de Math.js, como `pi`, siguen disponibles. El selector de variables conserva la opción de crear una referencia directa cuando se prefiera.
+
+Cuando el rango visible de un eje alcanza magnitudes de 1000 o menores que 0.001, sus marcas se muestran en unidades de potencias de mil (por ejemplo, `1`, `2`, `3`) y el extremo del eje indica el factor correspondiente (`×10³`, `×10⁻⁶`). La escala se recalcula al ampliar o desplazar el gráfico.
+
+Con `enableZoomPan: true`, arrastrar desplaza la vista, la rueda escala el eje Y y `Shift` + rueda escala el eje X. Con dos dedos, el pellizco horizontal escala X y el vertical escala Y. `forceAspectRatio: true` mantiene la proporción 1:1 al escalar.
 
 ## Ejemplos de Uso
 
@@ -441,7 +466,7 @@ widget.resize();
 - Para polígonos cerrados, repite el primer punto al final del array
 - Las funciones matemáticas usan la sintaxis de Math.js (soporta sin, cos, tan, sqrt, pow, etc.)
 - El cursor readout muestra coordenadas en tiempo real con fondo blanco semitransparente
-- Las etiquetas de puntos tienen prioridad: `point.label` > `sample.label[index]` > `sample.label`
+- `sample.label` y `piecewiseFunctions[].label` solo aparecen en la leyenda; `point.label` aparece junto a cada punto si `showPointLabels` está activo
 
 ## Compatibilidad
 

@@ -1,7 +1,9 @@
 define([
     'qtype_numericaljps/jps/mathPlotWidgetSafe',
-    'qtype_numericaljps/jps/plotFullscreen'
-], function(MathPlotWidget, PlotFullscreen) {
+    'qtype_numericaljps/jps/plotFullscreen',
+    'qtype_numericaljps/jps/plotFunctionScope',
+    'math'
+], function(MathPlotWidget, PlotFullscreen, PlotFunctionScope, math) {
     'use strict';
 
     const shapes = ['circle', 'square', 'triangle', 'cross', 'x', 'sample', 'segment'];
@@ -131,7 +133,8 @@ define([
     }
 
     const help = {
-        'Etiqueta': 'Nombre de la serie, función o punto que aparece en la gráfica.',
+        'Etiqueta': 'Nombre de la serie o función que aparece en la leyenda. ' +
+            'Las etiquetas individuales de puntos se muestran junto al punto.',
         'Valores X': 'Vector de coordenadas horizontales. Elige un array de output_vars o conserva la serie inline.',
         'Valores Y': 'Vector de coordenadas verticales. Elige un array de output_vars o conserva la serie inline.',
         'Formato de datos': 'Edita pares X/Y como puntos con atributos o como dos vectores. Solo se dibuja el formato activo.',
@@ -144,18 +147,20 @@ define([
         'Curva': 'Interpolación usada para unir los puntos de una serie de segmentos.',
         'Expresión': 'Expresión matemática en x evaluada por Math.js, por ejemplo sin(x).',
         'Muestras': 'Sin Paso, es el número de puntos. Con Paso, limita el máximo de puntos ' +
-            'calculados.',
+            'calculados. El máximo de seguridad es 20000.',
         'Paso': 'Separación exacta entre puntos. Si se define, tiene prioridad sobre Muestras; ' +
             'Muestras solo limita el máximo de puntos.',
         'Ancho': 'Ancho del plot en píxeles o auto para adaptarse al contenedor.',
         'Alto': 'Alto del plot en píxeles o auto para adaptarse al contenedor.',
         'Fondo': 'Color de fondo de la gráfica.',
         'Cuadrícula': 'Muestra u oculta las líneas de la cuadrícula.',
-        'Escala automática': 'Calcula los límites de los ejes a partir de los datos.',
+        'Leyenda': 'Muestra las etiquetas de las series y funciones en una caja situada en la posición elegida.',
+        'Escala automática': 'Calcula el encuadre inicial desde los datos; los límites restringen el zoom y el desplazamiento.',
         'Proporción 1:1': 'Usa la misma escala visual por unidad en ambos ejes.',
         'Etiquetas de puntos': 'Muestra las etiquetas de los puntos cuando están definidas.',
         'Coordenadas del cursor': 'Muestra las coordenadas bajo el puntero.',
-        'Zoom y desplazamiento': 'Permite ampliar y desplazar la gráfica con el ratón.',
+        'Zoom y desplazamiento': 'Rueda: escala Y; Shift+rueda: escala X. Pellizco horizontal: escala X; ' +
+            'pellizco vertical: escala Y. Arrastra para desplazar la vista.',
         'Resaltar ejes': 'Destaca las líneas X=0 e Y=0.',
         'Estilo': 'Ejes en el marco o ejes con flechas que cruzan el origen.',
         'Etiqueta X': 'Texto del eje horizontal.',
@@ -174,10 +179,17 @@ define([
      */
     function helpMessage(label) {
         if (help[label]) { return help[label]; }
-        if (label.startsWith('Dominio X')) {
+        if (label.startsWith('Límites X') || label.startsWith('Encuadre inicial X')) {
             return 'Límite del eje X; acepta un número o una fecha ISO 8601, por ejemplo 2026-10-19.';
         }
-        if (label.startsWith('Dominio')) { return 'Límite del intervalo visible o calculado en el eje indicado.'; }
+        if (label.startsWith('Límites Y') || label.startsWith('Encuadre inicial Y')) {
+            return 'Límite del eje Y. El encuadre inicial fija la vista al abrir; los límites restringen el zoom y desplazamiento.';
+        }
+        if (label.startsWith('Dominio X')) {
+            return 'Intervalo de X donde se evalúa la función; admite valores negativos. ' +
+                'Deja ambos extremos vacíos para usar todos los valores visibles.';
+        }
+        if (label.startsWith('Dominio')) { return 'Intervalo de valores del elemento indicado.'; }
         if (label.startsWith('Paso cuadrícula')) { return 'Separación entre líneas de la cuadrícula en unidades de datos.'; }
         if (label.startsWith('Límites zoom')) { return 'Escala mínima o máxima permitida durante el zoom.'; }
         return 'Configura esta propiedad de MathPlotWidget.';
@@ -291,6 +303,39 @@ define([
         helpButton(row, label);
         parent.appendChild(row);
         return control;
+    }
+
+    /**
+     * Render an expression input with context-variable suggestions.
+     * @param {HTMLElement} parent Parent form element.
+     * @param {string} label Accessible and visible field label.
+     * @param {string} value Current expression.
+     * @param {string[]} names Available scalar variable names.
+     * @param {Function} changed Callback for expression changes.
+     * @returns {HTMLElement} The input control.
+     */
+    function expressionField(parent, label, value, names, changed) {
+        const row = element('div', 'jps-math-field jps-math-expression-field');
+        row.appendChild(element('span', '', label));
+        const input = element('input');
+        input.type = 'text';
+        input.value = value === null || value === undefined ? '' : String(value);
+        input.setAttribute('aria-label', label);
+        const list = element('datalist');
+        list.id = 'jps-math-expression-vars-' + Math.random().toString(36).slice(2);
+        names.forEach(name => {
+            const option = element('option');
+            option.value = name;
+            list.appendChild(option);
+        });
+        input.setAttribute('list', list.id);
+        input.addEventListener('input', () => changed(input.value));
+        row.append(input, list);
+        row.appendChild(element('small', 'jps-math-expression-help',
+            'Variables escalares del contexto; x es la variable independiente y pi, e son constantes.'));
+        helpButton(row, label);
+        parent.appendChild(row);
+        return input;
     }
 
     /**
@@ -491,11 +536,16 @@ define([
             selector.value = refPath || (value === 'auto' ? '__auto__' : '');
 
             const input = element('input');
-            input.type = fieldOptions.allowAuto ? 'text' : 'number';
-            if (!fieldOptions.allowAuto) { input.step = 'any'; }
+            // Literal values may be Math.js expressions using context scalars.
+            input.type = 'text';
+            input.inputMode = 'decimal';
+            if (!fieldOptions.allowAuto) {
+                input.autocomplete = 'off';
+            }
             const resolved = refPath ? resolvePath(refPath, outputVars) : value;
             let literal = typeof resolved === 'number' && Number.isFinite(resolved) ? resolved :
-                fieldOptions.defaultValue === undefined ? null : fieldOptions.defaultValue;
+                typeof resolved === 'string' ? resolved :
+                    fieldOptions.defaultValue === undefined ? null : fieldOptions.defaultValue;
             input.value = literal === null ? '' : String(literal);
             input.disabled = Boolean(refPath || value === 'auto');
             input.setAttribute('aria-label', label);
@@ -529,16 +579,32 @@ define([
                 refreshPreview();
             });
             input.addEventListener('input', () => {
-                const next = fieldOptions.allowAuto && input.value.trim().toLowerCase() === 'auto' ? 'auto' :
-                    input.value === '' ? null : Number(input.value);
-                if (next !== null && next !== 'auto' && !Number.isFinite(next)) { return; }
+                const raw = input.value.trim();
+                let next = null;
+                if (fieldOptions.allowAuto && raw.toLowerCase() === 'auto') {
+                    next = 'auto';
+                } else if (raw !== '') {
+                    const scope = {};
+                    PlotFunctionScope.variableNames(outputVars).forEach(name => { scope[name] = outputVars[name]; });
+                    let evaluated;
+                    try {
+                        evaluated = math.evaluate(raw, scope);
+                    } catch (e) {
+                        return;
+                    }
+                    if (typeof evaluated !== 'number' || !Number.isFinite(evaluated) ||
+                            (fieldOptions.maxValue !== undefined && evaluated > fieldOptions.maxValue)) { return; }
+                    // Store source expressions so plots use current context values when rendered.
+                    next = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) ? evaluated : raw;
+                }
                 literal = next;
                 store(next);
                 if (next === 'auto') { selector.value = '__auto__'; input.disabled = true; }
                 refreshPreview();
             });
             row.append(selector, input);
-            helpButton(row, label);
+            helpButton(row, label, 'El valor literal acepta expresiones Math.js y variables escalares del contexto, ' +
+                'por ejemplo Ac / 2. El selector permite usar una referencia directa.');
             parent.appendChild(row);
             return {
                 input: input,
@@ -548,10 +614,51 @@ define([
                     selector.disabled = disabled;
                 },
                 setValue: next => {
+                    store(next);
+                    selector.value = '';
+                    input.disabled = selector.disabled;
                     input.value = next === null || next === undefined ? '' : String(next);
                     literal = next;
                 }
             };
+        }
+
+        /**
+         * Group lower and upper controls for a numeric range.
+         * @param {HTMLElement} parent Form container.
+         * @param {string} title Visible range title.
+         * @param {Object} owner Object containing the range array.
+         * @param {string} key Range property name.
+         * @param {string} rangeId Stable range identifier for styling and tests.
+         * @param {Object} options Range control options.
+         * @returns {Object[]} Controls for the two endpoints.
+         */
+        function rangeGroup(parent, title, owner, key, rangeId, options) {
+            options = options || {};
+            const group = element('div', 'jps-math-range-group');
+            group.dataset.range = rangeId;
+            group.appendChild(element('strong', 'jps-math-range-title', title));
+            const endpoints = element('div', 'jps-math-range-endpoints');
+            const controls = ['Desde', 'Hasta'].map((label, index) => {
+                const value = (owner[key] || [])[index];
+                if (!options.dateDomain || isRef(value)) {
+                    return numericField(endpoints, label, owner, key, index, options.numericFieldOptions);
+                }
+                const input = field(endpoints, label, toLocalDateTimeInput(value), 'datetime-local', null, next => {
+                    owner[key] = owner[key] || [null, null];
+                    owner[key][index] = next === '' ? null : fromLocalDateTimeInput(next);
+                    refreshPreview();
+                });
+                input.step = '0.001';
+                return {
+                    input: input,
+                    disable: disabled => { input.disabled = disabled; },
+                    setValue: next => { input.value = toLocalDateTimeInput(next); }
+                };
+            });
+            group.appendChild(endpoints);
+            parent.appendChild(group);
+            return controls;
         }
 
         const overlay = element('div', 'jps-math-editor-overlay');
@@ -570,12 +677,32 @@ define([
         document.body.appendChild(overlay);
 
         let widget;
+        let initialFrameControls = [];
         let tab = 'samples';
         let validationError = null;
         let previewError = null;
         let resizeFrame = null;
         const error = element('div', 'jps-math-error');
         actions.prepend(error);
+
+        /**
+         * Copy the interactive preview extent into the saved initial frame.
+         * @param {Object} view Current visible X and Y domains.
+         * @returns {void} No return value.
+         */
+        function updateInitialFrameFromView(view) {
+            const isDateX = usesDateXDomain(draft);
+            const toFrame = (values, dateAxis) => values.map(value =>
+                dateAxis ? new Date(value * 1000).toISOString() : value);
+            draft.initialFrame = draft.initialFrame || {};
+            draft.initialFrame.xDomain = toFrame(view.xDomain, isDateX);
+            draft.initialFrame.yDomain = view.yDomain.slice();
+            initialFrameControls.forEach((control, index) => {
+                const key = index < 2 ? 'xDomain' : 'yDomain';
+                const endpoint = index % 2;
+                control.setValue(draft.initialFrame[key][endpoint]);
+            });
+        }
 
         /** @returns {void} No parameters. */
         function refreshPreview() {
@@ -587,12 +714,19 @@ define([
                     margin: Object.assign({}, defaultMargin, draft.margin)
                 });
                 const previewDefinition = materialize(view, outputVars);
-                if (widget) { widget.update(previewDefinition); }
+                previewDefinition.onViewChange = updateInitialFrameFromView;
+                const functionScope = PlotFunctionScope.forPlot(outputVars, previewDefinition);
+                if (widget) {
+                    widget.functionScope = functionScope;
+                    widget.update(previewDefinition);
+                }
                 else {
-                    widget = new MathPlotWidget(preview, previewDefinition);
+                    widget = new MathPlotWidget(preview, previewDefinition, functionScope);
                     PlotFullscreen.attach(preview, () => widget.render());
                 }
-                previewError = null;
+                const functionErrors = widget.functionErrors || [];
+                previewError = functionErrors.length ? functionErrors[0] : null;
+                error.textContent = previewError || '';
             } catch (ex) {
                 previewError = ex.message;
                 error.textContent = previewError;
@@ -755,16 +889,18 @@ define([
                 const row = element('tr');
                 ['x', 'y', 'label'].forEach(key => {
                     const cell = element('td');
-                    const input = element('input');
-                    input.type = key === 'label' ? 'text' : 'number';
-                    if (key !== 'label') { input.step = 'any'; }
-                    input.value = point[key] === null || point[key] === undefined ? '' :
-                        typeof point[key] === 'object' ? JSON.stringify(point[key]) : String(point[key]);
-                    input.addEventListener('input', () => {
-                        point[key] = key === 'label' ? input.value : Number(input.value);
-                        refreshPreview();
-                    });
-                    cell.appendChild(input);
+                    if (key === 'label') {
+                        const input = element('input');
+                        input.type = 'text';
+                        input.value = point[key] === null || point[key] === undefined ? '' : String(point[key]);
+                        input.addEventListener('input', () => {
+                            point[key] = input.value;
+                            refreshPreview();
+                        });
+                        cell.appendChild(input);
+                    } else {
+                        numericField(cell, key.toUpperCase(), point, key, null, {allowNegative: true});
+                    }
                     row.appendChild(cell);
                 });
                 const attributesCell = element('td');
@@ -957,6 +1093,15 @@ define([
                 });
                 field(panel, 'Etiqueta', sample.label, 'text', null, value => setValue(sample, 'label', value));
                 const dataControls = element('div', 'jps-math-series-data');
+                const hasPointData = isRef(sample.points) ||
+                    (Array.isArray(sample.points) && sample.points.length > 0);
+                const hasVectorData = (Array.isArray(sample.x_data) && sample.x_data.length > 0) ||
+                    (Array.isArray(sample.y_data) && sample.y_data.length > 0) ||
+                    Boolean(bindings[index] && (bindings[index].x_data || bindings[index].y_data));
+                if (hasPointData && hasVectorData) {
+                    dataControls.appendChild(element('small', 'jps-math-series-note',
+                        'Esta serie contiene datos en Puntos X/Y y Arrays X/Y. Al cambiar de formato, elige cómo resolverlos.'));
+                }
                 const tabs = element('div', 'jps-math-series-tabs');
                 tabs.setAttribute('role', 'tablist');
                 [['points', 'Puntos XY'], ['vectors', 'Arrays X/Y']].forEach(([mode, label]) => {
@@ -995,10 +1140,8 @@ define([
                     value => setValue(style, 'color', value));
                 colorField(panel, 'Relleno', style.fill || '',
                     value => setValue(style, 'fill', value));
-                field(panel, 'Tamaño', style.size || 5, 'number', null,
-                    value => setValue(style, 'size', value));
-                field(panel, 'Grosor', style.width || 2, 'number', null,
-                    value => setValue(style, 'width', value));
+                numericField(panel, 'Tamaño', style, 'size', null, {defaultValue: 5});
+                numericField(panel, 'Grosor', style, 'width', null, {defaultValue: 2});
                 field(panel, 'Línea', style.lineStyle || 'solid', 'select', lineStyles,
                     value => setValue(style, 'lineStyle', value));
                 field(panel, 'Curva', style.curveType || 'linear', 'select', curves,
@@ -1018,22 +1161,20 @@ define([
                 const panel = card(controls, fn.label || 'Función ' + (index + 1), () => {
                     draft.piecewiseFunctions.splice(index, 1); renderControls();
                 });
-                field(panel, 'Expresión', fn.expr, 'text', null, value => setValue(fn, 'expr', value));
+                expressionField(panel, 'Expresión', fn.expr, PlotFunctionScope.variableNames(outputVars),
+                    value => setValue(fn, 'expr', value));
                 field(panel, 'Etiqueta', fn.label, 'text', null, value => setValue(fn, 'label', value));
-                field(panel, 'Dominio desde', fn.domain[0], 'number', null,
-                    value => { fn.domain[0] = value; refreshPreview(); });
-                field(panel, 'Dominio hasta', fn.domain[1], 'number', null,
-                    value => { fn.domain[1] = value; refreshPreview(); });
+                rangeGroup(panel, 'Dominio X', fn, 'domain', 'function-x-domain', {
+                    numericFieldOptions: {allowNegative: true}
+                });
                 const sampling = element('div', 'jps-math-sampling-group');
-                field(sampling, 'Paso', fn.step, 'number', null,
-                    value => setValue(fn, 'step', value));
-                field(sampling, 'Muestras', fn.samples || 100, 'number', null,
-                    value => setValue(fn, 'samples', value));
+                numericField(sampling, 'Paso', fn, 'step', null);
+                numericField(sampling, 'Muestras', fn, 'samples', null,
+                    {defaultValue: 100, maxValue: 20000});
                 panel.appendChild(sampling);
                 colorField(panel, 'Color', fn.color || '#2176bd',
                     value => setValue(fn, 'color', value));
-                field(panel, 'Grosor', fn.width || 2, 'number', null,
-                    value => setValue(fn, 'width', value));
+                numericField(panel, 'Grosor', fn, 'width', null, {defaultValue: 2});
                 field(panel, 'Línea', fn.lineStyle || 'solid', 'select', lineStyles,
                     value => setValue(fn, 'lineStyle', value));
             });
@@ -1048,67 +1189,72 @@ define([
                 value => setValue(draft, 'backgroundColor', value));
             field(view, 'Cuadrícula', draft.showGrid === null || draft.showGrid === undefined ? true : draft.showGrid,
                 'boolean', null, value => setValue(draft, 'showGrid', value));
+            field(view, 'Leyenda', draft.legendPosition || 'none', 'select', [
+                {value: 'none', label: 'Ninguna'},
+                {value: 'footer', label: 'Footer'},
+                {value: 'header', label: 'Header'},
+                {value: 'top-right', label: 'Arriba a la derecha'}
+            ], value => setValue(draft, 'legendPosition', value));
             [['forceAspectRatio', 'Proporción 1:1'],
                 ['showPointLabels', 'Etiquetas de puntos'],
                 ['showCursorReadout', 'Coordenadas del cursor'], ['enableZoomPan', 'Zoom y desplazamiento'],
                 ['highlightAxes', 'Resaltar ejes']].forEach(([key, label]) =>
                 field(view, label, draft[key], 'boolean', null, value => setValue(draft, key, value)));
-            const domains = card(view, 'Escala y dominios');
-            const domainControls = [];
-            const updateDomainControls = autoScale => domainControls.forEach(({control}) => {
+            const domains = card(view, 'Escala y encuadre');
+            const legacyXDomain = Array.isArray(draft.xDomain) ? draft.xDomain :
+                Array.isArray(draft.axes.xDomain) ? draft.axes.xDomain : [-5, 5];
+            const legacyYDomain = Array.isArray(draft.yDomain) ? draft.yDomain :
+                Array.isArray(draft.axes.yDomain) ? draft.axes.yDomain : [-5, 5];
+            draft.initialFrame = draft.initialFrame || {
+                xDomain: clone(legacyXDomain),
+                yDomain: clone(legacyYDomain)
+            };
+            const frameControls = [];
+            const updateFrameControls = autoScale => frameControls.forEach(control => {
                 control.disable(autoScale);
             });
             field(domains, 'Escala automática', draft.autoScale, 'boolean', null, value => {
                 if (!value && widget) {
-                    const automaticDomains = widget._computeDomains();
+                    const automaticDomains = {
+                        xDomain: widget.currentXDomain,
+                        yDomain: widget.currentYDomain
+                    };
                     const dateDomain = usesDateXDomain(draft);
-                    domainControls.forEach(({control, owner, key, index}) => {
-                        const current = owner[key] && owner[key][index];
-                        if (current !== null && current !== undefined && current !== '' && current !== 'auto') { return; }
-                        const autoValue = automaticDomains[key][index];
-                        const domainValue = key === 'xDomain' && dateDomain ?
-                            new Date(autoValue * 1000).toISOString() : autoValue;
-                        owner[key] = owner[key] || [null, null];
-                        owner[key][index] = domainValue;
-                        control.setValue(domainValue);
+                    ['xDomain', 'yDomain'].forEach(key => {
+                        draft.initialFrame[key] = automaticDomains[key].map(value =>
+                            key === 'xDomain' && dateDomain ? new Date(value * 1000).toISOString() : value);
+                    });
+                    frameControls.forEach((control, index) => {
+                        const key = index < 2 ? 'xDomain' : 'yDomain';
+                        const endpoint = index % 2;
+                        control.setValue(draft.initialFrame[key][endpoint]);
                     });
                 }
                 setValue(draft, 'autoScale', value);
-                updateDomainControls(value);
+                updateFrameControls(value);
             });
-            [['xDomain', 0, 'Dominio X desde'], ['yDomain', 0, 'Dominio Y desde'],
-                ['xDomain', 1, 'Dominio X hasta'], ['yDomain', 1, 'Dominio Y hasta']]
-                .forEach(([key, index, label]) => {
-                    const domainOwner = key === 'xDomain' && !Array.isArray(draft.xDomain) &&
-                        Array.isArray(draft.axes.xDomain) ? draft.axes : draft;
-                    const domain = domainOwner[key] || [null, null];
-                    const dateDomain = key === 'xDomain' && usesDateXDomain(draft);
-                    let control;
-                    if (dateDomain && !isRef(domain[index])) {
-                        const input = field(domains, label,
-                            toLocalDateTimeInput(domain[index]), 'datetime-local', null, value => {
-                                domainOwner[key] = domainOwner[key] || [null, null];
-                                domainOwner[key][index] = value === '' ? null : fromLocalDateTimeInput(value);
-                                refreshPreview();
-                            });
-                        input.step = '0.001';
-                        control = {
-                            input: input,
-                            disable: disabled => { input.disabled = disabled; },
-                            setValue: value => { input.value = toLocalDateTimeInput(value); }
-                        };
-                    } else {
-                        control = numericField(domains, label, domainOwner, key, index);
-                    }
-                    domainControls.push({control, owner: domainOwner, key, index, isDate: dateDomain});
-                });
-            updateDomainControls(Boolean(draft.autoScale));
+            const dateDomain = usesDateXDomain(draft);
+            initialFrameControls = frameControls;
+            frameControls.push(...rangeGroup(domains, 'Encuadre inicial X', draft.initialFrame, 'xDomain',
+                'initial-frame-x', {dateDomain: dateDomain, numericFieldOptions: {allowNegative: true}}));
+            frameControls.push(...rangeGroup(domains, 'Encuadre inicial Y', draft.initialFrame, 'yDomain',
+                'initial-frame-y', {numericFieldOptions: {allowNegative: true}}));
+            updateFrameControls(Boolean(draft.autoScale));
             const grid = card(controls, 'Cuadrícula y zoom');
-            [['gridTickSize', 'Paso cuadrícula'], ['zoomScaleExtent', 'Límites zoom']]
-                .forEach(([key, label]) => {
-                    numericField(grid, label + ' X / mín.', draft, key, 0);
-                    numericField(grid, label + ' Y / máx.', draft, key, 1);
-                });
+            rangeGroup(grid, 'Límites X', draft, 'xDomain', 'limits-x', {
+                dateDomain: dateDomain, numericFieldOptions: {allowNegative: true}
+            });
+            rangeGroup(grid, 'Límites Y', draft, 'yDomain', 'limits-y', {
+                numericFieldOptions: {allowNegative: true}
+            });
+            const tickGroup = element('div', 'jps-math-range-group');
+            tickGroup.appendChild(element('strong', 'jps-math-range-title', 'Paso cuadrícula'));
+            const tickEndpoints = element('div', 'jps-math-range-endpoints');
+            numericField(tickEndpoints, 'X', draft, 'gridTickSize', 0);
+            numericField(tickEndpoints, 'Y', draft, 'gridTickSize', 1);
+            grid.appendChild(tickGroup);
+            tickGroup.appendChild(tickEndpoints);
+            rangeGroup(grid, 'Límites de zoom', draft, 'zoomScaleExtent', 'zoom-scale');
             const axes = card(controls, 'Ejes');
             field(axes, 'Estilo', draft.axes.style || 'frame', 'select', ['frame', 'arrow'],
                 value => setValue(draft.axes, 'style', value));

@@ -16,15 +16,18 @@ define(['qtype_numericaljps/jps/plotRenderer'], (PlotRenderer) => {
       if (!raw) { return; }
 
       let definition;
+      let functionScope = {};
       try {
         definition = JSON.parse(decodeURIComponent(raw));
+        const rawScope = el.getAttribute('data-jpsplotvars');
+        if (rawScope) { functionScope = JSON.parse(decodeURIComponent(rawScope)); }
       } catch (e) {
         return;
       }
 
       // Mark before asynchronous rendering to avoid duplicate initialisation.
       el[WIDGET_MARK] = {definition: definition, pending: true};
-      PlotRenderer.render(el, definition || {}).then((widget) => {
+      PlotRenderer.render(el, definition || {}, functionScope).then((widget) => {
         el[WIDGET_MARK] = widget || {definition: definition};
       }).catch((error) => {
         el[WIDGET_MARK] = {definition: definition, error: error};

@@ -57,7 +57,12 @@ abstract class JPScriptAbstractFunctionPackage implements JPScriptFunctionPackag
                 foreach ($help as $name => &$entry) {
                     $prefix = 'jpshelp_' . str_replace('.', '_', $name) . '_';
                     foreach (['signature', 'description', 'example', 'output'] as $field) {
-                        $entry[$field] = $manager->get_string($prefix . $field, 'qtype_numericaljps', null, $language);
+                        $identifier = $prefix . $field;
+                        // Language caches can lag behind newly added package catalog entries.
+                        // Keep the package catalog value until Moodle knows the generated key.
+                        if ($manager->string_exists($identifier, 'qtype_numericaljps')) {
+                            $entry[$field] = $manager->get_string($identifier, 'qtype_numericaljps', null, $language);
+                        }
                     }
                 }
                 unset($entry);

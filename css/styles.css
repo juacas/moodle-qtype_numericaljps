@@ -95,7 +95,15 @@ body#jpsEditorBody.light #toolbar {
     color: #b02a37;
     font-size: 18px;
     line-height: 1;
-    cursor: help;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+#jpsEditorBody .jps-context-shared-warning-icon:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 #jpsEditorBody .jps-context-shared-warning-icon[hidden] { display: none; }
@@ -160,7 +168,15 @@ body#jpsEditorBody.light #toolbar {
     color: #e6aa32;
     font-size: 20px;
     line-height: 1;
-    cursor: help;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+#jpsEditorBody .jps-dirty-indicator:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 #jpsEditorBody .jps-dirty-indicator[hidden] {
@@ -786,6 +802,27 @@ body#jpsEditorBody.light .icon-btn:hover { background: #ccc; }
     line-height: 1.2;
 }
 
+#jpsEditorBody .plot-widget-name {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    gap: 4px;
+}
+
+#jpsEditorBody .plot-widget-name > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+body#jpsEditorBody .plot-widget-title button.plot-name-edit {
+    min-width: 20px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1;
+}
+
 body#jpsEditorBody .plot-widget-title button.icon-btn {
     min-width: 22px;
     height: 20px;
@@ -997,6 +1034,10 @@ body#jpsEditorBody.light .plot-widget-canvas {
 .jps-math-number-ref-field > span:first-child { flex-basis: 30%; }
 .jps-math-number-ref-field > select { flex: 1 1 36%; width: auto; }
 .jps-math-number-ref-field > input { flex: 1 1 24%; width: auto; }
+.jps-math-expression-field { flex-wrap: wrap; }
+.jps-math-expression-field > span:first-child { flex-basis: 30%; }
+.jps-math-expression-field > input { flex: 1 1 55%; width: auto; }
+.jps-math-expression-field > small { flex: 1 0 60%; margin-left: 30%; color: #647d99; font-size: 11px; }
 .jps-math-field input:not([type="checkbox"]), .jps-math-field select,
 .jps-math-inline, .jps-math-points input {
     min-width: 0;
@@ -1010,6 +1051,14 @@ body#jpsEditorBody.light .plot-widget-canvas {
 
 .jps-math-field input[type="checkbox"] { margin-left: auto; }
 .jps-math-field input:disabled { background: #eef1f4; color: #8793a0; cursor: not-allowed; }
+.jps-math-range-group { border-top: 1px solid #e2e9f1; padding: 7px 10px 4px; }
+.jps-math-range-title { display: block; margin: 0 0 4px; color: #506b8b; font-size: 13px; }
+.jps-math-range-endpoints { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.jps-math-range-endpoints > .jps-math-field { min-width: 0; flex-wrap: wrap; border-top: 0; padding: 3px 0; gap: 4px; }
+.jps-math-range-endpoints > .jps-math-field > span:first-child { flex: 1 0 100%; }
+.jps-math-range-endpoints > .jps-math-number-ref-field > select,
+.jps-math-range-endpoints > .jps-math-number-ref-field > input { flex: 1 1 35%; width: 35%; }
+.jps-math-range-endpoints > .jps-math-field > .jps-math-help { margin-left: auto; }
 .jps-math-inline-row { display: flex; align-items: center; position: relative; gap: 6px; margin: 0 10px 8px; }
 .jps-math-inline-row .jps-math-inline { width: 100%; margin: 0; }
 .jps-math-color-controls { display: flex; flex: 1 1 auto; flex-wrap: wrap; min-width: 0; gap: 5px; }
@@ -1076,6 +1125,15 @@ body#jpsEditorBody.light .plot-widget-canvas {
 .jps-math-points th .jps-math-help { margin-left: 3px; }
 .jps-math-points td { padding: 3px; }
 .jps-math-points input { max-width: 85px; }
+.jps-math-points .jps-math-number-ref-field {
+    min-height: 0;
+    padding: 2px;
+    gap: 3px;
+    flex-wrap: wrap;
+}
+.jps-math-points .jps-math-number-ref-field > span:first-child { flex-basis: 18%; font-size: 10px; }
+.jps-math-points .jps-math-number-ref-field > select,
+.jps-math-points .jps-math-number-ref-field > input { flex: 1 1 35%; padding: 3px; }
 .jps-math-points input.jps-math-point-attributes { max-width: 150px; min-width: 90px; }
 .jps-math-card > .jps-math-button { margin: 8px; background: #eef5fc; color: #345777; }
 

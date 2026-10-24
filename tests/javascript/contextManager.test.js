@@ -72,8 +72,14 @@ function loadManager(responses, renderer) {
     define: (deps, factory) => { contextSelector = factory(() => ({}), Notification, ajax, contextCard); },
     document, window, Event, M
   }, {filename: selectorFile});
+  let contextDiff;
+  const diffFile = path.resolve(__dirname, '../../amd/src/contextdiff.js');
+  vm.runInNewContext(fs.readFileSync(diffFile, 'utf8'), {
+    define: (deps, factory) => { contextDiff = factory(); },
+    document, window, M
+  }, {filename: diffFile});
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { manager = factory(ajax, Notification, contextSelector, contextCard); },
+    define: (deps, factory) => { manager = factory(ajax, Notification, contextSelector, contextCard, contextDiff); },
     document, window, URL, Blob, M,
     require: requireModule
   }, {filename: file});
@@ -216,13 +222,16 @@ test('review shows a Monaco script diff, usage warning and attachment and plot c
   const ctx = Object.assign({}, contexts[1], {definitioncount: 2, activitycount: 2});
   const {manager, ajax} = loadManager({collection: [ctx], export: source});
   const models = [];
-  const editor = {setModel: jest.fn(), dispose: jest.fn()};
+  const editor = {setModel: jest.fn(), dispose: jest.fn(), updateOptions: jest.fn(), layout: jest.fn(),
+    getLineChanges: () => []};
   const register = jest.fn();
   const tokens = jest.fn();
   const createDiffEditor = jest.fn(() => editor);
   window.monaco = {languages: {getLanguages: () => [], register, setMonarchTokensProvider: tokens},
-    editor: {createModel: jest.fn((value, language) => {
+    editor: {defineTheme: jest.fn(), setTheme: jest.fn(), setModelLanguage: jest.fn(),
+      createModel: jest.fn((value, language) => {
       const model = {value, language, dispose: jest.fn()};
+      model.setValue = jest.fn(next => { model.value = next; });
       models.push(model);
       return model;
     }), createDiffEditor}};
@@ -567,7 +576,8 @@ test('question card opens plots directly without loading the context collection'
   document.body.innerHTML = '<button id="opener">Plots</button>';
   const renderer = {render: jest.fn().mockResolvedValue({}), destroy: jest.fn().mockResolvedValue()};
   const {manager, ajax} = loadManager({plots: {
-    curve: {engine: 'mathplot', samples: [{x_data: [0, 1], y_data: [1, 2]}]}
+    plots: {curve: {engine: 'mathplot', samples: [{x_data: [0, 1], y_data: [1, 2]}]}},
+    functionvars: {curve: {}}
   }}, renderer);
   const opener = document.getElementById('opener');
   await manager.openDetail({courseid: 3, type: 'plots', context: contexts[0], opener});
@@ -663,7 +673,8 @@ test('plot count opens a modal and renders the resolved definitions', async () =
   const {manager} = loadManager({
     collection: contexts,
     plots: {
-      curve: {engine: 'mathplot', samples: [{x_data: [0, 1], y_data: [1, 2]}]}
+      plots: {curve: {engine: 'mathplot', samples: [{x_data: [0, 1], y_data: [1, 2]}]}},
+      functionvars: {curve: {Ac: 5, fc: 10}}
     }
   }, renderer);
   manager.open({courseid: 3, editorUrl: '/jpseditor.php', onSelect: jest.fn(),
@@ -676,7 +687,7 @@ test('plot count opens a modal and renders the resolved definitions', async () =
   expect(document.querySelector('.jps-context-plot h3').textContent).toBe('curve');
   expect(renderer.render).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({
     engine: 'mathplot', width: 'auto', height: 300
-  }));
+  }), {Ac: 5, fc: 10});
   document.body.lastElementChild.querySelector('.jps-context-header button').click();
   await flush();
   expect(renderer.destroy).toHaveBeenCalled();

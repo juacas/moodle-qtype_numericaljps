@@ -351,4 +351,125 @@ class jpscontext {
     public function get_outputvars(): array {
         return $this->outputvars;
     }
+
+    /** Return a plot-keyed map of the real scalar variables used by each definition's functions. */
+    public function get_plot_scope(): array {
+        $scopes = [];
+        foreach ($this->get_plots() as $name => $definition) {
+            $scopes[$name] = self::plot_scope($this->outputvars ?? [], $definition);
+        }
+        return $scopes;
+    }
+
+    /**
+     * Filter output variables to top-level finite real scalars referenced by this plot's functions.
+     * @param array $vars JPScript output variables.
+     * @param array $definition Plot definition.
+     * @return array<string, float|int>
+     */
+    public static function plot_scope(array $vars, array $definition): array {
+        $used = [];
+        foreach ($definition['piecewiseFunctions'] ?? [] as $function) {
+            if (!is_array($function) || !is_string($function['expr'] ?? null)) {
+                continue;
+            }
+            foreach (self::expression_variables($function['expr']) as $name) {
+                $used[$name] = true;
+            }
+        }
+        self::collect_plot_numeric_expression_variables($definition, '', $used);
+        $scope = [];
+        foreach ($vars as $name => $value) {
+            if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name) ||
+                    !isset($used[$name])) {
+                continue;
+            }
+            if ($value instanceof \Complex) {
+                try {
+                    $value = \JPScripter::toNumber($value);
+                } catch (\Throwable $exception) {
+                    continue;
+                }
+            }
+            if ((is_int($value) || is_float($value)) && is_finite((float)$value)) {
+                $scope[$name] = $value;
+            }
+        }
+        return $scope;
+    }
+
+    /** Collect top-level scalar names used by Math.js expressions in numeric plot fields. */
+    private static function collect_plot_numeric_expression_variables($value, string $key, array &$used): void {
+        $numeric_keys = ['x', 'y', 'width', 'height', 'step', 'samples', 'size', 'gridTickSize',
+            'xDomain', 'yDomain', 'domain', 'top', 'right', 'bottom', 'left', 'highlightAxesWidth',
+            'highlightAxesOpacity', 'opacity'];
+        if (is_array($value)) {
+            if (array_is_list($value)) {
+                foreach ($value as $child) {
+                    self::collect_plot_numeric_expression_variables($child, $key, $used);
+                }
+            } else {
+                foreach ($value as $child_key => $child) {
+                    self::collect_plot_numeric_expression_variables($child, (string)$child_key, $used);
+                }
+            }
+            return;
+        }
+        if (is_string($value) && $value !== 'auto' &&
+                !preg_match('/^\d{4}-\d\d-\d\d(?:T|$)/D', $value) &&
+                in_array($key, $numeric_keys, true)) {
+            foreach (self::expression_variables($value) as $name) {
+                $used[$name] = true;
+            }
+        }
+    }
+
+    /** Find variable symbols in a Math.js expression without including string literals or function names. */
+    private static function expression_variables(string $expression): array {
+        $reserved = ['x', 'pi', 'e', 'i', 'tau', 'phi', 'sqrt2', 'inf', 'Infinity', 'NaN',
+            'true', 'false', 'null'];
+        $names = [];
+        $quote = '';
+        $escaped = false;
+        $length = strlen($expression);
+        for ($index = 0; $index < $length;) {
+            $char = $expression[$index];
+            if ($quote !== '') {
+                if ($escaped) {
+                    $escaped = false;
+                } else if ($char === '\\') {
+                    $escaped = true;
+                } else if ($char === $quote) {
+                    $quote = '';
+                }
+                $index++;
+                continue;
+            }
+            if ($char === '"' || $char === "'") {
+                $quote = $char;
+                $index++;
+                continue;
+            }
+            if (!preg_match('/[A-Za-z_]/', $char)) {
+                $index++;
+                continue;
+            }
+            $start = $index++;
+            while ($index < $length && preg_match('/[A-Za-z0-9_]/', $expression[$index])) {
+                $index++;
+            }
+            $name = substr($expression, $start, $index - $start);
+            $next = $index;
+            while ($next < $length && ctype_space($expression[$next])) {
+                $next++;
+            }
+            $previous = $start > 0 ? $expression[$start - 1] : '';
+            if (($next < $length && $expression[$next] === '(') || $previous === '.' ||
+                    in_array($name, $reserved, true)) {
+                continue;
+            }
+            $names[$name] = true;
+        }
+        return array_keys($names);
+    }
 }

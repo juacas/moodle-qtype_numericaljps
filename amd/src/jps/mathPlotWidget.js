@@ -24,9 +24,10 @@ define([
      * @param {HTMLElement} container Plot container.
      * @param {Object} options Plot definition.
      * @param {number} index Position in plotdefs when rendered in the IDE.
+     * @param {Object<string, number>} functionScope Real scalar variables used by function expressions.
      * @returns {Object|Promise<Object>} Renderer instance or render promise.
      */
-    function MathPlotWidget(container, options, index) {
+    function MathPlotWidget(container, options, index, functionScope) {
         const definition = options || {};
         const engine = definition.engine ? String(definition.engine).toLowerCase() : 'mathplot';
 
@@ -34,7 +35,7 @@ define([
             if (definition.type === 'iframe') {
                 return iframePlotRenderer.render(container, definition);
             }
-            return mathPlotRenderer.render(container, definition);
+            return mathPlotRenderer.render(container, definition, functionScope);
         }
         if (engine === 'plotly') {
             return plotlyRenderer.render(container, definition, index);

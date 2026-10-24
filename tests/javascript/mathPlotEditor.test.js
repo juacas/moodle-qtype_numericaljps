@@ -5,9 +5,19 @@ const vm = require('vm');
 
 function loadEditor(Widget) {
   const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotEditor.js');
+  const scopeFile = path.resolve(__dirname, '../../amd/src/jps/plotFunctionScope.js');
+  let plotFunctionScope;
+  vm.runInNewContext(fs.readFileSync(scopeFile, 'utf8'), {
+    define: (dependencies, factory) => { plotFunctionScope = factory(); },
+    Object,
+    Number,
+    Set
+  }, {filename: 'plotFunctionScope.js'});
   let api;
+  const math = {evaluate: (expression, scope) => Function(...Object.keys(scope), 'return (' + expression + ')')(
+    ...Object.values(scope))};
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { api = factory(Widget, {attach: jest.fn(), destroy: jest.fn()}); },
+    define: (deps, factory) => { api = factory(Widget, {attach: jest.fn(), destroy: jest.fn()}, plotFunctionScope, math); },
     document,
     window,
     JSON,
@@ -25,8 +35,9 @@ test('MathPlot editor previews changes and applies selected output series', () =
   const onApply = jest.fn();
   const editor = loadEditor(Widget);
   editor.open({name: 'math', samples: [{x_data: [0, 1], y_data: [1, 2]}]}, onApply,
-    {outputVars: {xs: [0, 1], ys: [4, 5]}, bindings: [{x_data: 'xs'}]});
+    {outputVars: {xs: [0, 1], ys: [4, 5], Ac: 2, fc: 0.5, pi: 12}, bindings: [{x_data: 'xs'}]});
 
+  expect(Widget.mock.calls[0][2]).toEqual({});
   expect(Widget.mock.calls[0][1].margin).toEqual({top: 20, right: 30, bottom: 40, left: 50});
   expect(Widget.mock.calls[0][1].width).toBe('auto');
   expect(Widget.mock.calls[0][1].height).toBe('auto');
@@ -47,6 +58,120 @@ test('MathPlot editor previews changes and applies selected output series', () =
   expect(onApply.mock.calls[0][1][0].y_data).toBe('ys');
   expect(document.querySelector('.jps-math-editor-overlay')).toBeNull();
   expect(disconnect).toHaveBeenCalled();
+});
+
+test('MathPlot expression preview receives only the referenced real scalar variables', () => {
+  document.body.innerHTML = '';
+  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn(), functionErrors: []}));
+  loadEditor(Widget).open({piecewiseFunctions: [{expr: 'Ac * cos(2 * fc * pi * x)'}]}, jest.fn(), {
+    outputVars: {Ac: 2, fc: 10, secret: 777, pi: 9, vector: [1, 2]}
+  });
+  expect(Widget.mock.calls[0][2]).toEqual({Ac: 2, fc: 10});
+  const functionsTab = Array.from(document.querySelectorAll('.jps-math-nav-button'))
+    .find(button => button.textContent === 'Funciones');
+  functionsTab.click();
+  expect(document.querySelector('.jps-math-expression-field input').value)
+    .toBe('Ac * cos(2 * fc * pi * x)');
+  expect(Array.from(document.querySelectorAll('.jps-math-expression-field datalist option'))
+    .map(option => option.value)).toEqual(['Ac', 'fc', 'secret']);
+});
+
+test('function X domain accepts negative bounds', () => {
+  document.body.innerHTML = '';
+  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn(), functionErrors: []}));
+  const onApply = jest.fn();
+  loadEditor(Widget).open({piecewiseFunctions: [{expr: 'sin(x)', domain: [-2, 4]}]}, onApply, {});
+  document.querySelector('.jps-math-nav-button:nth-child(2)').click();
+  const xRange = document.querySelector('[data-range="function-x-domain"]');
+  const inputs = xRange.querySelectorAll('input[type="text"]');
+  expect(inputs[0].value).toBe('-2');
+  expect(inputs[0].type).toBe('text');
+  inputs[0].value = '-8';
+  inputs[0].dispatchEvent(new Event('input'));
+  document.querySelector('.jps-math-actions .btn-primary').click();
+  expect(onApply.mock.calls[0][0].piecewiseFunctions[0].domain).toEqual([-8, 4]);
+});
+
+test('function numeric fields can reference context scalars and keep an empty domain', () => {
+  document.body.innerHTML = '';
+  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn(), functionErrors: []}));
+  const onApply = jest.fn();
+  loadEditor(Widget).open({piecewiseFunctions: [{expr: 'x', domain: [null, null]}]}, onApply, {
+    outputVars: {plotmax: 12.5}
+  });
+  document.querySelector('.jps-math-nav-button:nth-child(2)').click();
+  const range = document.querySelector('[data-range="function-x-domain"]');
+  const inputs = range.querySelectorAll('input[type="text"]');
+  expect(inputs[0].value).toBe('');
+  expect(inputs[1].value).toBe('');
+  const upperSource = range.querySelectorAll('select')[1];
+  upperSource.value = 'plotmax';
+  upperSource.dispatchEvent(new Event('change'));
+
+  document.querySelector('.jps-math-actions .btn-primary').click();
+  expect(onApply.mock.calls[0][0].piecewiseFunctions[0].domain).toEqual([null, {ref: 'plotmax'}]);
+});
+
+test('literal numeric fields preserve Math.js expressions using context scalars', () => {
+  document.body.innerHTML = '';
+  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn(), functionErrors: []}));
+  const onApply = jest.fn();
+  loadEditor(Widget).open({initialFrame: {xDomain: [0, 4], yDomain: [-1, 1]}}, onApply, {
+    outputVars: {plotmax: 12.5, secret: 99}
+  });
+  document.querySelector('.jps-math-nav-button:nth-child(3)').click();
+  const input = document.querySelector('[data-range="initial-frame-x"] input[type="text"]');
+  input.value = 'plotmax / 2';
+  input.dispatchEvent(new Event('input'));
+  document.querySelector('.jps-math-actions .btn-primary').click();
+  expect(onApply.mock.calls[0][0].initialFrame.xDomain).toEqual(['plotmax / 2', 4]);
+});
+
+test('point X and Y coordinates can reference context scalars', () => {
+  document.body.innerHTML = '';
+  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn(), functionErrors: []}));
+  const onApply = jest.fn();
+  loadEditor(Widget).open({samples: [{points: [{x: 1, y: 2}]}]}, onApply, {
+    outputVars: {startx: -4}
+  });
+  const xSource = document.querySelector('.jps-math-points .jps-math-number-ref-field select');
+  xSource.value = 'startx';
+  xSource.dispatchEvent(new Event('change'));
+  document.querySelector('.jps-math-actions .btn-primary').click();
+  expect(onApply.mock.calls[0][0].samples[0].points[0].x).toEqual({ref: 'startx'});
+  expect(onApply.mock.calls[0][0].samples[0].points[0].y).toBe(2);
+});
+
+test('style editor separates the initial frame from interactive axis limits and groups range endpoints', () => {
+  document.body.innerHTML = '';
+  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn()}));
+  loadEditor(Widget).open({xDomain: [-10, 10], yDomain: [-8, 8],
+    initialFrame: {xDomain: [-2, 2], yDomain: [-1, 1]}}, jest.fn(), {});
+  document.querySelector('.jps-math-nav-button:nth-child(3)').click();
+
+  expect(Array.from(document.querySelectorAll('.jps-math-card-heading strong')).map(node => node.textContent))
+    .toContain('Escala y encuadre');
+  expect(document.querySelectorAll('[data-range="initial-frame-x"] input[type="text"]')[0].value).toBe('-2');
+  expect(document.querySelectorAll('[data-range="limits-x"] input[type="text"]')[0].value).toBe('-10');
+  expect(document.querySelectorAll('[data-range="limits-y"] input[type="text"]')).toHaveLength(2);
+  expect(document.querySelectorAll('[data-range="zoom-scale"] input[type="text"]')).toHaveLength(2);
+});
+
+test('preview interactions update the initial X and Y frame controls', () => {
+  document.body.innerHTML = '';
+  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn(), functionErrors: []}));
+  const onApply = jest.fn();
+  loadEditor(Widget).open({initialFrame: {xDomain: [-2, 2], yDomain: [-1, 1]}}, onApply, {});
+  document.querySelector('.jps-math-nav-button:nth-child(3)').click();
+
+  Widget.mock.calls[0][1].onViewChange({xDomain: [-3, 3], yDomain: [-4, 4]});
+  expect(Array.from(document.querySelectorAll('[data-range="initial-frame-x"] input[type="text"]'))
+    .map(input => input.value)).toEqual(['-3', '3']);
+  expect(Array.from(document.querySelectorAll('[data-range="initial-frame-y"] input[type="text"]'))
+    .map(input => input.value)).toEqual(['-4', '4']);
+
+  document.querySelector('.jps-math-actions .btn-primary').click();
+  expect(onApply.mock.calls[0][0].initialFrame).toEqual({xDomain: [-3, 3], yDomain: [-4, 4]});
 });
 
 test('switching back to inline restores its previous array and keeps it editable', () => {
@@ -131,6 +256,26 @@ test('zoom switch updates the live MathPlot preview', () => {
   document.querySelector('.jps-math-actions .btn-outline-secondary').click();
 });
 
+test('legend position selector updates the live preview and saved plot', () => {
+  document.body.innerHTML = '';
+  const update = jest.fn();
+  const Widget = jest.fn().mockImplementation(() => ({update}));
+  const onApply = jest.fn();
+  loadEditor(Widget).open({samples: []}, onApply, {});
+  Array.from(document.querySelectorAll('.jps-math-nav-button'))
+    .find(button => button.textContent === 'Estilo y ejes').click();
+
+  const legend = document.querySelector('select[aria-label="Leyenda"]');
+  expect(Array.from(legend.options).map(option => option.textContent))
+    .toEqual(['Ninguna', 'Footer', 'Header', 'Arriba a la derecha']);
+  legend.value = 'top-right';
+  legend.dispatchEvent(new Event('change'));
+  expect(update.mock.calls[update.mock.calls.length - 1][0].legendPosition).toBe('top-right');
+
+  document.querySelector('.jps-math-actions .btn-primary').click();
+  expect(onApply.mock.calls[0][0].legendPosition).toBe('top-right');
+});
+
 test('a new series can be edited as XY points with labels and JSON attributes', () => {
   document.body.innerHTML = '';
   const Widget = jest.fn().mockImplementation(() => ({update: jest.fn()}));
@@ -140,6 +285,7 @@ test('a new series can be edited as XY points with labels and JSON attributes', 
   const pointsTab = Array.from(document.querySelectorAll('.jps-math-series-tab'))
     .find(button => button.textContent === 'Puntos XY');
   pointsTab.click();
+  document.querySelector('.jps-math-format-warning-actions .btn-primary').click();
   expect(document.querySelector('.jps-math-series-tab.active').textContent).toBe('Puntos XY');
   expect(document.querySelectorAll('.jps-math-vector')).toHaveLength(0);
   expect(document.querySelectorAll('.jps-math-points tr')).toHaveLength(4);
@@ -159,7 +305,7 @@ test('a new series can be edited as XY points with labels and JSON attributes', 
   expect(sample.y_data).toBeUndefined();
 });
 
-test('switching data tabs restores each representation and preserves point attributes', () => {
+test('switching formats asks before replacing point data and clears the source format', () => {
   document.body.innerHTML = '';
   const Widget = jest.fn().mockImplementation(() => ({update: jest.fn()}));
   const onApply = jest.fn();
@@ -168,13 +314,21 @@ test('switching data tabs restores each representation and preserves point attri
   expect(document.querySelector('.jps-math-series-tab.active').textContent).toBe('Puntos XY');
   Array.from(document.querySelectorAll('.jps-math-series-tab'))
     .find(button => button.textContent === 'Arrays X/Y').click();
-  expect(document.querySelectorAll('.jps-math-vector')).toHaveLength(2);
+  expect(document.querySelector('.jps-math-format-warning')).not.toBeNull();
+  document.querySelector('.jps-math-format-warning-actions .btn-outline-secondary').click();
+  expect(document.querySelector('.jps-math-series-tab.active').textContent).toBe('Puntos XY');
+  const attributes = Array.from(document.querySelectorAll('.jps-math-points input'))
+    .find(input => input.value === '{"category":"first"}');
+  expect(attributes).toBeDefined();
   Array.from(document.querySelectorAll('.jps-math-series-tab'))
-    .find(button => button.textContent === 'Puntos XY').click();
+    .find(button => button.textContent === 'Arrays X/Y').click();
+  document.querySelector('.jps-math-format-warning-actions .btn-primary').click();
+  expect(document.querySelector('.jps-math-series-tab.active').textContent).toBe('Arrays X/Y');
   document.querySelector('.jps-math-actions .btn-primary').click();
-  expect(onApply.mock.calls[0][0].samples[0].points[0]).toEqual(
-    {x: 2, y: 3, label: 'A', category: 'first'});
-  expect(onApply.mock.calls[0][0].samples[0].x_data).toBeUndefined();
+  const sample = onApply.mock.calls[0][0].samples[0];
+  expect(sample.x_data).toEqual([2]);
+  expect(sample.y_data).toEqual([3]);
+  expect(sample.points).toBeUndefined();
 });
 
 test('color and fill pickers expose alpha and apply it to the preview and definition', () => {
@@ -267,17 +421,21 @@ test('an imported plot without showGrid displays the renderer default and toggle
   expect(onApply.mock.calls[0][0].showGrid).toBe(false);
 });
 
-test('an existing mixed series keeps both representations until a format is chosen', () => {
+test('a mixed imported series warns and lets the user keep one representation', () => {
   document.body.innerHTML = '';
   const Widget = jest.fn().mockImplementation(() => ({update: jest.fn()}));
   const onApply = jest.fn();
   loadEditor(Widget).open({samples: [{points: [{x: 1, y: 2}], x_data: [3], y_data: [4]}]},
     onApply, {});
   expect(document.querySelector('.jps-math-series-note')).not.toBeNull();
-  expect(document.querySelectorAll('.jps-math-vector')).toHaveLength(2);
+  expect(document.querySelectorAll('.jps-math-vector')).toHaveLength(0);
   expect(document.querySelectorAll('.jps-math-points tr')).toHaveLength(2);
   Array.from(document.querySelectorAll('.jps-math-series-tab'))
     .find(button => button.textContent === 'Arrays X/Y').click();
+  expect(document.querySelector('.jps-math-format-warning')).not.toBeNull();
+  document.querySelector('.jps-math-format-warning-actions .btn-secondary').click();
+  expect(document.querySelector('.jps-math-series-note')).toBeNull();
+  expect(document.querySelector('.jps-math-series-tab.active').textContent).toBe('Arrays X/Y');
   document.querySelector('.jps-math-actions .btn-primary').click();
   const sample = onApply.mock.calls[0][0].samples[0];
   expect(sample.x_data).toEqual([3]);

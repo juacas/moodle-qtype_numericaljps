@@ -161,27 +161,41 @@ define([], function() {
     function addChangeSummary(parent, section, translate) {
         const changes = compareEntries(section.previous, section.incoming);
         const container = node('section', 'jps-import-review-changes');
-        container.appendChild(node('h3', '', section.title));
+        const changeButtons = new Map();
+        const heading = node('button', 'jps-import-review-section-select', section.title);
+        heading.type = 'button';
+        heading.setAttribute('aria-label', section.title);
+        heading.onclick = () => section.onSelect();
+        container.appendChild(heading);
         if (!changes.length) {
             container.appendChild(node('p', 'jps-import-review-unchanged', translate('nochanges')));
         } else {
             const list = node('ul');
             changes.forEach(({name, kind}) => {
                 const item = node('li', 'jps-import-review-' + kind);
-                item.append(node('span', 'jps-import-review-change-kind', translate(kind)), node('span', '', name));
+                const select = node('button', 'jps-import-review-change-select');
+                select.type = 'button';
+                select.append(node('span', 'jps-import-review-change-kind', translate(kind)), node('span', '', name));
+                select.onclick = () => section.onSelect(name);
+                changeButtons.set(name, select);
+                item.appendChild(select);
                 list.appendChild(item);
             });
             container.appendChild(list);
         }
         parent.appendChild(container);
+        return {heading, changeButtons};
     }
 
     /** Show a context diff and resolve with the selected button value, or null when dismissed. */
     function review(options) {
         const translate = options.translate;
         let diffEditor;
+        let monacoInstance;
         let originalModel;
         let modifiedModel;
+        let fallbackPanels;
+        let selectedDiff;
         let resolveResult;
         let settled = false;
         const result = new Promise(resolve => { resolveResult = resolve; });
@@ -195,9 +209,9 @@ define([], function() {
         const details = node('div', 'jps-import-review-details');
         if (options.message) { details.appendChild(node('p', 'jps-import-review-operation', options.message)); }
         if (options.warning) { details.appendChild(node('div', 'alert alert-warning', options.warning)); }
-        (options.sections || []).forEach(section => addChangeSummary(details, section, translate));
         const code = node('section', 'jps-import-review-code');
-        code.appendChild(node('h3', '', options.scriptTitle || translate('scriptdiff')));
+        const codeTitle = node('h3', '', options.scriptTitle || translate('scriptdiff'));
+        code.appendChild(codeTitle);
         const tabs = node('div', 'jps-import-review-view-tabs');
         tabs.setAttribute('role', 'tablist');
         tabs.setAttribute('aria-label', options.scriptTitle || translate('scriptdiff'));
@@ -230,8 +244,9 @@ define([], function() {
         viewBar.append(tabs, navigation);
         code.appendChild(viewBar);
         const labels = node('div', 'jps-import-review-code-labels');
-        labels.append(node('span', '', options.previousLabel || translate('currentscript')),
-            node('span', '', options.incomingLabel || translate('importedscript')));
+        const previousLabel = node('span', '', options.previousLabel || translate('currentscript'));
+        const incomingLabel = node('span', '', options.incomingLabel || translate('importedscript'));
+        labels.append(previousLabel, incomingLabel);
         code.appendChild(labels);
         const host = node('div', 'jps-import-review-monaco');
         host.textContent = translate('loading');
@@ -279,6 +294,91 @@ define([], function() {
         linearTab.onclick = () => { renderSideBySide = false; updateView(); };
         columnsTab.onclick = () => { renderSideBySide = true; updateView(); };
         updateView();
+
+        /** Return source text for one selected comparison item. */
+        const serialize = (value, format, name) => {
+            if (format === 'jpscript') { return value === null || value === undefined ? '' : String(value); }
+            if (format === 'csv') {
+                const csvCell = cell => {
+                    if (cell === null || cell === undefined) { return ''; }
+                    if (typeof cell === 'object') { cell = JSON.stringify(cell, null, 2); }
+                    const text = String(cell);
+                    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+                };
+                const attachments = value && typeof value === 'object' && !Array.isArray(value) &&
+                    !Object.prototype.hasOwnProperty.call(value, 'format') &&
+                    !Object.prototype.hasOwnProperty.call(value, 'content') ? Object.entries(value) :
+                    [[name || 'attachment', value]];
+                return [['name', 'format', 'content']].concat(attachments.map(([key, file]) => [
+                    key,
+                    file && typeof file === 'object' ? file.format || '' : '',
+                    file && typeof file === 'object' ? file.content || '' : file
+                ])).map(row => row.map(csvCell).join(',')).join('\r\n');
+            }
+            if (typeof value === 'string' && format === 'text') { return value; }
+            return JSON.stringify(value === undefined ? null : value, null, 2);
+        };
+        const languageFor = format => format === 'json' ? 'json' : format === 'jpscript' ? 'jpscript' : 'plaintext';
+        const renderSelectedDiff = () => {
+            if (!selectedDiff) { return; }
+            codeTitle.textContent = selectedDiff.title;
+            previousLabel.textContent = selectedDiff.previousLabel || options.previousLabel || translate('currentscript');
+            incomingLabel.textContent = selectedDiff.incomingLabel || options.incomingLabel || translate('importedscript');
+            if (originalModel && modifiedModel) {
+                originalModel.setValue(selectedDiff.previous);
+                modifiedModel.setValue(selectedDiff.incoming);
+                const language = languageFor(selectedDiff.format);
+                monacoInstance.editor.setModelLanguage(originalModel, language);
+                monacoInstance.editor.setModelLanguage(modifiedModel, language);
+                diffEditor.layout();
+                updateNavigation();
+            } else if (fallbackPanels) {
+                fallbackPanels.previous.textContent = selectedDiff.previous;
+                fallbackPanels.incoming.textContent = selectedDiff.incoming;
+            }
+        };
+        const selectSection = (section, name) => {
+            let previous = section.previous;
+            let incoming = section.incoming;
+            let title = section.title;
+            if (name !== undefined) {
+                previous = entries(previous)[name];
+                incoming = entries(incoming)[name];
+                title += ' · ' + name;
+            } else if (section.diffPrevious !== undefined || section.diffIncoming !== undefined) {
+                previous = section.diffPrevious;
+                incoming = section.diffIncoming;
+            }
+            selectedDiff = {
+                previous: serialize(previous, section.format || 'json', name),
+                incoming: serialize(incoming, section.format || 'json', name),
+                format: section.format || 'json',
+                title
+            };
+            details.querySelectorAll('.jps-import-review-section-select, .jps-import-review-change-select')
+                .forEach(button => button.classList.remove('active'));
+            if (name === undefined) {
+                section.heading.classList.add('active');
+            } else {
+                section.changeButtons.get(name).classList.add('active');
+            }
+            renderSelectedDiff();
+        };
+        (options.sections || []).forEach(section => {
+            section.changeButtons = new Map();
+            const originalOnSelect = section.onSelect;
+            section.onSelect = name => {
+                if (originalOnSelect) { originalOnSelect(name); }
+                selectSection(section, name);
+            };
+            const controls = addChangeSummary(details, section, translate);
+            section.heading = controls.heading;
+            section.changeButtons = controls.changeButtons;
+        });
+        const oldCode = options.previous && typeof options.previous.script === 'string' ? options.previous.script : '';
+        const newCode = options.incoming && typeof options.incoming.script === 'string' ? options.incoming.script : '';
+        selectedDiff = {previous: oldCode, incoming: newCode, format: 'jpscript',
+            title: options.scriptTitle || translate('scriptdiff')};
         content.append(details, code);
         const controls = node('div', 'jps-import-review-controls');
         const actionButtons = [];
@@ -300,15 +400,14 @@ define([], function() {
         view.body.append(content, controls);
         const cancelButton = controls.querySelector('button');
         if (cancelButton) { cancelButton.focus(); }
-        const oldCode = options.previous && typeof options.previous.script === 'string' ? options.previous.script : '';
-        const newCode = options.incoming && typeof options.incoming.script === 'string' ? options.incoming.script : '';
         loadMonaco().then(monaco => {
             if (!host.isConnected) { return; }
             registerLanguage(monaco);
             setReviewTheme(monaco);
+            monacoInstance = monaco;
             host.replaceChildren();
-            originalModel = monaco.editor.createModel(oldCode, 'jpscript');
-            modifiedModel = monaco.editor.createModel(newCode, 'jpscript');
+            originalModel = monaco.editor.createModel(selectedDiff.previous, languageFor(selectedDiff.format));
+            modifiedModel = monaco.editor.createModel(selectedDiff.incoming, languageFor(selectedDiff.format));
             diffEditor = monaco.editor.createDiffEditor(host, {
                 automaticLayout: true, readOnly: true, originalEditable: false,
                 renderSideBySide, useInlineViewWhenSpaceIsLimited: false,
@@ -318,13 +417,16 @@ define([], function() {
             diffEditor.setModel({original: originalModel, modified: modifiedModel});
             updateNavigation();
             updateView();
+            renderSelectedDiff();
             enableActions();
         }).catch(() => {
             if (!host.isConnected) { return; }
             host.replaceChildren();
             host.classList.add('jps-import-review-fallback');
-            host.append(node('pre', 'jps-import-review-removed', oldCode),
-                node('pre', 'jps-import-review-added', newCode));
+            const previous = node('pre', 'jps-import-review-removed', selectedDiff.previous);
+            const incoming = node('pre', 'jps-import-review-added', selectedDiff.incoming);
+            fallbackPanels = {previous, incoming};
+            host.append(previous, incoming);
             enableActions();
         });
         return result;

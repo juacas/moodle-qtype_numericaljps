@@ -6,12 +6,12 @@ define([
     'use strict';
     const instances = new WeakMap();
 
-    const render = function(container, definition) {
+    const render = function(container, definition, functionScope) {
         destroy(container);
         if (definition && definition.type === 'iframe') {
             return IframePlotRenderer.render(container, definition);
         }
-        const widget = new MathPlotWidget(container, definition || {});
+        const widget = new MathPlotWidget(container, definition || {}, functionScope || {});
         let dimensions;
         PlotFullscreen.attach(container, expanded => {
             if (expanded) {

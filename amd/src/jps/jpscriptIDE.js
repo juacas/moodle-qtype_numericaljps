@@ -16,11 +16,12 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/dataFileManager',
   'qtype_numericaljps/jps/plotCodeController',
   'qtype_numericaljps/jps/plotBindings',
+  'qtype_numericaljps/jps/plotFunctionScope',
   'qtype_numericaljps/jps/plotFullscreen',
   'qtype_numericaljps/contextdiff',
 ],
 (Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController, PlotBindings,
-  PlotFullscreen, ContextDiff) => {
+  PlotFunctionScope, PlotFullscreen, ContextDiff) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -36,6 +37,8 @@ define('jpscriptIDE', [
      *  }
      */
     let activejpscontext = null;
+    /** Final scalar output values used to evaluate MathPlot expressions. */
+    let currentOutputVars = {};
     /**
      * Last saved context for dirty check.
      */
@@ -47,6 +50,67 @@ define('jpscriptIDE', [
      */
     function el(id) { return document.getElementById(id); }
     const getString = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
+
+    /**
+     * Build the shared context review options for exit confirmation and the warning-icon viewer.
+     * @param {Object} context Current edited context.
+     * @param {Object} previous Last saved context.
+     * @param {HTMLElement} opener Element that opened the dialog.
+     * @param {string} title Dialog title.
+     * @param {string} message Dialog message.
+     * @param {Object[]} buttons Dialog actions.
+     * @returns {Object} Options for the context diff viewer.
+     */
+    function contextReviewOptions(context, previous, opener, title, message, buttons) {
+      const inlinePlotLabel = name => getString('inlineplot', name);
+      // The JPScript section represents the whole editable context header as well as
+      // its source. Include name and description in the selected diff so that changes
+      // to these fields are visible when the section itself is opened.
+      const contextSource = value => [
+        '// ' + getString('name') + ': ' + JSON.stringify(value.name || ''),
+        '// ' + getString('description') + ': ' + JSON.stringify(value.description || ''),
+        value.script || ''
+      ].join('\n');
+      return {
+        title,
+        message,
+        warning: context.sharedwarning || '',
+        previous,
+        incoming: context,
+        previousLabel: getString('currentscript'),
+        incomingLabel: getString('unsavedscript'),
+        translate: key => getString(key),
+        opener,
+        sections: [
+          {title: getString('contextdetails'), format: 'jpscript',
+            diffPrevious: contextSource(previous), diffIncoming: contextSource(context),
+            previous: {script: previous.script || '', name: previous.name, description: previous.description},
+            incoming: {script: context.script || '', name: context.name, description: context.description}},
+          {title: getString('inputvariables'), format: 'json',
+            previous: previous.input_vars, incoming: context.input_vars},
+          {title: getString('attachments'), format: 'csv', previous: previous.files, incoming: context.files},
+          {title: getString('plots'), format: 'json',
+            previous: ContextDiff.plotEntries(previous, inlinePlotLabel),
+            incoming: ContextDiff.plotEntries(context, inlinePlotLabel)}
+        ],
+        buttons
+      };
+    }
+
+    /**
+     * Open a read-only comparison of the saved context and current editor contents.
+     * @param {HTMLElement} opener Element that opened the dialog.
+     * @returns {Promise<string|null>} Dialog result.
+     */
+    function openContextChangeViewer(opener) {
+      const context = getContext();
+      checkDirty();
+      const previous = savedcontext ? savedcontext.clone() : {};
+      return ContextDiff.review(contextReviewOptions(context, previous, opener,
+        getString('changeviewtitle'), getString('changeviewmessage'), [
+          {value: 'cancel', label: getString('close'), className: 'btn btn-outline-secondary'}
+        ]));
+    }
 
     let lastPlotDefs = {};
     let commandHistory = [];
@@ -220,6 +284,7 @@ define('jpscriptIDE', [
      * @param {jpscontext} ctx - The context object.
      */
     function renderResult(ctx) {
+      currentOutputVars = ctx && ctx.output_vars && typeof ctx.output_vars === 'object' ? ctx.output_vars : {};
       PlotCodeController.setOutputVars(ctx && ctx.output_vars);
       updateMigratePlotsButton();
       const c = el('console');
@@ -289,14 +354,36 @@ define('jpscriptIDE', [
           box.className = 'plot-widget-box';
           const title = document.createElement('div');
           title.className = 'plot-widget-title';
+          const nameGroup = document.createElement('span');
+          nameGroup.className = 'plot-widget-name';
           const label = document.createElement('span');
           const id = def.name || 'Plot #' + (i + 1);
           label.textContent = id + (def.title ? ' - ' + def.title : '');
-          if (PlotCodeController.ids().includes(id)) {
+          const canRename = PlotCodeController.ids().includes(id);
+          if (canRename) {
             label.title = 'Doble clic para cambiar el identificador';
             label.ondblclick = () => PlotCodeController.rename(id);
           }
-          title.appendChild(label);
+          nameGroup.appendChild(label);
+          if (canRename) {
+            const rename = document.createElement('button');
+            rename.type = 'button';
+            rename.className = 'icon-btn plot-name-edit';
+            rename.textContent = '✎';
+            rename.title = 'Cambiar el nombre del plot';
+            rename.setAttribute('aria-label', 'Cambiar el nombre del plot ' + id);
+            rename.onclick = event => {
+              event.stopPropagation();
+              const previousIds = PlotCodeController.ids();
+              PlotCodeController.rename(id);
+              const currentIds = PlotCodeController.ids();
+              if (currentIds.length !== previousIds.length || currentIds.includes(id)) { return; }
+              lastPlotDefs = currentIds.map(plotId => PlotCodeController.resolved(plotId));
+              renderPlots();
+            };
+            nameGroup.appendChild(rename);
+          }
+          title.appendChild(nameGroup);
           const actions = document.createElement('span');
           let editButton = null;
             const edit = document.createElement('button');
@@ -359,7 +446,8 @@ define('jpscriptIDE', [
           }, def);
           let rendering;
           try {
-            rendering = new MathPlotWidget(canvas, opts, i);
+            rendering = new MathPlotWidget(canvas, opts, i,
+              PlotFunctionScope.forPlot(currentOutputVars, opts));
           } catch (error) {
             canvas.textContent = error.message;
             editButton.disabled = !(def.engine === 'iframe' || def.type === 'iframe') ||
@@ -572,6 +660,16 @@ define('jpscriptIDE', [
       const exitBtn = el('exitBtn');
       if (exitBtn !== null) {
         exitBtn.onclick = () => { window.close(); };
+      }
+      const sharedWarningIcon = el('contextSharedWarningIcon');
+      if (sharedWarningIcon) {
+        sharedWarningIcon.onclick = () => openContextChangeViewer(sharedWarningIcon);
+      }
+      const dirtyIndicator = el('dirtyIndicator');
+      if (dirtyIndicator) {
+        dirtyIndicator.onclick = () => openContextChangeViewer(dirtyIndicator);
+        dirtyIndicator.title = getString('dirtyindicator');
+        dirtyIndicator.setAttribute('aria-label', getString('dirtyindicator'));
       }
       updateExitSaveButtons();
 
@@ -1002,9 +1100,9 @@ define('jpscriptIDE', [
         uuidSpan.textContent = 'UUID Will be assigned on first save.';
       }
       const sharedWarning = el('contextSharedWarningIcon');
-      if (sharedWarning && Object.prototype.hasOwnProperty.call(activejpscontext, 'sharedwarning')) {
+      if (sharedWarning) {
         sharedWarning.title = activejpscontext.sharedwarning || '';
-        sharedWarning.setAttribute('aria-label', activejpscontext.sharedwarning || '');
+        sharedWarning.setAttribute('aria-label', getString('sharedwarningicon'));
         sharedWarning.hidden = !activejpscontext.sharedwarning;
       }
       // Render input vars.
@@ -1056,32 +1154,12 @@ define('jpscriptIDE', [
             return;
           }
           const previous = savedcontext ? savedcontext.clone() : {};
-          const inlinePlotLabel = name => getString('inlineplot', name);
-          const action = await ContextDiff.review({
-            title: getString('unsavedtitle'),
-            message: getString('unsavedmessage'),
-            warning: context.sharedwarning || '',
-            previous,
-            incoming: context,
-            previousLabel: getString('currentscript'),
-            incomingLabel: getString('unsavedscript'),
-            translate: key => getString(key),
-            opener: exitBtn,
-            sections: [
-              {title: getString('contextdetails'),
-                previous: {name: previous.name, description: previous.description},
-                incoming: {name: context.name, description: context.description}},
-              {title: getString('inputvariables'), previous: previous.input_vars, incoming: context.input_vars},
-              {title: getString('attachments'), previous: previous.files, incoming: context.files},
-              {title: getString('plots'), previous: ContextDiff.plotEntries(previous, inlinePlotLabel),
-                incoming: ContextDiff.plotEntries(context, inlinePlotLabel)}
-            ],
-            buttons: [
+          const action = await ContextDiff.review(contextReviewOptions(context, previous, exitBtn,
+            getString('unsavedtitle'), getString('unsavedmessage'), [
               {value: 'cancel', label: getString('cancel'), className: 'btn btn-outline-secondary'},
               {value: 'discard', label: getString('discardexit'), className: 'btn btn-outline-danger'},
               {value: 'save', label: getString('saveandexit'), className: 'btn btn-primary'}
-            ]
-          });
+            ]));
           if (action === 'cancel' || action === null) { return; }
           try {
             if (action === 'save') {

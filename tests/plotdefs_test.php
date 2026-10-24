@@ -63,6 +63,19 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame([0, 1], $plots['legacy']['samples'][0]['x_data']);
     }
 
+    public function test_plot_scope_includes_scalars_used_by_numeric_literal_expressions(): void {
+        $scope = jpscontext::plot_scope([
+            'plotmax' => 12,
+            'secret' => 99,
+            'vector' => [1, 2],
+        ], [
+            'initialFrame' => ['xDomain' => [0, 'plotmax / 2']],
+            'samples' => [['points' => [['x' => '-plotmax', 'y' => 'plotmax + 1']]]],
+        ]);
+
+        $this->assertSame(['plotmax' => 12], $scope);
+    }
+
     public function test_iframe_plot_uses_final_url_and_parameter_variables(): void {
         $context = new jpscontext();
         $context->outputvars = ['page' => 'https://example.org/chart', 'points' => [2, 4]];
@@ -175,6 +188,8 @@ final class plotdefs_test extends \advanced_testcase {
     }
 
     public function test_embed_plot_preserves_plotly_definition(): void {
+        global $CFG;
+        require_once(__DIR__ . '/../question.php');
         $definition = [
             'name' => 'chart',
             'engine' => 'plotly',
@@ -196,5 +211,11 @@ final class plotdefs_test extends \advanced_testcase {
 
         $this->assertSame('plotly', $decoded['engine']);
         $this->assertSame($definition['figure'], $decoded['figure']);
+        $scopehtml = \qtype_numericaljps_question::insert_plot_in_text('[plot-function]', 'function', [
+            'piecewiseFunctions' => [['expr' => 'Ac * cos(2 * fc * pi * x)']],
+        ], ['Ac' => 5, 'fc' => 100, 'secret' => 999]);
+        preg_match('/data-jpsplotvars="([^"]+)"/', $scopehtml, $scopematches);
+        $this->assertSame(['Ac' => 5, 'fc' => 100],
+            json_decode(rawurldecode($scopematches[1]), true, 512, JSON_THROW_ON_ERROR));
     }
 }

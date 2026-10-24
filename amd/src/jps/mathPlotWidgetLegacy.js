@@ -8,9 +8,12 @@ define(['d3', 'math'], function (d3, math) {
      * MathPlotWidget class for rendering 2D plots with D3.js
      * @param {HTMLElement} container - The container element for the plot
      * @param {Object} options - Configuration options for the plot
+     * @param {Object<string, number>} functionScope - Read-only real scalar scope for function expressions
      */
-    function MathPlotWidget(container, options) {
+    function MathPlotWidget(container, options, functionScope) {
         this.container = d3.select(container);
+        this.functionScope = functionScope && typeof functionScope === 'object' ? functionScope : {};
+        this.functionErrors = [];
         this.opts = Object.assign({
             width: 600,
             height: 400,
@@ -18,6 +21,7 @@ define(['d3', 'math'], function (d3, math) {
             margin: { top: 20, right: 30, bottom: 40, left: 50 },
             xDomain: null,
             yDomain: null,
+            initialFrame: null,
             autoScale: false,
             forceAspectRatio: false,     // boolean|number Force aspect ratio based on domains or given ratio
             showGrid: true,
@@ -44,7 +48,8 @@ define(['d3', 'math'], function (d3, math) {
             cursorFormatter: null,
             samples: [],
             piecewiseFunctions: [],
-            showPointLabels: true
+            showPointLabels: true,
+            legendPosition: 'none'
         }, options);
 
         // Merge axes options with defaults
@@ -124,6 +129,12 @@ define(['d3', 'math'], function (d3, math) {
         this.gSamples = this.gPlot.append('g')
             .attr('class', 'samples')
             .attr('clip-path', 'url(#' + this.clipId + ')');
+
+        // The legend is anchored to the plot viewport, so it must not be clipped
+        // or move when the data is zoomed and panned.
+        this.gLegend = this.gPlot.append('g')
+            .attr('class', 'mathplot-legend')
+            .attr('pointer-events', 'none');
     };
 
     MathPlotWidget.prototype._updateDimensions = function () {
@@ -214,19 +225,31 @@ define(['d3', 'math'], function (d3, math) {
     };
 
     MathPlotWidget.prototype.render = function () {
+        this.opts = this._resolveNumericExpressions(this.opts);
+        this.opts.axes = this.opts.axes || {xType: 'auto'};
+        this.opts.samples = this.opts.samples || [];
+        this.opts.piecewiseFunctions = this.opts.piecewiseFunctions || [];
         this.dateXAxis = this.opts.axes.xType === 'date' ||
             (this.opts.axes.xType !== 'number' && this._hasDateCoordinates());
         if (this.opts.autoScale) {
             var domains = this._computeDomains();
-            this.currentXDomain = domains.xDomain;
-            this.currentYDomain = domains.yDomain;
-        } else {
-            var xDomain = this.opts.xDomain || [-5, 5];
+            var frame = this.opts.initialFrame || {};
+            var xDomain = domains.xDomain || frame.xDomain || this.opts.xDomain || [-5, 5];
             this.currentXDomain = xDomain.map(function (value) {
                 if (value === null || value === undefined || value === '') { return value; }
                 return this.dateXAxis ? this._xCoordinate(value) : Number(value);
             }, this);
-            this.currentYDomain = this.opts.yDomain || [-5, 5];
+            this.currentYDomain = domains.yDomain;
+        } else {
+            var frame = this.opts.initialFrame || {};
+            // Legacy definitions used xDomain/yDomain as the initial view. Keep that
+            // fallback when an explicit initialFrame has not been saved yet.
+            var xDomain = frame.xDomain || this.opts.xDomain || [-5, 5];
+            this.currentXDomain = xDomain.map(function (value) {
+                if (value === null || value === undefined || value === '') { return value; }
+                return this.dateXAxis ? this._xCoordinate(value) : Number(value);
+            }, this);
+            this.currentYDomain = frame.yDomain || this.opts.yDomain || [-5, 5];
         }
 
         this._updateDimensions();
@@ -246,16 +269,57 @@ define(['d3', 'math'], function (d3, math) {
         // Store original scales for zoom
         this.xScaleOriginal = this.xScale.copy();
         this.yScaleOriginal = this.yScale.copy();
+        this.svg.property('__zoom', d3.zoomIdentity);
 
         this._drawGrid();
 
         this._drawAxes();
         this._drawFunctions();
         this._drawSamples();
+        this._drawLegend();
 
         if (this.opts.showCursorReadout && !this.cursorGroup) {
             this._setupCursorReadout();
         }
+    };
+
+    /**
+     * Resolve numeric literal expressions against only the scalar scope attached to this plot.
+     * @param {Object} definition Plot definition to resolve.
+     * @returns {Object} Definition with numeric expressions evaluated.
+     */
+    MathPlotWidget.prototype._resolveNumericExpressions = function (definition) {
+        var numericKeys = ['x', 'y', 'width', 'height', 'step', 'samples', 'size', 'gridTickSize',
+            'xDomain', 'yDomain', 'domain', 'top', 'right', 'bottom', 'left', 'highlightAxesWidth',
+            'highlightAxesOpacity', 'opacity'];
+        var numericKeySet = Object.create(null);
+        numericKeys.forEach(function (key) { numericKeySet[key] = true; });
+        var scope = {};
+        Object.keys(this.functionScope || {}).forEach(function (name) {
+            if (typeof this.functionScope[name] === 'number' && isFinite(this.functionScope[name])) {
+                scope[name] = this.functionScope[name];
+            }
+        }, this);
+        var resolve = function (value, key) {
+            if (Array.isArray(value)) { return value.map(function (child) { return resolve(child, key); }); }
+            if (value && typeof value === 'object') {
+                var copy = {};
+                Object.keys(value).forEach(function (childKey) {
+                    copy[childKey] = resolve(value[childKey], childKey);
+                });
+                return copy;
+            }
+            if (numericKeySet[key] && typeof value === 'string' && value.trim() !== '' && value !== 'auto' &&
+                    !/^\d{4}-\d\d-\d\d(?:T|$)/.test(value)) {
+                var result = math.evaluate(value, scope);
+                if (typeof result !== 'number' || !isFinite(result)) {
+                    throw new Error('La expresión numérica «' + value + '» no produce un número real finito.');
+                }
+                return result;
+            }
+            return value;
+        };
+        return resolve(definition, '');
     };
 
     /**
@@ -283,6 +347,12 @@ define(['d3', 'math'], function (d3, math) {
     /** Detect date-valued X coordinates before domains and scales are computed. */
     MathPlotWidget.prototype._hasDateCoordinates = function () {
         var found = false;
+        var initialXDomain = this.opts.initialFrame && this.opts.initialFrame.xDomain;
+        if (Array.isArray(initialXDomain) && initialXDomain.some(function (value) {
+            return this._isIsoDateTime(value);
+        }, this)) {
+            return true;
+        }
         if (Array.isArray(this.opts.xDomain) && this.opts.xDomain.some(function (value) {
             return this._isIsoDateTime(value);
         }, this)) {
@@ -312,10 +382,98 @@ define(['d3', 'math'], function (d3, math) {
      */
     MathPlotWidget.prototype._formatXTick = function (value) {
         if (!this.dateXAxis) {
-            return String(value);
+            return this._formatScaledTick(value, 'x');
         }
         var format = this.opts.axes.xDateFormat || '%Y-%m-%d';
         return d3.timeFormat(format)(new Date(Number(value) * 1000));
+    };
+
+    /**
+     * Return a power-of-1000 scale exponent for one visible axis.
+     * @param {string} axis Axis name, x or y.
+     * @returns {number} Exponent to display, or zero for unscaled values.
+     */
+    MathPlotWidget.prototype._axisScaleExponent = function (axis) {
+        if (axis === 'x' && this.dateXAxis) { return 0; }
+        var scale = axis === 'x' ? this.xScale : this.yScale;
+        if (!scale || typeof scale.domain !== 'function') { return 0; }
+        var domain = scale.domain().map(Number);
+        var magnitude = Math.max(Math.abs(domain[0]), Math.abs(domain[1]));
+        if (!isFinite(magnitude) || magnitude === 0) { return 0; }
+        var exponent = Math.floor(Math.log(magnitude) / Math.LN10 / 3) * 3;
+        exponent = Math.max(-321, Math.min(306, exponent));
+        return exponent >= 3 || exponent <= -3 ? exponent : 0;
+    };
+
+    /**
+     * Format one tick in the selected 10^3 units, preserving useful tick precision.
+     * @param {number} value Tick value in data coordinates.
+     * @param {string} axis Axis name, x or y.
+     * @returns {string} Scaled tick label.
+     */
+    MathPlotWidget.prototype._formatScaledTick = function (value, axis) {
+        var exponent = this._axisScaleExponent(axis);
+        var scaled = Number(value) / Math.pow(10, exponent);
+        var scale = axis === 'x' ? this.xScale : this.yScale;
+        var ticks = scale && typeof scale.ticks === 'function' ? scale.ticks() : [];
+        var step = 0;
+        for (var i = 1; i < ticks.length; i++) {
+            var difference = Math.abs((Number(ticks[i]) - Number(ticks[i - 1])) / Math.pow(10, exponent));
+            if (difference > 0 && isFinite(difference)) { step = difference; break; }
+        }
+        var precision = 0;
+        if (step > 0) {
+            var stepText = String(Number(step.toPrecision(6)));
+            if (stepText.indexOf('e') >= 0) {
+                precision = Math.max(0, Math.min(10, -Number(stepText.split('e')[1])));
+            } else if (stepText.indexOf('.') >= 0) {
+                precision = Math.max(0, Math.min(10, stepText.length - stepText.indexOf('.') - 1));
+            }
+        }
+        var result = Number(scaled.toFixed(precision));
+        return String(Object.is(result, -0) ? 0 : result);
+    };
+
+    /**
+     * Add the scale factor beside an axis endpoint.
+     * @param {Object} parent D3 selection receiving the label.
+     * @param {string} axis Axis name, x or y.
+     * @param {number} x Label horizontal position.
+     * @param {number} y Label vertical position.
+     * @param {string} anchor SVG text anchor.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._appendAxisScaleFactor = function (parent, axis, x, y, anchor) {
+        var exponent = this._axisScaleExponent(axis);
+        if (!exponent) { return; }
+        var label = parent.append('text')
+            .attr('class', 'axis-scale-factor axis-scale-factor-' + axis)
+            .attr('x', x)
+            .attr('y', y)
+            .attr('text-anchor', anchor || 'middle')
+            .style('font-size', '11px')
+            .style('fill', this.opts.axes.labelColor || this.opts.axes.color || '#000');
+        label.append('tspan').text('×10');
+        label.append('tspan')
+            .attr('baseline-shift', 'super')
+            .style('font-size', '8px')
+            .text(String(exponent));
+    };
+
+    /**
+     * Append a scale factor to an existing axis-label text node.
+     * @param {Object} label D3 text selection for the axis label.
+     * @param {string} axis Axis name, x or y.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._appendAxisScaleFactorToLabel = function (label, axis) {
+        var exponent = this._axisScaleExponent(axis);
+        if (!exponent) { return; }
+        label.append('tspan').text(' ×10');
+        label.append('tspan')
+            .attr('baseline-shift', 'super')
+            .style('font-size', '8px')
+            .text(String(exponent));
     };
 
     MathPlotWidget.prototype._setupZoom = function () {
@@ -325,13 +483,340 @@ define(['d3', 'math'], function (d3, math) {
         this.zoom = d3.zoom()
             .scaleExtent(this.opts.zoomScaleExtent)
             .on('zoom', function (event) { self._onZoom(event); });
+        // Wheel and touch gestures are handled here so each can select an axis.
+        if (typeof this.zoom.filter === 'function') {
+            this.zoom.filter(function (event) {
+                return event.type !== 'wheel' && !/^touch/.test(event.type);
+            });
+        }
 
         // Apply zoom to svg
         this.svg.call(this.zoom);
+        this.svg.on('wheel.axiszoom', function (event) { self._onAxisWheel(event); });
+        if (typeof this.svg.style === 'function') { this.svg.style('touch-action', 'none'); }
+        this._installTouchHandlers();
+    };
+
+    /**
+     * Zoom one axis around the pointer. Shift+wheel selects X; regular wheel selects Y.
+     * @param {WheelEvent} event Native wheel event.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._onAxisWheel = function (event) {
+        if (!this.opts.enableZoomPan || !this.xScale || !this.yScale) { return; }
+        event.preventDefault();
+        var node = this.svg.node();
+        var rect = node.getBoundingClientRect();
+        var point = typeof d3.pointer === 'function' ? d3.pointer(event, node) :
+            [event.clientX - rect.left, event.clientY - rect.top];
+        if (typeof d3.pointer !== 'function' && rect.width && rect.height) {
+            point[0] *= this.width / rect.width;
+            point[1] *= this.height / rect.height;
+        }
+        var axis = event.shiftKey ? 'x' : 'y';
+        var scale = axis === 'x' ? this.xScale : this.yScale;
+        var offset = axis === 'x' ? point[0] - this.opts.margin.left : point[1] - this.opts.margin.top;
+        var pixel = axis === 'x' ? Math.max(0, Math.min(this.originalInnerWidth, offset)) :
+            Math.max(0, Math.min(this.originalInnerHeight, offset));
+        var anchor = scale.invert(pixel);
+        var delta = Number(event.deltaY || 0) || Number(event.deltaX || 0);
+        var factor = Math.exp(delta * 0.002);
+        if (!isFinite(factor) || factor <= 0) { return; }
+
+        this._applyAxisZoom(axis, factor, anchor);
+    };
+
+    /**
+     * Zoom one axis around a data-coordinate anchor.
+     * @param {string} axis Axis to scale, x or y.
+     * @param {number} factor Domain multiplier below one zooms in.
+     * @param {number} anchor Data coordinate kept under the gesture center.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._applyAxisZoom = function (axis, factor, anchor) {
+        /**
+         * Scale a numeric interval around a data-coordinate anchor.
+         * @param {number[]} domain Current ascending interval.
+         * @param {number} value Anchor data coordinate.
+         * @returns {number[]} Scaled interval.
+         */
+        function zoomDomain(domain, value) {
+            return [value + (domain[0] - value) * factor, value + (domain[1] - value) * factor];
+        }
+        if (axis === 'x') {
+            this.currentXDomain = this._constrainAxisDomain(zoomDomain(this.currentXDomain, anchor), 'x');
+        } else {
+            this.currentYDomain = this._constrainAxisDomain(zoomDomain(this.currentYDomain, anchor), 'y');
+        }
+
+        // A 1:1 plot keeps equal data scale on both axes for axis-selective zoom.
+        if (this.opts.forceAspectRatio) {
+            if (axis === 'x') {
+                var xCenter = (this.currentXDomain[0] + this.currentXDomain[1]) / 2;
+                var xSpan = this.currentXDomain[1] - this.currentXDomain[0];
+                var yCenter = (this.currentYDomain[0] + this.currentYDomain[1]) / 2;
+                var desiredYSpan = xSpan * this.originalInnerHeight / this.originalInnerWidth;
+                this.currentYDomain = this._constrainAxisDomain(
+                    [yCenter - desiredYSpan / 2, yCenter + desiredYSpan / 2], 'y');
+            } else {
+                var yCenter = (this.currentYDomain[0] + this.currentYDomain[1]) / 2;
+                var ySpan = this.currentYDomain[1] - this.currentYDomain[0];
+                var xCenter = (this.currentXDomain[0] + this.currentXDomain[1]) / 2;
+                var desiredXSpan = ySpan * this.originalInnerWidth / this.originalInnerHeight;
+                this.currentXDomain = this._constrainAxisDomain(
+                    [xCenter - desiredXSpan / 2, xCenter + desiredXSpan / 2], 'x');
+            }
+        }
+
+        this.xScale.domain(this.currentXDomain);
+        this.yScale.domain(this.currentYDomain);
+        // Rebase D3's transform so the next pan or pinch starts from the new view.
+        this.svg.property('__zoom', d3.zoomIdentity);
+        this.xScaleOriginal = this.xScale.copy();
+        this.yScaleOriginal = this.yScale.copy();
+        this._drawGrid();
+        this._drawAxes();
+        this._drawFunctions();
+        this._drawSamples();
+        this._notifyViewChange();
+    };
+
+    /**
+     * Install native touch handlers for one-finger panning and axis-selective two-finger zoom.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._installTouchHandlers = function () {
+        var node = this.svg && typeof this.svg.node === 'function' ? this.svg.node() : null;
+        if (!node) { return; }
+        this._removeTouchHandlers();
+        var self = this;
+        this._touchStartHandler = function (event) { self._onTouchStart(event); };
+        this._touchMoveHandler = function (event) { self._onTouchMove(event); };
+        this._touchEndHandler = function (event) { self._onTouchEnd(event); };
+        node.addEventListener('touchstart', this._touchStartHandler, {passive: false});
+        node.addEventListener('touchmove', this._touchMoveHandler, {passive: false});
+        node.addEventListener('touchend', this._touchEndHandler, {passive: false});
+        node.addEventListener('touchcancel', this._touchEndHandler, {passive: false});
+    };
+
+    /**
+     * Remove native touch handlers installed by this widget.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._removeTouchHandlers = function () {
+        var node = this.svg && typeof this.svg.node === 'function' ? this.svg.node() : null;
+        if (!node || !this._touchStartHandler) { return; }
+        node.removeEventListener('touchstart', this._touchStartHandler);
+        node.removeEventListener('touchmove', this._touchMoveHandler);
+        node.removeEventListener('touchend', this._touchEndHandler);
+        node.removeEventListener('touchcancel', this._touchEndHandler);
+        this._touchStartHandler = null;
+        this._touchMoveHandler = null;
+        this._touchEndHandler = null;
+    };
+
+    /**
+     * Convert a touch point to local coordinates inside the plot area.
+     * @param {Touch} touch Browser touch point.
+     * @returns {number[]} Local X and Y pixel coordinates.
+     */
+    MathPlotWidget.prototype._touchPoint = function (touch) {
+        var node = this.svg.node();
+        var point;
+        if (typeof d3.pointer === 'function') {
+            point = d3.pointer(touch, node);
+        } else {
+            var rect = node.getBoundingClientRect();
+            point = [touch.clientX - rect.left, touch.clientY - rect.top];
+            if (rect.width && rect.height) {
+                point[0] *= this.width / rect.width;
+                point[1] *= this.height / rect.height;
+            }
+        }
+        return [point[0] - this.opts.margin.left, point[1] - this.opts.margin.top];
+    };
+
+    /**
+     * Begin a native touch gesture. Two-finger pinch axis is selected by its dominant separation change.
+     * @param {TouchEvent} event Native touch event.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._onTouchStart = function (event) {
+        if (!this.opts.enableZoomPan || !this.xScale || !this.yScale || !event.touches.length) { return; }
+        if (event.cancelable) { event.preventDefault(); }
+        if (event.touches.length >= 2) {
+            var first = event.touches[0];
+            var second = event.touches[1];
+            var pointA = this._touchPoint(first);
+            var pointB = this._touchPoint(second);
+            this._touchGesture = {
+                type: 'pinch',
+                ids: [first.identifier, second.identifier],
+                xDistance: Math.abs(pointB[0] - pointA[0]),
+                yDistance: Math.abs(pointB[1] - pointA[1]),
+                midpoint: [(pointA[0] + pointB[0]) / 2, (pointA[1] + pointB[1]) / 2],
+                xDomain: this.currentXDomain.slice(),
+                yDomain: this.currentYDomain.slice(),
+                xScale: this.xScale.copy(),
+                yScale: this.yScale.copy(),
+                axis: null
+            };
+            return;
+        }
+        var touch = event.touches[0];
+        this._touchGesture = {
+            type: 'pan',
+            id: touch.identifier,
+            point: this._touchPoint(touch),
+            xDomain: this.currentXDomain.slice(),
+            yDomain: this.currentYDomain.slice(),
+            xScale: this.xScale.copy(),
+            yScale: this.yScale.copy()
+        };
+    };
+
+    /**
+     * Apply touch panning or a horizontal-X/vertical-Y two-finger pinch.
+     * @param {TouchEvent} event Native touch event.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._onTouchMove = function (event) {
+        var gesture = this._touchGesture;
+        if (!this.opts.enableZoomPan || !gesture || !event.touches.length) { return; }
+        if (event.cancelable) { event.preventDefault(); }
+        if (gesture.type === 'pinch') {
+            var first;
+            var second;
+            Array.prototype.forEach.call(event.touches, function (touch) {
+                if (touch.identifier === gesture.ids[0]) { first = touch; }
+                if (touch.identifier === gesture.ids[1]) { second = touch; }
+            });
+            if (!first || !second) { return; }
+            var pointA = this._touchPoint(first);
+            var pointB = this._touchPoint(second);
+            var currentXDistance = Math.abs(pointB[0] - pointA[0]);
+            var currentYDistance = Math.abs(pointB[1] - pointA[1]);
+            if (!gesture.axis) {
+                var xChange = gesture.xDistance >= 8 ?
+                    Math.abs(currentXDistance - gesture.xDistance) / gesture.xDistance : 0;
+                var yChange = gesture.yDistance >= 8 ?
+                    Math.abs(currentYDistance - gesture.yDistance) / gesture.yDistance : 0;
+                if (Math.max(xChange, yChange) < 0.02) { return; }
+                gesture.axis = xChange > yChange ? 'x' : 'y';
+                if ((gesture.axis === 'x' && gesture.xDistance < 8) ||
+                        (gesture.axis === 'y' && gesture.yDistance < 8)) { return; }
+            }
+            var axis = gesture.axis;
+            var originalDistance = axis === 'x' ? gesture.xDistance : gesture.yDistance;
+            var currentDistance = axis === 'x' ? currentXDistance : currentYDistance;
+            if (currentDistance < 1) { return; }
+            var factor = originalDistance / currentDistance;
+            var pixel = axis === 'x' ? gesture.midpoint[0] : gesture.midpoint[1];
+            var scale = axis === 'x' ? gesture.xScale : gesture.yScale;
+            var anchor = scale.invert(pixel);
+            this.currentXDomain = gesture.xDomain.slice();
+            this.currentYDomain = gesture.yDomain.slice();
+            this.xScale.domain(this.currentXDomain);
+            this.yScale.domain(this.currentYDomain);
+            this._applyAxisZoom(axis, factor, anchor);
+            // Keep the gesture's original scales and domains as the reference, so
+            // repeated touchmove events do not compound the same distance delta.
+            return;
+        }
+
+        var activeTouch;
+        Array.prototype.forEach.call(event.touches, function (touch) {
+            if (touch.identifier === gesture.id) { activeTouch = touch; }
+        });
+        if (!activeTouch) { return; }
+        var currentPoint = this._touchPoint(activeTouch);
+        var xShift = gesture.xScale.invert(gesture.point[0]) - gesture.xScale.invert(currentPoint[0]);
+        var yShift = gesture.yScale.invert(gesture.point[1]) - gesture.yScale.invert(currentPoint[1]);
+        this.currentXDomain = this._constrainAxisDomain(
+            [gesture.xDomain[0] + xShift, gesture.xDomain[1] + xShift], 'x');
+        this.currentYDomain = this._constrainAxisDomain(
+            [gesture.yDomain[0] + yShift, gesture.yDomain[1] + yShift], 'y');
+        this.xScale.domain(this.currentXDomain);
+        this.yScale.domain(this.currentYDomain);
+        this._redrawAfterTouch();
+    };
+
+    /**
+     * End touch gestures and continue a remaining one-finger drag as a pan.
+     * @param {TouchEvent} event Native touch event.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._onTouchEnd = function (event) {
+        if (!this._touchGesture) { return; }
+        if (event.cancelable) { event.preventDefault(); }
+        if (event.touches.length === 1) {
+            var touch = event.touches[0];
+            this._touchGesture = {
+                type: 'pan', id: touch.identifier, point: this._touchPoint(touch),
+                xDomain: this.currentXDomain.slice(), yDomain: this.currentYDomain.slice(),
+                xScale: this.xScale.copy(), yScale: this.yScale.copy()
+            };
+        } else if (!event.touches.length) {
+            this._touchGesture = null;
+        }
+    };
+
+    /**
+     * Redraw the plot after a native touch gesture updates its visible domains.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._redrawAfterTouch = function () {
+        this.xScaleOriginal = this.xScale.copy();
+        this.yScaleOriginal = this.yScale.copy();
+        this.svg.property('__zoom', d3.zoomIdentity);
+        this._drawGrid();
+        this._drawAxes();
+        this._drawFunctions();
+        this._drawSamples();
+        this._notifyViewChange();
+    };
+
+    /**
+     * Keep a domain within the configured interactive limits without changing its span.
+     * @param {number[]} domain Candidate lower and upper values.
+     * @param {string} axis Axis name, X or Y.
+     * @returns {number[]} Constrained ascending domain.
+     */
+    MathPlotWidget.prototype._constrainAxisDomain = function (domain, axis) {
+        var next = domain.slice().sort(function (a, b) { return a - b; });
+        var limit = this._getZoomLimit(axis);
+        if (!limit) { return next; }
+        var span = next[1] - next[0];
+        var allowed = limit[1] - limit[0];
+        if (isFinite(allowed) && span >= allowed) { return limit.slice(); }
+        if (isFinite(limit[0]) && next[0] < limit[0]) {
+            next[0] = limit[0];
+            next[1] = next[0] + span;
+        }
+        if (isFinite(limit[1]) && next[1] > limit[1]) {
+            next[1] = limit[1];
+            next[0] = next[1] - span;
+        }
+        return next;
+    };
+
+    /** Notify the editor about the current visible axes after user interaction. */
+    MathPlotWidget.prototype._notifyViewChange = function () {
+        if (typeof this.opts.onViewChange !== 'function' || !this.currentXDomain || !this.currentYDomain) {
+            return;
+        }
+        this.opts.onViewChange({
+            xDomain: this.currentXDomain.slice(),
+            yDomain: this.currentYDomain.slice()
+        });
     };
 
     MathPlotWidget.prototype._onZoom = function (event) {
-        var t = event.transform;
+        var t = this._constrainZoomTransform(event.transform);
+        if (t !== event.transform) {
+            this.svg.call(this.zoom.transform, t);
+            return;
+        }
 
         // Update current domains based on transform
         this.currentXDomain = t.rescaleX(this.xScaleOriginal).domain();
@@ -346,6 +831,84 @@ define(['d3', 'math'], function (d3, math) {
         this._drawAxes();
         this._drawFunctions();
         this._drawSamples();
+        this._notifyViewChange();
+    };
+
+    /**
+     * Keep the interactive view within configured data-domain limits.
+     * @param {Object} transform D3 zoom transform.
+     * @returns {Object} Original or constrained transform.
+     */
+    MathPlotWidget.prototype._constrainZoomTransform = function (transform) {
+        var xLimit = this._getZoomLimit('x');
+        var yLimit = this._getZoomLimit('y');
+        if (!xLimit && !yLimit) { return transform; }
+
+        var k = transform.k;
+        if (xLimit) {
+            k = Math.max(k, (this.xScaleOriginal.domain()[1] - this.xScaleOriginal.domain()[0]) /
+                (xLimit[1] - xLimit[0]));
+        }
+        if (yLimit) {
+            k = Math.max(k, (this.yScaleOriginal.domain()[1] - this.yScaleOriginal.domain()[0]) /
+                (yLimit[1] - yLimit[0]));
+        }
+        var x = transform.rescaleX(this.xScaleOriginal).domain();
+        var y = transform.rescaleY(this.yScaleOriginal).domain();
+        if (k !== transform.k) {
+            var xCenter = (x[0] + x[1]) / 2;
+            var yCenter = (y[0] + y[1]) / 2;
+            var xWidth = (this.xScaleOriginal.domain()[1] - this.xScaleOriginal.domain()[0]) / k;
+            var yWidth = (this.yScaleOriginal.domain()[1] - this.yScaleOriginal.domain()[0]) / k;
+            x = [xCenter - xWidth / 2, xCenter + xWidth / 2];
+            y = [yCenter - yWidth / 2, yCenter + yWidth / 2];
+        }
+        var bounds = [[x, xLimit], [y, yLimit]];
+        bounds.forEach(function (entry) {
+            var domain = entry[0];
+            var limit = entry[1];
+            if (!limit) { return; }
+            var width = domain[1] - domain[0];
+            var allowed = limit[1] - limit[0];
+            if (isFinite(allowed) && width > allowed) {
+                domain[0] = limit[0];
+                domain[1] = limit[1];
+            } else if (isFinite(limit[0]) && domain[0] < limit[0]) {
+                domain[1] += limit[0] - domain[0];
+                domain[0] = limit[0];
+            } else if (isFinite(limit[1]) && domain[1] > limit[1]) {
+                domain[0] -= domain[1] - limit[1];
+                domain[1] = limit[1];
+            }
+        });
+        var nextX = -k * this.xScaleOriginal(x[0]);
+        var nextY = this.originalInnerHeight - k * this.yScaleOriginal(y[0]);
+        if (Math.abs(k - transform.k) < 1e-10 && Math.abs(nextX - transform.x) < 1e-7 &&
+                Math.abs(nextY - transform.y) < 1e-7) {
+            return transform;
+        }
+        return d3.zoomIdentity.translate(nextX, nextY).scale(k);
+    };
+
+    /**
+     * Return a configured axis interaction limit as ascending numeric coordinates.
+     * @param {string} axis Axis name, X or Y.
+     * @returns {number[]|null} Lower and upper interactive limits.
+     */
+    MathPlotWidget.prototype._getZoomLimit = function (axis) {
+        var domain = this.opts[axis + 'Domain'];
+        if (!Array.isArray(domain) || domain.length < 2) { return null; }
+        var values = domain.map(function (value) {
+            if (value === null || value === undefined || value === '') { return null; }
+            if (axis === 'x' && this.dateXAxis) { return this._xCoordinate(value); }
+            return Number(value);
+        }, this);
+        if (values[0] === null && values[1] === null) { return null; }
+        values[0] = values[0] === null ? -Infinity : values[0];
+        values[1] = values[1] === null ? Infinity : values[1];
+        if ((values[0] !== -Infinity && !isFinite(values[0])) ||
+                (values[1] !== Infinity && !isFinite(values[1])) || values[0] >= values[1]) { return null; }
+        return values;
     };
 
     MathPlotWidget.prototype._setupCursorReadout = function () {
@@ -391,7 +954,7 @@ define(['d3', 'math'], function (d3, math) {
 
             var txt = self.opts.cursorFormatter
                 ? self.opts.cursorFormatter(xData, yData)
-                : ('x=' + self._formatXTick(xData) + '  y=' + yData.toFixed(3));
+                : ('x=' + self._formatXTick(xData) + '  y=' + self._formatScaledTick(yData, 'y'));
 
             self.cursorText.text(txt);
 
@@ -457,20 +1020,163 @@ define(['d3', 'math'], function (d3, math) {
         // From piecewise functions
         this.opts.piecewiseFunctions.forEach(function (fn) {
             var d = fn.domain;
-            if (d[0] < xMin) { xMin = d[0]; }
-            if (d[1] > xMax) { xMax = d[1]; }
+            if (!Array.isArray(d)) { return; }
+            var from = d[0] === null || d[0] === '' ? -Infinity : Number(d[0]);
+            var to = d[1] === null || d[1] === '' ? Infinity : Number(d[1]);
+            // An unbounded function has no finite X extent for autoscaling.
+            if (!isFinite(from) || !isFinite(to)) { return; }
+            if (from < xMin) { xMin = from; }
+            if (to > xMax) { xMax = to; }
         });
 
-        if (!isFinite(xMin)) { xMin = -5; xMax = 5; }
+        var xDomain = null;
+        if (isFinite(xMin) && isFinite(xMax)) {
+            var xPad = (xMax - xMin) * 0.1 || 1;
+            xDomain = [xMin - xPad, xMax + xPad];
+        }
         if (!isFinite(yMin)) { yMin = -5; yMax = 5; }
 
-        var xPad = (xMax - xMin) * 0.1 || 1;
         var yPad = (yMax - yMin) * 0.1 || 1;
 
         return {
-            xDomain: [xMin - xPad, xMax + xPad],
+            xDomain: xDomain,
             yDomain: [yMin - yPad, yMax + yPad]
         };
+    };
+
+    /**
+     * Collect labeled samples and functions for the plot legend.
+     * @returns {Object[]} Legend entries.
+     */
+    MathPlotWidget.prototype._getLegendEntries = function () {
+        var entries = [];
+        (this.opts.samples || []).forEach(function (sample) {
+            var label = sample.label;
+            if (label && typeof label === 'object') { label = label.text; }
+            if (!label) { return; }
+            var style = sample.style || {};
+            entries.push({
+                label: String(label),
+                color: style.color || 'steelblue',
+                fill: style.fill || 'none',
+                shape: style.shape || 'circle',
+                lineStyle: style.lineStyle || 'solid',
+                width: style.width || 2,
+                type: 'sample'
+            });
+        });
+        (this.opts.piecewiseFunctions || []).forEach(function (fn) {
+            if (!fn.label) { return; }
+            entries.push({
+                label: String(fn.label),
+                color: fn.color || 'steelblue',
+                lineStyle: fn.lineStyle || 'solid',
+                width: fn.width || 2,
+                type: 'function'
+            });
+        });
+        return entries;
+    };
+
+    /**
+     * Draw a boxed legend in the selected viewport position.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._drawLegend = function () {
+        if (!this.gLegend) { return; }
+        this.gLegend.selectAll('*').remove();
+        var position = this.opts.legendPosition || 'none';
+        if (position === 'none') { return; }
+        var entries = this._getLegendEntries();
+        if (!entries.length) { return; }
+
+        var padding = 8;
+        var rowHeight = 19;
+        var symbolWidth = 28;
+        var fontSize = 12;
+        var textWidth = entries.reduce(function (max, entry) {
+            return Math.max(max, entry.label.length * 7);
+        }, 0);
+        var boxWidth = Math.min(this.originalInnerWidth - 8, textWidth + symbolWidth + padding * 2);
+        var boxHeight = entries.length * rowHeight + padding * 2;
+        var x = 4;
+        var y = 8;
+        if (position === 'header' || position === 'footer') {
+            x = Math.max(4, (this.originalInnerWidth - boxWidth) / 2);
+        } else {
+            x = Math.max(4, this.originalInnerWidth - boxWidth - 8);
+        }
+        if (position === 'footer') {
+            y = Math.max(4, this.originalInnerHeight - boxHeight - 8);
+        }
+
+        var legend = this.gLegend.append('g')
+            .attr('class', 'mathplot-legend-box')
+            .attr('transform', 'translate(' + x + ',' + y + ')');
+        legend.append('rect')
+            .attr('width', boxWidth)
+            .attr('height', boxHeight)
+            .attr('rx', 3)
+            .attr('fill', '#fff')
+            .attr('fill-opacity', 0.92)
+            .attr('stroke', '#777')
+            .attr('stroke-width', 0.75);
+
+        var self = this;
+        entries.forEach(function (entry, index) {
+            var centerY = padding + index * rowHeight + rowHeight / 2;
+            var symbol = legend.append('g').attr('class', 'mathplot-legend-symbol');
+            if (entry.type === 'function' || entry.shape === 'segment') {
+                var line = symbol.append('line')
+                    .attr('x1', padding)
+                    .attr('x2', padding + symbolWidth - 7)
+                    .attr('y1', centerY)
+                    .attr('y2', centerY)
+                    .attr('stroke', entry.color)
+                    .attr('stroke-width', entry.width);
+                self._applyLegendLineStyle(line, entry.lineStyle);
+            } else {
+                var markerX = padding + (symbolWidth - 7) / 2;
+                if (entry.shape === 'square') {
+                    symbol.append('rect').attr('x', markerX - 4).attr('y', centerY - 4)
+                        .attr('width', 8).attr('height', 8)
+                        .attr('fill', entry.fill === 'none' ? entry.color : entry.fill)
+                        .attr('stroke', entry.color);
+                } else if (entry.shape === 'triangle') {
+                    symbol.append('path').attr('d', 'M' + markerX + ',' + (centerY - 5) + ' L' +
+                        (markerX - 5) + ',' + (centerY + 4) + ' L' + (markerX + 5) + ',' +
+                        (centerY + 4) + ' Z')
+                        .attr('fill', entry.fill === 'none' ? entry.color : entry.fill)
+                        .attr('stroke', entry.color);
+                } else {
+                    symbol.append('circle').attr('cx', markerX).attr('cy', centerY).attr('r', 4)
+                        .attr('fill', entry.fill === 'none' ? entry.color : entry.fill)
+                        .attr('stroke', entry.color);
+                }
+            }
+            legend.append('text')
+                .attr('x', padding + symbolWidth)
+                .attr('y', centerY + fontSize * 0.35)
+                .style('font-size', fontSize + 'px')
+                .style('fill', '#222')
+                .text(entry.label);
+        });
+    };
+
+    /**
+     * Apply the MathPlot dash styles to a legend line.
+     * @param {Object} line D3 line selection.
+     * @param {string} lineStyle Line style identifier.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._applyLegendLineStyle = function (line, lineStyle) {
+        if (lineStyle === 'dashed' || lineStyle === '--') {
+            line.attr('stroke-dasharray', '5,5');
+        } else if (lineStyle === 'dotted' || lineStyle === '..') {
+            line.attr('stroke-dasharray', '2,2');
+        } else if (lineStyle === '.-') {
+            line.attr('stroke-dasharray', '8,3,2,3');
+        }
     };
 
     MathPlotWidget.prototype._drawGrid = function () {
@@ -662,19 +1368,30 @@ define(['d3', 'math'], function (d3, math) {
                 .attr('y', yPos + 4)
                 .attr('text-anchor', 'end')
                 .style('font', font).style('fill', labelColor)
-                .text(tick.toFixed(tick % 1 === 0 ? 0 : 1));
+                .text(self._formatScaledTick(tick, 'y'));
         });
 
+        var xAxisLabel = null;
         if (this.opts.axes.xLabel) {
             var xLabelY = y0 - 10;
             if (axisOnTop) { xLabelY = y0 + 16; }
-            g.append('text')
-                .attr('x', this.originalInnerWidth - 20)
+            xAxisLabel = g.append('text')
+                .attr('class', 'axis-label-x')
+                .attr('x', Math.max(0, this.originalInnerWidth - 8))
                 .attr('y', xLabelY)
-                .style('text-anchor', 'middle')
+                .style('text-anchor', 'end')
                 .style('font', font)
                 .style('fill', labelColor)
                 .text(this.opts.axes.xLabel);
+            this._appendAxisScaleFactorToLabel(xAxisLabel, 'x');
+            var labelNode = xAxisLabel.node();
+            var availableLabelWidth = Math.max(1, this.originalInnerWidth - 16);
+            if (labelNode && typeof labelNode.getComputedTextLength === 'function') {
+                var labelWidth = labelNode.getComputedTextLength();
+                if (labelWidth > availableLabelWidth) {
+                    xAxisLabel.attr('textLength', availableLabelWidth).attr('lengthAdjust', 'spacingAndGlyphs');
+                }
+            }
         }
 
         if (this.opts.axes.yLabel) {
@@ -688,6 +1405,12 @@ define(['d3', 'math'], function (d3, math) {
                 .style('fill', labelColor)
                 .text(this.opts.axes.yLabel);
         }
+        if (!xAxisLabel) {
+            this._appendAxisScaleFactor(g, 'x', this.originalInnerWidth - 2,
+                Math.max(12, Math.min(this.originalInnerHeight - 4, y0 - 8)), 'end');
+        }
+        this._appendAxisScaleFactor(g, 'y', Math.max(10, Math.min(this.originalInnerWidth - 8, x0 + 8)), 12,
+            axisOnRight ? 'end' : 'start');
     };
 
     MathPlotWidget.prototype._drawFrameAxes = function (color, width, dashArray, font, labelColor) {
@@ -697,6 +1420,7 @@ define(['d3', 'math'], function (d3, math) {
         var xAxis = d3.axisBottom(this.xScale);
         xAxis.tickFormat(function (value) { return self._formatXTick(value); });
         var yAxis = d3.axisLeft(this.yScale);
+        yAxis.tickFormat(function (value) { return self._formatScaledTick(value, 'y'); });
 
         var xAxisGroup = this.gAxesFrame.append('g')
             .attr('class', 'axis-x')
@@ -745,19 +1469,29 @@ define(['d3', 'math'], function (d3, math) {
                 .style('fill', labelColor)
                 .text(this.opts.axes.yLabel);
         }
+        this._appendAxisScaleFactor(this.gAxesFrame, 'x', this.originalInnerWidth - 2,
+            this.originalInnerHeight - 5, 'end');
+        this._appendAxisScaleFactor(this.gAxesFrame, 'y', 4, 12, 'start');
     };
 
     MathPlotWidget.prototype._drawFunctions = function () {
         var self = this;
         this.gFunctions.selectAll('*').remove();
+        this.functionErrors = [];
 
         this.opts.piecewiseFunctions.forEach(function (fn) {
             var color = fn.color || 'steelblue';
             var width = fn.width || 2;
-            var label = fn.label || '';
 
-            var data = self._evaluateFunction(fn.expr, fn.domain, fn.step, fn.samples);
-            var line = d3.line()
+            self._currentFunctionLabel = fn.label || fn.expr || 'Función';
+            var data = self._evaluateFunction(fn.expr, fn.domain, fn.step, fn.samples, self.functionScope,
+                self.xScale);
+            self._currentFunctionLabel = null;
+            var line = d3.line();
+            if (typeof line.defined === 'function') {
+                line.defined(function (d) { return d !== null; });
+            }
+            line
                 .x(function (d) { return self.xScale(d.x); })
                 .y(function (d) { return self.yScale(d.y); });
 
@@ -776,54 +1510,88 @@ define(['d3', 'math'], function (d3, math) {
                 path.attr('stroke-dasharray', '8,3,2,3');
             }
 
-            if (label && data.length > 0) {
-                var last = data[data.length - 1];
-                var fnLabelPos = self._clampToViewport(self.xScale(last.x) + 50, self.yScale(last.y) - 50, 50);
-                self.gFunctions.append('text')
-                    .attr('x', fnLabelPos.x)
-                    .attr('y', fnLabelPos.y)
-                    .style('font-size', '11px')
-                    .style('fill', color)
-                    .text(label);
-            }
         });
+        if (this.functionErrors.length) {
+            this.gFunctions.append('text')
+                .attr('class', 'jps-math-function-error')
+                .attr('x', 4)
+                .attr('y', 14)
+                .style('font-size', '12px')
+                .style('fill', '#a12622')
+                .text('Error en función: ' + this.functionErrors[0]);
+        }
     };
 
-    MathPlotWidget.prototype._evaluateFunction = function (expr, domain, step, samples) {
+    MathPlotWidget.prototype._evaluateFunction = function (expr, domain, step, samples, functionScope, xScale) {
         var data = [];
-        var start = Number(domain && domain[0]);
-        var end = Number(domain && domain[1]);
-        if (!isFinite(start) || !isFinite(end)) { return data; }
+        var view = xScale && typeof xScale.domain === 'function' ? xScale.domain() : [-5, 5];
+        var viewStart = Math.min(Number(view[0]), Number(view[1]));
+        var viewEnd = Math.max(Number(view[0]), Number(view[1]));
+        var start = domain && domain.length > 0 && domain[0] !== null && domain[0] !== '' ?
+            Number(domain[0]) : -Infinity;
+        var end = domain && domain.length > 1 && domain[1] !== null && domain[1] !== '' ?
+            Number(domain[1]) : Infinity;
+        if (!isFinite(start) && start !== -Infinity) { return data; }
+        if (!isFinite(end) && end !== Infinity) { return data; }
+        start = Math.max(start, viewStart);
+        end = Math.min(end, viewEnd);
+        if (start > end) { return data; }
 
         var requestedSamples = Number(samples);
         var hasSampleLimit = isFinite(requestedSamples) && requestedSamples > 0;
-        var sampleLimit = hasSampleLimit ? Math.max(1, Math.floor(requestedSamples)) : null;
+        var maxSamples = 20000;
+        var sampleLimit = hasSampleLimit ? Math.min(maxSamples, Math.max(1, Math.floor(requestedSamples))) : null;
         var interval = Number(step);
         var hasStep = isFinite(interval) && interval > 0;
         var count;
         var dx;
+        var pixelStart = xScale && typeof xScale === 'function' ? xScale(start) : start;
+        var pixelEnd = xScale && typeof xScale === 'function' ? xScale(end) : end;
 
         if (hasStep) {
             var span = Math.abs(end - start);
             var pointsAtStep = Math.floor(span / interval + 1e-10) + 1;
-            count = hasSampleLimit ? Math.min(sampleLimit, pointsAtStep) : pointsAtStep;
-            dx = (end >= start ? 1 : -1) * interval;
+            count = Math.min(maxSamples, hasSampleLimit ? Math.min(sampleLimit, pointsAtStep) : pointsAtStep);
+            dx = interval;
         } else {
             count = sampleLimit || 100;
-            dx = count > 1 ? (end - start) / (count - 1) : 0;
+            dx = count > 1 ? (pixelEnd - pixelStart) / (count - 1) : 0;
         }
+        var zeroSampleIndex = !hasStep && start <= 0 && end >= 0 && count > 0 &&
+            xScale && typeof xScale === 'function' ?
+                Math.max(0, Math.min(count - 1,
+                    Math.round((xScale(0) - pixelStart) / (dx || 1)))) : -1;
 
+        var scope = {};
+        Object.keys(functionScope || {}).forEach(function(name) {
+            if (name !== 'x' && name !== 'pi' && name !== 'e' &&
+                    typeof functionScope[name] === 'number' && isFinite(functionScope[name])) {
+                scope[name] = functionScope[name];
+            }
+        });
         for (var i = 0; i < count; i++) {
-            var x = start + i * dx;
+            // Derive each X value from the same live scale used by the axes and
+            // the rendered path. This avoids a second, subtly different mapping
+            // of the visible interval during zooming or panning.
+            var samplePixel = hasStep ? xScale(start + i * dx) :
+                i === zeroSampleIndex ? xScale(0) : pixelStart + i * dx;
+            var x = xScale && typeof xScale.invert === 'function' ? xScale.invert(samplePixel) : samplePixel;
             try {
-                var y = math.evaluate(expr, { x: x });
+                // Context values are a read-only mathjs scope. x is always the sampled
+                // independent variable, while pi and e remain mathjs universal constants.
+                scope.x = x;
+                var y = math.evaluate(expr, scope);
                 if (isFinite(y)) {
                     data.push({ x: x, y: y });
                 }
             } catch (e) {
-                // skip
+                var message = String(e && e.message ? e.message : e);
+                var report = (this._currentFunctionLabel || 'Expresión') + ': ' + message;
+                this.functionErrors = this.functionErrors || [];
+                if (this.functionErrors.indexOf(report) < 0) { this.functionErrors.push(report); }
             }
         }
+
         return data;
     };
 
@@ -840,16 +1608,6 @@ define(['d3', 'math'], function (d3, math) {
             var width = style.width || 2;
             var lineStyle = style.lineStyle || 'solid';
             var curveType = style.curveType || 'linear';
-
-            var labelConfig = sample.label;
-            if (typeof labelConfig === 'string') {
-                labelConfig = { text: labelConfig };
-            }
-            var labelText = labelConfig && labelConfig.text ? labelConfig.text : '';
-            var labelColor = labelConfig && labelConfig.color ? labelConfig.color : color;
-            var labelFont = labelConfig && labelConfig.font ? labelConfig.font : '11px sans-serif';
-            var labelPosition = labelConfig ? labelConfig.position : null;
-            var labelOffset = (labelConfig && labelConfig.offset) ? labelConfig.offset : null;
 
             var allPoints = [];
             if (sample.points && Array.isArray(sample.points)) {
@@ -902,53 +1660,8 @@ define(['d3', 'math'], function (d3, math) {
                     path.attr('stroke-dasharray', '8,3,2,3');
                 }
 
-                if (labelText && self.opts.showPointLabels) {
-                    var screenPoints = allPoints.map(function (p) {
-                        return { x: self.xScale(p.x), y: self.yScale(p.y) };
-                    });
-
-                    var labelScreenPos = null;
-                    if (labelPosition === 'centroid') {
-                        labelScreenPos = self._computeVisibleCentroid(screenPoints);
-                    } else if (labelPosition && typeof labelPosition === 'object' &&
-                        Number.isFinite(labelPosition.x) && Number.isFinite(labelPosition.y)) {
-                        labelScreenPos = self._clampToViewport(
-                            self.xScale(labelPosition.x),
-                            self.yScale(labelPosition.y),
-                            6
-                        );
-                    }
-
-                    if (!labelScreenPos) {
-                        labelScreenPos = self._computeVisibleCentroid(screenPoints);
-                    }
-                    if (!labelScreenPos && screenPoints.length) {
-                        labelScreenPos = self._clampToViewport(screenPoints[0].x, screenPoints[0].y, 6);
-                    }
-
-                    if (labelScreenPos) {
-                        var offsetX = (labelOffset && Number.isFinite(labelOffset.x)) ? labelOffset.x : 0;
-                        var defaultY = labelPosition === 'centroid' ? 0 : -8;
-                        var offsetY = (labelOffset && Number.isFinite(labelOffset.y)) ? labelOffset.y : defaultY;
-                        var finalPos = self._clampToViewport(
-                            labelScreenPos.x + offsetX,
-                            labelScreenPos.y + offsetY,
-                            6
-                        );
-
-                        self.gSamples.append('text')
-                            .attr('x', finalPos.x)
-                            .attr('y', finalPos.y)
-                            .attr('text-anchor', 'middle')
-                            .style('font', labelFont)
-                            .style('fill', labelColor)
-                            .text(labelText);
-                    }
-                }
             } else {
-                var sampleLabelBase = labelText;
-
-                allPoints.forEach(function (pt, idx) {
+                allPoints.forEach(function (pt) {
                     var g = self.gSamples.append('g')
                         .attr('transform', 'translate(' + self.xScale(pt.x) + ',' + self.yScale(pt.y) + ')');
 
@@ -1049,18 +1762,6 @@ define(['d3', 'math'], function (d3, math) {
                             pointLabelText = pt.label;
                         }
 
-                        if (!pointLabelText) {
-                            if (allPoints.length > 1 && sampleLabelBase) {
-                                pointLabelText = sampleLabelBase + '[' + idx + ']';
-                                pointLabelColor = labelColor;
-                                pointLabelFont = labelFont;
-                            } else if (allPoints.length === 1 && sampleLabelBase) {
-                                pointLabelText = sampleLabelBase;
-                                pointLabelColor = labelColor;
-                                pointLabelFont = labelFont;
-                            }
-                        }
-
                         if (pointLabelText) {
                             g.append('text')
                                 .attr('x', 0)
@@ -1083,6 +1784,10 @@ define(['d3', 'math'], function (d3, math) {
             this._setupZoom();
         } else if (!this.opts.enableZoomPan && hadZoom) {
             this.svg.on('.zoom', null);
+            this.svg.on('wheel.axiszoom', null);
+            this._removeTouchHandlers();
+            this._touchGesture = null;
+            if (typeof this.svg.style === 'function') { this.svg.style('touch-action', 'auto'); }
             this.svg.property('__zoom', d3.zoomIdentity);
             this.zoom = null;
         } else if (this.opts.enableZoomPan && this.zoom && newOpts.zoomScaleExtent) {

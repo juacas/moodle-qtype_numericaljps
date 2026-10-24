@@ -248,7 +248,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             });
             view.body.textContent = t('loading');
             try {
-                const definitions = await detail('plots', ctx.id);
+                const plotdata = await detail('plots', ctx.id);
+                const definitions = plotdata.plots || {};
+                const functionvars = plotdata.functionvars || {};
                 view.body.replaceChildren();
                 if (!Object.keys(definitions).length) { view.body.textContent = t('noplots'); return; }
                 // The question edit page does not otherwise need the MathPlot dependencies.
@@ -265,7 +267,8 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                         card.appendChild(canvas);
                         view.body.appendChild(card);
                         if (definition.__error) { canvas.textContent = definition.__error; return; }
-                        renderer.render(canvas, Object.assign({width: 'auto', height: 300}, definition))
+                        renderer.render(canvas, Object.assign({width: 'auto', height: 300}, definition),
+                            functionvars[name] || {})
                             .then(() => {
                                 if (canvas.isConnected) { rendered.push([renderer, canvas, definition]); }
                                 else { renderer.destroy(canvas, definition).catch(report); }
@@ -341,8 +344,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             translate,
             opener,
             sections: [
-                {title: t('attachments'), previous: previous.files, incoming: incoming.files},
-                {title: t('plots'), previous: ContextDiff.plotEntries(previous, name => t('inlineplot', name)),
+                {title: t('attachments'), format: 'csv', previous: previous.files, incoming: incoming.files},
+                {title: t('plots'), format: 'json',
+                    previous: ContextDiff.plotEntries(previous, name => t('inlineplot', name)),
                     incoming: ContextDiff.plotEntries(incoming, name => t('inlineplot', name))}
             ],
             buttons: [

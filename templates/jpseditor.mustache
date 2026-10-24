@@ -8,22 +8,23 @@
 <body id="jpsEditorBody">
   <div id="toolbar">
     <div class="jps-toolbar-fields">
-      <span id="contextSharedWarningIcon" class="jps-context-shared-warning-icon" role="img" tabindex="0"
-            aria-label="{{sharedwarning}}" title="{{sharedwarning}}" data-bs-toggle="tooltip"
-            data-bs-placement="bottom"{{^sharedwarning}} hidden{{/sharedwarning}}>⚠️</span>
+      <button id="contextSharedWarningIcon" type="button" class="jps-context-shared-warning-icon"
+            aria-label="{{#str}} contextui_sharedwarningicon, qtype_numericaljps {{/str}}"
+            title="{{sharedwarning}}" data-bs-toggle="tooltip" data-bs-placement="bottom"
+            {{^sharedwarning}}hidden{{/sharedwarning}}>⚠️</button>
       <span id="jpscontext_uuid_badge" class="badge" title="Context UUID">UUID:</span>
-      <label class="badge" for="jpsContextName" title="Title of the context">Nombre:</label>
-      <input id="jpsContextName" type="text" placeholder="Nombre del contexto" />
-      <label class="badge" for="jpsContextDescription">Descripción:</label>
-      <input id="jpsContextDescription" type="text" placeholder="Descripción opcional" />
+      <label class="badge" for="jpsContextName">{{#str}} contextui_name_label, qtype_numericaljps {{/str}}</label>
+      <input id="jpsContextName" type="text" placeholder="{{#str}} contextui_nameplaceholder, qtype_numericaljps {{/str}}" />
+      <label class="badge" for="jpsContextDescription">{{#str}} contextui_description_label, qtype_numericaljps {{/str}}</label>
+      <input id="jpsContextDescription" type="text" placeholder="{{#str}} contextui_descriptionplaceholder, qtype_numericaljps {{/str}}" />
     </div>
     <div class="jps-toolbar-actions">
       <button id="saveBtn" class="jps-toolbar-button" title="Save">Save</button>
       <button id="saveCopyBtn" class="jps-toolbar-button" title="Save as copy">Save as copy</button>
       <button id="filesBtn" class="jps-toolbar-button jps-toolbar-button-icon" type="button" title="Gestionar adjuntos de datos" aria-label="Gestionar adjuntos de datos">📎</button>
-      <span id="dirtyIndicator" class="jps-dirty-indicator" role="status"
-            title="JPScript modificado. No olvides grabar antes de cerrar."
-            aria-label="JPScript modificado. No olvides grabar antes de cerrar." hidden>⚠</span>
+      <button id="dirtyIndicator" type="button" class="jps-dirty-indicator"
+            title="{{#str}} contextui_dirtyindicator, qtype_numericaljps {{/str}}"
+            aria-label="{{#str}} contextui_dirtyindicator, qtype_numericaljps {{/str}}" hidden>⚠</button>
       <button id="exitBtn" class="jps-toolbar-button" title="Exit">Exit</button>
       <button id="sampleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Load sample code">{{#pix}} icons8-user-manual-48, qtype_numericaljps {{/pix}}</button>
       <button id="themeToggleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Toggle light/dark theme">{{#pix}}icons8-change-theme-48, qtype_numericaljps {{/pix}}</button>
