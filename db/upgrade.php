@@ -28,6 +28,26 @@
  * @param int $oldversion the version we are upgrading from.
  */
 function xmldb_qtype_numericaljps_upgrade($oldversion) {
+    global $DB;
+
+    if ($oldversion < 2026102501) {
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('qtype_numericaljps_run');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $table->add_field('contextid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('contextversion', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('durationus', XMLDB_TYPE_INTEGER, '20', null, XMLDB_NOTNULL);
+        $table->add_field('steps', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('failed', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('contextfk', XMLDB_KEY_FOREIGN, ['contextid'], 'qtype_numericaljps_context', ['id']);
+        $table->add_index('contexttimeidx', XMLDB_INDEX_NOTUNIQUE, ['contextid', 'timecreated']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026102501, 'qtype', 'numericaljps');
+    }
     // Automatically generated Moodle v4.1.0 release upgrade line.
     // Put any upgrade step following this.
 

@@ -16,6 +16,12 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+if ($hassiteconfig) {
+    $ADMIN->add('qtypesettings', new admin_externalpage('qtype_numericaljps_executionstats',
+        get_string('executionstats_title', 'qtype_numericaljps'),
+        new moodle_url('/question/type/numericaljps/executionstats.php'), 'moodle/site:config'));
+}
+
 if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_configtext(
         'qtype_numericaljps/executionlimit',
@@ -24,4 +30,10 @@ if ($ADMIN->fulltree) {
         '10000',
         '/^(?:[1-9][0-9]*|(?:[1-9][0-9]*(?:\.[0-9]+)?|0*\.[0-9]*[1-9][0-9]*)(?:ms|s))$/'
     ));
+    if ($hassiteconfig) {
+        $link = html_writer::link(new moodle_url('/question/type/numericaljps/executionstats.php'),
+            get_string('executionstats_open', 'qtype_numericaljps'), ['class' => 'btn btn-secondary']);
+        $settings->add(new admin_setting_description('qtype_numericaljps/executionstatslink',
+            get_string('executionstats_title', 'qtype_numericaljps'), $link));
+    }
 }

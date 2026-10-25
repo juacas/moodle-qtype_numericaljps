@@ -88,6 +88,9 @@ define([], function() {
      * @returns {HTMLElement} Detail button.
      */
     function metric(kind, label, count, onDetail) {
+        if (!onDetail) {
+            return node('span', 'jps-context-metric', label + ': ' + (count ?? 0));
+        }
         const button = node('button', 'jps-context-metric', label + ': ' + (count ?? 0));
         button.type = 'button';
         button.dataset.jpsDetail = kind;
@@ -128,6 +131,7 @@ define([], function() {
             metric('plots', t('plots'), ctx.outputplots, options.onDetail)
         );
         card.appendChild(stats);
+        if (options.readOnly) { return; }
         const actions = node('div', 'jps-context-actions');
         if (options.onSelect) {
             const select = node('button', 'btn btn-primary btn-sm', t('select'));

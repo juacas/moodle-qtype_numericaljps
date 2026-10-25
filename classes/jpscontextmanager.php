@@ -488,7 +488,10 @@ class jpscontextmanager {
                 'activities' => $counts['activities'],
             ]);
         }
+        $transaction = $DB->start_delegated_transaction();
+        $DB->delete_records('qtype_numericaljps_run', ['contextid' => $id]);
         $DB->delete_records('qtype_numericaljps_context', ['id' => $id]);
+        $transaction->allow_commit();
         return true;
     }
     /**

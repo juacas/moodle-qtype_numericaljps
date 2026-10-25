@@ -107,6 +107,14 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // Run script.
         $scripter = new qtype_numericaljps\jpscripter($jpscontext);
         $scripter->run_script();
+        $runtimeinfo = $jpscontext->runtimeinfo ?? null;
+        if (!empty($runtimeinfo->terminated) || !empty($runtimeinfo->error)) {
+            // Do not initialise or persist a question step with values from a
+            // partially executed script. Moodle saves attempts only after
+            // question initialisation succeeds.
+            $reason = $runtimeinfo->error ?? $runtimeinfo->reason ?? get_string('unknownerror', 'error');
+            throw new \moodle_exception('attemptscriptfailed', 'qtype_numericaljps', '', $reason);
+        }
         return $scripter->get_context();
     }
 

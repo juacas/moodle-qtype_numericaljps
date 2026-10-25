@@ -24,8 +24,32 @@
  */
 
 $string['acceptederror'] = 'Accepted error';
+$string['attemptscriptfailed'] = 'This question attempt could not start because its JPScript did not complete successfully: {$a}. No attempt was saved. You can try starting again after the timeout or script problem is resolved.';
 $string['executionlimit'] = 'JPScript execution limit';
 $string['executionlimit_desc'] = 'Enter a maximum number of steps (for example, 10000) or a maximum time measured from the first step (for example, 500ms or 2s).';
+$string['executionstats_title'] = 'JPScript execution statistics';
+$string['executionstats_intro'] = 'Measurements begin after this feature is installed. Times include script parsing and execution. Controlled script failures are included.';
+$string['executionstats_overview'] = 'Platform overview';
+$string['executionstats_slowestaverage'] = 'Highest average execution time';
+$string['executionstats_slowestmaximum'] = 'Highest maximum execution time';
+$string['executionstats_context'] = 'Context';
+$string['executionstats_owner'] = 'Owner';
+$string['executionstats_courses'] = 'Courses using this JPScript';
+$string['executionstats_open'] = 'View execution statistics';
+$string['executionstats_runs'] = 'Runs';
+$string['executionstats_failures'] = 'Failures';
+$string['executionstats_mintime'] = 'Minimum time';
+$string['executionstats_avgtime'] = 'Average time';
+$string['executionstats_maxtime'] = 'Maximum time';
+$string['executionstats_minsteps'] = 'Minimum steps';
+$string['executionstats_avgsteps'] = 'Average steps';
+$string['executionstats_maxsteps'] = 'Maximum steps';
+$string['executionstats_nodata'] = 'No saved context executions have been measured yet.';
+$string['executionstats_viewcontext'] = 'View context card';
+$string['event_context_executed'] = 'JPScript context executed';
+$string['event_context_completed'] = 'completed';
+$string['event_context_failed'] = 'failed';
+$string['event_context_executed_description'] = 'JPScript context {$a->contextid} (version {$a->version}) {$a->status} in {$a->milliseconds} ms using {$a->steps} steps.';
 $string['addmoreanswerblanks'] = 'Blanks for {no} more answers';
 $string['addmoreunitblanks'] = 'Blanks for {no} more units';
 $string['answercolon'] = 'Answer:';
