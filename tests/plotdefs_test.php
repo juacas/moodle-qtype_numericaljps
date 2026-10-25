@@ -313,6 +313,7 @@ final class plotdefs_test extends \advanced_testcase {
         require_once(__DIR__ . '/../question.php');
         $source = '<p>Before <span class="jps-inline-plot" data-jps-plot="chart" '
             . 'data-jps-width="640" data-jps-height="360" data-jps-alt="Power &amp; time" '
+            . 'data-jps-align="right" '
             . 'contenteditable="false">[plot-chart]</span> after.</p>';
         $definition = ['engine' => 'plotly', 'figure' => ['data' => [], 'layout' => []]];
 
@@ -324,6 +325,7 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertStringContainsString('display:block;width:100%;height:100%', $html);
         $this->assertStringContainsString('aria-label="Power &amp; time"', $html);
         $this->assertStringContainsString('width:640px;height:360px', $html);
+        $this->assertStringContainsString('float:right;margin:0 0 .5em .75em', $html);
         preg_match('/data-mathplotwidget="([^"]+)"/', $html, $matches);
         $decoded = json_decode(rawurldecode($matches[1]), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(640, $decoded['figure']['layout']['width']);

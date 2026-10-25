@@ -394,12 +394,20 @@ class qtype_numericaljps_question extends question_graded_automatically {
             if (!$properties) {
                 return $div;
             }
+            $style = 'display:inline-block;vertical-align:middle;width:' . $width . 'px;height:' . $height .
+                'px;max-width:100%;overflow:hidden';
+            if ($properties['align'] === 'left') {
+                $style .= ';float:left;margin:0 .75em .5em 0';
+            } else if ($properties['align'] === 'right') {
+                $style .= ';float:right;margin:0 0 .5em .75em';
+            } else if ($properties['align'] === 'center') {
+                $style .= ';display:block;clear:both;margin:.5em auto';
+            }
             return html_writer::tag('span', $div, [
                 'class' => 'jps-inline-plot-rendered',
                 'role' => 'img',
                 'aria-label' => $properties['alt'] ?: $plotname,
-                'style' => 'display:inline-block;vertical-align:middle;width:' . $width . 'px;height:' . $height .
-                    'px;max-width:100%;overflow:hidden'
+                'style' => $style
             ]);
         };
 
@@ -411,7 +419,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 if ($name !== (string)$plotname || !preg_match('~\bjps-inline-plot\b~', $match[0])) {
                     return $match[0];
                 }
-                $properties = ['width' => 560, 'height' => 320, 'alt' => ''];
+                $properties = ['width' => 560, 'height' => 320, 'alt' => '', 'align' => ''];
                 foreach (['width', 'height', 'alt'] as $field) {
                     if (preg_match('~\bdata-jps-' . $field . '\s*=\s*(["\'])(.*?)\1~is', $match[0], $attribute)) {
                         $value = html_entity_decode($attribute[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -420,6 +428,12 @@ class qtype_numericaljps_question extends question_graded_automatically {
                         } else if (ctype_digit($value) && (int)$value >= 120 && (int)$value <= 2400) {
                             $properties[$field] = (int)$value;
                         }
+                    }
+                }
+                if (preg_match('~\bdata-jps-align\s*=\s*(["\'])(.*?)\1~is', $match[0], $attribute)) {
+                    $alignment = strtolower(html_entity_decode($attribute[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    if (in_array($alignment, ['left', 'center', 'right'], true)) {
+                        $properties['align'] = $alignment;
                     }
                 }
                 return $render($properties);

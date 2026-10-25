@@ -19,6 +19,22 @@
     outline-offset: 2px;
 }
 
+.jps-inline-plot[data-jps-align="left"] {
+    float: left;
+    margin: 0 .75em .5em 0;
+}
+
+.jps-inline-plot[data-jps-align="right"] {
+    float: right;
+    margin: 0 0 .5em .75em;
+}
+
+.jps-inline-plot[data-jps-align="center"] {
+    display: block;
+    clear: both;
+    margin: .5em auto;
+}
+
 .jps-inline-plot-host {
     position: absolute;
     inset: 0;

@@ -13,7 +13,8 @@ test('TinyMCE saves an inline plot as its marker and image properties only', () 
   }, {filename: file});
 
   const event = {format: 'html', content: '<p><span class="jps-inline-plot" data-jps-plot="signal" '
-    + 'data-jps-width="640" data-jps-height="360" data-jps-alt="Signal &amp; spectrum">'
+    + 'data-jps-width="640" data-jps-height="360" data-jps-alt="Signal &amp; spectrum" '
+    + 'data-jps-align="right">'
     + '<span class="jps-inline-plot-host"><svg><path d="M0 0"/></svg></span>'
     + '<img class="jps-inline-plot-control" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" '
     + 'alt="Signal &amp; spectrum"></span></p>'};
@@ -23,6 +24,7 @@ test('TinyMCE saves an inline plot as its marker and image properties only', () 
   expect(event.content).toContain('data-jps-width="640"');
   expect(event.content).toContain('data-jps-height="360"');
   expect(event.content).toContain('data-jps-alt="Signal &amp; spectrum"');
+  expect(event.content).toContain('data-jps-align="right"');
   expect(event.content).toContain('[plot-signal]');
   expect(event.content).not.toContain('<svg');
   expect(event.content).not.toContain('jps-inline-plot-control');
@@ -40,8 +42,11 @@ test('TinyMCE removes block-based previews before parsing inline plot content', 
 
   const node = document.createElement('div');
   node.innerHTML = '<p><span class="jps-inline-plot" data-jps-plot="signal" data-jps-width="640" '
-    + 'data-jps-height="360"><span class="jps-inline-plot-host"><div class="plotly">'
-    + '<svg></svg></div></span></span></p>';
+    + 'data-jps-height="360"><span class="jps-inline-plot-host"></span></span></p>';
+  const preview = document.createElement('div');
+  preview.className = 'plotly';
+  preview.innerHTML = '<svg></svg>';
+  node.querySelector('.jps-inline-plot-host').appendChild(preview);
   module.beforeSerialize({node});
 
   expect(node.innerHTML).toContain('[plot-signal]');

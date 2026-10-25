@@ -27,6 +27,8 @@ define([
     };
 
     const marker = name => '[plot-' + name + ']';
+    const alignments = {alignleft: 'left', aligncenter: 'center', alignright: 'right'};
+    const validAlignment = value => ['left', 'center', 'right'].includes(value) ? value : '';
 
     const getWidgets = editor => Array.from(editor.getBody().querySelectorAll('.' + WIDGET + '[data-jps-plot]'));
 
@@ -47,6 +49,8 @@ define([
         saved.setAttribute('data-jps-width', String(dimension(widget.getAttribute('data-jps-width'), DEFAULT_WIDTH)));
         saved.setAttribute('data-jps-height', String(dimension(widget.getAttribute('data-jps-height'), DEFAULT_HEIGHT)));
         saved.setAttribute('data-jps-alt', widget.getAttribute('data-jps-alt') || '');
+        const alignment = validAlignment(widget.getAttribute('data-jps-align'));
+        if (alignment) { saved.setAttribute('data-jps-align', alignment); }
         saved.setAttribute('contenteditable', 'false');
         saved.textContent = marker(name);
         widget.replaceWith(saved);
@@ -88,7 +92,7 @@ define([
         const link = doc.createElement('link');
         link.id = 'jps-inline-plot-styles';
         link.rel = 'stylesheet';
-        link.href = M.cfg.wwwroot + '/question/type/numericaljps/css/inlineplots.css';
+        link.href = M.cfg.wwwroot + '/question/type/numericaljps/css/inlineplots.css?rev=' + M.cfg.jsrev;
         doc.head.appendChild(link);
     };
 
@@ -348,16 +352,25 @@ define([
             // Moodle's image toolbar also appears for the transparent resize control. Its
             // image dialog would replace that control and break the plot preview.
             state.imageButtonHandler = event => {
-                const button = event.target.closest && event.target.closest(
-                    '[data-mce-name="tiny_media_image"], [data-mce-name="image"]');
+                const button = event.target.closest && event.target.closest('[data-mce-name]');
                 if (!button || window.tinymce?.activeEditor !== editor) { return; }
+                const action = button.getAttribute('data-mce-name');
+                if (action !== 'tiny_media_image' && action !== 'image' && !alignments[action]) { return; }
                 const selected = editor.selection.getNode();
                 const widget = selected && selected.matches && selected.matches('.jps-inline-plot-control') &&
                     selected.closest('.' + WIDGET);
                 if (!widget) { return; }
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                properties(editor, state, widget);
+                if (alignments[action]) {
+                    editor.undoManager.transact(() => {
+                        widget.dataset.jpsAlign = alignments[action];
+                        editor.setDirty(true);
+                    });
+                    editor.nodeChanged();
+                } else {
+                    properties(editor, state, widget);
+                }
             };
             document.addEventListener('click', state.imageButtonHandler, true);
             // TinyMCE consumes image double-clicks before they reach the image node.
