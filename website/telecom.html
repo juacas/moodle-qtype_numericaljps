@@ -1,8 +1,1096 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Ready-to-adapt problem patterns for communication systems and signal processing."><title>Telecom engineering examples · Numerical JPScript</title><link rel="icon" href="assets/images/JPScriptLogo_small_notext.png"><link rel="stylesheet" href="assets/css/site.css"></head><body><header class="site-header"><a class="brand" href="index.html"><img src="assets/images/JPScriptLogo_small.png" alt=""><span>Numerical <b>JPScript</b></span></a><nav aria-label="{'home': 'Home', 'teachers': 'For teachers', 'cases': 'Use cases', 'contexts': 'Contexts', 'ide': 'IDE', 'plots': 'Plots', 'language': 'Language', 'telecom': 'Telecom', 'students': 'For students', 'admins': 'For administrators'}"><a class="" href="index.html">Presentation</a><a class="" href="teachers.html">For teachers</a><a class="" href="cases.html">Use cases</a><a class="" href="contexts.html">Context manager</a><a class="" href="ide.html">JPScript IDE</a><a class="" href="plots.html">Plot system</a><a class="" href="language.html">Language reference</a><a class="active" href="telecom.html">Telecom examples</a><a class="" href="students.html">For students</a><a class="" href="admins.html">For administrators</a></nav><a class="lang" href="es/telecom.html" lang="es">Español</a></header><main><div class="page-heading"><p class="eyebrow">Numerical JPScript · Moodle</p><h1>Telecom engineering examples</h1><p>Ready-to-adapt problem patterns for communication systems and signal processing.</p></div><div class="content">
-<p class="lead">These examples show how a shared JPScript context can turn a model into a family of question variants.</p><div class="case-grid"><article><span class="tag">Link budget</span><h2>Received power</h2><pre><code>var txdbm = 20;
-var distanceKm = 0.8;
-var frequencyMHz = 2400;
-pathLoss = 32.44 + 20*log10(frequencyMHz) + 20*log10(distanceKm);
-receivedDbm = txdbm - pathLoss;
-outputvars = [txdbm, distanceKm, frequencyMHz, pathLoss, receivedDbm];</code></pre><p>Ask students to calculate path loss, received power, or the maximum distance for a threshold.</p></article><article><span class="tag">Digital modulation</span><h2>Noise and BER exploration</h2><p>Generate a bit energy and noise level, derive an approximate signal-to-noise ratio, and use MathPlot or Plotly to visualize how the response changes as the parameter varies.</p></article><article><span class="tag">Coordinate questions</span><h2>One scenario, several questions</h2><p>Reuse a context for a channel model, then ask in sequence about attenuation, received signal, margin and the effect of changing a component. Use majpscript when the sequence belongs in one Cloze question.</p></article></div><p><a href="plots.html">Open the live plot demonstrations →</a></p>
-</div></main><footer class="site-footer"><div><a href="index.html" class="footer-brand"><img src="assets/images/JPScriptLogo_small.png" alt="Numerical JPScript"></a><p>Open source question type for Moodle</p></div><div class="institution-logos"><a href="https://www.uva.es"><img src="assets/images/logo-cuatricromia-negativo.png" alt="Universidad de Valladolid"></a><a href="https://eduvalab.uva.es"><img src="assets/images/eduvalab-logo.png" alt="EduvaLab"></a></div><p class="copyright">Numerical JPScript · <a href="https://github.com/juacas/moodle-qtype_numericaljps">GitHub</a> · <a href="es/telecom.html">Español</a></p></footer></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Seven majpscript and numericaljps exercises with random models, CSV data and interactive plots."><title>Examples · JPScript for Moodle</title><link rel="icon" href="assets/images/JPScriptLogo_small_notext.png"><link rel="stylesheet" href="assets/css/site.css"></head><body><header class="site-header"><a class="brand" href="index.html"><img src="assets/images/JPScriptLogo_small.png" alt=""><span><b>JPScript</b> for Moodle</span></a><nav aria-label="{'home': 'Home', 'teachers': 'For teachers', 'majpscript': 'majpscript', 'cases': 'Use cases', 'contexts': 'Contexts', 'ide': 'IDE', 'plots': 'Plots', 'language': 'Language', 'telecom': 'Examples', 'students': 'For students', 'admins': 'For administrators'}"><a class="" href="index.html">Presentation</a><a class="" href="teachers.html">For teachers</a><a class="" href="majpscript.html">majpscript</a><a class="" href="cases.html">Use cases</a><a class="" href="contexts.html">Context manager</a><a class="" href="ide.html">JPScript IDE</a><a class="" href="plots.html">Plot system</a><a class="" href="language.html">Language reference</a><a class="active" href="telecom.html">Examples</a><a class="" href="students.html">For students</a><a class="" href="admins.html">For administrators</a></nav><a class="lang" href="es/telecom.html" lang="es">Español</a></header><main><div class="page-heading"><p class="eyebrow">JPScript · Moodle</p><h1>Examples</h1><p>Seven majpscript and numericaljps exercises with random models, CSV data and interactive plots.</p></div><div class="content"><p class="lead">Seven exercises to get started: six majpscript questions, including a random RLC circuit, and a real numericaljps question with five plots. Each shows its JPScript, plot and question text.</p>
+<div class="actions"><a class="button primary" href="assets/ejemplos_majpscript_con_plots.zip" download>Download examples with plots</a></div>
+<div class="note"><p>The circuit uses analytical MathPlot functions with scalar values from each attempt. The five CSV examples show fixed data. Example 7 displays four original plots; the grafff series uses the literal values of its variables for illustration.</p></div>
+<nav class="example-index" aria-label="Example index">
+<a href="#example-06_circuitos">Series RLC circuit</a>
+<a href="#example-01_morfologia">Morphology</a>
+<a href="#example-02_concordancia">Agreement</a>
+<a href="#example-03_historia">Historical timeline</a>
+<a href="#example-04_arte">Art history</a>
+<a href="#example-05_bibliografia">Bibliographic lookup</a>
+<a href="#example-07_numericaljps_demo">A numericaljps question with four plots</a>
+</nav>
+<section class="example-tutorial" id="example-06_circuitos"><div class="example-heading"><span class="tag">Circuits</span><h2>01 · Series RLC circuit</h2></div><p>A reproducible random generator sets R, L, C, frequency and RMS voltage for each attempt. MathPlot evaluates the analytical RMS, active and signed reactive current curves for that same circuit, with no inline sample series.</p><h3>How the script works</h3><ol class="example-steps"><li><code>seedRandom(userid + attemptid)</code> gives stable variants. Integer ranges are R = 20–80 Ω, L = 40–220 mH, C = 30–150 µF, f = 40–120 Hz and V = 100–240 V RMS.</li><li>The script converts mH and µF to SI units, calculates <code>X = 2πfL − 1/(2πfC)</code> and complex impedance <code>Z = R + iX</code>.</li><li>It publishes <code>I = V/|Z|</code>, <code>Iact = VR/|Z|²</code> and signed <code>Ireact = −VX/|Z|²</code>. The three MathPlot expressions evaluate these formulas over the visible frequency range using the attempt's scalar outputs.</li></ol>
+<div class="example-chart plot-host example-chart-mathplot" id="example-plot-1" role="img" aria-label="respuesta-rlc"></div><script type="application/json" id="example-figure-1">{"plot": {"engine": "mathplot", "definition": {"width": "auto", "height": 410, "showGrid": true, "enableZoomPan": true, "showCursorReadout": true, "autoScaleX": false, "autoScaleY": true, "initialFrame": {"xDomain": [10, 180], "yDomain": [-5, 8]}, "margin": {"top": 25, "right": 35, "bottom": 50, "left": 60}, "legendPosition": "footer", "axes": {"xLabel": "Frequency (Hz)", "yLabel": "Current (A)", "style": "frame"}, "piecewiseFunctions": [{"expr": "V / sqrt((R^2 + (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000))^2))", "domain": [10, 180], "samples": 1200, "label": "RMS current", "color": "#176fc1", "width": 3}, {"expr": "V * R / (R^2 + (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000))^2)", "domain": [10, 180], "samples": 1200, "label": "Active current", "color": "#df6844", "width": 2.5}, {"expr": "-V * (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000)) / (R^2 + (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000))^2)", "domain": [10, 180], "samples": 1200, "label": "Reactive current", "color": "#26a58a", "width": 2.5}]}}, "scope": {"R": 40, "L_mH": 120, "C_uF": 68, "V": 160}}</script>
+<div class="example-source-grid">
+<p class="example-demo-note">Website illustration: R = 40 Ω, L = 120 mH, C = 68 µF and V = 160 V. Moodle uses each attempt’s values.</p>
+<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code"><span class="jps-function">seedRandom</span>(userid <span class="jps-operator">+</span> attemptid);
+R <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">20</span>, <span class="jps-number">80</span>);          <span class="jps-comment">// Ω</span>
+L_mH <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">40</span>, <span class="jps-number">220</span>);     <span class="jps-comment">// mH</span>
+C_uF <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">30</span>, <span class="jps-number">150</span>);     <span class="jps-comment">// µF</span>
+f <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">40</span>, <span class="jps-number">120</span>);        <span class="jps-comment">// Hz</span>
+V <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">100</span>, <span class="jps-number">240</span>);      <span class="jps-comment">// V eficaces</span>
+
+<span class="jps-keyword">var</span> L <span class="jps-operator">=</span> L_mH <span class="jps-operator">/</span> <span class="jps-number">1000</span>;
+<span class="jps-keyword">var</span> C <span class="jps-operator">=</span> C_uF <span class="jps-operator">/</span> <span class="jps-number">1000000</span>;
+<span class="jps-keyword">var</span> omega <span class="jps-operator">=</span> <span class="jps-number">2</span> <span class="jps-operator">*</span> pi <span class="jps-operator">*</span> f;
+XL <span class="jps-operator">=</span> omega <span class="jps-operator">*</span> L;
+XC <span class="jps-operator">=</span> <span class="jps-number">1</span> <span class="jps-operator">/</span> (omega <span class="jps-operator">*</span> C);
+<span class="jps-keyword">var</span> X <span class="jps-operator">=</span> XL <span class="jps-operator">-</span> XC;
+impedancia <span class="jps-operator">=</span> R <span class="jps-operator">+</span> X <span class="jps-operator">*</span> <span class="jps-number">1i</span>;
+modulo <span class="jps-operator">=</span> <span class="jps-function">abs</span>(impedancia);
+<span class="jps-keyword">var</span> Z2 <span class="jps-operator">=</span> R <span class="jps-operator">*</span> R <span class="jps-operator">+</span> X <span class="jps-operator">*</span> X;
+corriente <span class="jps-operator">=</span> V <span class="jps-operator">/</span> modulo;
+corriente_activa <span class="jps-operator">=</span> V <span class="jps-operator">*</span> R <span class="jps-operator">/</span> Z2;
+corriente_reactiva <span class="jps-operator">=</span> <span class="jps-operator">-</span>V <span class="jps-operator">*</span> X <span class="jps-operator">/</span> Z2;
+potencia <span class="jps-operator">=</span> V <span class="jps-operator">*</span> corriente_activa;
+f_resonancia <span class="jps-operator">=</span> <span class="jps-number">1</span> <span class="jps-operator">/</span> (<span class="jps-number">2</span> <span class="jps-operator">*</span> pi <span class="jps-operator">*</span> <span class="jps-function">sqrt</span>(L <span class="jps-operator">*</span> C));
+
+<span class="jps-keyword">if</span> (X <span class="jps-operator">&gt;</span> <span class="jps-number">0</span>) {
+    componente <span class="jps-operator">=</span> <span class="jps-string">&quot;bobina&quot;</span>; alias_componente <span class="jps-operator">=</span> <span class="jps-string">&quot;inductor&quot;</span>;
+    comportamiento <span class="jps-operator">=</span> <span class="jps-string">&quot;inductivo&quot;</span>;
+    distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;capacitivo&quot;</span>; distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;resistivo&quot;</span>;
+} <span class="jps-keyword">else</span> {
+    componente <span class="jps-operator">=</span> <span class="jps-string">&quot;condensador&quot;</span>; alias_componente <span class="jps-operator">=</span> <span class="jps-string">&quot;capacitor&quot;</span>;
+    comportamiento <span class="jps-operator">=</span> <span class="jps-string">&quot;capacitivo&quot;</span>;
+    distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;inductivo&quot;</span>; distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;resistivo&quot;</span>;
+}
+</code></pre></details>
+<details><summary>Plot JSON · respuesta-rlc</summary><pre><code>{
+  &quot;engine&quot;: &quot;mathplot&quot;,
+  &quot;definition&quot;: {
+    &quot;width&quot;: &quot;auto&quot;,
+    &quot;height&quot;: 410,
+    &quot;showGrid&quot;: true,
+    &quot;enableZoomPan&quot;: true,
+    &quot;showCursorReadout&quot;: true,
+    &quot;autoScaleX&quot;: false,
+    &quot;autoScaleY&quot;: true,
+    &quot;initialFrame&quot;: {
+      &quot;xDomain&quot;: [
+        10,
+        180
+      ],
+      &quot;yDomain&quot;: [
+        -5,
+        8
+      ]
+    },
+    &quot;margin&quot;: {
+      &quot;top&quot;: 25,
+      &quot;right&quot;: 35,
+      &quot;bottom&quot;: 50,
+      &quot;left&quot;: 60
+    },
+    &quot;legendPosition&quot;: &quot;footer&quot;,
+    &quot;axes&quot;: {
+      &quot;xLabel&quot;: &quot;Frequency (Hz)&quot;,
+      &quot;yLabel&quot;: &quot;Current (A)&quot;,
+      &quot;style&quot;: &quot;frame&quot;
+    },
+    &quot;piecewiseFunctions&quot;: [
+      {
+        &quot;expr&quot;: &quot;V / sqrt((R^2 + (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000))^2))&quot;,
+        &quot;domain&quot;: [
+          10,
+          180
+        ],
+        &quot;samples&quot;: 1200,
+        &quot;label&quot;: &quot;RMS current&quot;,
+        &quot;color&quot;: &quot;#176fc1&quot;,
+        &quot;width&quot;: 3
+      },
+      {
+        &quot;expr&quot;: &quot;V * R / (R^2 + (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000))^2)&quot;,
+        &quot;domain&quot;: [
+          10,
+          180
+        ],
+        &quot;samples&quot;: 1200,
+        &quot;label&quot;: &quot;Active current&quot;,
+        &quot;color&quot;: &quot;#df6844&quot;,
+        &quot;width&quot;: 2.5
+      },
+      {
+        &quot;expr&quot;: &quot;-V * (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000)) / (R^2 + (2*pi*x*L_mH/1000 - 1/(2*pi*x*C_uF/1000000))^2)&quot;,
+        &quot;domain&quot;: [
+          10,
+          180
+        ],
+        &quot;samples&quot;: 1200,
+        &quot;label&quot;: &quot;Reactive current&quot;,
+        &quot;color&quot;: &quot;#26a58a&quot;,
+        &quot;width&quot;: 2.5
+      }
+    ]
+  }
+}</code></pre></details>
+<details><summary>Question text · enunciado.html</summary><pre><code>&lt;h3&gt;Circuito RLC serie&lt;/h3&gt;
+&lt;p&gt;Una resistencia de [R] Ω, una bobina de [L_mH] mH y un condensador de [C_uF] µF ideales están conectados en serie a una fuente de [f] Hz y [V] V eficaces.&lt;/p&gt;
+&lt;p&gt;La gráfica muestra la corriente eficaz, su componente activa y su componente reactiva con signo en función de la frecuencia. La componente reactiva es negativa cuando el circuito es inductivo.&lt;/p&gt;
+&lt;p&gt;1. ¿Qué componente aporta la reactancia de mayor módulo? {1:SHORTANSWER:=[componente]~=[alias_componente]}&lt;/p&gt;
+&lt;p&gt;2. El comportamiento global es: {1:MULTICHOICE_S:=[comportamiento]~[distractor1]~[distractor2]}&lt;/p&gt;
+&lt;p&gt;3. Módulo de la impedancia en Ω, ±0,01 Ω: {1:NUMERICAL:=[modulo]:0.01}&lt;/p&gt;
+&lt;p&gt;4. Corriente eficaz en A, ±0,001 A: {1:NUMERICAL:=[corriente]:0.001}&lt;/p&gt;
+&lt;p&gt;5. Corriente activa en A, ±0,001 A: {1:NUMERICAL:=[corriente_activa]:0.001}&lt;/p&gt;
+&lt;p&gt;6. Corriente reactiva con signo en A, ±0,001 A: {1:NUMERICAL:=[corriente_reactiva]:0.001}&lt;/p&gt;
+&lt;p&gt;7. Potencia activa en W, ±0,1 W: {1:NUMERICAL:=[potencia]:0.1}&lt;/p&gt;
+</code></pre></details>
+</div></section>
+<section class="example-tutorial" id="example-01_morfologia"><div class="example-heading"><span class="tag">Language</span><h2>02 · Morphology</h2></div><p>The script selects one sentence, finds its target word in the analysis table, counts nouns and calculates their percentage. The Cloze question asks for the lemma, category, count and percentage. The fixed plot summarizes word categories across the entire analysis CSV.</p><h3>How the script works</h3><ol class="example-steps"><li><code>data.load(..., true)</code> reads both CSV files without their header rows; <code>seedRandom(userid + attemptid)</code> keeps the chosen row stable within an attempt.</li><li>The loop matches the sentence ID, counts its words and nouns, and finds the lemma and category of the target word.</li><li>The final variables supply the Cloze answers, including <code>porcentaje = 100 * sustantivos / palabras</code>.</li></ol>
+<div class="example-chart plot-host plotly-host" id="example-plot-2" role="img" aria-label="morfologia"></div><script type="application/json" id="example-figure-2">{"plot": {"engine": "plotly", "definition": {"figure": {"data": [{"type": "bar", "x": ["determinante", "sustantivo", "verbo", "adjetivo", "conjuncion"], "y": [3, 6, 3, 2, 1], "marker": {"color": "#176fc1"}}], "layout": {"height": 340, "margin": {"t": 38, "r": 32, "b": 66, "l": 65}, "paper_bgcolor": "#fff", "plot_bgcolor": "#fff", "hovermode": "closest", "xaxis": {"gridcolor": "#e6eef5"}, "yaxis": {"gridcolor": "#e6eef5", "title": "Words"}}, "config": {"responsive": true, "displaylogo": false}}}}, "scope": {}}</script>
+<div class="example-source-grid">
+<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code"><span class="jps-function">seedRandom</span>(userid <span class="jps-operator">+</span> attemptid);
+<span class="jps-keyword">var</span> frases <span class="jps-operator">=</span> data.<span class="jps-function">load</span>(<span class="jps-string">&quot;frases.csv&quot;</span>, <span class="jps-keyword">true</span>);
+<span class="jps-keyword">var</span> analisis <span class="jps-operator">=</span> data.<span class="jps-function">load</span>(<span class="jps-string">&quot;analisis.csv&quot;</span>, <span class="jps-keyword">true</span>);
+<span class="jps-keyword">var</span> k <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">0</span>, <span class="jps-function">len</span>(frases) <span class="jps-operator">-</span> <span class="jps-number">1</span>);
+caso <span class="jps-operator">=</span> k <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+<span class="jps-keyword">var</span> id <span class="jps-operator">=</span> frases[k][<span class="jps-number">0</span>];
+texto <span class="jps-operator">=</span> frases[k][<span class="jps-number">1</span>];
+objetivo <span class="jps-operator">=</span> frases[k][<span class="jps-number">2</span>];
+lema <span class="jps-operator">=</span> <span class="jps-string">&quot;&quot;</span>;
+categoria <span class="jps-operator">=</span> <span class="jps-string">&quot;&quot;</span>;
+palabras <span class="jps-operator">=</span> <span class="jps-number">0</span>;
+sustantivos <span class="jps-operator">=</span> <span class="jps-number">0</span>;
+<span class="jps-keyword">foreach</span> (analisis <span class="jps-keyword">as</span> fila) {
+    <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(fila[<span class="jps-number">0</span>], id) <span class="jps-operator">==</span> <span class="jps-number">0</span>) {
+        palabras<span class="jps-operator">+</span><span class="jps-operator">+</span>;
+        <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(fila[<span class="jps-number">4</span>], <span class="jps-string">&quot;sustantivo&quot;</span>) <span class="jps-operator">==</span> <span class="jps-number">0</span>) { sustantivos<span class="jps-operator">+</span><span class="jps-operator">+</span>; }
+        <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(fila[<span class="jps-number">2</span>], objetivo) <span class="jps-operator">==</span> <span class="jps-number">0</span>) {
+            lema <span class="jps-operator">=</span> fila[<span class="jps-number">3</span>];
+            categoria <span class="jps-operator">=</span> fila[<span class="jps-number">4</span>];
+        }
+    }
+}
+<span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(categoria, <span class="jps-string">&quot;sustantivo&quot;</span>) <span class="jps-operator">==</span> <span class="jps-number">0</span>) {
+    distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;verbo&quot;</span>; distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;adjetivo&quot;</span>;
+} <span class="jps-keyword">else</span> <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(categoria, <span class="jps-string">&quot;verbo&quot;</span>) <span class="jps-operator">==</span> <span class="jps-number">0</span>) {
+    distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;sustantivo&quot;</span>; distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;adjetivo&quot;</span>;
+} <span class="jps-keyword">else</span> {
+    distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;sustantivo&quot;</span>; distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;verbo&quot;</span>;
+}
+porcentaje <span class="jps-operator">=</span> <span class="jps-number">100</span> <span class="jps-operator">*</span> sustantivos <span class="jps-operator">/</span> palabras;
+</code></pre></details>
+<details><summary>CSV attachment · frases.csv</summary><pre><code>id,texto,objetivo
+1,Las investigadoras analizan documentos antiguos.,investigadoras
+2,El estudiante lee.,lee
+3,Los manuscritos contienen poemas y relatos breves.,breves
+</code></pre></details>
+<details><summary>CSV attachment · analisis.csv</summary><pre><code>id,orden,palabra,lema,categoria,numero
+1,1,Las,el,determinante,plural
+1,2,investigadoras,investigadora,sustantivo,plural
+1,3,analizan,analizar,verbo,plural
+1,4,documentos,documento,sustantivo,plural
+1,5,antiguos,antiguo,adjetivo,plural
+2,1,El,el,determinante,singular
+2,2,estudiante,estudiante,sustantivo,singular
+2,3,lee,leer,verbo,singular
+3,1,Los,el,determinante,plural
+3,2,manuscritos,manuscrito,sustantivo,plural
+3,3,contienen,contener,verbo,plural
+3,4,poemas,poema,sustantivo,plural
+3,5,y,y,conjuncion,invariable
+3,6,relatos,relato,sustantivo,plural
+3,7,breves,breve,adjetivo,plural
+</code></pre></details>
+<details><summary>Plot JSON · morfologia</summary><pre><code>{
+  &quot;engine&quot;: &quot;plotly&quot;,
+  &quot;definition&quot;: {
+    &quot;figure&quot;: {
+      &quot;data&quot;: [
+        {
+          &quot;type&quot;: &quot;bar&quot;,
+          &quot;x&quot;: [
+            &quot;determinante&quot;,
+            &quot;sustantivo&quot;,
+            &quot;verbo&quot;,
+            &quot;adjetivo&quot;,
+            &quot;conjuncion&quot;
+          ],
+          &quot;y&quot;: [
+            3,
+            6,
+            3,
+            2,
+            1
+          ],
+          &quot;marker&quot;: {
+            &quot;color&quot;: &quot;#176fc1&quot;
+          }
+        }
+      ],
+      &quot;layout&quot;: {
+        &quot;height&quot;: 340,
+        &quot;margin&quot;: {
+          &quot;t&quot;: 38,
+          &quot;r&quot;: 32,
+          &quot;b&quot;: 66,
+          &quot;l&quot;: 65
+        },
+        &quot;paper_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;plot_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;hovermode&quot;: &quot;closest&quot;,
+        &quot;xaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;
+        },
+        &quot;yaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;title&quot;: &quot;Words&quot;
+        }
+      },
+      &quot;config&quot;: {
+        &quot;responsive&quot;: true,
+        &quot;displaylogo&quot;: false
+      }
+    }
+  }
+}</code></pre></details>
+<details><summary>Question text · enunciado.html</summary><pre><code>&lt;h3&gt;Análisis morfológico&lt;/h3&gt;
+&lt;p&gt;Lee esta oración: &lt;strong&gt;[texto]&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;1. Escribe el lema de «[objetivo]»: {1:SHORTANSWER:=[lema]}&lt;/p&gt;
+&lt;p&gt;2. Selecciona la categoría de «[objetivo]»: {1:MULTICHOICE_S:=[categoria]~[distractor1]~[distractor2]}&lt;/p&gt;
+&lt;p&gt;3. ¿Cuántos sustantivos aparecen? {1:NUMERICAL:=[sustantivos]:0}&lt;/p&gt;
+&lt;p&gt;4. ¿Qué porcentaje de las palabras son sustantivos? Escribe un número entre 0 y 100; se admite un error de 0,01 puntos porcentuales. {1:NUMERICAL:=[porcentaje]:0.01}&lt;/p&gt;
+</code></pre></details>
+</div></section>
+<section class="example-tutorial" id="example-02_concordancia"><div class="example-heading"><span class="tag">Language</span><h2>03 · Agreement</h2></div><p>The script selects a singular sentence, builds its plural version, compares words at the same positions and counts the changes. The Cloze question combines text and numerical answers. The fixed plot compares changed and total words in all CSV cases.</p><h3>How the script works</h3><ol class="example-steps"><li>The CSV keeps singular and plural sentence components in adjacent columns; the script selects one row.</li><li>It concatenates subject, verb and object, splits both complete sentences into words, then compares corresponding positions.</li><li><code>cambios</code> and <code>palabras</code> become numerical answers; the plural components become text choices.</li></ol>
+<div class="example-chart plot-host plotly-host" id="example-plot-3" role="img" aria-label="concordancia"></div><script type="application/json" id="example-figure-3">{"plot": {"engine": "plotly", "definition": {"figure": {"data": [{"type": "bar", "name": "Changed", "x": ["1", "2", "3"], "y": [6, 5, 6], "marker": {"color": "#df6844"}}, {"type": "bar", "name": "Total", "x": ["1", "2", "3"], "y": [6, 5, 6], "marker": {"color": "#176fc1"}}], "layout": {"height": 340, "margin": {"t": 38, "r": 32, "b": 66, "l": 65}, "paper_bgcolor": "#fff", "plot_bgcolor": "#fff", "hovermode": "closest", "xaxis": {"gridcolor": "#e6eef5", "title": "Case"}, "yaxis": {"gridcolor": "#e6eef5", "title": "Words"}, "barmode": "group"}, "config": {"responsive": true, "displaylogo": false}}}}, "scope": {}}</script>
+<div class="example-source-grid">
+<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code"><span class="jps-function">seedRandom</span>(userid <span class="jps-operator">+</span> attemptid);
+<span class="jps-keyword">var</span> datos <span class="jps-operator">=</span> data.<span class="jps-function">load</span>(<span class="jps-string">&quot;concordancia.csv&quot;</span>, <span class="jps-keyword">true</span>);
+<span class="jps-keyword">var</span> k <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">0</span>, <span class="jps-function">len</span>(datos) <span class="jps-operator">-</span> <span class="jps-number">1</span>);
+caso <span class="jps-operator">=</span> k <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+<span class="jps-keyword">var</span> fila <span class="jps-operator">=</span> datos[k];
+original <span class="jps-operator">=</span> fila[<span class="jps-number">0</span>] <span class="jps-operator">+</span> <span class="jps-string">&quot; &quot;</span> <span class="jps-operator">+</span> fila[<span class="jps-number">1</span>] <span class="jps-operator">+</span> <span class="jps-string">&quot; &quot;</span> <span class="jps-operator">+</span> fila[<span class="jps-number">2</span>];
+complemento <span class="jps-operator">=</span> fila[<span class="jps-number">2</span>];
+complemento_plural <span class="jps-operator">=</span> fila[<span class="jps-number">5</span>];
+correcta <span class="jps-operator">=</span> fila[<span class="jps-number">3</span>] <span class="jps-operator">+</span> <span class="jps-string">&quot; &quot;</span> <span class="jps-operator">+</span> fila[<span class="jps-number">4</span>];
+distractor1 <span class="jps-operator">=</span> fila[<span class="jps-number">3</span>] <span class="jps-operator">+</span> <span class="jps-string">&quot; &quot;</span> <span class="jps-operator">+</span> fila[<span class="jps-number">1</span>];
+distractor2 <span class="jps-operator">=</span> fila[<span class="jps-number">0</span>] <span class="jps-operator">+</span> <span class="jps-string">&quot; &quot;</span> <span class="jps-operator">+</span> fila[<span class="jps-number">4</span>];
+transformada <span class="jps-operator">=</span> correcta <span class="jps-operator">+</span> <span class="jps-string">&quot; &quot;</span> <span class="jps-operator">+</span> complemento_plural;
+<span class="jps-keyword">var</span> antes <span class="jps-operator">=</span> str.<span class="jps-function">explode</span>(<span class="jps-string">&quot; &quot;</span>, original);
+<span class="jps-keyword">var</span> despues <span class="jps-operator">=</span> str.<span class="jps-function">explode</span>(<span class="jps-string">&quot; &quot;</span>, transformada);
+cambios <span class="jps-operator">=</span> <span class="jps-number">0</span>;
+<span class="jps-keyword">for</span> (j <span class="jps-operator">=</span> <span class="jps-number">0</span>; j <span class="jps-operator">&lt;</span> <span class="jps-function">len</span>(antes); j<span class="jps-operator">+</span><span class="jps-operator">+</span>) {
+    <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(antes[j], despues[j]) <span class="jps-operator">!=</span> <span class="jps-number">0</span>) { cambios<span class="jps-operator">+</span><span class="jps-operator">+</span>; }
+}
+palabras <span class="jps-operator">=</span> <span class="jps-function">len</span>(despues);
+</code></pre></details>
+<details><summary>CSV attachment · concordancia.csv</summary><pre><code>sujeto_singular,verbo_singular,complemento_singular,sujeto_plural,verbo_plural,complemento_plural
+La investigadora joven,analiza,el documento,Las investigadoras jóvenes,analizan,los documentos
+El estudiante,lee,la carta,Los estudiantes,leen,las cartas
+El profesor paciente,explica,la lección,Los profesores pacientes,explican,las lecciones
+</code></pre></details>
+<details><summary>Plot JSON · concordancia</summary><pre><code>{
+  &quot;engine&quot;: &quot;plotly&quot;,
+  &quot;definition&quot;: {
+    &quot;figure&quot;: {
+      &quot;data&quot;: [
+        {
+          &quot;type&quot;: &quot;bar&quot;,
+          &quot;name&quot;: &quot;Changed&quot;,
+          &quot;x&quot;: [
+            &quot;1&quot;,
+            &quot;2&quot;,
+            &quot;3&quot;
+          ],
+          &quot;y&quot;: [
+            6,
+            5,
+            6
+          ],
+          &quot;marker&quot;: {
+            &quot;color&quot;: &quot;#df6844&quot;
+          }
+        },
+        {
+          &quot;type&quot;: &quot;bar&quot;,
+          &quot;name&quot;: &quot;Total&quot;,
+          &quot;x&quot;: [
+            &quot;1&quot;,
+            &quot;2&quot;,
+            &quot;3&quot;
+          ],
+          &quot;y&quot;: [
+            6,
+            5,
+            6
+          ],
+          &quot;marker&quot;: {
+            &quot;color&quot;: &quot;#176fc1&quot;
+          }
+        }
+      ],
+      &quot;layout&quot;: {
+        &quot;height&quot;: 340,
+        &quot;margin&quot;: {
+          &quot;t&quot;: 38,
+          &quot;r&quot;: 32,
+          &quot;b&quot;: 66,
+          &quot;l&quot;: 65
+        },
+        &quot;paper_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;plot_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;hovermode&quot;: &quot;closest&quot;,
+        &quot;xaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;title&quot;: &quot;Case&quot;
+        },
+        &quot;yaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;title&quot;: &quot;Words&quot;
+        },
+        &quot;barmode&quot;: &quot;group&quot;
+      },
+      &quot;config&quot;: {
+        &quot;responsive&quot;: true,
+        &quot;displaylogo&quot;: false
+      }
+    }
+  }
+}</code></pre></details>
+<details><summary>Question text · enunciado.html</summary><pre><code>&lt;h3&gt;Transformación al plural&lt;/h3&gt;
+&lt;p&gt;Oración de partida: &lt;strong&gt;[original].&lt;/strong&gt; Transforma al plural el sujeto, el verbo y el complemento directo.&lt;/p&gt;
+&lt;p&gt;1. Escribe el plural del complemento «[complemento]», sin punto final: {1:SHORTANSWER:=[complemento_plural]}&lt;/p&gt;
+&lt;p&gt;2. ¿Qué combinación de sujeto y verbo concuerda correctamente en plural? {1:MULTICHOICE_S:=[correcta]~[distractor1]~[distractor2]}&lt;/p&gt;
+&lt;p&gt;3. ¿Cuántas palabras cambian de forma en la oración completa? Compara las palabras de la misma posición, sin contar el punto. {1:NUMERICAL:=[cambios]:0}&lt;/p&gt;
+&lt;p&gt;4. ¿Cuántas palabras tiene la oración transformada? {1:NUMERICAL:=[palabras]:0}&lt;/p&gt;
+</code></pre></details>
+</div></section>
+<section class="example-tutorial" id="example-03_historia"><div class="example-heading"><span class="tag">History</span><h2>04 · Historical timeline</h2></div><p>The script picks an event, converts its year to a number, derives its century and subtracts 1700. The question asks for city, century, year and elapsed years. The fixed timeline locates every event in the CSV.</p><h3>How the script works</h3><ol class="example-steps"><li>The script reads the selected event and converts its CSV year with <code>toNumber</code>.</li><li><code>ceil(anio / 100)</code> determines the century; <code>anio - 1700</code> gives the requested interval.</li><li>The city alias and century distractors provide alternative acceptable spellings and multiple-choice options.</li></ol>
+<div class="example-chart plot-host plotly-host" id="example-plot-4" role="img" aria-label="cronologia"></div><script type="application/json" id="example-figure-4">{"plot": {"engine": "plotly", "definition": {"figure": {"data": [{"type": "scatter", "mode": "markers+text", "x": [1776, 1789, 1804], "y": ["Declaración de Independencia de Estados Unidos", "Toma de la Bastilla", "Coronación de Napoleón I en Notre-Dame"], "text": ["1776", "1789", "1804"], "textposition": "top center", "marker": {"size": 12, "color": "#176fc1"}}], "layout": {"height": 340, "margin": {"t": 38, "r": 32, "b": 66, "l": 260}, "paper_bgcolor": "#fff", "plot_bgcolor": "#fff", "hovermode": "closest", "xaxis": {"gridcolor": "#e6eef5", "title": "Year"}, "yaxis": {"gridcolor": "#e6eef5", "automargin": true}}, "config": {"responsive": true, "displaylogo": false}}}}, "scope": {}}</script>
+<div class="example-source-grid">
+<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code"><span class="jps-function">seedRandom</span>(userid <span class="jps-operator">+</span> attemptid);
+<span class="jps-keyword">var</span> datos <span class="jps-operator">=</span> data.<span class="jps-function">load</span>(<span class="jps-string">&quot;historia.csv&quot;</span>, <span class="jps-keyword">true</span>);
+<span class="jps-keyword">var</span> k <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">0</span>, <span class="jps-function">len</span>(datos) <span class="jps-operator">-</span> <span class="jps-number">1</span>);
+caso <span class="jps-operator">=</span> k <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+acontecimiento <span class="jps-operator">=</span> datos[k][<span class="jps-number">0</span>];
+anio <span class="jps-operator">=</span> <span class="jps-function">toNumber</span>(datos[k][<span class="jps-number">1</span>]);
+ciudad <span class="jps-operator">=</span> datos[k][<span class="jps-number">2</span>];
+alias_ciudad <span class="jps-operator">=</span> datos[k][<span class="jps-number">3</span>];
+<span class="jps-keyword">var</span> n <span class="jps-operator">=</span> <span class="jps-function">ceil</span>(anio <span class="jps-operator">/</span> <span class="jps-number">100</span>);
+<span class="jps-keyword">if</span> (n <span class="jps-operator">==</span> <span class="jps-number">18</span>) {
+    siglo <span class="jps-operator">=</span> <span class="jps-string">&quot;XVIII&quot;</span>; distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;XVII&quot;</span>; distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;XIX&quot;</span>;
+} <span class="jps-keyword">else</span> {
+    siglo <span class="jps-operator">=</span> <span class="jps-string">&quot;XIX&quot;</span>; distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;XVIII&quot;</span>; distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;XX&quot;</span>;
+}
+intervalo <span class="jps-operator">=</span> anio <span class="jps-operator">-</span> <span class="jps-number">1700</span>;
+</code></pre></details>
+<details><summary>CSV attachment · historia.csv</summary><pre><code>acontecimiento,anio,ciudad,alias_ciudad
+Declaración de Independencia de Estados Unidos,1776,Filadelfia,Philadelphia
+Toma de la Bastilla,1789,París,Paris
+Coronación de Napoleón I en Notre-Dame,1804,París,Paris
+</code></pre></details>
+<details><summary>Plot JSON · cronologia</summary><pre><code>{
+  &quot;engine&quot;: &quot;plotly&quot;,
+  &quot;definition&quot;: {
+    &quot;figure&quot;: {
+      &quot;data&quot;: [
+        {
+          &quot;type&quot;: &quot;scatter&quot;,
+          &quot;mode&quot;: &quot;markers+text&quot;,
+          &quot;x&quot;: [
+            1776,
+            1789,
+            1804
+          ],
+          &quot;y&quot;: [
+            &quot;Declaración de Independencia de Estados Unidos&quot;,
+            &quot;Toma de la Bastilla&quot;,
+            &quot;Coronación de Napoleón I en Notre-Dame&quot;
+          ],
+          &quot;text&quot;: [
+            &quot;1776&quot;,
+            &quot;1789&quot;,
+            &quot;1804&quot;
+          ],
+          &quot;textposition&quot;: &quot;top center&quot;,
+          &quot;marker&quot;: {
+            &quot;size&quot;: 12,
+            &quot;color&quot;: &quot;#176fc1&quot;
+          }
+        }
+      ],
+      &quot;layout&quot;: {
+        &quot;height&quot;: 340,
+        &quot;margin&quot;: {
+          &quot;t&quot;: 38,
+          &quot;r&quot;: 32,
+          &quot;b&quot;: 66,
+          &quot;l&quot;: 260
+        },
+        &quot;paper_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;plot_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;hovermode&quot;: &quot;closest&quot;,
+        &quot;xaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;title&quot;: &quot;Year&quot;
+        },
+        &quot;yaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;automargin&quot;: true
+        }
+      },
+      &quot;config&quot;: {
+        &quot;responsive&quot;: true,
+        &quot;displaylogo&quot;: false
+      }
+    }
+  }
+}</code></pre></details>
+<details><summary>Question text · enunciado.html</summary><pre><code>&lt;h3&gt;Cronología histórica&lt;/h3&gt;
+&lt;p&gt;Acontecimiento: &lt;strong&gt;[acontecimiento]&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;1. ¿En qué ciudad tuvo lugar? {1:SHORTANSWER:=[ciudad]~=[alias_ciudad]}&lt;/p&gt;
+&lt;p&gt;2. ¿En qué siglo ocurrió? {1:MULTICHOICE_S:=[siglo]~[distractor1]~[distractor2]}&lt;/p&gt;
+&lt;p&gt;3. Escribe el año: {1:NUMERICAL:=[anio]:0}&lt;/p&gt;
+&lt;p&gt;4. Resta 1700 al año del acontecimiento. ¿Cuál es la diferencia en años? {1:NUMERICAL:=[intervalo]:0}&lt;/p&gt;
+</code></pre></details>
+</div></section>
+<section class="example-tutorial" id="example-04_arte"><div class="example-heading"><span class="tag">Art</span><h2>05 · Art history</h2></div><p>The script chooses one artwork and publishes its author, museum and year. It calculates the difference between 2000 and that year and prepares museum distractors. The fixed plot compares the years of all works in the CSV.</p><h3>How the script works</h3><ol class="example-steps"><li>Each CSV row supplies an artwork, artist, alternative surname, year and museum.</li><li>The script chooses one row, takes other museums as distractors and computes <code>intervalo = 2000 - anio</code>.</li><li>The final variables fill the author, museum, year and elapsed-time answers.</li></ol>
+<div class="example-chart plot-host plotly-host" id="example-plot-5" role="img" aria-label="obras"></div><script type="application/json" id="example-figure-5">{"plot": {"engine": "plotly", "definition": {"figure": {"data": [{"type": "scatter", "mode": "markers+text", "x": [1656, 1889, 1937], "y": ["Las meninas", "La noche estrellada", "Guernica"], "text": ["1656", "1889", "1937"], "textposition": "top center", "marker": {"size": 12, "color": "#176fc1"}}], "layout": {"height": 340, "margin": {"t": 38, "r": 32, "b": 66, "l": 150}, "paper_bgcolor": "#fff", "plot_bgcolor": "#fff", "hovermode": "closest", "xaxis": {"gridcolor": "#e6eef5", "title": "Year"}, "yaxis": {"gridcolor": "#e6eef5", "automargin": true}}, "config": {"responsive": true, "displaylogo": false}}}}, "scope": {}}</script>
+<div class="example-source-grid">
+<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code"><span class="jps-function">seedRandom</span>(userid <span class="jps-operator">+</span> attemptid);
+<span class="jps-keyword">var</span> obras <span class="jps-operator">=</span> data.<span class="jps-function">load</span>(<span class="jps-string">&quot;obras.csv&quot;</span>, <span class="jps-keyword">true</span>);
+<span class="jps-keyword">var</span> k <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">0</span>, <span class="jps-function">len</span>(obras) <span class="jps-operator">-</span> <span class="jps-number">1</span>);
+caso <span class="jps-operator">=</span> k <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+titulo <span class="jps-operator">=</span> obras[k][<span class="jps-number">0</span>];
+autor <span class="jps-operator">=</span> obras[k][<span class="jps-number">1</span>];
+alias_autor <span class="jps-operator">=</span> obras[k][<span class="jps-number">2</span>];
+anio <span class="jps-operator">=</span> <span class="jps-function">toNumber</span>(obras[k][<span class="jps-number">3</span>]);
+museo <span class="jps-operator">=</span> obras[k][<span class="jps-number">4</span>];
+<span class="jps-keyword">var</span> j <span class="jps-operator">=</span> k <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+<span class="jps-keyword">if</span> (j <span class="jps-operator">&gt;=</span> <span class="jps-function">len</span>(obras)) { j <span class="jps-operator">=</span> <span class="jps-number">0</span>; }
+distractor1 <span class="jps-operator">=</span> obras[j][<span class="jps-number">4</span>];
+j<span class="jps-operator">+</span><span class="jps-operator">+</span>;
+<span class="jps-keyword">if</span> (j <span class="jps-operator">&gt;=</span> <span class="jps-function">len</span>(obras)) { j <span class="jps-operator">=</span> <span class="jps-number">0</span>; }
+distractor2 <span class="jps-operator">=</span> obras[j][<span class="jps-number">4</span>];
+intervalo <span class="jps-operator">=</span> <span class="jps-number">2000</span> <span class="jps-operator">-</span> anio;
+</code></pre></details>
+<details><summary>CSV attachment · obras.csv</summary><pre><code>titulo,autor,alias_autor,anio,museo
+Las meninas,Diego Velázquez,Velázquez,1656,Museo Nacional del Prado
+La noche estrellada,Vincent van Gogh,Van Gogh,1889,Museum of Modern Art
+Guernica,Pablo Picasso,Picasso,1937,Museo Nacional Centro de Arte Reina Sofía
+</code></pre></details>
+<details><summary>Plot JSON · obras</summary><pre><code>{
+  &quot;engine&quot;: &quot;plotly&quot;,
+  &quot;definition&quot;: {
+    &quot;figure&quot;: {
+      &quot;data&quot;: [
+        {
+          &quot;type&quot;: &quot;scatter&quot;,
+          &quot;mode&quot;: &quot;markers+text&quot;,
+          &quot;x&quot;: [
+            1656,
+            1889,
+            1937
+          ],
+          &quot;y&quot;: [
+            &quot;Las meninas&quot;,
+            &quot;La noche estrellada&quot;,
+            &quot;Guernica&quot;
+          ],
+          &quot;text&quot;: [
+            &quot;1656&quot;,
+            &quot;1889&quot;,
+            &quot;1937&quot;
+          ],
+          &quot;textposition&quot;: &quot;top center&quot;,
+          &quot;marker&quot;: {
+            &quot;size&quot;: 12,
+            &quot;color&quot;: &quot;#176fc1&quot;
+          }
+        }
+      ],
+      &quot;layout&quot;: {
+        &quot;height&quot;: 340,
+        &quot;margin&quot;: {
+          &quot;t&quot;: 38,
+          &quot;r&quot;: 32,
+          &quot;b&quot;: 66,
+          &quot;l&quot;: 150
+        },
+        &quot;paper_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;plot_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;hovermode&quot;: &quot;closest&quot;,
+        &quot;xaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;title&quot;: &quot;Year&quot;
+        },
+        &quot;yaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;automargin&quot;: true
+        }
+      },
+      &quot;config&quot;: {
+        &quot;responsive&quot;: true,
+        &quot;displaylogo&quot;: false
+      }
+    }
+  }
+}</code></pre></details>
+<details><summary>Question text · enunciado.html</summary><pre><code>&lt;h3&gt;Historia del arte&lt;/h3&gt;
+&lt;p&gt;Obra: &lt;strong&gt;[titulo]&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;1. Escribe el nombre del autor. Se acepta nombre y apellido o su apellido habitual: {1:SHORTANSWER:=[autor]~=[alias_autor]}&lt;/p&gt;
+&lt;p&gt;2. ¿A qué museo de los siguientes pertenece la obra? {1:MULTICHOICE_S:=[museo]~[distractor1]~[distractor2]}&lt;/p&gt;
+&lt;p&gt;3. Escribe el año de realización: {1:NUMERICAL:=[anio]:0}&lt;/p&gt;
+&lt;p&gt;4. Resta ese año a 2000. ¿Cuál es la diferencia en años? {1:NUMERICAL:=[intervalo]:0}&lt;/p&gt;
+</code></pre></details>
+</div></section>
+<section class="example-tutorial" id="example-05_bibliografia"><div class="example-heading"><span class="tag">Bibliography</span><h2>06 · Bibliographic lookup</h2></div><p>The script selects a book, formats its reference and scans the catalogue for works by the same author. It counts those works, sums their pages and finds the most recent title. The fixed plot shows the page counts of all books.</p><h3>How the script works</h3><ol class="example-steps"><li>The catalogue is loaded twice: without its header for row calculations and with the header for display as <code>tabla</code>.</li><li>A loop filters rows by author, counts titles, adds pages and finds the greatest publication year.</li><li>The script formats a reference and publishes the total pages and most recent title for Cloze grading.</li></ol>
+<div class="example-chart plot-host plotly-host" id="example-plot-6" role="img" aria-label="catalogo"></div><script type="application/json" id="example-figure-6">{"plot": {"engine": "plotly", "definition": {"figure": {"data": [{"type": "bar", "orientation": "h", "name": "Ortiz Ana", "x": [180, 240], "y": ["Lengua y memoria", "Palabras en contexto"], "marker": {"color": "#176fc1"}}, {"type": "bar", "orientation": "h", "name": "Vega Luis", "x": [160, 200], "y": ["Archivos de la ciudad", "Leer el patrimonio"], "marker": {"color": "#26a58a"}}, {"type": "bar", "orientation": "h", "name": "Gil Marta", "x": [150, 210], "y": ["Mapas del relato", "Escritura y sociedad"], "marker": {"color": "#df6844"}}], "layout": {"height": 340, "margin": {"t": 38, "r": 32, "b": 66, "l": 175}, "paper_bgcolor": "#fff", "plot_bgcolor": "#fff", "hovermode": "closest", "xaxis": {"gridcolor": "#e6eef5", "title": "Pages"}, "yaxis": {"gridcolor": "#e6eef5", "automargin": true}}, "config": {"responsive": true, "displaylogo": false}}}}, "scope": {}}</script>
+<div class="example-source-grid">
+<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code"><span class="jps-function">seedRandom</span>(userid <span class="jps-operator">+</span> attemptid);
+<span class="jps-keyword">var</span> datos <span class="jps-operator">=</span> data.<span class="jps-function">load</span>(<span class="jps-string">&quot;bibliografia.csv&quot;</span>, <span class="jps-keyword">true</span>);
+tabla <span class="jps-operator">=</span> data.<span class="jps-function">load</span>(<span class="jps-string">&quot;bibliografia.csv&quot;</span>);
+<span class="jps-keyword">var</span> k <span class="jps-operator">=</span> <span class="jps-function">random</span>(<span class="jps-number">0</span>, <span class="jps-function">len</span>(datos) <span class="jps-operator">-</span> <span class="jps-number">1</span>);
+caso <span class="jps-operator">=</span> k <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+autor <span class="jps-operator">=</span> datos[k][<span class="jps-number">0</span>];
+titulo <span class="jps-operator">=</span> datos[k][<span class="jps-number">1</span>];
+referencia <span class="jps-operator">=</span> autor <span class="jps-operator">+</span> <span class="jps-string">&quot; (&quot;</span> <span class="jps-operator">+</span> datos[k][<span class="jps-number">2</span>] <span class="jps-operator">+</span> <span class="jps-string">&quot;). &quot;</span> <span class="jps-operator">+</span> titulo <span class="jps-operator">+</span> <span class="jps-string">&quot;. &quot;</span> <span class="jps-operator">+</span> datos[k][<span class="jps-number">3</span>] <span class="jps-operator">+</span> <span class="jps-string">&quot;.&quot;</span>;
+obras_autor <span class="jps-operator">=</span> <span class="jps-number">0</span>;
+paginas_autor <span class="jps-operator">=</span> <span class="jps-number">0</span>;
+<span class="jps-keyword">var</span> ultimo_anio <span class="jps-operator">=</span> <span class="jps-number">0</span>;
+reciente <span class="jps-operator">=</span> <span class="jps-string">&quot;&quot;</span>;
+distractor1 <span class="jps-operator">=</span> <span class="jps-string">&quot;&quot;</span>;
+distractor2 <span class="jps-operator">=</span> <span class="jps-string">&quot;&quot;</span>;
+<span class="jps-keyword">foreach</span> (datos <span class="jps-keyword">as</span> fila) {
+    <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(fila[<span class="jps-number">0</span>], autor) <span class="jps-operator">==</span> <span class="jps-number">0</span>) {
+        obras_autor<span class="jps-operator">+</span><span class="jps-operator">+</span>;
+        paginas_autor <span class="jps-operator">+</span><span class="jps-operator">=</span> <span class="jps-function">toNumber</span>(fila[<span class="jps-number">4</span>]);
+        <span class="jps-keyword">if</span> (<span class="jps-function">toNumber</span>(fila[<span class="jps-number">2</span>]) <span class="jps-operator">&gt;</span> ultimo_anio) {
+            ultimo_anio <span class="jps-operator">=</span> <span class="jps-function">toNumber</span>(fila[<span class="jps-number">2</span>]);
+            reciente <span class="jps-operator">=</span> fila[<span class="jps-number">1</span>];
+        }
+    } <span class="jps-keyword">else</span> {
+        <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(distractor1, <span class="jps-string">&quot;&quot;</span>) <span class="jps-operator">==</span> <span class="jps-number">0</span>) { distractor1 <span class="jps-operator">=</span> fila[<span class="jps-number">1</span>]; }
+        <span class="jps-keyword">else</span> <span class="jps-keyword">if</span> (str.<span class="jps-function">strcmp</span>(distractor2, <span class="jps-string">&quot;&quot;</span>) <span class="jps-operator">==</span> <span class="jps-number">0</span>) { distractor2 <span class="jps-operator">=</span> fila[<span class="jps-number">1</span>]; }
+    }
+}
+</code></pre></details>
+<details><summary>CSV attachment · bibliografia.csv</summary><pre><code>autor,titulo,anio,editorial,paginas
+Ortiz Ana,Lengua y memoria,2018,Aula Abierta,180
+Ortiz Ana,Palabras en contexto,2023,Aula Abierta,240
+Vega Luis,Archivos de la ciudad,2016,Ediciones del Valle,160
+Vega Luis,Leer el patrimonio,2021,Ediciones del Valle,200
+Gil Marta,Mapas del relato,2019,Horizonte,150
+Gil Marta,Escritura y sociedad,2024,Horizonte,210
+</code></pre></details>
+<details><summary>Plot JSON · catalogo</summary><pre><code>{
+  &quot;engine&quot;: &quot;plotly&quot;,
+  &quot;definition&quot;: {
+    &quot;figure&quot;: {
+      &quot;data&quot;: [
+        {
+          &quot;type&quot;: &quot;bar&quot;,
+          &quot;orientation&quot;: &quot;h&quot;,
+          &quot;name&quot;: &quot;Ortiz Ana&quot;,
+          &quot;x&quot;: [
+            180,
+            240
+          ],
+          &quot;y&quot;: [
+            &quot;Lengua y memoria&quot;,
+            &quot;Palabras en contexto&quot;
+          ],
+          &quot;marker&quot;: {
+            &quot;color&quot;: &quot;#176fc1&quot;
+          }
+        },
+        {
+          &quot;type&quot;: &quot;bar&quot;,
+          &quot;orientation&quot;: &quot;h&quot;,
+          &quot;name&quot;: &quot;Vega Luis&quot;,
+          &quot;x&quot;: [
+            160,
+            200
+          ],
+          &quot;y&quot;: [
+            &quot;Archivos de la ciudad&quot;,
+            &quot;Leer el patrimonio&quot;
+          ],
+          &quot;marker&quot;: {
+            &quot;color&quot;: &quot;#26a58a&quot;
+          }
+        },
+        {
+          &quot;type&quot;: &quot;bar&quot;,
+          &quot;orientation&quot;: &quot;h&quot;,
+          &quot;name&quot;: &quot;Gil Marta&quot;,
+          &quot;x&quot;: [
+            150,
+            210
+          ],
+          &quot;y&quot;: [
+            &quot;Mapas del relato&quot;,
+            &quot;Escritura y sociedad&quot;
+          ],
+          &quot;marker&quot;: {
+            &quot;color&quot;: &quot;#df6844&quot;
+          }
+        }
+      ],
+      &quot;layout&quot;: {
+        &quot;height&quot;: 340,
+        &quot;margin&quot;: {
+          &quot;t&quot;: 38,
+          &quot;r&quot;: 32,
+          &quot;b&quot;: 66,
+          &quot;l&quot;: 175
+        },
+        &quot;paper_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;plot_bgcolor&quot;: &quot;#fff&quot;,
+        &quot;hovermode&quot;: &quot;closest&quot;,
+        &quot;xaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;title&quot;: &quot;Pages&quot;
+        },
+        &quot;yaxis&quot;: {
+          &quot;gridcolor&quot;: &quot;#e6eef5&quot;,
+          &quot;automargin&quot;: true
+        }
+      },
+      &quot;config&quot;: {
+        &quot;responsive&quot;: true,
+        &quot;displaylogo&quot;: false
+      }
+    }
+  }
+}</code></pre></details>
+<details><summary>Question text · enunciado.html</summary><pre><code>&lt;h3&gt;Consulta bibliográfica&lt;/h3&gt;
+&lt;p&gt;Este catálogo es ficticio. Conserva los nombres en el orden exacto de la columna autor.&lt;/p&gt;
+&lt;div&gt;[tabla]&lt;/div&gt;
+&lt;p&gt;1. Escribe la referencia de «[titulo]» siguiendo exactamente esta plantilla didáctica, incluidos espacios y punto final: Autor (año). Título. Editorial.&lt;/p&gt;
+&lt;p&gt;{1:SHORTANSWER:=[referencia]}&lt;/p&gt;
+&lt;p&gt;2. ¿Cuál es la publicación más reciente de [autor] en el catálogo? {1:MULTICHOICE_S:=[reciente]~[distractor1]~[distractor2]}&lt;/p&gt;
+&lt;p&gt;3. ¿Cuántas obras de [autor] hay? {1:NUMERICAL:=[obras_autor]:0}&lt;/p&gt;
+&lt;p&gt;4. ¿Cuántas páginas suman esas obras? {1:NUMERICAL:=[paginas_autor]:0}&lt;/p&gt;
+</code></pre></details>
+</div></section>
+<section class="example-tutorial" id="example-07_numericaljps_demo"><div class="example-heading"><span class="tag">numericaljps</span><h2>07 · A numericaljps question with four plots</h2></div><p>Question 14857 demonstrates scalar, complex, vector, matrix and object outputs. The four plots below show a data series, functions, geometric areas and an external simulator. Its importable context also retains the original 3D Plotly definition.</p><h3>How the script works</h3><ol class="example-steps"><li>The script creates <code>test_var</code> for the numerical answer, then calculates complex values and demonstrates vector and matrix operations.</li><li><code>x_data</code> and <code>y_data</code> feed the MathPlot curve through <code>ref</code>; other plots demonstrate functions, labeled points, a 3D Plotly figure and an external resource.</li><li>The question text inserts outputs with <code>[name]</code> and plots with <code>[plot-name]</code>. Its correct numerical answer is <code>[test_var]</code>.</li></ol>
+<div class="example-plot-gallery">
+<div class="example-plot-card"><h3>grafff</h3>
+<div class="example-chart plot-host example-chart-mathplot" id="example-plot-7-1" role="img" aria-label="grafff"></div><script type="application/json" id="example-figure-7-1">{"plot": {"engine": "mathplot", "definition": {"width": "auto", "height": "auto", "labelOffsetX": 8, "labelOffsetY": -10, "enableZoomPan": true, "zoomScaleExtent": [1, 10], "axes": {"xLabel": "x", "yLabel": "s_pam(t)", "xDomain": [-4, 3], "yDomain": [-2, 3], "autoScale": false, "forceAspectRatio": false, "style": "arrow"}, "samples": [{"x_data": [-4, -3, -2, -1, 0, 1, 2, 3], "y_data": [0.23, 0.7, 1.1, 0.5, -0.5, -1.2, -1, 0.2], "label": "curve step-after", "style": {"shape": "segment", "color": "brown", "width": 2, "curveType": "step-after"}}], "showPointLabels": false, "showGrid": true, "forceAspectRatio": false, "showCursorReadout": true, "highlightAxes": true, "xDomain": [-4, 3], "autoScale": false, "yDomain": [-1.5, 1.5], "highlightAxesWidth": 3}}, "scope": {}}</script>
+</div>
+<div class="example-plot-card"><h3>Funciones</h3>
+<div class="example-chart plot-host example-chart-mathplot" id="example-plot-7-2" role="img" aria-label="Funciones"></div><script type="application/json" id="example-figure-7-2">{"plot": {"engine": "mathplot", "definition": {"width": "auto", "height": "auto", "pointStyle": {"shape": "circle", "size": 6, "color": "white", "labelColor": "#666", "labelFont": "12px monospace", "labelOffsetX": 8, "labelOffsetY": -10}, "axes": {"xLabel": "x", "yLabel": "f(x)", "autoScale": false, "forceAspectRatio": false}, "piecewiseFunctions": [{"expr": "5*sin(x*20)/(x*20)", "domain": [-5, 5], "step": 0.01, "label": "sin(x)/x", "color": "#2176bd"}, {"expr": "(cos(x*2))^3", "domain": [-5, 5], "samples": null, "label": "2x+1", "color": "#ff76bd", "lineStyle": ".-", "step": 0.1}], "showPointLabels": true, "samples": [], "forceAspectRatio": false, "showGrid": true, "autoScale": false, "enableZoomPan": true, "yDomain": [-1.2, 6]}}, "scope": {}}</script>
+</div>
+<div class="example-plot-card"><h3>Areas</h3>
+<div class="example-chart plot-host example-chart-mathplot" id="example-plot-7-3" role="img" aria-label="Areas"></div><script type="application/json" id="example-figure-7-3">{"plot": {"engine": "mathplot", "definition": {"width": "auto", "height": "auto", "showGrid": true, "gridTickSize": [1, 1], "margin": {"top": 10, "right": 10, "bottom": 10, "left": 10}, "highlightAxes": false, "enableZoomPan": true, "autoScale": false, "forceAspectRatio": true, "axes": {"xDomain": [-5, 5], "yDomain": [-5, 5], "xLabel": "x", "yLabel": "f(x)", "style": "arrow", "color": "#cf1313ff", "width": 2, "lineStyle": "solid", "font": "14px Arial", "labelColor": "#cf1313ff"}, "showCursorReadout": true, "samples": [{"points": [{"x": 98, "y": 98}, {"x": -2, "y": -2}, {"x": -2, "y": -2}, {"x": -2, "y": 2}, {"x": 98, "y": 102}], "label": "P2", "style": {"shape": "segment", "size": 6, "color": "darkblue", "fill": "#adcdbf67", "lineStyle": ".."}}, {"points": [{"x": -2, "y": 100}, {"x": -2, "y": 2}, {"x": -100, "y": 2}], "label": "A_12", "style": {"shape": "segment", "size": 6, "color": "darkblue", "fill": "#aeaecd4a", "lineStyle": ".."}}, {"points": [{"x": 10, "y": 10}, {"x": -2, "y": -2}, {"x": -10, "y": -10}, {"x": -6, "y": -10}, {"x": 14, "y": 10}], "label": "A_31", "style": {"shape": "segment", "size": 6, "color": "black", "fill": "#bef23123", "lineStyle": ".."}}, {"points": [{"x": -3, "y": 1, "label": "S_11"}, {"x": -3, "y": 3, "label": "S_12"}, {"x": -1, "y": 1, "label": "S_21"}, {"x": 1, "y": -1, "label": "S_31"}, {"x": 3, "y": -3, "label": "S_33"}], "label": "Constelacion", "style": {"shape": "circle", "size": 8, "color": "black", "fill": "orange"}}], "showPointLabels": true}}, "scope": {}}</script>
+</div>
+<div class="example-plot-card"><h3>iFrameSimuladores</h3>
+<div class="example-chart plot-host plotly-host" id="example-plot-7-4" role="img" aria-label="iFrameSimuladores"></div><script type="application/json" id="example-figure-7-4">{"plot": {"engine": "iframe", "definition": {"url": "https://juacas.github.io/TC_simuladores/VectBuilder/index.html", "params": {"mode": "3d", "sidebar": "closed", "yaw": "-1.398275", "pitch": "0.200837", "roll": "0", "distance": "9.394113", "zoom": "0.613662", "shading": "off", "cube": "1", "projection": "ortho", "n0": "0.1", "d": "1", "plane": "xy", "basis": "cosine@4,sine@4,rect", "pts": "-1,1,0;1,1,0;-1,-1,0;1,-1,0"}, "height": 400, "title": "Constelación 3D", "aspect-ratio": "4:5"}}, "scope": {}}</script>
+</div>
+</div>
+<details class="example-preview-details"><summary>Screenshot of the rendered Moodle question</summary><div class="example-preview-scroll"><figure><img src="assets/images/screenshots/numericaljps-preview-14857.png" alt="Rendered numericaljps question 14857 with four plots" loading="lazy"><figcaption>Real preview of question 14857</figcaption></figure></div></details>
+<div class="example-source-grid">
+<p class="example-demo-note">The grafff preview uses literal <code>x_data</code> and <code>y_data</code> values; the downloadable context retains the original references and the fifth 3D plot.</p>
+<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code"><span class="jps-comment">// Sample JPScript code. Pendiente de ejemplos.</span>
+complex<span class="jps-operator">=</span> <span class="jps-number">2</span><span class="jps-operator">+</span><span class="jps-number">2.5i</span>;
+<span class="jps-function">seedRandom</span>(userid);
+test_var<span class="jps-operator">=</span><span class="jps-function">random</span>();
+<span class="jps-function">print</span>(<span class="jps-string">&quot;max:&quot;</span> <span class="jps-operator">+</span> <span class="jps-function">max</span>(<span class="jps-number">2</span>, <span class="jps-number">2.1</span>));
+<span class="jps-function">print</span>(<span class="jps-function">cos</span>(complex));
+<span class="jps-function">print</span>(<span class="jps-function">round</span>(<span class="jps-function">cos</span>(complex),<span class="jps-number">3</span>));
+<span class="jps-function">print</span>(<span class="jps-function">imag</span>(complex));
+<span class="jps-function">print</span>(<span class="jps-function">exp</span>(complex));
+<span class="jps-keyword">for</span> (x<span class="jps-operator">=</span><span class="jps-number">0</span>;x<span class="jps-operator">&lt;</span><span class="jps-number">3</span>;x<span class="jps-operator">+</span><span class="jps-operator">+</span>) {
+  <span class="jps-function">print</span>(<span class="jps-function">sin</span>(x<span class="jps-operator">/</span><span class="jps-number">23</span>) <span class="jps-operator">+</span> <span class="jps-function">cos</span>(x<span class="jps-operator">*</span><span class="jps-number">3</span>));
+}
+<span class="jps-function">print</span>(<span class="jps-string">&quot;suma escalar&quot;</span> <span class="jps-operator">+</span> (<span class="jps-number">3</span><span class="jps-operator">+</span><span class="jps-number">0i</span> <span class="jps-operator">+</span> <span class="jps-number">4</span>));
+<span class="jps-function">print</span>(complex);
+<span class="jps-function">print</span>(date.<span class="jps-function">time</span>());
+<span class="jps-function">print</span>(date.<span class="jps-function">date</span>(<span class="jps-string">&quot;Y-m-d H:i:s&quot;</span>));
+<span class="jps-function">print</span>(str.<span class="jps-function">len</span>(<span class="jps-string">&quot;cas,sa&quot;</span>));
+<span class="jps-function">print</span>(str.<span class="jps-function">upper</span>(<span class="jps-string">&quot;cas,sa&quot;</span>));
+<span class="jps-function">print</span>(str.<span class="jps-function">split</span>(<span class="jps-string">&quot;cas,sa&quot;</span>,<span class="jps-number">4</span>));
+<span class="jps-function">print</span>(str.<span class="jps-function">explode</span>(<span class="jps-string">&quot;,&quot;</span>,<span class="jps-string">&quot;cas,sa&quot;</span>));
+<span class="jps-function">print</span>(math.<span class="jps-function">intdiv</span>(<span class="jps-number">22</span>,<span class="jps-number">3</span>));
+
+<span class="jps-keyword">var</span> counter <span class="jps-operator">=</span> <span class="jps-number">0</span>;
+<span class="jps-keyword">func</span> <span class="jps-function">inc</span>(){
+  global counter;
+  counter <span class="jps-operator">=</span> counter <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+  <span class="jps-function">print</span>(<span class="jps-string">&quot;Increased to &quot;</span> <span class="jps-operator">+</span> counter);
+}
+<span class="jps-comment">// Vectors</span>
+v1 <span class="jps-operator">=</span> [ <span class="jps-number">1</span>, <span class="jps-number">3</span>, <span class="jps-number">1</span>];
+v2 <span class="jps-operator">=</span> [ <span class="jps-number">0</span>, <span class="jps-number">1</span>, <span class="jps-number">0</span>];
+<span class="jps-function">print</span>(<span class="jps-string">&quot;1 vec.sum(&quot;</span><span class="jps-operator">+</span> <span class="jps-function">toString</span>(v1) <span class="jps-operator">+</span> <span class="jps-string">&quot;) = &quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">sum</span>(v1));
+<span class="jps-function">print</span>(<span class="jps-string">&quot;2 vec.flip(&quot;</span><span class="jps-operator">+</span> v1 <span class="jps-operator">+</span> <span class="jps-string">&quot; = &quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">flip</span>(v1));
+<span class="jps-function">print</span>(<span class="jps-string">&quot;3 vec.dot(&quot;</span><span class="jps-operator">+</span> v1 <span class="jps-operator">+</span> <span class="jps-string">&quot;, &quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">flip</span>(v1) <span class="jps-operator">+</span> <span class="jps-string">&quot;) = &quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">dot</span>(v1, vec.<span class="jps-function">flip</span>(v1)));
+<span class="jps-function">print</span>(<span class="jps-string">&quot;4 vec.dot(&quot;</span><span class="jps-operator">+</span> v1 <span class="jps-operator">+</span> <span class="jps-string">&quot;, &quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">flip</span>(v2) <span class="jps-operator">+</span> <span class="jps-string">&quot;) = &quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">dot</span>(v1, vec.<span class="jps-function">flip</span>(v2)));
+<span class="jps-function">print</span>(<span class="jps-string">&quot;5 vec.dot(&quot;</span><span class="jps-operator">+</span> vec.<span class="jps-function">flip</span>(v1) <span class="jps-operator">+</span> <span class="jps-string">&quot;, &quot;</span> <span class="jps-operator">+</span> v2 <span class="jps-operator">+</span> <span class="jps-string">&quot;) = &quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">dot</span>(vec.<span class="jps-function">flip</span>(v1), v2));
+<span class="jps-comment">// Matrices</span>
+m1 <span class="jps-operator">=</span> [
+[ <span class="jps-number">1</span>, <span class="jps-number">0</span>, <span class="jps-number">0</span>],
+[ <span class="jps-number">0</span>, <span class="jps-number">1</span>, <span class="jps-number">0</span>],
+[ <span class="jps-number">0</span>, <span class="jps-number">0</span>, <span class="jps-number">1</span>]
+];
+<span class="jps-keyword">var</span> v1_1 <span class="jps-operator">=</span> vec.<span class="jps-function">flip</span>(v1);
+<span class="jps-function">print</span>(<span class="jps-string">&quot;6 sum(&quot;</span><span class="jps-operator">+</span> m1 <span class="jps-operator">+</span> <span class="jps-string">&quot;=&quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">sum</span>(m1));
+<span class="jps-function">print</span>(<span class="jps-string">&quot;7 dot(&quot;</span><span class="jps-operator">+</span> m1 <span class="jps-operator">+</span> <span class="jps-string">&quot;,&quot;</span> <span class="jps-operator">+</span> v1_1 <span class="jps-operator">+</span> <span class="jps-string">&quot;=&quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">dot</span>(m1, v1_1));
+<span class="jps-function">print</span>(<span class="jps-string">&quot;8 dot(&quot;</span><span class="jps-operator">+</span> m1 <span class="jps-operator">+</span> <span class="jps-string">&quot;,&quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">flip</span>(v1) <span class="jps-operator">+</span> <span class="jps-string">&quot;=&quot;</span> <span class="jps-operator">+</span> vec.<span class="jps-function">dot</span>(m1, vec.<span class="jps-function">flip</span>(v1)));
+
+
+user <span class="jps-operator">=</span> { name:<span class="jps-string">&quot;Ana&quot;</span>, stats:{ visits:<span class="jps-number">12</span> } };
+<span class="jps-function">print</span>(user.name);
+user.stats.visits <span class="jps-operator">=</span> user.stats.visits <span class="jps-operator">+</span> <span class="jps-number">1</span>;
+<span class="jps-keyword">for</span> (j<span class="jps-operator">=</span><span class="jps-number">0</span>;j<span class="jps-operator">&lt;</span><span class="jps-number">3</span>;j<span class="jps-operator">=</span>j<span class="jps-operator">+</span><span class="jps-number">1</span>) {
+arr[j] <span class="jps-operator">=</span> (j<span class="jps-operator">+</span><span class="jps-number">1</span>)<span class="jps-operator">*</span><span class="jps-number">10</span>;
+<span class="jps-function">print</span>(arr);
+}
+obj <span class="jps-operator">=</span> { nested:{ value:<span class="jps-number">5</span> } };
+<span class="jps-function">print</span>(obj.nested.value);
+
+constelation <span class="jps-operator">=</span> [
+                    { x: <span class="jps-operator">-</span><span class="jps-number">3</span>, y: <span class="jps-number">1</span>, label: <span class="jps-string">&quot;S_11&quot;</span> },
+                    { x: <span class="jps-operator">-</span><span class="jps-number">3</span>, y: <span class="jps-number">3</span>, label: <span class="jps-string">&quot;S_12&quot;</span> },
+                    { x: <span class="jps-operator">-</span><span class="jps-number">1</span>, y: <span class="jps-number">1</span>, label: <span class="jps-string">&quot;S_21&quot;</span> },
+                    { x: <span class="jps-number">1</span>, y: <span class="jps-operator">-</span><span class="jps-number">1</span>, label: <span class="jps-string">&quot;S_31&quot;</span> },
+                    { x: <span class="jps-number">3</span>, y: <span class="jps-operator">-</span><span class="jps-number">3</span>, label: <span class="jps-string">&quot;S_33&quot;</span> }
+                ];
+
+x_data<span class="jps-operator">=</span> [<span class="jps-operator">-</span><span class="jps-number">4</span>,<span class="jps-operator">-</span><span class="jps-number">3</span>,<span class="jps-operator">-</span><span class="jps-number">2</span>,<span class="jps-operator">-</span><span class="jps-number">1</span>,<span class="jps-number">0</span>,<span class="jps-number">1</span>,<span class="jps-number">2</span>,<span class="jps-number">3</span>];
+y_data <span class="jps-operator">=</span> [ <span class="jps-number">0.23</span>, <span class="jps-number">0.7</span>, <span class="jps-number">1.1</span>, <span class="jps-number">0.5</span>, <span class="jps-operator">-</span><span class="jps-number">0.5</span>,<span class="jps-operator">-</span><span class="jps-number">1.2</span>,<span class="jps-operator">-</span><span class="jps-number">1</span>, <span class="jps-number">0.2</span>];
+<span class="jps-comment">// Patrón de interferencias sencillo en consola</span>
+
+<span class="jps-keyword">var</span> width  <span class="jps-operator">=</span> <span class="jps-number">120</span>; <span class="jps-comment">// columnas</span>
+<span class="jps-keyword">var</span> height <span class="jps-operator">=</span> <span class="jps-number">5</span>; <span class="jps-comment">// filas</span>
+
+<span class="jps-keyword">for</span> ( y <span class="jps-operator">=</span> <span class="jps-number">0</span>; y <span class="jps-operator">&lt;</span> height; y<span class="jps-operator">+</span><span class="jps-operator">+</span>) {
+  <span class="jps-keyword">var</span> line <span class="jps-operator">=</span> <span class="jps-string">&quot;&quot;</span>;
+  <span class="jps-keyword">for</span> ( x <span class="jps-operator">=</span> <span class="jps-number">0</span>; x <span class="jps-operator">&lt;</span> width; x<span class="jps-operator">+</span><span class="jps-operator">+</span>) {
+    <span class="jps-comment">// Combina dos ondas para crear interferencias</span>
+     v <span class="jps-operator">=</span> <span class="jps-function">sin</span>(x <span class="jps-operator">/</span> <span class="jps-number">4</span>) <span class="jps-operator">+</span> <span class="jps-function">cos</span>(y <span class="jps-operator">/</span> <span class="jps-number">3</span>);
+
+    <span class="jps-comment">// Mapea el valor a diferentes bloques</span>
+    <span class="jps-keyword">if</span> (v <span class="jps-operator">&gt;</span> <span class="jps-number">1</span>) {
+      line <span class="jps-operator">=</span> line <span class="jps-operator">+</span> <span class="jps-string">&quot;█&quot;</span>;
+    } <span class="jps-keyword">else</span> <span class="jps-keyword">if</span> (v <span class="jps-operator">&gt;</span> <span class="jps-number">0.3</span>) {
+      line <span class="jps-operator">=</span> line <span class="jps-operator">+</span> <span class="jps-string">&quot;▓&quot;</span>;
+    } <span class="jps-keyword">else</span> <span class="jps-keyword">if</span> (v <span class="jps-operator">&gt;</span> <span class="jps-operator">-</span><span class="jps-number">0.3</span>) {
+      line <span class="jps-operator">=</span> line <span class="jps-operator">+</span> <span class="jps-string">&quot;▒&quot;</span>;
+    } <span class="jps-keyword">else</span> {
+      line <span class="jps-operator">=</span> line <span class="jps-operator">+</span> <span class="jps-string">&quot;░&quot;</span>;
+    }
+  }
+  <span class="jps-function">print</span>(line);
+}
+</code></pre></details>
+<details><summary>Plot JSON · grafff</summary><pre><code>{
+  &quot;engine&quot;: &quot;mathplot&quot;,
+  &quot;definition&quot;: {
+    &quot;width&quot;: &quot;auto&quot;,
+    &quot;height&quot;: 200,
+    &quot;labelOffsetX&quot;: 8,
+    &quot;labelOffsetY&quot;: -10,
+    &quot;enableZoomPan&quot;: true,
+    &quot;zoomScaleExtent&quot;: [
+      1,
+      10
+    ],
+    &quot;axes&quot;: {
+      &quot;xLabel&quot;: &quot;x&quot;,
+      &quot;yLabel&quot;: &quot;s_pam(t)&quot;,
+      &quot;xDomain&quot;: [
+        -4,
+        3
+      ],
+      &quot;yDomain&quot;: [
+        -2,
+        3
+      ],
+      &quot;autoScale&quot;: false,
+      &quot;forceAspectRatio&quot;: false,
+      &quot;style&quot;: &quot;arrow&quot;
+    },
+    &quot;samples&quot;: [
+      {
+        &quot;x_data&quot;: {
+          &quot;ref&quot;: &quot;x_data&quot;
+        },
+        &quot;y_data&quot;: {
+          &quot;ref&quot;: &quot;y_data&quot;
+        },
+        &quot;label&quot;: &quot;curve step-after&quot;,
+        &quot;style&quot;: {
+          &quot;shape&quot;: &quot;segment&quot;,
+          &quot;color&quot;: &quot;brown&quot;,
+          &quot;width&quot;: 2,
+          &quot;curveType&quot;: &quot;step-after&quot;
+        }
+      }
+    ],
+    &quot;showPointLabels&quot;: false,
+    &quot;showGrid&quot;: true,
+    &quot;forceAspectRatio&quot;: false,
+    &quot;showCursorReadout&quot;: true,
+    &quot;highlightAxes&quot;: true,
+    &quot;xDomain&quot;: [
+      -4,
+      3
+    ],
+    &quot;autoScale&quot;: false,
+    &quot;yDomain&quot;: [
+      -1.5,
+      1.5
+    ],
+    &quot;highlightAxesWidth&quot;: 3
+  }
+}</code></pre></details>
+<details><summary>Plot JSON · Funciones</summary><pre><code>{
+  &quot;engine&quot;: &quot;mathplot&quot;,
+  &quot;definition&quot;: {
+    &quot;width&quot;: &quot;auto&quot;,
+    &quot;height&quot;: 400,
+    &quot;pointStyle&quot;: {
+      &quot;shape&quot;: &quot;circle&quot;,
+      &quot;size&quot;: 6,
+      &quot;color&quot;: &quot;white&quot;,
+      &quot;labelColor&quot;: &quot;#666&quot;,
+      &quot;labelFont&quot;: &quot;12px monospace&quot;,
+      &quot;labelOffsetX&quot;: 8,
+      &quot;labelOffsetY&quot;: -10
+    },
+    &quot;axes&quot;: {
+      &quot;xLabel&quot;: &quot;x&quot;,
+      &quot;yLabel&quot;: &quot;f(x)&quot;,
+      &quot;autoScale&quot;: false,
+      &quot;forceAspectRatio&quot;: false
+    },
+    &quot;piecewiseFunctions&quot;: [
+      {
+        &quot;expr&quot;: &quot;5*sin(x*20)/(x*20)&quot;,
+        &quot;domain&quot;: [
+          -5,
+          5
+        ],
+        &quot;step&quot;: 0.01,
+        &quot;label&quot;: &quot;sin(x)/x&quot;,
+        &quot;color&quot;: &quot;#2176bd&quot;
+      },
+      {
+        &quot;expr&quot;: &quot;(cos(x*2))^3&quot;,
+        &quot;domain&quot;: [
+          -5,
+          5
+        ],
+        &quot;samples&quot;: null,
+        &quot;label&quot;: &quot;2x+1&quot;,
+        &quot;color&quot;: &quot;#ff76bd&quot;,
+        &quot;lineStyle&quot;: &quot;.-&quot;,
+        &quot;step&quot;: 0.1
+      }
+    ],
+    &quot;showPointLabels&quot;: true,
+    &quot;samples&quot;: [],
+    &quot;forceAspectRatio&quot;: false,
+    &quot;showGrid&quot;: true,
+    &quot;autoScale&quot;: false,
+    &quot;enableZoomPan&quot;: true,
+    &quot;yDomain&quot;: [
+      -1.2,
+      6
+    ]
+  }
+}</code></pre></details>
+<details><summary>Plot JSON · Areas</summary><pre><code>{
+  &quot;engine&quot;: &quot;mathplot&quot;,
+  &quot;definition&quot;: {
+    &quot;width&quot;: &quot;auto&quot;,
+    &quot;height&quot;: 400,
+    &quot;showGrid&quot;: true,
+    &quot;gridTickSize&quot;: [
+      1,
+      1
+    ],
+    &quot;margin&quot;: {
+      &quot;top&quot;: 10,
+      &quot;right&quot;: 10,
+      &quot;bottom&quot;: 10,
+      &quot;left&quot;: 10
+    },
+    &quot;highlightAxes&quot;: false,
+    &quot;enableZoomPan&quot;: true,
+    &quot;autoScale&quot;: false,
+    &quot;forceAspectRatio&quot;: true,
+    &quot;axes&quot;: {
+      &quot;xDomain&quot;: [
+        -5,
+        5
+      ],
+      &quot;yDomain&quot;: [
+        -5,
+        5
+      ],
+      &quot;xLabel&quot;: &quot;x&quot;,
+      &quot;yLabel&quot;: &quot;f(x)&quot;,
+      &quot;style&quot;: &quot;arrow&quot;,
+      &quot;color&quot;: &quot;#cf1313ff&quot;,
+      &quot;width&quot;: 2,
+      &quot;lineStyle&quot;: &quot;solid&quot;,
+      &quot;font&quot;: &quot;14px Arial&quot;,
+      &quot;labelColor&quot;: &quot;#cf1313ff&quot;
+    },
+    &quot;showCursorReadout&quot;: true,
+    &quot;samples&quot;: [
+      {
+        &quot;points&quot;: [
+          {
+            &quot;x&quot;: 98,
+            &quot;y&quot;: 98
+          },
+          {
+            &quot;x&quot;: -2,
+            &quot;y&quot;: -2
+          },
+          {
+            &quot;x&quot;: -2,
+            &quot;y&quot;: -2
+          },
+          {
+            &quot;x&quot;: -2,
+            &quot;y&quot;: 2
+          },
+          {
+            &quot;x&quot;: 98,
+            &quot;y&quot;: 102
+          }
+        ],
+        &quot;label&quot;: &quot;P2&quot;,
+        &quot;style&quot;: {
+          &quot;shape&quot;: &quot;segment&quot;,
+          &quot;size&quot;: 6,
+          &quot;color&quot;: &quot;darkblue&quot;,
+          &quot;fill&quot;: &quot;#adcdbf67&quot;,
+          &quot;lineStyle&quot;: &quot;..&quot;
+        }
+      },
+      {
+        &quot;points&quot;: [
+          {
+            &quot;x&quot;: -2,
+            &quot;y&quot;: 100
+          },
+          {
+            &quot;x&quot;: -2,
+            &quot;y&quot;: 2
+          },
+          {
+            &quot;x&quot;: -100,
+            &quot;y&quot;: 2
+          }
+        ],
+        &quot;label&quot;: &quot;A_12&quot;,
+        &quot;style&quot;: {
+          &quot;shape&quot;: &quot;segment&quot;,
+          &quot;size&quot;: 6,
+          &quot;color&quot;: &quot;darkblue&quot;,
+          &quot;fill&quot;: &quot;#aeaecd4a&quot;,
+          &quot;lineStyle&quot;: &quot;..&quot;
+        }
+      },
+      {
+        &quot;points&quot;: [
+          {
+            &quot;x&quot;: 10,
+            &quot;y&quot;: 10
+          },
+          {
+            &quot;x&quot;: -2,
+            &quot;y&quot;: -2
+          },
+          {
+            &quot;x&quot;: -10,
+            &quot;y&quot;: -10
+          },
+          {
+            &quot;x&quot;: -6,
+            &quot;y&quot;: -10
+          },
+          {
+            &quot;x&quot;: 14,
+            &quot;y&quot;: 10
+          }
+        ],
+        &quot;label&quot;: &quot;A_31&quot;,
+        &quot;style&quot;: {
+          &quot;shape&quot;: &quot;segment&quot;,
+          &quot;size&quot;: 6,
+          &quot;color&quot;: &quot;black&quot;,
+          &quot;fill&quot;: &quot;#bef23123&quot;,
+          &quot;lineStyle&quot;: &quot;..&quot;
+        }
+      },
+      {
+        &quot;points&quot;: [
+          {
+            &quot;x&quot;: -3,
+            &quot;y&quot;: 1,
+            &quot;label&quot;: &quot;S_11&quot;
+          },
+          {
+            &quot;x&quot;: -3,
+            &quot;y&quot;: 3,
+            &quot;label&quot;: &quot;S_12&quot;
+          },
+          {
+            &quot;x&quot;: -1,
+            &quot;y&quot;: 1,
+            &quot;label&quot;: &quot;S_21&quot;
+          },
+          {
+            &quot;x&quot;: 1,
+            &quot;y&quot;: -1,
+            &quot;label&quot;: &quot;S_31&quot;
+          },
+          {
+            &quot;x&quot;: 3,
+            &quot;y&quot;: -3,
+            &quot;label&quot;: &quot;S_33&quot;
+          }
+        ],
+        &quot;label&quot;: &quot;Constelacion&quot;,
+        &quot;style&quot;: {
+          &quot;shape&quot;: &quot;circle&quot;,
+          &quot;size&quot;: 8,
+          &quot;color&quot;: &quot;black&quot;,
+          &quot;fill&quot;: &quot;orange&quot;
+        }
+      }
+    ],
+    &quot;showPointLabels&quot;: true
+  }
+}</code></pre></details>
+<details><summary>Plot JSON · iFrameSimuladores</summary><pre><code>{
+  &quot;engine&quot;: &quot;iframe&quot;,
+  &quot;definition&quot;: {
+    &quot;url&quot;: &quot;https://juacas.github.io/TC_simuladores/VectBuilder/index.html&quot;,
+    &quot;params&quot;: {
+      &quot;mode&quot;: &quot;3d&quot;,
+      &quot;sidebar&quot;: &quot;closed&quot;,
+      &quot;yaw&quot;: &quot;-1.398275&quot;,
+      &quot;pitch&quot;: &quot;0.200837&quot;,
+      &quot;roll&quot;: &quot;0&quot;,
+      &quot;distance&quot;: &quot;9.394113&quot;,
+      &quot;zoom&quot;: &quot;0.613662&quot;,
+      &quot;shading&quot;: &quot;off&quot;,
+      &quot;cube&quot;: &quot;1&quot;,
+      &quot;projection&quot;: &quot;ortho&quot;,
+      &quot;n0&quot;: &quot;0.1&quot;,
+      &quot;d&quot;: &quot;1&quot;,
+      &quot;plane&quot;: &quot;xy&quot;,
+      &quot;basis&quot;: &quot;cosine@4,sine@4,rect&quot;,
+      &quot;pts&quot;: &quot;-1,1,0;1,1,0;-1,-1,0;1,-1,0&quot;
+    },
+    &quot;height&quot;: 400,
+    &quot;title&quot;: &quot;Constelación 3D&quot;,
+    &quot;aspect-ratio&quot;: &quot;4:5&quot;
+  }
+}</code></pre></details>
+<details><summary>Question text · enunciado.html</summary><pre><code>&lt;p&gt;Hola [firstname] [lastname] Esta pregunta usa variables para enunciado y solución. Responde [test_var] para acertar.&lt;/p&gt;
+&lt;p&gt;userid [userid], attempid [attemptid], questionid [questionid]&lt;/p&gt;
+&lt;p&gt;Este número es un complejo: [complex]&lt;/p&gt;
+&lt;p&gt;Esto es un objeto: [user]&lt;/p&gt;
+&lt;p&gt;Ahora unos vectores [v1], [v1_1]&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;Mira esto &lt;span class=&quot;jps-inline-plot&quot; data-jps-plot=&quot;grafff&quot; data-jps-width=&quot;560&quot; data-jps-height=&quot;320&quot; data-jps-alt=&quot;&quot; contenteditable=&quot;false&quot;&gt;[plot-grafff]&lt;/span&gt; a ver qué te parece&lt;/p&gt;
+&lt;p&gt;Ahora una matriz [m1]&lt;/p&gt;
+&lt;p&gt;Unas funciones:&lt;/p&gt;
+&lt;p&gt;&lt;span class=&quot;jps-inline-plot&quot; data-jps-plot=&quot;Funciones&quot; data-jps-width=&quot;560&quot; data-jps-height=&quot;320&quot; data-jps-alt=&quot;&quot; contenteditable=&quot;false&quot;&gt;[plot-Funciones]&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;Otro:&lt;br&gt;[plot-trace3D]&lt;/p&gt;
+&lt;p&gt;Otro grafico &lt;span class=&quot;jps-inline-plot&quot; data-jps-plot=&quot;Areas&quot; data-jps-width=&quot;560&quot; data-jps-height=&quot;320&quot; data-jps-alt=&quot;&quot; contenteditable=&quot;false&quot;&gt;[plot-Areas]&lt;/span&gt;&lt;/p&gt;
+&lt;p&gt;Plot de iframe:&lt;br&gt;&lt;span class=&quot;jps-inline-plot&quot; data-jps-plot=&quot;iFrameSimuladores&quot; data-jps-width=&quot;560&quot; data-jps-height=&quot;320&quot; data-jps-alt=&quot;&quot; contenteditable=&quot;false&quot;&gt;[plot-iFrameSimuladores]&lt;/span&gt;&lt;/p&gt;
+</code></pre></details>
+<p class="example-demo-note">This is a <strong>numericaljps</strong> example; after import, set the correct answer to <code>[test_var]</code>. The downloadable question corrects the 3D plot placeholder to <code>[plot-trace3D]</code>.</p>
+</div></section>
+<p class="note">To reuse an example, import its <code>contexto_importable.json</code> from the enhanced ZIP in the context manager, create a majpscript question and paste <code>enunciado_con_plot.html</code> into the question editor. The CSV files, when used, and plot are included in the importable context. Example 7 uses a numericaljps question and answer [test_var].</p></div></main><footer class="site-footer"><div><a href="index.html" class="footer-brand"><img src="assets/images/JPScriptLogo_small.png" alt="JPScript for Moodle"></a><p>Two open source question types for Moodle</p></div><div class="institution-logos"><a href="https://www.uva.es"><img src="assets/images/logo-cuatricromia-negativo.png" alt="Universidad de Valladolid"></a><a href="https://eduvalab.uva.es"><img src="assets/images/eduvalab-logo.png" alt="EduvaLab"></a></div><p class="copyright">JPScript for Moodle · <a href="https://github.com/juacas/moodle-qtype_numericaljps">Numerical JPScript</a> · <a href="https://github.com/juacas/moodle-qtype_majpscript">majpscript</a> · <a href="es/telecom.html">Español</a></p></footer><script src="assets/vendor/require.min.js"></script><script src="assets/js/example-demos.js?v=f02cf2f088c5"></script></body></html>

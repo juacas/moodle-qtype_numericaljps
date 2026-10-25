@@ -9,3 +9,41 @@
 /* Keep the string reference readable at every viewport width. */
 .string-reference.table-scroll .reference-table{min-width:0;table-layout:fixed}.string-reference .reference-table th,.string-reference .reference-table td{overflow-wrap:anywhere}.string-reference .reference-table td:first-child{white-space:normal}.example-output{display:block;margin-top:5px;color:#53657a;font-size:12px}.example-output code{font-weight:700;color:#17283e}@media(max-width:700px){.string-reference{overflow:visible}.string-reference .reference-table,.string-reference .reference-table tbody{display:block;width:100%}.string-reference .reference-table thead{display:none}.string-reference .reference-table tr{display:block;margin:0 0 12px;border:1px solid var(--line);border-radius:9px;background:#fff}.string-reference .reference-table td{display:block;width:100%;padding:9px 11px;border:0;border-bottom:1px solid var(--line);white-space:normal!important;overflow-wrap:anywhere}.string-reference .reference-table td:last-child{border-bottom:0}.string-reference .reference-table td:before{content:attr(data-label);display:block;margin-bottom:3px;color:#52657b;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.04em}}
 .catalog-example{margin:6px 0;padding:7px;background:#f3f7fb;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere}.catalog-example code{white-space:pre-wrap!important;overflow-wrap:anywhere}.string-reference .reference-table td p{margin:6px 0 0}
+
+/* Source-led tutorial examples. */
+.example-index{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 42px}
+.example-index a{padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:13px;font-weight:650}
+.example-tutorial{scroll-margin-top:130px;margin:42px 0 58px;padding:24px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:var(--shadow)}
+.example-tutorial .example-heading{display:flex;align-items:baseline;gap:13px;flex-wrap:wrap}
+.example-tutorial .example-heading h2{margin:0 0 6px}
+.example-tutorial>p{margin:5px 0 18px}
+.example-tutorial h3{margin:12px 0 5px;font-size:16px}
+.example-steps{margin:0 0 18px;padding-left:21px}
+.example-steps li{padding:2px 0;font-size:14px}
+.example-chart{width:100%;height:340px;margin:0 0 20px}
+.example-chart-mathplot{height:410px}
+.example-plot-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 20px}
+.example-plot-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.example-plot-card h3{margin:0 0 8px;color:#294866}
+.example-plot-card .example-chart{margin:0;height:350px}
+.example-plot-card .jps-iframe-plot-wrapper{border:1px solid #e1e8ef;border-radius:8px;overflow:hidden}
+.example-preview-details{margin:0 0 20px;border:1px solid var(--line);border-radius:10px;background:#f8fbfe}
+.example-preview-details>summary{padding:12px 15px;cursor:pointer;font-weight:700;color:#294866}
+.example-preview-scroll{max-height:650px;overflow:auto;padding:0 12px 12px}
+.example-preview-scroll figure{margin:0;padding:8px}
+.example-preview-scroll img{display:block;width:100%;height:auto}
+.guide-external-demo{max-width:640px;margin:18px 0 25px}
+.example-demo-note{grid-column:1/-1;margin:0!important;padding:9px 12px;border-radius:7px;background:#eef6fd;color:#28425e!important;font-size:13px}
+.example-source-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px}
+.example-source-grid details{min-width:0;border:1px solid var(--line);border-radius:9px;background:#f8fbfe}
+.example-source-grid summary{padding:11px 13px;cursor:pointer;color:#28425e;font-size:14px;font-weight:700}
+.example-source-grid summary:hover{background:#edf5fc}
+.example-source-grid pre{max-height:370px;margin:0 9px 9px;padding:12px;white-space:pre;overflow:auto}
+.jps-code .jps-keyword{color:#c99aff;font-weight:700}
+.jps-code .jps-function{color:#8bc7ff}
+.jps-code .jps-number{color:#f6ba78}
+.jps-code .jps-string{color:#b6e6a5}
+.jps-code .jps-comment{color:#91a4ba;font-style:italic}
+.jps-code .jps-operator{color:#f2d17e}
+@media(max-width:750px){.example-source-grid{grid-template-columns:1fr}.example-tutorial{padding:14px}.example-chart{height:300px}}
+@media(max-width:750px){.example-plot-gallery{grid-template-columns:1fr}.example-plot-card .example-chart{height:320px}}

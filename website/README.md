@@ -1,6 +1,9 @@
-# Numerical JPScript project website
+# JPScript for Moodle website
 
-This folder contains the static English website and its Spanish mirror in `es/`.
+This folder documents both Moodle question types: Numerical JPScript and
+majpscript. It contains the static English website and its Spanish mirror in
+`es/`. The `majpscript.html` pages explain the Cloze authoring workflow and
+interface; the context, IDE and plot guides apply to both plugins.
 The pages are generated from the bilingual content in `build.py` and published
 by `.github/workflows/pages.yml` to GitHub Pages.
 The language reference function tables come from the English and Spanish help
@@ -16,6 +19,16 @@ python3 -m http.server --directory website 8000
 The live MathPlot and Plotly demos load local copies of the plugin's D3, Math.js,
 Plotly.js and MathPlotWidget bundles from `assets/vendor/` and `assets/amd/`.
 Their third-party license references are in `assets/vendor/NOTICE.txt`.
+
+The **Examples** page uses `assets/ejemplos_majpscript.zip` for exercises 1–6
+and `assets/examples/numericaljps_14857.json` plus its question source for
+exercise 7. The build creates `assets/ejemplos_majpscript_con_plots.zip` with
+importable contexts and question text. Exercise 1 is a seeded series RLC circuit
+with three analytical MathPlot functions bound to attempt scalars; exercises
+2–6 use fixed CSV data. Exercise 7 demonstrates a numericaljps question with
+four live plots (grafff, Funciones, Areas and iFrameSimuladores), a fifth 3D
+Plotly definition in its importable context, and a numerical answer. The tutorial shows each script, plot
+definition, attachment when present, and question.
 
 The screenshots in `assets/images/screenshots/` were captured from the local
 Moodle installation using the actual context manager, JPScript IDE, MathPlot

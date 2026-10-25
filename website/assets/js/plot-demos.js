@@ -2,14 +2,18 @@
     'use strict';
 
     var root = new URL('../', document.currentScript.src).href;
+    var version = new URL(document.currentScript.src).searchParams.get('v') || '';
     require.config({
         baseUrl: root,
+        urlArgs: version ? 'v=' + version : '',
         paths: {
             d3: 'vendor/d3.min',
             math: 'vendor/math.min',
             plotly: 'vendor/plotly-2.27.0.min',
             'qtype_numericaljps/jps/mathPlotWidgetLegacy': 'amd/mathPlotWidgetLegacy.min',
-            'qtype_numericaljps/jps/mathPlotWidgetSafe': 'amd/mathPlotWidgetSafe.min'
+            'qtype_numericaljps/jps/mathPlotWidgetSafe': 'amd/mathPlotWidgetSafe.min',
+            'qtype_numericaljps/jps/iframePlotRenderer': 'amd/iframePlotRenderer.min',
+            'qtype_numericaljps/jps/plotFullscreen': 'amd/plotFullscreen.min'
         }
     });
 
@@ -135,12 +139,41 @@
         window.addEventListener('resize', function () { Plotly.Plots.resize(host); });
     }
 
-    require(['qtype_numericaljps/jps/mathPlotWidgetSafe', 'plotly'], function (MathPlotWidget, Plotly) {
+    var realData = document.getElementById('real-plot-guide-data');
+    var realPlots = realData ? JSON.parse(realData.textContent) : {};
+
+    require(['qtype_numericaljps/jps/mathPlotWidgetSafe'], function (MathPlotWidget) {
         startMathPlot(MathPlotWidget);
+        ['grafff', 'Funciones', 'Areas'].forEach(function (name) {
+            var host = document.getElementById('guide-plot-' + name);
+            if (!host || !realPlots[name]) { return; }
+            try {
+                new MathPlotWidget(host, realPlots[name].definition, {});
+            } catch (error) {
+                host.textContent = String(error.message || error);
+                console.error('Real MathPlot example failed.', error);
+            }
+        });
+    }, function (error) {
+        console.error('MathPlot demo bundle failed to load.', error);
+    });
+    require(['qtype_numericaljps/jps/iframePlotRenderer'], function (IframePlotRenderer) {
+        var host = document.getElementById('guide-plot-iFrameSimuladores');
+        if (!host || !realPlots.iFrameSimuladores) { return; }
+        try {
+            IframePlotRenderer.render(host, realPlots.iFrameSimuladores.definition);
+        } catch (error) {
+            host.textContent = String(error.message || error);
+            console.error('External plot demo failed.', error);
+        }
+    }, function (error) {
+        console.error('External plot demo bundle failed to load.', error);
+    });
+    require(['plotly'], function (Plotly) {
         startPlotly(Plotly);
         startPlotly3D(Plotly);
     }, function (error) {
-        document.querySelectorAll('.plot-host').forEach(function (host) {
+        document.querySelectorAll('#plotly-demo, #plotly-3d-demo').forEach(function (host) {
             host.innerHTML = '<p class="muted">The project visualization bundles failed to load.</p>';
         });
         console.error('Plot demo bundles failed to load.', error);
