@@ -1,0 +1,33 @@
+sequenceDiagram
+    box rgba(226,240,255,0.7) Client browser
+        participant Browser
+    end
+    box rgba(232,246,236,0.7) Moodle server
+        participant Cron as Scheduled task (cron)
+        participant Quiz
+        participant Engine as Question engine
+        participant JPS as JPScript (PHP)
+        participant Store as Database
+        participant Web as Web request
+    end
+    Note over Cron,Store: Before quiz opening, with pre-creation enabled
+    Cron->>Quiz: Find eligible quizzes and enrolled users
+    loop Each eligible student's first attempt
+        Quiz->>Engine: Select questions and start_all_questions()
+        Engine->>JPS: qtype start_attempt()
+        JPS->>Store: Load context UUID
+        Store-->>JPS: Script, files and plot definitions
+        rect rgba(255,226,187,0.7)
+            JPS->>JPS: Execute script (cron CPU and time)
+        end
+        JPS-->>Engine: Save output variables and plot snapshot
+        Engine-->>Quiz: Initial question state
+        Quiz->>Store: Save attempt as NOT_STARTED
+    end
+    Note over Browser,Web: After quiz opens
+    Browser->>Web: Start quiz attempt
+    Web->>Quiz: Find pre-created attempt
+    Quiz->>Store: Change NOT_STARTED to IN_PROGRESS
+    Quiz-->>Web: Saved question state
+    Web-->>Browser: HTML, values and plot configuration
+    Browser->>Browser: Draw MathPlot / Plotly / external content

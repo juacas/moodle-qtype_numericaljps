@@ -1,0 +1,30 @@
+sequenceDiagram
+    box rgba(226,240,255,0.7) Client browser
+        participant Browser
+    end
+    box rgba(232,246,236,0.7) Moodle server
+        participant Web as Web request
+        participant Quiz
+        participant Engine as Question engine
+        participant JPS as JPScript (PHP)
+        participant Store as Database
+    end
+    Browser->>Web: Start quiz attempt
+    Web->>Quiz: Create attempt
+    Quiz->>Engine: Select questions and start_all_questions()
+    Engine->>JPS: qtype start_attempt()
+    JPS->>Store: Load context UUID
+    Store-->>JPS: Script, files and plot definitions
+    rect rgba(255,226,187,0.7)
+        JPS->>JPS: Execute script (server CPU and time)
+    end
+    JPS-->>Engine: Save output variables and plot snapshot
+    Engine-->>Quiz: Initial question state
+    Quiz->>Store: Save attempt as IN_PROGRESS
+    Quiz-->>Web: Attempt ready
+    Web-->>Browser: HTML, values and plot configuration
+    Browser->>Browser: Draw MathPlot / Plotly / external content
+    Browser->>Web: Submit response
+    Web->>Quiz: Grade using saved attempt state
+    Quiz-->>Web: Grade and feedback
+    Web-->>Browser: Show feedback

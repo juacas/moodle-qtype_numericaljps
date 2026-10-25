@@ -1,3 +1,66 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Instalación e intérprete con control de recursos."><title>Para administradores · Numerical JPScript</title><link rel="icon" href="../assets/images/JPScriptLogo_small_notext.png"><link rel="stylesheet" href="../assets/css/site.css"></head><body><header class="site-header"><a class="brand" href="index.html"><img src="../assets/images/JPScriptLogo_small.png" alt=""><span>Numerical <b>JPScript</b></span></a><nav aria-label="{'home': 'Inicio', 'teachers': 'Profesores', 'cases': 'Casos de uso', 'contexts': 'Contextos', 'ide': 'IDE', 'plots': 'Plots', 'language': 'Lenguaje', 'telecom': 'Telecom', 'students': 'Estudiantes', 'admins': 'Administración'}"><a class="" href="index.html">Presentación</a><a class="" href="teachers.html">Para profesores</a><a class="" href="cases.html">Casos de uso</a><a class="" href="contexts.html">Gestor de contextos</a><a class="" href="ide.html">IDE de JPScript</a><a class="" href="plots.html">Sistema de plots</a><a class="" href="language.html">Referencia del lenguaje</a><a class="" href="telecom.html">Ejemplos de telecomunicación</a><a class="" href="students.html">Para estudiantes</a><a class="active" href="admins.html">Para administradores</a></nav><a class="lang" href="../admins.html" lang="en">English</a></header><main><div class="page-heading"><p class="eyebrow">Numerical JPScript · Moodle</p><h1>Para administradores</h1><p>Instalación e intérprete con control de recursos.</p></div><div class="content">
-<p class="lead">Numerical JPScript es un tipo de pregunta Moodle con intérprete PHP integrado. La pregunta referencia un contexto JPScript, que almacena código, ficheros y definiciones de gráficos.</p><h2>Límites de ejecución</h2><p>El administrador puede configurar un máximo de pasos de interpretación o un tiempo máximo. El límite predeterminado es de 10 000 pasos. La medición del tiempo empieza en el primer paso. Si el script excede el límite configurado, se detiene con un error de ejecución para evitar consumo ilimitado de recursos del servidor.</p><h2>Flujo de una respuesta</h2><figure><img src="../assets/images/request-sequence.svg" alt="Diagrama de secuencia de pregunta Moodle, intérprete y render de plots"><figcaption>Flujo del intento · Etiquetas en inglés</figcaption></figure><ol class="steps"><li>Moodle carga la definición y el contexto referenciado.</li><li>El intérprete evalúa el contexto con los datos iniciales del intento y el control de ejecución configurado.</li><li>Resuelve las variables finales, adjuntos y definiciones de plots.</li><li>Moodle presenta la pregunta y el comportamiento de pregunta evalúa las respuestas.</li></ol><h2>Despliegue</h2><p>Instala el plugin desde la administración de Moodle y ejecuta la actualización de la base de datos. Configura los límites en los ajustes del tipo de pregunta. El plugin complementario majpscript tiene sus propios requisitos. La web del proyecto se publica por separado con GitHub Pages y se excluye del archivo del plugin Moodle.</p>
-</div></main><footer class="site-footer"><div><a href="index.html" class="footer-brand"><img src="../assets/images/JPScriptLogo_small.png" alt="Numerical JPScript"></a><p>Tipo de pregunta de código abierto para Moodle</p></div><div class="institution-logos"><a href="https://www.uva.es"><img src="../assets/images/logo-cuatricromia-negativo.png" alt="Universidad de Valladolid"></a><a href="https://eduvalab.uva.es"><img src="../assets/images/eduvalab-logo.png" alt="EduvaLab"></a></div><p class="copyright">Numerical JPScript · <a href="https://github.com/juacas/moodle-qtype_numericaljps">GitHub</a> · <a href="../admins.html">English</a></p></footer></body></html>
+<p class="lead">Numerical JPScript es un tipo de pregunta Moodle con intérprete PHP integrado. La pregunta referencia un contexto JPScript, que almacena código, ficheros y definiciones de gráficos.</p><h2>Límites de ejecución</h2><p>El administrador puede configurar un máximo de pasos de interpretación o un tiempo máximo. El límite predeterminado es de 10 000 pasos. La medición del tiempo empieza en el primer paso. Si el script excede el límite configurado, se detiene con un error de ejecución para evitar consumo ilimitado de recursos del servidor.</p><h2>Cuándo se ejecuta JPScript en Quiz</h2><p>Al preparar un intento nuevo, Quiz inicia las preguntas y el método <code>start_attempt()</code> de numericaljps ejecuta JPScript en PHP. El resultado se guarda en el estado del intento. El servidor prepara el HTML y los datos de los gráficos; el navegador dibuja MathPlot, Plotly y los recursos externos. Al abrir una página del intento ya iniciado se reutiliza el estado guardado, sin repetir esta ejecución inicial.</p><h3>Inicio síncrono: antes de Moodle 5.0 o sin precreación</h3><figure class="sequence-diagram"><pre class="mermaid" role="img" aria-label="Flujo del inicio síncrono">sequenceDiagram
+    box rgba(226,240,255,0.7) Navegador del estudiante
+        participant Browser as Navegador
+    end
+    box rgba(232,246,236,0.7) Servidor Moodle
+        participant Web as Petición web
+        participant Quiz
+        participant Engine as Motor de preguntas
+        participant JPS as JPScript (PHP)
+        participant Store as Base de datos
+    end
+    Browser-&gt;&gt;Web: Inicia el intento
+    Web-&gt;&gt;Quiz: Crea el intento
+    Quiz-&gt;&gt;Engine: Selecciona preguntas y start_all_questions()
+    Engine-&gt;&gt;JPS: qtype start_attempt()
+    JPS-&gt;&gt;Store: Carga el UUID del contexto
+    Store--&gt;&gt;JPS: Código, adjuntos y definiciones de gráficos
+    rect rgba(255,226,187,0.7)
+        JPS-&gt;&gt;JPS: Ejecuta el script (CPU y tiempo del servidor)
+    end
+    JPS--&gt;&gt;Engine: Guarda variables y estado de los gráficos
+    Engine--&gt;&gt;Quiz: Estado inicial de las preguntas
+    Quiz-&gt;&gt;Store: Guarda el intento IN_PROGRESS
+    Quiz--&gt;&gt;Web: Intento preparado
+    Web--&gt;&gt;Browser: HTML, valores y configuración de gráficos
+    Browser-&gt;&gt;Browser: Dibuja MathPlot / Plotly / contenido externo
+    Browser-&gt;&gt;Web: Envía la respuesta
+    Web-&gt;&gt;Quiz: Califica con el estado guardado
+    Quiz--&gt;&gt;Web: Nota y retroalimentación
+    Web--&gt;&gt;Browser: Muestra la retroalimentación
+</pre><figcaption>Flujo del inicio síncrono</figcaption></figure><p class="note">La precreación está disponible desde Moodle 5.0. El flujo síncrono sigue vigente en 5.0 y versiones posteriores cuando la precreación está desactivada o no hay un intento precreado. <a href="https://docs.moodle.org/500/en/Adding/editing_a_quiz#Pre-create_quiz_attempts">Documentación de Moodle 5.0</a>.</p><h3>Precreación: Moodle 5.0 o posterior</h3><figure class="sequence-diagram"><pre class="mermaid" role="img" aria-label="Flujo de precreación">sequenceDiagram
+    box rgba(226,240,255,0.7) Navegador del estudiante
+        participant Browser as Navegador
+    end
+    box rgba(232,246,236,0.7) Servidor Moodle
+        participant Cron as Tarea programada (cron)
+        participant Quiz
+        participant Engine as Motor de preguntas
+        participant JPS as JPScript (PHP)
+        participant Store as Base de datos
+        participant Web as Petición web
+    end
+    Note over Cron,Store: Antes de abrir el cuestionario, con precreación activada
+    Cron-&gt;&gt;Quiz: Busca cuestionarios y alumnos elegibles
+    loop Primer intento de cada alumno elegible
+        Quiz-&gt;&gt;Engine: Selecciona preguntas y start_all_questions()
+        Engine-&gt;&gt;JPS: qtype start_attempt()
+        JPS-&gt;&gt;Store: Carga el UUID del contexto
+        Store--&gt;&gt;JPS: Código, adjuntos y definiciones de gráficos
+        rect rgba(255,226,187,0.7)
+            JPS-&gt;&gt;JPS: Ejecuta el script (CPU y tiempo de cron)
+        end
+        JPS--&gt;&gt;Engine: Guarda variables y estado de los gráficos
+        Engine--&gt;&gt;Quiz: Estado inicial de las preguntas
+        Quiz-&gt;&gt;Store: Guarda el intento NOT_STARTED
+    end
+    Note over Browser,Web: Después de abrir el cuestionario
+    Browser-&gt;&gt;Web: Inicia el intento
+    Web-&gt;&gt;Quiz: Busca el intento precreado
+    Quiz-&gt;&gt;Store: Cambia NOT_STARTED a IN_PROGRESS
+    Quiz--&gt;&gt;Web: Estado guardado de las preguntas
+    Web--&gt;&gt;Browser: HTML, valores y configuración de gráficos
+    Browser-&gt;&gt;Browser: Dibuja MathPlot / Plotly / contenido externo
+</pre><figcaption>Flujo de precreación</figcaption></figure><h3>Impacto en el servidor Moodle</h3><p>La precreación desplaza la carga de JPScript de la petición «Iniciar intento» a la tarea programada de Quiz. No elimina ese trabajo: cron lo ejecuta en el mismo servidor Moodle para cada pregunta JPScript de los primeros intentos precreados. Como orientación, N alumnos con Q preguntas JPScript implican hasta N × Q ejecuciones iniciales. El dibujo de los gráficos ocurre después en el navegador y no consume CPU de PHP. Si falta un intento precreado, Quiz vuelve a crearlo durante la petición del estudiante.</p><p>Para exámenes con muchos alumnos, planifica la ventana de precreación y la capacidad de cron, supervisa la duración de esa tarea y ajusta el límite de pasos o tiempo de JPScript. La precreación requiere una hora de apertura y solo prepara el primer intento de cada alumno elegible. <a href="https://docs.moodle.org/500/en/Adding/editing_a_quiz#Pre-create_quiz_attempts">Configuración de Quiz</a>.</p><h2>Despliegue</h2><p>Instala el plugin desde la administración de Moodle y ejecuta la actualización de la base de datos. Configura los límites en los ajustes del tipo de pregunta. El plugin complementario majpscript tiene sus propios requisitos. La web del proyecto se publica por separado con GitHub Pages y se excluye del archivo del plugin Moodle.</p>
+</div></main><footer class="site-footer"><div><a href="index.html" class="footer-brand"><img src="../assets/images/JPScriptLogo_small.png" alt="Numerical JPScript"></a><p>Tipo de pregunta de código abierto para Moodle</p></div><div class="institution-logos"><a href="https://www.uva.es"><img src="../assets/images/logo-cuatricromia-negativo.png" alt="Universidad de Valladolid"></a><a href="https://eduvalab.uva.es"><img src="../assets/images/eduvalab-logo.png" alt="EduvaLab"></a></div><p class="copyright">Numerical JPScript · <a href="https://github.com/juacas/moodle-qtype_numericaljps">GitHub</a> · <a href="../admins.html">English</a></p></footer><script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@12.0.0/dist/mermaid.esm.min.mjs"; mermaid.initialize({startOnLoad: true, securityLevel: "strict"});</script></body></html>

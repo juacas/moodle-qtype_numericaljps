@@ -17,5 +17,15 @@ The live MathPlot and Plotly demos load local copies of the plugin's D3, Math.js
 Plotly.js and MathPlotWidget bundles from `assets/vendor/` and `assets/amd/`.
 Their third-party license references are in `assets/vendor/NOTICE.txt`.
 
-Interface illustrations are SVG diagrams authored for this guide. They use
-English labels on both language versions, as requested.
+The screenshots in `assets/images/screenshots/` were captured from the local
+Moodle installation using the actual context manager, JPScript IDE, MathPlot
+and Plotly editors, and a majpscript Cloze editor and question preview. Both language
+versions link to the full-size images. The Moodle interface was set to English
+for capture; some example context names, plot labels and question text are in
+Spanish because they come from existing demonstration content. The administrator
+sequence diagrams are rendered from Mermaid sources in `diagrams/`.
+
+To refresh a screenshot, capture the corresponding interface without changing
+or saving the example question, replace its PNG in that directory, and rebuild
+the pages. Review each capture before publishing so session details and private
+student data do not appear in the public website.

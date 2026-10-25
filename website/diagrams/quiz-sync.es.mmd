@@ -1,0 +1,30 @@
+sequenceDiagram
+    box rgba(226,240,255,0.7) Navegador del estudiante
+        participant Browser as Navegador
+    end
+    box rgba(232,246,236,0.7) Servidor Moodle
+        participant Web as Petición web
+        participant Quiz
+        participant Engine as Motor de preguntas
+        participant JPS as JPScript (PHP)
+        participant Store as Base de datos
+    end
+    Browser->>Web: Inicia el intento
+    Web->>Quiz: Crea el intento
+    Quiz->>Engine: Selecciona preguntas y start_all_questions()
+    Engine->>JPS: qtype start_attempt()
+    JPS->>Store: Carga el UUID del contexto
+    Store-->>JPS: Código, adjuntos y definiciones de gráficos
+    rect rgba(255,226,187,0.7)
+        JPS->>JPS: Ejecuta el script (CPU y tiempo del servidor)
+    end
+    JPS-->>Engine: Guarda variables y estado de los gráficos
+    Engine-->>Quiz: Estado inicial de las preguntas
+    Quiz->>Store: Guarda el intento IN_PROGRESS
+    Quiz-->>Web: Intento preparado
+    Web-->>Browser: HTML, valores y configuración de gráficos
+    Browser->>Browser: Dibuja MathPlot / Plotly / contenido externo
+    Browser->>Web: Envía la respuesta
+    Web->>Quiz: Califica con el estado guardado
+    Quiz-->>Web: Nota y retroalimentación
+    Web-->>Browser: Muestra la retroalimentación
