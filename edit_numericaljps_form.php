@@ -235,7 +235,15 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'contextui_insertvariable',
             'contextui_variablesfor',
             'contextui_viewvariables',
-            'contextui_novariables'
+            'contextui_novariables',
+            'inlineplot_properties',
+            'inlineplot_alt',
+            'inlineplot_width',
+            'inlineplot_height',
+            'inlineplot_keepratio',
+            'inlineplot_cancel',
+            'inlineplot_save',
+            'inlineplot_invalidsize'
         ], 'qtype_numericaljps');
         $cmid = (int)($PAGE->url->get_param('cmid') ?? 0);
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
@@ -244,6 +252,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'courseid' => $courseid,
             'cmid' => $cmid,
         ]);
+        $PAGE->requires->js_call_amd('qtype_numericaljps/inlineplots', 'init', [$courseid]);
 
         // Add variables inspectors automatically to all editor fields in the form.
         $PAGE->requires->js_call_amd(

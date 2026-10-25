@@ -355,27 +355,77 @@ class qtype_numericaljps_question extends question_graded_automatically {
      */
     public static function insert_plot_in_text($text, $plotname, $plotdef, array $functionvars = [],
             array $functiondefinitions = [], ?array $plotfunctionvars = null) {
-        global $PAGE;
         $placeholder = '[plot-' . $plotname . ']';
-        if (isset($plotdef['__error'])) {
-            $message = 'Plot ' . $plotname . ': ' . $plotdef['__error'];
-            return str_replace($placeholder, html_writer::tag('div', s($message), ['class' => 'alert alert-warning']), $text);
-        }
-        // Keep a self-contained definition as the shared renderer contract. The
-        // editor already embeds these functions in the plot definition; doing
-        // the same here makes question attempts resilient to missing legacy
-        // step metadata and avoids a separate render-only data path.
-        if (strtolower((string)($plotdef['engine'] ?? 'mathplot')) === 'mathplot' && $functiondefinitions) {
-            $plotdef['jpsFunctionDefinitions'] = array_values($functiondefinitions);
-        }
-        $plotdivid = 'mathplotwidget_' . $plotname . '_' . uniqid();
-        $widgetdef = self::encodeURIComponent(json_encode($plotdef));
-        $widgetscope = $plotfunctionvars ?? jpscontext::plot_scope($functionvars, $plotdef);
-        $widgetvars = self::encodeURIComponent(json_encode($widgetscope));
-        $widgetfunctiondefs = self::encodeURIComponent(json_encode($functiondefinitions));
-        $div = html_writer::tag('div', "", ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef,
-            'data-jpsplotvars' => $widgetvars, 'data-jpsplotfunctions' => $widgetfunctiondefs]);
-        return str_replace($placeholder, $div, $text);
+        $render = static function(?array $properties = null) use ($plotname, $plotdef, $functionvars,
+                $functiondefinitions, $plotfunctionvars): string {
+            if (isset($plotdef['__error'])) {
+                return html_writer::tag('div', s('Plot ' . $plotname . ': ' . $plotdef['__error']),
+                    ['class' => 'alert alert-warning']);
+            }
+            $definition = $plotdef;
+            // Keep compiled functions in the definition used by every renderer.
+            if (strtolower((string)($definition['engine'] ?? 'mathplot')) === 'mathplot' && $functiondefinitions) {
+                $definition['jpsFunctionDefinitions'] = array_values($functiondefinitions);
+            }
+            if ($properties) {
+                $width = $properties['width'];
+                $height = $properties['height'];
+                $definition['width'] = $width;
+                $definition['height'] = $height;
+                if (strtolower((string)($definition['engine'] ?? '')) === 'plotly') {
+                    $definition['figure']['layout']['width'] = $width;
+                    $definition['figure']['layout']['height'] = $height;
+                } else if (($definition['type'] ?? '') === 'iframe') {
+                    $definition['aspect-ratio'] = $width . ':' . $height;
+                }
+            }
+            $plotdivid = 'mathplotwidget_' . $plotname . '_' . uniqid();
+            $widgetdef = self::encodeURIComponent(json_encode($definition));
+            $widgetscope = $plotfunctionvars ?? jpscontext::plot_scope($functionvars, $definition);
+            $widgetvars = self::encodeURIComponent(json_encode($widgetscope));
+            $widgetfunctiondefs = self::encodeURIComponent(json_encode($functiondefinitions));
+            $plottag = $properties ? 'span' : 'div';
+            $plotattrs = ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef,
+                'data-jpsplotvars' => $widgetvars, 'data-jpsplotfunctions' => $widgetfunctiondefs];
+            if ($properties) {
+                $plotattrs['style'] = 'display:block;width:100%;height:100%';
+            }
+            $div = html_writer::tag($plottag, '', $plotattrs);
+            if (!$properties) {
+                return $div;
+            }
+            return html_writer::tag('span', $div, [
+                'class' => 'jps-inline-plot-rendered',
+                'role' => 'img',
+                'aria-label' => $properties['alt'] ?: $plotname,
+                'style' => 'display:inline-block;vertical-align:middle;width:' . $width . 'px;height:' . $height .
+                    'px;max-width:100%;overflow:hidden'
+            ]);
+        };
+
+        // TinyMCE stores only this small editable wrapper, never the preview DOM.
+        // Replace the whole wrapper before replacing legacy plain-text markers.
+        $text = preg_replace_callback('~<span\b[^>]*\bdata-jps-plot\s*=\s*(["\'])(.*?)\1[^>]*>.*?</span>~is',
+            static function(array $match) use ($plotname, $render): string {
+                $name = html_entity_decode($match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if ($name !== (string)$plotname || !preg_match('~\bjps-inline-plot\b~', $match[0])) {
+                    return $match[0];
+                }
+                $properties = ['width' => 560, 'height' => 320, 'alt' => ''];
+                foreach (['width', 'height', 'alt'] as $field) {
+                    if (preg_match('~\bdata-jps-' . $field . '\s*=\s*(["\'])(.*?)\1~is', $match[0], $attribute)) {
+                        $value = html_entity_decode($attribute[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                        if ($field === 'alt') {
+                            $properties[$field] = $value;
+                        } else if (ctype_digit($value) && (int)$value >= 120 && (int)$value <= 2400) {
+                            $properties[$field] = (int)$value;
+                        }
+                    }
+                }
+                return $render($properties);
+            }, (string)$text);
+        return preg_replace_callback('~' . preg_quote($placeholder, '~') . '~',
+            static fn(): string => $render(), $text);
     }
     /**
      * Source - https://stackoverflow.com/a

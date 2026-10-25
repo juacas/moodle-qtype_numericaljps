@@ -308,4 +308,25 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame(['Ac' => 5, 'fc' => 100],
             json_decode(rawurldecode($scopematches[1]), true, 512, JSON_THROW_ON_ERROR));
     }
+
+    public function test_inline_plot_widget_is_rendered_with_saved_image_properties(): void {
+        require_once(__DIR__ . '/../question.php');
+        $source = '<p>Before <span class="jps-inline-plot" data-jps-plot="chart" '
+            . 'data-jps-width="640" data-jps-height="360" data-jps-alt="Power &amp; time" '
+            . 'contenteditable="false">[plot-chart]</span> after.</p>';
+        $definition = ['engine' => 'plotly', 'figure' => ['data' => [], 'layout' => []]];
+
+        $html = \qtype_numericaljps_question::insert_plot_in_text($source, 'chart', $definition, [], [], []);
+
+        $this->assertStringNotContainsString('jps-inline-plot"', $html);
+        $this->assertStringNotContainsString('[plot-chart]', $html);
+        $this->assertStringContainsString('<span class="jps-inline-plot-rendered"', $html);
+        $this->assertStringContainsString('display:block;width:100%;height:100%', $html);
+        $this->assertStringContainsString('aria-label="Power &amp; time"', $html);
+        $this->assertStringContainsString('width:640px;height:360px', $html);
+        preg_match('/data-mathplotwidget="([^"]+)"/', $html, $matches);
+        $decoded = json_decode(rawurldecode($matches[1]), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(640, $decoded['figure']['layout']['width']);
+        $this->assertSame(360, $decoded['figure']['layout']['height']);
+    }
 }
