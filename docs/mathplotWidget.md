@@ -61,12 +61,15 @@ new MathPlotWidget(container, options)
     },
     xDomain: [-10, 10],      // Límites X durante zoom y desplazamiento (null = sin límite)
     yDomain: [-8, 8],        // Límites Y durante zoom y desplazamiento (null = sin límite)
-    autoScale: false,        // Si true, calcula el encuadre inicial desde los datos
+    autoScaleX: false,       // Calcular encuadre inicial X desde los datos
+    autoScaleY: false,       // Calcular encuadre inicial Y desde los datos
     forceAspectRatio: false  // Forzar aspect ratio 1:1 basado en el encuadre inicial
 }
 ```
 
 `initialFrame` fija la vista al abrir el plot. `xDomain` y `yDomain` limitan el área por la que se puede desplazar o ampliar el usuario. Se pueden dejar extremos vacíos para no restringir ese lado. Para mantener definiciones antiguas, si falta `initialFrame`, el widget usa `xDomain`/`yDomain` como encuadre inicial.
+
+`autoScaleX` y `autoScaleY` controlan cada eje de forma independiente. Si están activados, el encuadre inicial de ese eje se calcula a partir de los datos; si están desactivados, se usa el valor correspondiente de `initialFrame`. En definiciones antiguas, `autoScale: true` activa ambos ejes cuando no se indica el ajuste individual.
 
 Cuando X contiene fechas ISO 8601, el encuadre y los límites X también pueden definirse con fechas, por ejemplo `xDomain: ['2026-10-19', '2026-10-25']`. El editor MathPlot muestra selectores de fecha y hora y guarda los valores en ISO 8601 UTC.
 
@@ -269,7 +272,24 @@ Array unificado para puntos, segmentos y áreas:
 
 El dominio puede ser parcial o estar vacío, por ejemplo `domain: [null, null]`. Los extremos vacíos no restringen la función: se evalúa en el intervalo X que está visible en ese momento. Al hacer zoom o desplazar la vista, se vuelve a evaluar solo el tramo visible. El renderizador limita cada función a 20000 evaluaciones y dibuja las muestras como un trazo SVG continuo. Si la densidad de muestras supera el ancho del plot, el trazo puede verse más denso, pero no se agregan las muestras por columnas.
 
-Los campos numéricos literales del editor también aceptan expresiones Math.js con variables escalares reales del contexto, por ejemplo `Ac / 2`, `2 * fc` o `plot_xmax + 1`. Las constantes universales de Math.js, como `pi`, siguen disponibles. El selector de variables conserva la opción de crear una referencia directa cuando se prefiera.
+Los campos numéricos del editor aceptan tanto un valor directo como una expresión. Las expresiones pueden combinar operaciones aritméticas, paréntesis, constantes como `pi` y variables escalares calculadas por JPScript. El selector permite consultar las variables disponibles, incluidos atributos escalares de objetos, por ejemplo `param.m`.
+
+Por ejemplo, si JPScript calcula `Ac`, `fc` y `plot_xmax`, se pueden usar en la expresión de una función y en otros campos numéricos:
+
+```javascript
+{
+    axes: {xDomain: [0, 'plot_xmax']},
+    piecewiseFunctions: [{
+        expr: 'Ac * cos(2 * fc * pi * x)',
+        domain: [-5, 5],
+        step: '1 / (20 * fc)',
+        samples: 20000,
+        width: 'Ac / 2'
+    }]
+}
+```
+
+Este tipo de expresión también se admite en dimensiones, dominios, límites de zoom, cuadrícula, tamaño de puntos y estilos con valores numéricos. Los campos de texto, colores y opciones no numéricas mantienen su formato habitual.
 
 Cuando el rango visible de un eje alcanza magnitudes de 1000 o menores que 0.001, sus marcas se muestran en unidades de potencias de mil (por ejemplo, `1`, `2`, `3`) y el extremo del eje indica el factor correspondiente (`×10³`, `×10⁻⁶`). La escala se recalcula al ampliar o desplazar el gráfico.
 
@@ -453,7 +473,7 @@ widget.resize();
 
 - Los datos se pueden especificar como `points: [{x, y, label?}]` o como `x_data: []` + `y_data: []`
 - Si se especifican ambos formatos, se concatenan todos los puntos
-- `autoScale: true` calcula automáticamente los dominios desde todos los datos (samples + functions)
+- `autoScaleX: true` y `autoScaleY: true` calculan por separado el encuadre inicial de cada eje desde los datos (series y funciones)
 - `forceAspectRatio: true` ajusta las dimensiones para mantener la relación de aspecto de los dominios
 - En modo `axes.style: 'arrow'`:
   - Los ejes se dibujan en X=0 e Y=0 dentro del área visible

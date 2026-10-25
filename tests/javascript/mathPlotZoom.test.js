@@ -60,6 +60,59 @@ test('MathPlot appends the axis scale factor to the existing axis label', () => 
   expect(label.text).toHaveBeenNthCalledWith(2, '3');
 });
 
+test('MathPlot autoscale fits a small-amplitude function signal to its sampled values', () => {
+  const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
+  let Widget;
+  const math = {evaluate: (expression, scope) => 0.1 * Math.sin(scope.x)};
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { Widget = factory({}, math); }, Object, Math, isFinite
+  }, {filename: file});
+
+  const plot = Object.create(Widget.prototype);
+  plot.opts = {
+    initialFrame: {xDomain: [-2, 2]},
+    samples: [],
+    piecewiseFunctions: [{expr: 'signal(x)', domain: [null, null], samples: 200}],
+    jpsFunctionDefinitions: []
+  };
+  plot.functionScope = {};
+  plot.functionErrors = [];
+
+  const domains = plot._computeDomains();
+  expect(domains.yDomain[0]).toBeGreaterThan(-0.2);
+  expect(domains.yDomain[1]).toBeLessThan(0.2);
+});
+
+test('MathPlot resolves expressions in all numeric literal fields and point vectors', () => {
+  const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
+  let Widget;
+  const math = {evaluate: (expression, scope) => {
+    if (expression === '2*Ts') { return 2 * scope.Ts; }
+    if (expression === '3*Ts') { return 3 * scope.Ts; }
+    if (expression === 'Ts/2') { return scope.Ts / 2; }
+    return Number.isFinite(Number(expression)) ? Number(expression) : NaN;
+  }};
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { Widget = factory({}, math); }, Object, Math, isFinite
+  }, {filename: file});
+
+  const plot = Object.create(Widget.prototype);
+  plot.functionScope = {Ts: 4};
+  const resolved = plot._resolveNumericExpressions({
+    zoomScaleExtent: ['1', '2*Ts'],
+    forceAspectRatio: '3*Ts',
+    samples: [{x_data: ['Ts/2'], y_data: ['2*Ts']}],
+    label: 'Ts'
+  });
+
+  expect(resolved).toEqual({
+    zoomScaleExtent: [1, 8],
+    forceAspectRatio: 12,
+    samples: [{x_data: [2], y_data: [8]}],
+    label: 'Ts'
+  });
+});
+
 test('MathPlot keeps the arrow X-axis label anchored inside the right viewport edge', () => {
   const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
   let Widget;
@@ -95,6 +148,47 @@ test('MathPlot keeps the arrow X-axis label anchored inside the right viewport e
   expect(label.x).toBe(172);
   expect(label['text-anchor']).toBe('end');
   expect(label.x).toBeLessThanOrEqual(plot.originalInnerWidth);
+});
+
+test('MathPlot keeps arrow-axis tick labels inside when the origin leaves left and bottom edges', () => {
+  const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
+  let Widget;
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { Widget = factory({}, {}); }, Object, Math, isFinite
+  }, {filename: file});
+  const textElements = [];
+  const makeSelection = tag => {
+    const attrs = {};
+    const selection = {
+      attr: jest.fn(function(name, value) { attrs[name] = value; return this; }),
+      style: jest.fn().mockReturnThis(),
+      text: jest.fn(function(value) { attrs.text = value; return this; }),
+      append: jest.fn(function(childTag) { return makeSelection(childTag); }),
+      node: () => ({getComputedTextLength: () => 30})
+    };
+    if (tag === 'text') { textElements.push(attrs); }
+    return selection;
+  };
+  const plot = Object.create(Widget.prototype);
+  plot.originalInnerWidth = 180;
+  plot.originalInnerHeight = 100;
+  plot.opts = {axes: {xLabel: '', yLabel: ''}};
+  plot.defs = {append: tag => makeSelection(tag)};
+  plot.gAxesClipped = {append: tag => makeSelection(tag)};
+  plot.xScale = Object.assign(value => value === 0 ? -20 : 80, {ticks: () => [1]});
+  plot.yScale = Object.assign(value => value === 0 ? 130 : 50, {ticks: () => [1]});
+  plot._formatXTick = value => 'x' + value;
+  plot._formatScaledTick = value => 'y' + value;
+  plot._axisScaleExponent = () => 0;
+  plot._appendAxisScaleFactor = jest.fn();
+
+  plot._drawArrowAxesWithSmartLabels('#000', 1, null, '12px sans-serif', '#000');
+
+  const xTickLabel = textElements.find(element => element.text === 'x1');
+  const yTickLabel = textElements.find(element => element.text === 'y1');
+  expect(xTickLabel.y).toBe(91);
+  expect(yTickLabel.x).toBe(13);
+  expect(yTickLabel['text-anchor']).toBe('start');
 });
 
 test('MathPlot does not draw series labels or function labels over the plot', () => {
@@ -401,6 +495,48 @@ test('autoscale keeps the initial X range when function domains are unbounded', 
 
   plot.opts.piecewiseFunctions = [{expr: 'x', domain: [10, 20]}];
   expect(plot._computeDomains().xDomain).toEqual([9, 21]);
+});
+
+test('MathPlot auto-scales X and Y independently', () => {
+  const makeScale = () => {
+    let domain = [];
+    let range = [];
+    return {
+      domain(value) { if (value) { domain = value.slice(); return this; } return domain.slice(); },
+      range(value) { if (value) { range = value.slice(); return this; } return range.slice(); },
+      copy() {
+        const copy = makeScale();
+        copy.domain(domain);
+        copy.range(range);
+        return copy;
+      }
+    };
+  };
+  const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
+  let Widget;
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { Widget = factory({scaleLinear: makeScale}, {}); }, Object, Math
+  }, {filename: file});
+  const plot = Object.create(Widget.prototype);
+  plot.opts = {autoScaleX: true, autoScaleY: false, axes: {xType: 'number'}, samples: [], piecewiseFunctions: [],
+    initialFrame: {xDomain: [-2, 2], yDomain: [-3, 3]}};
+  plot._resolveNumericExpressions = definition => definition;
+  plot._computeDomains = jest.fn(() => ({xDomain: [-10, 10], yDomain: [-100, 100]}));
+  plot.svg = {property: jest.fn()};
+  plot._updateDimensions = jest.fn(() => { plot.originalInnerWidth = 200; plot.originalInnerHeight = 100; });
+  plot._adjustScalesForAspectRatio = jest.fn();
+  plot._drawGrid = plot._drawAxes = plot._drawFunctions = plot._drawSamples = plot._drawLegend = jest.fn();
+
+  plot.render();
+  expect(plot.currentXDomain).toEqual([-10, 10]);
+  expect(plot.currentYDomain).toEqual([-3, 3]);
+
+  plot.opts.autoScaleX = false;
+  plot.opts.autoScaleY = true;
+  plot.render();
+  expect(plot.currentXDomain).toEqual([-2, 2]);
+  expect(plot.currentYDomain).toEqual([-100, 100]);
+  expect(plot._computeDomains).toHaveBeenLastCalledWith([-2, 2]);
 });
 
 test('MathPlot formats very large and small axis values in powers of one thousand', () => {

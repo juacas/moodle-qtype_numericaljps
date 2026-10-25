@@ -6,12 +6,19 @@ define([
     'use strict';
     const instances = new WeakMap();
 
-    const render = function(container, definition, functionScope) {
+    const render = function(container, definition, functionScope, functionDefinitions) {
         destroy(container);
         if (definition && definition.type === 'iframe') {
             return IframePlotRenderer.render(container, definition);
         }
-        const widget = new MathPlotWidget(container, definition || {}, functionScope || {});
+        const suppliedDefinitions = Array.isArray(functionDefinitions) && functionDefinitions.length ?
+            functionDefinitions : null;
+        const embeddedDefinitions = Array.isArray(definition && definition.jpsFunctionDefinitions) ?
+            definition.jpsFunctionDefinitions : [];
+        const renderDefinition = Object.assign({}, definition || {}, {
+            jpsFunctionDefinitions: suppliedDefinitions || embeddedDefinitions
+        });
+        const widget = new MathPlotWidget(container, renderDefinition, functionScope || {});
         let dimensions;
         PlotFullscreen.attach(container, expanded => {
             if (expanded) {

@@ -132,18 +132,85 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
     /** Shared snapshot for numericaljps and embedded majpscript questions. */
     public static function context_attempt_state(jpscontext $ctx): array {
+        $plotrenderdata = $ctx->get_plot_render_data();
         return [
             '_jps_vars' => json_encode($ctx->get_outputvars()),
             '_jps_plots' => json_encode($ctx->plots ?? []),
             '_jps_version' => (int)$ctx->version,
             '_jpscontextid' => (int)$ctx->id,
+            '_jps_plot_function_definitions' => json_encode($plotrenderdata['functiondefinitions']),
+            '_jps_plot_function_vars' => json_encode($plotrenderdata['functionvars']),
         ];
+    }
+
+    /** Restore derived plot functions saved with this attempt. */
+    public static function get_step_plot_functions(?question_attempt_step $step): array {
+        $definitions = json_decode((string)($step ? $step->get_qt_var('_jps_plot_function_definitions') : ''), true);
+        $variables = json_decode((string)($step ? $step->get_qt_var('_jps_plot_function_vars') : ''), true);
+        return [is_array($definitions) ? $definitions : [], is_array($variables) ? $variables : []];
     }
 
     /** Restore saved plot records without reading a newer context definition. */
     public static function get_step_plots(?question_attempt_step $step): array {
         $plots = json_decode((string)($step ? $step->get_qt_var('_jps_plots') : ''), true);
         return is_array($plots) ? $plots : [];
+    }
+
+    /**
+     * Get one consistent set of saved plot records, function definitions and scopes for rendering.
+     * Older question attempts may predate the derived function metadata fields, so regenerate only
+     * the missing entries from the current source and the values and plot records saved with the step.
+     * @param question_attempt_step|null $step Attempt step.
+     * @return array{plots: array, functiondefinitions: array, functionvars: array}
+     */
+    public static function get_step_plot_render_data_for_context(?question_attempt_step $step,
+            int $contextid, array $outputvars): array {
+        $plots = self::get_step_plots($step);
+        [$definitions, $scopes] = self::get_step_plot_functions($step);
+        $rendercontext = new jpscontext();
+        $rendercontext->outputvars = $outputvars;
+        $rendercontext->plots = $plots;
+        $expectedplots = $rendercontext->get_plots();
+        $missing = [];
+        foreach (array_keys($expectedplots) as $name) {
+            $definition = $expectedplots[$name];
+            $hasfunctionexpressions = !empty($definition['piecewiseFunctions']);
+            // Attempts created while function compilation was unavailable may
+            // contain valid keys with empty metadata. Treat those as incomplete
+            // too; otherwise an old empty list permanently masks the functions
+            // that the current script can compile (for example s(x)).
+            if (!array_key_exists($name, $definitions) || !array_key_exists($name, $scopes) ||
+                    (empty($definitions[$name]) && $hasfunctionexpressions)) {
+                $missing[] = $name;
+            }
+        }
+        $sourcecontextid = (int)($step ? $step->get_qt_var('_jpscontextid') : 0);
+        if ($sourcecontextid <= 0) {
+            $sourcecontextid = $contextid;
+        }
+        if ($missing && $sourcecontextid > 0) {
+            $sourcecontext = jpscontextmanager::get_context_by_id($sourcecontextid);
+            if ($sourcecontext) {
+                $rendercontext->script = $sourcecontext->script ?? '';
+                $derived = $rendercontext->get_plot_render_data();
+                foreach ($missing as $name) {
+                    // Prefer a recovered non-empty compilation over stale empty
+                    // snapshot data. Keep snapshot metadata when the plot only
+                    // uses built-in Math.js functions.
+                    if (!empty($derived['functiondefinitions'][$name])) {
+                        $definitions[$name] = $derived['functiondefinitions'][$name];
+                        $scopes[$name] = $derived['functionvars'][$name] ?? [];
+                    }
+                    if (!array_key_exists($name, $definitions) && array_key_exists($name, $derived['functiondefinitions'])) {
+                        $definitions[$name] = $derived['functiondefinitions'][$name];
+                    }
+                    if (!array_key_exists($name, $scopes) && array_key_exists($name, $derived['functionvars'])) {
+                        $scopes[$name] = $derived['functionvars'][$name];
+                    }
+                }
+            }
+        }
+        return ['plots' => $plots, 'functiondefinitions' => $definitions, 'functionvars' => $scopes];
     }
 
     public function start_attempt(question_attempt_step $step, $variant) {
@@ -165,7 +232,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $this->vars = $this->get_step_vars($step);
             $this->plots = self::get_step_plots($step);
         }
-        self::apply_placeholders_to_question($this, $this->vars);
+        $plotrenderdata = self::get_step_plot_render_data_for_context($step,
+            (int)$this->jpscontextid, $this->vars);
+        self::apply_placeholders_to_question($this, $this->vars, $plotrenderdata['plots'],
+            $plotrenderdata['functiondefinitions'], $plotrenderdata['functionvars']);
     }
     /**
      * Apply attempt state to question.
@@ -199,7 +269,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
             // $step->set_qt_var('_jps_version', (int) $this->runversion);
             // $step->set_qt_var('_jps_vars', json_encode($this->vars));
         }
-        self::apply_placeholders_to_question($this, $vars);
+        $plotrenderdata = self::get_step_plot_render_data_for_context($step,
+            (int)$this->jpscontextid, $vars);
+        self::apply_placeholders_to_question($this, $vars, $plotrenderdata['plots'],
+            $plotrenderdata['functiondefinitions'], $plotrenderdata['functionvars']);
     }
     public function update_attempt_state_data_for_new_version(
         question_attempt_step $oldstep,
@@ -230,18 +303,24 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array|null $plotrecords Shared plot records, or the question's own plots by default.
      * @return void
      */
-    public static function apply_placeholders_to_question($question, array $vars, ?array $plotrecords = null) {
+    public static function apply_placeholders_to_question($question, array $vars, ?array $plotrecords = null,
+            array $functiondefinitions = [], array $plotfunctionvars = []) {
         // Subtitute placeholders in texts and answers.
         $plots = $plotrecords ?? $question->plots ?? [];
-        $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars, $plots);
-        $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars, $plots);
+        $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars, $plots,
+            $functiondefinitions, $plotfunctionvars);
+        $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars, $plots,
+            $functiondefinitions, $plotfunctionvars);
         foreach ($question->answers ?? [] as $answer) {
-            $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars, $plots);
-            $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars, $plots);
+            $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars, $plots,
+                $functiondefinitions, $plotfunctionvars);
+            $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars, $plots,
+                $functiondefinitions, $plotfunctionvars);
         }
         // Question hints.
         foreach ($question->hints as $hint) {
-            $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars, $plots);
+            $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars, $plots,
+                $functiondefinitions, $plotfunctionvars);
         }
     }
     /**
@@ -253,13 +332,16 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array<mixed> $plots
      * @return string
      */
-    public static function apply_mathplot_widgets($text, $plots, array $functionvars = []): string {
+    public static function apply_mathplot_widgets($text, $plots, array $functionvars = [],
+            array $functiondefinitions = [], array $plotfunctionvars = []): string {
         foreach ($plots as $plotname => $plotdef) {
             $text = self::insert_plot_in_text(
                 $text,
                 $plotname,
                 $plotdef,
-                $functionvars
+                $functionvars,
+                $functiondefinitions[$plotname] ?? [],
+                $plotfunctionvars[$plotname] ?? null
             );
         }
         return $text;
@@ -271,19 +353,28 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param mixed $plotdef
      * @return array|string
      */
-    public static function insert_plot_in_text($text, $plotname, $plotdef, array $functionvars = []) {
+    public static function insert_plot_in_text($text, $plotname, $plotdef, array $functionvars = [],
+            array $functiondefinitions = [], ?array $plotfunctionvars = null) {
         global $PAGE;
         $placeholder = '[plot-' . $plotname . ']';
         if (isset($plotdef['__error'])) {
             $message = 'Plot ' . $plotname . ': ' . $plotdef['__error'];
             return str_replace($placeholder, html_writer::tag('div', s($message), ['class' => 'alert alert-warning']), $text);
         }
+        // Keep a self-contained definition as the shared renderer contract. The
+        // editor already embeds these functions in the plot definition; doing
+        // the same here makes question attempts resilient to missing legacy
+        // step metadata and avoids a separate render-only data path.
+        if (strtolower((string)($plotdef['engine'] ?? 'mathplot')) === 'mathplot' && $functiondefinitions) {
+            $plotdef['jpsFunctionDefinitions'] = array_values($functiondefinitions);
+        }
         $plotdivid = 'mathplotwidget_' . $plotname . '_' . uniqid();
         $widgetdef = self::encodeURIComponent(json_encode($plotdef));
-        $widgetscope = jpscontext::plot_scope($functionvars, $plotdef);
+        $widgetscope = $plotfunctionvars ?? jpscontext::plot_scope($functionvars, $plotdef);
         $widgetvars = self::encodeURIComponent(json_encode($widgetscope));
+        $widgetfunctiondefs = self::encodeURIComponent(json_encode($functiondefinitions));
         $div = html_writer::tag('div', "", ['id' => $plotdivid, 'data-mathplotwidget' => $widgetdef,
-            'data-jpsplotvars' => $widgetvars]);
+            'data-jpsplotvars' => $widgetvars, 'data-jpsplotfunctions' => $widgetfunctiondefs]);
         return str_replace($placeholder, $div, $text);
     }
     /**
@@ -301,7 +392,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array $vars
      * @return string
      */
-    public static function apply_placeholders_to_text($text, $vars, $plotrecords = []) {
+    public static function apply_placeholders_to_text($text, $vars, $plotrecords = [],
+            array $functiondefinitions = [], array $plotfunctionvars = []) {
+        // Optional fields such as general feedback may be null on embedded questions.
+        $text = (string)$text;
         // Create array of placeholders with dollar signs.
         $placeholders = [];
         // Expand objects and arrays into strings.
@@ -324,9 +418,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $ctx = new jpscontext();
             $ctx->plots = $plotrecords;
             $ctx->outputvars = $vars;
-            $text = self::apply_mathplot_widgets($text, $ctx->get_plots(), $vars);
+            $text = self::apply_mathplot_widgets($text, $ctx->get_plots(), $vars,
+                $functiondefinitions, $plotfunctionvars);
         } else {
-            $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars), $vars);
+            $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars), $vars,
+                $functiondefinitions, $plotfunctionvars);
         }
 
         return $text;

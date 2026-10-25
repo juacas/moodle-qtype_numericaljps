@@ -39,6 +39,7 @@ define('jpscriptIDE', [
     let activejpscontext = null;
     /** Final scalar output values used to evaluate MathPlot expressions. */
     let currentOutputVars = {};
+    let currentPlotFunctionDefinitions = {};
     /**
      * Last saved context for dirty check.
      */
@@ -285,7 +286,9 @@ define('jpscriptIDE', [
      */
     function renderResult(ctx) {
       currentOutputVars = ctx && ctx.output_vars && typeof ctx.output_vars === 'object' ? ctx.output_vars : {};
+      currentPlotFunctionDefinitions = ctx && ctx.plot_function_definitions || {};
       PlotCodeController.setOutputVars(ctx && ctx.output_vars);
+      PlotCodeController.setAvailableFunctionDefinitions(ctx && ctx.available_plot_functions);
       updateMigratePlotsButton();
       const c = el('console');
       c.textContent = '';
@@ -340,6 +343,33 @@ define('jpscriptIDE', [
      */
     function renderPlots() {
       const panel = el('plotPanel');
+      const plotsContainer = el('plotsContainer');
+      const savedScrollTop = plotsContainer.scrollTop;
+      const containerRect = plotsContainer.getBoundingClientRect();
+      const visiblePlot = Array.from(plotsContainer.querySelectorAll('.plot-widget-box')).find(box => {
+        const rect = box.getBoundingClientRect();
+        return rect.bottom > containerRect.top && rect.top < containerRect.bottom;
+      });
+      const scrollAnchor = visiblePlot ? {
+        id: visiblePlot.dataset.plotId,
+        index: Array.prototype.indexOf.call(plotsContainer.children, visiblePlot),
+        offset: visiblePlot.getBoundingClientRect().top - containerRect.top
+      } : null;
+      const restoreScroll = () => {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          let anchor = scrollAnchor && Array.from(plotsContainer.querySelectorAll('.plot-widget-box'))
+            .find(box => box.dataset.plotId === scrollAnchor.id);
+          if (!anchor && scrollAnchor && plotsContainer.children[scrollAnchor.index]) {
+            anchor = plotsContainer.children[scrollAnchor.index];
+          }
+          if (anchor) {
+            const currentOffset = anchor.getBoundingClientRect().top - plotsContainer.getBoundingClientRect().top;
+            plotsContainer.scrollTop += currentOffset - scrollAnchor.offset;
+          } else {
+            plotsContainer.scrollTop = savedScrollTop;
+          }
+        }));
+      };
       PlotCodeController.clearResolvedPlots();
       if (!lastPlotDefs.length) {
         clearPlots();
@@ -352,6 +382,7 @@ define('jpscriptIDE', [
         lastPlotDefs.forEach((def, i) => {
           const box = document.createElement('div');
           box.className = 'plot-widget-box';
+          box.dataset.plotId = def.name || 'Plot #' + (i + 1);
           const title = document.createElement('div');
           title.className = 'plot-widget-title';
           const nameGroup = document.createElement('span');
@@ -443,11 +474,11 @@ define('jpscriptIDE', [
             zoomScaleExtent: [1, 10],
             axes: { xLabel: 'x', yLabel: 'f(x)' },
             showCursorReadout: true
-          }, def);
+          }, def, {jpsFunctionDefinitions: currentPlotFunctionDefinitions[id] || []});
           let rendering;
           try {
             rendering = new MathPlotWidget(canvas, opts, i,
-              PlotFunctionScope.forPlot(currentOutputVars, opts));
+              PlotFunctionScope.forPlot(currentOutputVars, opts, opts.jpsFunctionDefinitions));
           } catch (error) {
             canvas.textContent = error.message;
             editButton.disabled = !(def.engine === 'iframe' || def.type === 'iframe') ||
@@ -466,10 +497,12 @@ define('jpscriptIDE', [
             });
           }
         });
+        restoreScroll();
       }, function(error) {
-        el('plotsContainer').textContent = 'No se pudo cargar el renderizador de plots: ' +
+        plotsContainer.textContent = 'No se pudo cargar el renderizador de plots: ' +
           (error.message || String(error));
         window.console.error('Unable to load plot renderer.', error);
+        restoreScroll();
       });
     }
 

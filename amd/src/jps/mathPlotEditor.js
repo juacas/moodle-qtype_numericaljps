@@ -155,7 +155,10 @@ define([
         'Fondo': 'Color de fondo de la gráfica.',
         'Cuadrícula': 'Muestra u oculta las líneas de la cuadrícula.',
         'Leyenda': 'Muestra las etiquetas de las series y funciones en una caja situada en la posición elegida.',
-        'Escala automática': 'Calcula el encuadre inicial desde los datos; los límites restringen el zoom y el desplazamiento.',
+        'Escala automática X': 'Calcula el encuadre horizontal inicial desde los datos. Desactívala para fijar ' +
+            'el encuadre inicial X; los límites siguen restringiendo el zoom y el desplazamiento.',
+        'Escala automática Y': 'Calcula el encuadre vertical inicial desde los datos. Desactívala para fijar ' +
+            'el encuadre inicial Y; los límites siguen restringiendo el zoom y el desplazamiento.',
         'Proporción 1:1': 'Usa la misma escala visual por unidad en ambos ejes.',
         'Etiquetas de puntos': 'Muestra las etiquetas de los puntos cuando están definidas.',
         'Coordenadas del cursor': 'Muestra las coordenadas bajo el puntero.',
@@ -476,6 +479,12 @@ define([
         draft.margin = draft.margin || {};
         const bindings = clone(options.bindings || []);
         const outputVars = options.outputVars || {};
+        const functionDefinitions = Array.isArray(options.functionDefinitions) ? options.functionDefinitions : [];
+        const availableMathFunctions = functionDefinitions.reduce((names, definition) => {
+            const match = typeof definition === 'string' && definition.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(/);
+            if (match && !/^\s*\/\//.test(definition)) { names.push(match[1]); }
+            return names;
+        }, []);
         const numericNames = numericVariableNames(outputVars);
         const pointNames = Object.keys(outputVars).filter(name => name !== 'plotdefs' &&
             Array.isArray(outputVars[name]) && outputVars[name].length > 0 &&
@@ -584,8 +593,7 @@ define([
                 if (fieldOptions.allowAuto && raw.toLowerCase() === 'auto') {
                     next = 'auto';
                 } else if (raw !== '') {
-                    const scope = {};
-                    PlotFunctionScope.variableNames(outputVars).forEach(name => { scope[name] = outputVars[name]; });
+                    const scope = PlotFunctionScope.scopeForVariables(outputVars);
                     let evaluated;
                     try {
                         evaluated = math.evaluate(raw, scope);
@@ -714,8 +722,10 @@ define([
                     margin: Object.assign({}, defaultMargin, draft.margin)
                 });
                 const previewDefinition = materialize(view, outputVars);
+                previewDefinition.jpsFunctionDefinitions =
+                    PlotFunctionScope.functionDefinitionsForPlot(previewDefinition, functionDefinitions);
                 previewDefinition.onViewChange = updateInitialFrameFromView;
-                const functionScope = PlotFunctionScope.forPlot(outputVars, previewDefinition);
+                const functionScope = PlotFunctionScope.forPlot(outputVars, previewDefinition, functionDefinitions);
                 if (widget) {
                     widget.functionScope = functionScope;
                     widget.update(previewDefinition);
@@ -1151,6 +1161,7 @@ define([
 
         /** @returns {void} No parameters. */
         function renderFunctions() {
+            button(controls, 'Definiciones', () => showFunctionDefinitions(), 'jps-math-definitions-button');
             button(controls, '+ Función', () => {
                 draft.piecewiseFunctions.push({expr: 'sin(x)', domain: [-5, 5], samples: 100,
                     color: '#2176bd', width: 2, lineStyle: 'solid'});
@@ -1161,7 +1172,8 @@ define([
                 const panel = card(controls, fn.label || 'Función ' + (index + 1), () => {
                     draft.piecewiseFunctions.splice(index, 1); renderControls();
                 });
-                expressionField(panel, 'Expresión', fn.expr, PlotFunctionScope.variableNames(outputVars),
+                expressionField(panel, 'Expresión', fn.expr,
+                    [...new Set([...PlotFunctionScope.variableNames(outputVars), ...availableMathFunctions])],
                     value => setValue(fn, 'expr', value));
                 field(panel, 'Etiqueta', fn.label, 'text', null, value => setValue(fn, 'label', value));
                 rangeGroup(panel, 'Dominio X', fn, 'domain', 'function-x-domain', {
@@ -1178,6 +1190,42 @@ define([
                 field(panel, 'Línea', fn.lineStyle || 'solid', 'select', lineStyles,
                     value => setValue(fn, 'lineStyle', value));
             });
+        }
+
+        /** Show generated Math.js functions in a separate dialog. */
+        function showFunctionDefinitions() {
+            const backdrop = element('div', 'jps-math-function-dialog-overlay');
+            const panel = element('section', 'jps-math-function-dialog');
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-modal', 'true');
+            const heading = element('h2', '', 'Definiciones disponibles');
+            const description = element('p', '', functionDefinitions.length ?
+                'Puedes llamar estas funciones desde la expresión de cada plot.' :
+                'No hay funciones JPScript convertibles disponibles para este plot.');
+            const source = element('textarea', 'form-control');
+            source.readOnly = true;
+            source.rows = Math.min(18, Math.max(5, functionDefinitions.length * 2));
+            source.setAttribute('aria-label', 'Definiciones Math.js');
+            source.value = functionDefinitions.length ? functionDefinitions.join('\n') : '';
+            const close = button(panel, 'Cerrar', () => {
+                document.removeEventListener('keydown', onKeydown);
+                backdrop.remove();
+            }, 'jps-math-button');
+            /**
+             * Close the dialog on Escape.
+             * @param {KeyboardEvent} event Keyboard event.
+             */
+            function onKeydown(event) {
+                if (event.key === 'Escape' && backdrop.isConnected) { close.click(); }
+            }
+            panel.prepend(heading, description, source);
+            backdrop.appendChild(panel);
+            backdrop.addEventListener('click', event => {
+                if (event.target === backdrop) { close.click(); }
+            });
+            document.addEventListener('keydown', onKeydown);
+            document.body.appendChild(backdrop);
+            close.focus();
         }
 
         /** @returns {void} No parameters. */
@@ -1209,37 +1257,45 @@ define([
                 xDomain: clone(legacyXDomain),
                 yDomain: clone(legacyYDomain)
             };
-            const frameControls = [];
-            const updateFrameControls = autoScale => frameControls.forEach(control => {
-                control.disable(autoScale);
-            });
-            field(domains, 'Escala automática', draft.autoScale, 'boolean', null, value => {
-                if (!value && widget) {
-                    const automaticDomains = {
-                        xDomain: widget.currentXDomain,
-                        yDomain: widget.currentYDomain
-                    };
-                    const dateDomain = usesDateXDomain(draft);
-                    ['xDomain', 'yDomain'].forEach(key => {
-                        draft.initialFrame[key] = automaticDomains[key].map(value =>
-                            key === 'xDomain' && dateDomain ? new Date(value * 1000).toISOString() : value);
-                    });
-                    frameControls.forEach((control, index) => {
-                        const key = index < 2 ? 'xDomain' : 'yDomain';
-                        const endpoint = index % 2;
-                        control.setValue(draft.initialFrame[key][endpoint]);
-                    });
+            const frameControls = {x: [], y: []};
+            let autoScaleX = draft.autoScaleX === undefined ? Boolean(draft.autoScale) : Boolean(draft.autoScaleX);
+            let autoScaleY = draft.autoScaleY === undefined ? Boolean(draft.autoScale) : Boolean(draft.autoScaleY);
+            const updateFrameControls = () => {
+                frameControls.x.forEach(control => control.disable(autoScaleX));
+                frameControls.y.forEach(control => control.disable(autoScaleY));
+            };
+            const setAutoScale = (axis, value) => {
+                const key = axis === 'x' ? 'xDomain' : 'yDomain';
+                if (!value && widget && Array.isArray(widget[axis === 'x' ? 'currentXDomain' : 'currentYDomain'])) {
+                    const visibleDomain = widget[axis === 'x' ? 'currentXDomain' : 'currentYDomain'];
+                    const dateDomain = axis === 'x' && usesDateXDomain(draft);
+                    draft.initialFrame[key] = visibleDomain.map(endpoint =>
+                        dateDomain ? new Date(endpoint * 1000).toISOString() : endpoint);
+                    const controlsForAxis = frameControls[axis];
+                    controlsForAxis.forEach((control, index) => control.setValue(draft.initialFrame[key][index]));
                 }
-                setValue(draft, 'autoScale', value);
-                updateFrameControls(value);
+                if (axis === 'x') {
+                    autoScaleX = value;
+                    setValue(draft, 'autoScaleX', value);
+                } else {
+                    autoScaleY = value;
+                    setValue(draft, 'autoScaleY', value);
+                }
+                updateFrameControls();
+            };
+            field(domains, 'Escala automática X', autoScaleX, 'boolean', null, value => {
+                setAutoScale('x', value);
+            });
+            field(domains, 'Escala automática Y', autoScaleY, 'boolean', null, value => {
+                setAutoScale('y', value);
             });
             const dateDomain = usesDateXDomain(draft);
-            initialFrameControls = frameControls;
-            frameControls.push(...rangeGroup(domains, 'Encuadre inicial X', draft.initialFrame, 'xDomain',
+            frameControls.x.push(...rangeGroup(domains, 'Encuadre inicial X', draft.initialFrame, 'xDomain',
                 'initial-frame-x', {dateDomain: dateDomain, numericFieldOptions: {allowNegative: true}}));
-            frameControls.push(...rangeGroup(domains, 'Encuadre inicial Y', draft.initialFrame, 'yDomain',
+            frameControls.y.push(...rangeGroup(domains, 'Encuadre inicial Y', draft.initialFrame, 'yDomain',
                 'initial-frame-y', {numericFieldOptions: {allowNegative: true}}));
-            updateFrameControls(Boolean(draft.autoScale));
+            initialFrameControls = [...frameControls.x, ...frameControls.y];
+            updateFrameControls();
             const grid = card(controls, 'Cuadrícula y zoom');
             rangeGroup(grid, 'Límites X', draft, 'xDomain', 'limits-x', {
                 dateDomain: dateDomain, numericFieldOptions: {allowNegative: true}

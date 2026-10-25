@@ -251,6 +251,7 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                 const plotdata = await detail('plots', ctx.id);
                 const definitions = plotdata.plots || {};
                 const functionvars = plotdata.functionvars || {};
+                const functiondefinitions = plotdata.functiondefinitions || {};
                 view.body.replaceChildren();
                 if (!Object.keys(definitions).length) { view.body.textContent = t('noplots'); return; }
                 // The question edit page does not otherwise need the MathPlot dependencies.
@@ -268,7 +269,7 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                         view.body.appendChild(card);
                         if (definition.__error) { canvas.textContent = definition.__error; return; }
                         renderer.render(canvas, Object.assign({width: 'auto', height: 300}, definition),
-                            functionvars[name] || {})
+                            functionvars[name] || {}, functiondefinitions[name] || [])
                             .then(() => {
                                 if (canvas.isConnected) { rendered.push([renderer, canvas, definition]); }
                                 else { renderer.destroy(canvas, definition).catch(report); }

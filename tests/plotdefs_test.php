@@ -30,7 +30,11 @@ final class plotdefs_test extends \advanced_testcase {
         (new jpscripter($context))->run_script();
 
         $this->assertArrayNotHasKey('plotdefs', $context->outputvars);
-        $this->assertSame([1, 2], $context->get_plots()['chart']['figure']['data'][0]['x']);
+        $series = $context->get_plots()['chart']['figure']['data'][0]['x'];
+        $this->assertContainsOnlyInstancesOf(\Complex::class, $series);
+        $this->assertSame([1.0, 2.0], array_map(static fn(\Complex $value): float => $value->toNumber(), $series));
+        $this->assertSame([1, 2], json_decode(json_encode($series, JSON_THROW_ON_ERROR), true,
+            512, JSON_THROW_ON_ERROR));
         $copy = jpscontext::from_json($context->to_json());
         $this->assertSame($context->plots, $copy->plots);
         $copy->outputvars['xs'] = [8, 9];
@@ -66,14 +70,100 @@ final class plotdefs_test extends \advanced_testcase {
     public function test_plot_scope_includes_scalars_used_by_numeric_literal_expressions(): void {
         $scope = jpscontext::plot_scope([
             'plotmax' => 12,
+            'scale' => 3,
+            'pointdata' => (object)['x' => 8, 'private' => 100],
             'secret' => 99,
             'vector' => [1, 2],
         ], [
             'initialFrame' => ['xDomain' => [0, 'plotmax / 2']],
             'samples' => [['points' => [['x' => '-plotmax', 'y' => 'plotmax + 1']]]],
+            'zoomScaleExtent' => ['1', 'scale * 2'],
+            'forceAspectRatio' => 'scale / 2',
+            'legacySeries' => [['x_data' => ['scale'], 'y_data' => ['pointdata.x + scale']]],
         ]);
 
-        $this->assertSame(['plotmax' => 12], $scope);
+        $this->assertSame([
+            'plotmax' => 12,
+            'scale' => 3,
+            'pointdata' => ['x' => 8],
+        ], $scope);
+    }
+
+    public function test_plot_function_definitions_are_serialized_as_lists_for_the_ide(): void {
+        $context = new jpscontext();
+        $context->script = 'func f1(t) { return t; } func s(t) { return f1(t) + 1; }';
+        $context->plots = [
+            'signal' => [
+                'engine' => 'mathplot',
+                'definition' => ['piecewiseFunctions' => [['expr' => 's(x)']]],
+            ],
+        ];
+
+        $definitions = $context->get_plot_function_definitions();
+
+        $this->assertArrayHasKey('signal', $definitions);
+        $this->assertTrue(array_is_list($definitions['signal']));
+        $this->assertSame(['f1(t) = t', 's(t) = (f1(t) + 1)'], $definitions['signal']);
+    }
+
+    public function test_question_attempt_plot_snapshot_keeps_function_definitions_for_question_rendering(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
+        $context = new jpscontext();
+        $context->script = 'func s(t) { return t; }';
+        $context->outputvars = ['secret' => 123];
+        $context->plots = [
+            'signal' => [
+                'engine' => 'mathplot',
+                'definition' => ['piecewiseFunctions' => [['expr' => 's(x)', 'domain' => [-1, 1]]]],
+            ],
+        ];
+
+        $state = \qtype_numericaljps_question::context_attempt_state($context);
+        $definitions = json_decode($state['_jps_plot_function_definitions'], true, 512, JSON_THROW_ON_ERROR);
+        $scopes = json_decode($state['_jps_plot_function_vars'], true, 512, JSON_THROW_ON_ERROR);
+        $html = \qtype_numericaljps_question::apply_mathplot_widgets('[plot-signal]', $context->get_plots(),
+            $context->outputvars, $definitions, $scopes);
+
+        $this->assertSame(['s(t) = t'], $definitions['signal']);
+        $this->assertSame([], $scopes['signal']);
+        $this->assertMatchesRegularExpression('/data-jpsplotfunctions="([^"]+)"/', $html);
+        preg_match('/data-jpsplotfunctions="([^"]+)"/', $html, $matches);
+        $this->assertSame(['s(t) = t'], json_decode(rawurldecode($matches[1]), true, 512, JSON_THROW_ON_ERROR));
+        preg_match('/data-mathplotwidget="([^"]+)"/', $html, $widgetmatches);
+        $widgetdefinition = json_decode(rawurldecode($widgetmatches[1]), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['s(t) = t'], $widgetdefinition['jpsFunctionDefinitions']);
+    }
+
+    public function test_question_render_recovers_empty_function_metadata_from_older_attempts(): void {
+        global $CFG, $USER;
+        $this->resetAfterTest();
+        require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
+        $course = $this->getDataGenerator()->create_course();
+        $context = new jpscontext();
+        $context->name = 'Legacy plot function recovery';
+        $context->script = 'func s(t) { return amplitude * t; }';
+        $context->outputvars = ['amplitude' => 4, 'Ts' => 0.25];
+        $context->plots = [
+            'signal' => [
+                'engine' => 'mathplot',
+                'definition' => ['piecewiseFunctions' => [['expr' => 's(x)']]],
+            ],
+        ];
+        $saved = jpscontextmanager::store_as_new_version($context, $USER, (int)$course->id);
+
+        $step = new \question_attempt_step();
+        $step->set_qt_var('_jps_vars', json_encode($context->outputvars));
+        $step->set_qt_var('_jps_plots', json_encode($context->plots));
+        $step->set_qt_var('_jpscontextid', (int)$saved->id);
+        $step->set_qt_var('_jps_plot_function_definitions', json_encode(['signal' => []]));
+        $step->set_qt_var('_jps_plot_function_vars', json_encode(['signal' => ['Ts' => 0.25]]));
+
+        $renderdata = \qtype_numericaljps_question::get_step_plot_render_data_for_context(
+            $step, (int)$saved->id, $context->outputvars);
+
+        $this->assertSame(['s(t) = (amplitude * t)'], $renderdata['functiondefinitions']['signal']);
+        $this->assertSame(['amplitude' => 4], $renderdata['functionvars']['signal']);
     }
 
     public function test_iframe_plot_uses_final_url_and_parameter_variables(): void {

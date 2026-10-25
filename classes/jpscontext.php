@@ -352,22 +352,40 @@ class jpscontext {
         return $this->outputvars;
     }
 
-    /** Return a plot-keyed map of the real scalar variables used by each definition's functions. */
-    public function get_plot_scope(): array {
+    /** Return all data required by renderers for the current plots. */
+    public function get_plot_render_data(): array {
+        require_once(__DIR__ . '/jpscript_mathjs_compiler.php');
+        $compiler = new jpscript_mathjs_compiler($this->script ?? '');
+        $plots = $this->get_plots();
+        $definitions = [];
         $scopes = [];
-        foreach ($this->get_plots() as $name => $definition) {
-            $scopes[$name] = self::plot_scope($this->outputvars ?? [], $definition);
+        foreach ($plots as $name => $definition) {
+            // The IDE/renderers consume function definitions as a list. Preserve the
+            // plot-keyed outer map, but avoid serializing each function list as an
+            // object keyed by function name.
+            $definitions[$name] = array_values($compiler->compile_for_plot($definition));
+            $scopes[$name] = self::plot_scope($this->outputvars ?? [], $definition, $this->script ?? '');
         }
-        return $scopes;
+        return ['plots' => $plots, 'functiondefinitions' => $definitions, 'functionvars' => $scopes];
+    }
+
+    /** Return a plot-keyed map of the real scalar variables used by each definition. */
+    public function get_plot_scope(): array {
+        return $this->get_plot_render_data()['functionvars'];
+    }
+
+    /** Return translated JPScript function definitions required by each Mathplot. */
+    public function get_plot_function_definitions(): array {
+        return $this->get_plot_render_data()['functiondefinitions'];
     }
 
     /**
      * Filter output variables to top-level finite real scalars referenced by this plot's functions.
      * @param array $vars JPScript output variables.
      * @param array $definition Plot definition.
-     * @return array<string, float|int>
+     * @return array<string, mixed> Minimal nested scope containing referenced real scalars.
      */
-    public static function plot_scope(array $vars, array $definition): array {
+    public static function plot_scope(array $vars, array $definition, string $script = ''): array {
         $used = [];
         foreach ($definition['piecewiseFunctions'] ?? [] as $function) {
             if (!is_array($function) || !is_string($function['expr'] ?? null)) {
@@ -377,12 +395,32 @@ class jpscontext {
                 $used[$name] = true;
             }
         }
+        if ($script !== '') {
+            require_once(__DIR__ . '/jpscript_mathjs_compiler.php');
+            foreach ((new jpscript_mathjs_compiler($script))->variables_for_plot($definition) as $name) {
+                $used[$name] = true;
+            }
+        }
         self::collect_plot_numeric_expression_variables($definition, '', $used);
         $scope = [];
-        foreach ($vars as $name => $value) {
-            if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name) ||
-                    !isset($used[$name])) {
-                continue;
+        foreach (array_keys($used) as $path) {
+            $parts = explode('.', (string)$path);
+            if (!$parts || count($parts) > 9) { continue; }
+            foreach ($parts as $part) {
+                if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $part) ||
+                        in_array($part, ['__proto__', 'prototype', 'constructor'], true)) {
+                    continue 2;
+                }
+            }
+            $value = $vars;
+            foreach ($parts as $part) {
+                if (is_array($value) && array_key_exists($part, $value)) {
+                    $value = $value[$part];
+                } else if (is_object($value) && property_exists($value, $part)) {
+                    $value = $value->{$part};
+                } else {
+                    continue 2;
+                }
             }
             if ($value instanceof \Complex) {
                 try {
@@ -392,7 +430,15 @@ class jpscontext {
                 }
             }
             if ((is_int($value) || is_float($value)) && is_finite((float)$value)) {
-                $scope[$name] = $value;
+                $target =& $scope;
+                foreach (array_slice($parts, 0, -1) as $part) {
+                    if (!isset($target[$part]) || !is_array($target[$part])) {
+                        $target[$part] = [];
+                    }
+                    $target =& $target[$part];
+                }
+                $target[$parts[count($parts) - 1]] = $value;
+                unset($target);
             }
         }
         return $scope;
@@ -400,9 +446,9 @@ class jpscontext {
 
     /** Collect top-level scalar names used by Math.js expressions in numeric plot fields. */
     private static function collect_plot_numeric_expression_variables($value, string $key, array &$used): void {
-        $numeric_keys = ['x', 'y', 'width', 'height', 'step', 'samples', 'size', 'gridTickSize',
-            'xDomain', 'yDomain', 'domain', 'top', 'right', 'bottom', 'left', 'highlightAxesWidth',
-            'highlightAxesOpacity', 'opacity'];
+        $numeric_keys = ['x', 'y', 'x_data', 'y_data', 'width', 'height', 'step', 'samples', 'size',
+            'gridTickSize', 'xDomain', 'yDomain', 'domain', 'zoomScaleExtent', 'forceAspectRatio',
+            'top', 'right', 'bottom', 'left', 'highlightAxesWidth', 'highlightAxesOpacity', 'opacity'];
         if (is_array($value)) {
             if (array_is_list($value)) {
                 foreach ($value as $child) {
@@ -458,14 +504,19 @@ class jpscontext {
             while ($index < $length && preg_match('/[A-Za-z0-9_]/', $expression[$index])) {
                 $index++;
             }
+            while ($index + 1 < $length && $expression[$index] === '.' &&
+                    preg_match('/[A-Za-z_]/', $expression[$index + 1])) {
+                $index += 2;
+                while ($index < $length && preg_match('/[A-Za-z0-9_]/', $expression[$index])) {
+                    $index++;
+                }
+            }
             $name = substr($expression, $start, $index - $start);
             $next = $index;
             while ($next < $length && ctype_space($expression[$next])) {
                 $next++;
             }
-            $previous = $start > 0 ? $expression[$start - 1] : '';
-            if (($next < $length && $expression[$next] === '(') || $previous === '.' ||
-                    in_array($name, $reserved, true)) {
+            if (($next < $length && $expression[$next] === '(') || in_array($name, $reserved, true)) {
                 continue;
             }
             $names[$name] = true;

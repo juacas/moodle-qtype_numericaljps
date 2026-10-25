@@ -980,6 +980,39 @@ body#jpsEditorBody.light .plot-widget-canvas {
 
 .jps-math-preview svg { max-width: 100%; }
 .jps-math-add { margin: 0 0 14px auto; display: block; background: #1598ed; color: #fff; }
+.jps-math-definitions-button { margin: 0 0 14px auto; display: block; }
+.jps-math-function-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(20, 30, 42, .55);
+}
+.jps-math-function-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(800px, 94vw);
+    max-height: 85vh;
+    padding: 20px;
+    border: 1px solid #8da4bd;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .3);
+}
+.jps-math-function-dialog h2,
+.jps-math-function-dialog p { margin: 0; }
+.jps-math-function-dialog textarea {
+    width: 100%;
+    min-height: 12em;
+    flex: 1 1 auto;
+    font-family: monospace;
+    white-space: pre;
+    resize: vertical;
+}
 .jps-math-button, .jps-math-add {
     padding: 7px 12px;
     border: 1px solid #1383cc;

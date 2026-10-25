@@ -14,6 +14,8 @@ define(['d3', 'math'], function (d3, math) {
         this.container = d3.select(container);
         this.functionScope = functionScope && typeof functionScope === 'object' ? functionScope : {};
         this.functionErrors = [];
+        this.functionDefinitions = Array.isArray(options && options.jpsFunctionDefinitions) ?
+            options.jpsFunctionDefinitions : [];
         this.opts = Object.assign({
             width: 600,
             height: 400,
@@ -231,26 +233,23 @@ define(['d3', 'math'], function (d3, math) {
         this.opts.piecewiseFunctions = this.opts.piecewiseFunctions || [];
         this.dateXAxis = this.opts.axes.xType === 'date' ||
             (this.opts.axes.xType !== 'number' && this._hasDateCoordinates());
-        if (this.opts.autoScale) {
-            var domains = this._computeDomains();
-            var frame = this.opts.initialFrame || {};
-            var xDomain = domains.xDomain || frame.xDomain || this.opts.xDomain || [-5, 5];
-            this.currentXDomain = xDomain.map(function (value) {
-                if (value === null || value === undefined || value === '') { return value; }
-                return this.dateXAxis ? this._xCoordinate(value) : Number(value);
-            }, this);
-            this.currentYDomain = domains.yDomain;
-        } else {
-            var frame = this.opts.initialFrame || {};
-            // Legacy definitions used xDomain/yDomain as the initial view. Keep that
-            // fallback when an explicit initialFrame has not been saved yet.
-            var xDomain = frame.xDomain || this.opts.xDomain || [-5, 5];
-            this.currentXDomain = xDomain.map(function (value) {
-                if (value === null || value === undefined || value === '') { return value; }
-                return this.dateXAxis ? this._xCoordinate(value) : Number(value);
-            }, this);
-            this.currentYDomain = frame.yDomain || this.opts.yDomain || [-5, 5];
-        }
+        var frame = this.opts.initialFrame || {};
+        var autoScaleX = this.opts.autoScaleX === undefined ? Boolean(this.opts.autoScale) : Boolean(this.opts.autoScaleX);
+        var autoScaleY = this.opts.autoScaleY === undefined ? Boolean(this.opts.autoScale) : Boolean(this.opts.autoScaleY);
+        // Legacy definitions used xDomain/yDomain as the initial view. Keep that
+        // fallback when an explicit initialFrame has not been saved yet.
+        var fixedXDomain = (frame.xDomain || this.opts.xDomain || [-5, 5]).map(function (value) {
+            if (value === null || value === undefined || value === '') { return value; }
+            return this.dateXAxis ? this._xCoordinate(value) : Number(value);
+        }, this);
+        var domains = this._computeDomains(autoScaleX ? null : fixedXDomain);
+        var xDomain = autoScaleX ? domains.xDomain || fixedXDomain : fixedXDomain;
+        this.currentXDomain = xDomain.map(function (value) {
+            if (value === null || value === undefined || value === '') { return value; }
+            return this.dateXAxis ? this._xCoordinate(value) : Number(value);
+        }, this);
+        this.currentYDomain = autoScaleY ? domains.yDomain || frame.yDomain || this.opts.yDomain || [-5, 5] :
+            frame.yDomain || this.opts.yDomain || [-5, 5];
 
         this._updateDimensions();
 
@@ -289,9 +288,9 @@ define(['d3', 'math'], function (d3, math) {
      * @returns {Object} Definition with numeric expressions evaluated.
      */
     MathPlotWidget.prototype._resolveNumericExpressions = function (definition) {
-        var numericKeys = ['x', 'y', 'width', 'height', 'step', 'samples', 'size', 'gridTickSize',
-            'xDomain', 'yDomain', 'domain', 'top', 'right', 'bottom', 'left', 'highlightAxesWidth',
-            'highlightAxesOpacity', 'opacity'];
+        var numericKeys = ['x', 'y', 'x_data', 'y_data', 'width', 'height', 'step', 'samples', 'size',
+            'gridTickSize', 'xDomain', 'yDomain', 'domain', 'zoomScaleExtent', 'forceAspectRatio',
+            'top', 'right', 'bottom', 'left', 'highlightAxesWidth', 'highlightAxesOpacity', 'opacity'];
         var numericKeySet = Object.create(null);
         numericKeys.forEach(function (key) { numericKeySet[key] = true; });
         var scope = {};
@@ -985,7 +984,7 @@ define(['d3', 'math'], function (d3, math) {
         });
     };
 
-    MathPlotWidget.prototype._computeDomains = function () {
+    MathPlotWidget.prototype._computeDomains = function (visibleXDomainOverride) {
         var self = this;
         var xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
 
@@ -1034,6 +1033,58 @@ define(['d3', 'math'], function (d3, math) {
             var xPad = (xMax - xMin) * 0.1 || 1;
             xDomain = [xMin - xPad, xMax + xPad];
         }
+
+        // Sample function signals over the range that will be visible. Without this,
+        // function-only plots fall back to [-5, 5] on Y even when their values are
+        // close to zero, so the signal appears flattened against the horizontal axis.
+        var visibleXDomain = Array.isArray(visibleXDomainOverride) ? visibleXDomainOverride : xDomain;
+        if (!visibleXDomain) {
+            var fallbackX = (this.opts.initialFrame && this.opts.initialFrame.xDomain) ||
+                this.opts.xDomain || [-5, 5];
+            if (Array.isArray(fallbackX) && fallbackX.length >= 2 &&
+                    isFinite(Number(fallbackX[0])) && isFinite(Number(fallbackX[1]))) {
+                visibleXDomain = [Number(fallbackX[0]), Number(fallbackX[1])];
+            }
+        }
+        if (visibleXDomain && typeof math.evaluate === 'function') {
+            var functionScope = this._buildMathFunctionScope();
+            this.opts.piecewiseFunctions.forEach(function (fn) {
+                var range = Array.isArray(fn.domain) ? fn.domain : [];
+                var from = range[0] === null || range[0] === '' || range[0] === undefined ?
+                    visibleXDomain[0] : Number(range[0]);
+                var to = range[1] === null || range[1] === '' || range[1] === undefined ?
+                    visibleXDomain[1] : Number(range[1]);
+                from = Math.max(from, visibleXDomain[0]);
+                to = Math.min(to, visibleXDomain[1]);
+                if (!isFinite(from) || !isFinite(to) || from > to) { return; }
+
+                var interval = Number(fn.step);
+                var hasStep = isFinite(interval) && interval > 0;
+                var requestedSamples = Number(fn.samples);
+                var hasSampleLimit = isFinite(requestedSamples) && requestedSamples > 0;
+                var pointsAtStep = hasStep ? Math.floor((to - from) / interval + 1e-10) + 1 : 0;
+                var count = hasStep ? Math.min(20000, hasSampleLimit ?
+                    Math.min(Math.floor(requestedSamples), pointsAtStep) : pointsAtStep) :
+                    Math.min(20000, hasSampleLimit ? Math.max(1, Math.floor(requestedSamples)) : 100);
+                if (count < 1) { return; }
+                for (var index = 0; index < count; index++) {
+                    var x = hasStep ? from + index * interval :
+                        count === 1 ? from : from + (to - from) * index / (count - 1);
+                    try {
+                        functionScope.x = x;
+                        var y = math.evaluate(fn.expr, functionScope);
+                        if (typeof y === 'number' && isFinite(y)) {
+                            if (y < yMin) { yMin = y; }
+                            if (y > yMax) { yMax = y; }
+                        }
+                    } catch (error) {
+                        // Function errors are displayed by _drawFunctions; skip invalid
+                        // samples here so one broken expression does not block plotting.
+                    }
+                }
+            });
+        }
+
         if (!isFinite(yMin)) { yMin = -5; yMax = 5; }
 
         var yPad = (yMax - yMin) * 0.1 || 1;
@@ -1323,6 +1374,8 @@ define(['d3', 'math'], function (d3, math) {
         // Clamp to visible area
         y0 = Math.max(0, Math.min(this.originalInnerHeight, y0));
         x0 = Math.max(0, Math.min(this.originalInnerWidth, x0));
+        var xTicksAboveAxis = this.originalInnerHeight - y0 < 24;
+        var yTickLabelsRightOfAxis = x0 < 50;
 
         var g = this.gAxesClipped;
 
@@ -1350,7 +1403,8 @@ define(['d3', 'math'], function (d3, math) {
                 .attr('stroke', color).attr('stroke-width', width);
             g.append('text')
                 .attr('x', xPos)
-                .attr('y', y0 + (axisOnTop ? tickSize + 14 : tickSize + 12))
+                .attr('y', xTicksAboveAxis ? y0 - tickSize - 4 :
+                    y0 + (axisOnTop ? tickSize + 14 : tickSize + 12))
                 .attr('text-anchor', 'middle')
                 .style('font', font).style('fill', labelColor)
                 .text(self._formatXTick(tick));
@@ -1364,9 +1418,9 @@ define(['d3', 'math'], function (d3, math) {
                 .attr('x2', x0 + tickSize).attr('y2', yPos)
                 .attr('stroke', color).attr('stroke-width', width);
             g.append('text')
-                .attr('x', x0 + (axisOnRight ? -tickSize - 8 : -tickSize - 8))
+                .attr('x', x0 + (yTickLabelsRightOfAxis ? tickSize + 8 : -tickSize - 8))
                 .attr('y', yPos + 4)
-                .attr('text-anchor', 'end')
+                .attr('text-anchor', yTickLabelsRightOfAxis ? 'start' : 'end')
                 .style('font', font).style('fill', labelColor)
                 .text(self._formatScaledTick(tick, 'y'));
         });
@@ -1478,13 +1532,14 @@ define(['d3', 'math'], function (d3, math) {
         var self = this;
         this.gFunctions.selectAll('*').remove();
         this.functionErrors = [];
+        var evaluationScope = this._buildMathFunctionScope();
 
         this.opts.piecewiseFunctions.forEach(function (fn) {
             var color = fn.color || 'steelblue';
             var width = fn.width || 2;
 
             self._currentFunctionLabel = fn.label || fn.expr || 'Función';
-            var data = self._evaluateFunction(fn.expr, fn.domain, fn.step, fn.samples, self.functionScope,
+            var data = self._evaluateFunction(fn.expr, fn.domain, fn.step, fn.samples, evaluationScope,
                 self.xScale);
             self._currentFunctionLabel = null;
             var line = d3.line();
@@ -1520,6 +1575,32 @@ define(['d3', 'math'], function (d3, math) {
                 .style('fill', '#a12622')
                 .text('Error en función: ' + this.functionErrors[0]);
         }
+    };
+
+    /** Compile generated Math.js function definitions once per plot render. */
+    MathPlotWidget.prototype._buildMathFunctionScope = function () {
+        var scope = {};
+        Object.keys(this.functionScope || {}).forEach(function (name) {
+            var value = this.functionScope[name];
+            if (name !== 'x' && name !== 'pi' && name !== 'e' &&
+                    typeof value === 'number' && isFinite(value)) { scope[name] = value; }
+        }, this);
+        var definitions = this.opts.jpsFunctionDefinitions || this.functionDefinitions || [];
+        if (!definitions.length || typeof math.parser !== 'function') { return scope; }
+        var parser = math.parser();
+        Object.keys(scope).forEach(function (name) { parser.set(name, scope[name]); });
+        definitions.forEach(function (definition) {
+            if (typeof definition !== 'string' || /^\s*\/\//.test(definition)) { return; }
+            try {
+                parser.evaluate(definition);
+                var match = definition.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(/);
+                if (match) { scope[match[1]] = parser.get(match[1]); }
+            }
+            catch (error) {
+                this.functionErrors.push('Definición Math.js: ' + (error.message || String(error)));
+            }
+        }, this);
+        return scope;
     };
 
     MathPlotWidget.prototype._evaluateFunction = function (expr, domain, step, samples, functionScope, xScale) {
@@ -1565,7 +1646,8 @@ define(['d3', 'math'], function (d3, math) {
         var scope = {};
         Object.keys(functionScope || {}).forEach(function(name) {
             if (name !== 'x' && name !== 'pi' && name !== 'e' &&
-                    typeof functionScope[name] === 'number' && isFinite(functionScope[name])) {
+                    (typeof functionScope[name] === 'function' ||
+                        (typeof functionScope[name] === 'number' && isFinite(functionScope[name])))) {
                 scope[name] = functionScope[name];
             }
         });

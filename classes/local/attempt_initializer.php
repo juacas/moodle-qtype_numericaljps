@@ -77,7 +77,7 @@ class attempt_initializer {
             $workingstep = new \question_attempt_step(
                 $step->get_all_data(), $step->get_timecreated(), $step->get_user_id(), $stepid
             );
-            $context = \qtype_numericaljps_question::compute_attempt_variables(
+            $context = jps_context_service::run_for_attempt(
                 $question, $workingstep, $qa->get_variant(), 0, $usageid
             );
             if ($context === null) {
@@ -85,7 +85,7 @@ class attempt_initializer {
             }
 
             $varsjson = json_encode($context->get_outputvars());
-            $data = array_merge(\qtype_numericaljps_question::context_attempt_state($context), [
+            $data = array_merge(jps_context_service::attempt_state($context), [
                 '_jps_attemptid' => $usageid,
                 '_jps_attemptstepid' => $stepid,
             ]);

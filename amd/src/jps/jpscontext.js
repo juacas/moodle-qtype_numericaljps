@@ -25,6 +25,10 @@ define([], () => {
       this.output_console = data.output_console ?? [];
       this.output_plots = data.output_plots ?? [];
       this.runtimeinfo = data.runtimeinfo ?? {};
+      // Derived from the script by the server for the Mathplot editor. This stays
+      // transient and is intentionally omitted from toObject()/saved contexts.
+      this.available_plot_functions = data.available_plot_functions ?? [];
+      this.plot_function_definitions = data.plot_function_definitions ?? {};
     }
 
     /**
@@ -87,7 +91,10 @@ define([], () => {
      * @returns {jpscontext}
      */
     clone() {
-      return new jpscontext(JSON.parse(JSON.stringify(this.toObject())));
+      const copy = new jpscontext(JSON.parse(JSON.stringify(this.toObject())));
+      copy.available_plot_functions = [...this.available_plot_functions];
+      copy.plot_function_definitions = JSON.parse(JSON.stringify(this.plot_function_definitions));
+      return copy;
     }
 
     /**

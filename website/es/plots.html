@@ -1,3 +1,101 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Demos en vivo de MathPlot y Plotly y recursos interactivos externos."><title>Sistema de plots · Numerical JPScript</title><link rel="icon" href="../assets/images/JPScriptLogo_small_notext.png"><link rel="stylesheet" href="../assets/css/site.css"></head><body><header class="site-header"><a class="brand" href="index.html"><img src="../assets/images/JPScriptLogo_small.png" alt=""><span>Numerical <b>JPScript</b></span></a><nav aria-label="{'home': 'Inicio', 'teachers': 'Profesores', 'cases': 'Casos de uso', 'contexts': 'Contextos', 'ide': 'IDE', 'plots': 'Plots', 'language': 'Lenguaje', 'telecom': 'Telecom', 'students': 'Estudiantes', 'admins': 'Administración'}"><a class="" href="index.html">Presentación</a><a class="" href="teachers.html">Para profesores</a><a class="" href="cases.html">Casos de uso</a><a class="" href="contexts.html">Gestor de contextos</a><a class="" href="ide.html">IDE de JPScript</a><a class="active" href="plots.html">Sistema de plots</a><a class="" href="language.html">Referencia del lenguaje</a><a class="" href="telecom.html">Ejemplos de telecomunicación</a><a class="" href="students.html">Para estudiantes</a><a class="" href="admins.html">Para administradores</a></nav><a class="lang" href="../plots.html" lang="en">English</a></header><main><div class="page-heading"><p class="eyebrow">Numerical JPScript · Moodle</p><h1>Sistema de plots</h1><p>Demos en vivo de MathPlot y Plotly y recursos interactivos externos.</p></div><div class="content">
-<p class="lead">Los gráficos se guardan en una sección propia del contexto y se renderizan con las variables finales. Prueba los controles; las demos cargan los bundles MathPlot, D3, Math.js y Plotly que distribuye el plugin.</p><section class="demo-grid"><article class="demo-card"><div class="demo-heading"><div><span class="tag">MathPlot · D3 + Math.js</span><h2>Función y serie de datos</h2></div><button class="button small" id="math-reset">Restablecer vista</button></div><div id="math-demo" class="plot-host" aria-label="Demo interactiva de MathPlot"></div><div class="demo-controls"><label>Amplitud <input id="math-amplitude" type="range" min="0.5" max="3" step="0.1" value="1.5"><output id="math-amplitude-value">1.5</output></label><label>Frecuencia <input id="math-frequency" type="range" min="0.5" max="3" step="0.1" value="1"><output id="math-frequency-value">1</output></label></div><p class="muted">Arrastra para desplazar y usa la rueda o el trackpad para ampliar.</p></article><article class="demo-card"><div class="demo-heading"><div><span class="tag">Plotly · Interactivo 2D</span><h2>Comparación de señales</h2></div><button class="button small" id="plotly-update">Generar datos</button></div><div id="plotly-demo" class="plot-host plotly-host" aria-label="Demo interactiva de Plotly"></div><div class="demo-controls"><label>Series <select id="plotly-series"><option value="sine">Seno y coseno</option><option value="damped">Señal amortiguada</option><option value="scatter">Muestras dispersas</option></select></label></div><p class="muted">Usa la barra de Plotly para ampliar, desplazar, restablecer o guardar una imagen.</p></article></section><h2>MathPlot</h2><p>MathPlot es el renderer D3 del proyecto para ecuaciones, puntos, segmentos y áreas. El editor incluye controles de series, funciones, ejes, cuadrícula, color y estilo de línea. <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/mathplotWidget.md">Consulta la referencia de MathPlot</a>.</p><figure><img src="../assets/images/mathplot-editor.svg" alt="Editor MathPlot ilustrativo"><figcaption>Interfaz ilustrativa · Etiquetas en inglés</figcaption></figure><h2>Plotly</h2><p>Las definiciones Plotly usan una figura Plotly y la configuración adaptable del renderer del proyecto. El editor permite seleccionar series de variables de salida o mantenerlas inline en la figura. <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/plotly.md">Consulta la documentación Plotly</a>.</p><figure><img src="../assets/images/plotly-editor.svg" alt="Editor Chart Plotly ilustrativo"><figcaption>Interfaz ilustrativa · Etiquetas en inglés</figcaption></figure><h2>Recursos externos</h2><p>Un plot de URL externa incrusta un recurso interactivo en un iframe aislado. El URL admite parámetros literales o valores del contexto y puede configurarse con una proporción. Usa URLs fiables y comprueba que el recurso esté disponible para los estudiantes.</p><div class="note"><b>Bundles de las demos</b><p>El sitio incluye copias locales de las librerías de visualización del plugin y no depende de un CDN externo.</p></div>
+<p class="lead">Los gráficos se guardan en una sección propia del contexto y se renderizan con las variables finales. Prueba los controles; las demos cargan los bundles MathPlot, D3, Math.js y Plotly que distribuye el plugin.</p>
+<section class="demo-grid"><article class="demo-card"><div class="demo-heading"><div><span class="tag">MathPlot · D3 + Math.js</span><h2>Función y serie de datos</h2></div><button class="button small" id="math-reset">Restablecer vista</button></div><div id="math-demo" class="plot-host" aria-label="Demo interactiva de MathPlot"></div><div class="demo-controls"><label>Amplitud <input id="math-amplitude" type="range" min="0.5" max="3" step="0.1" value="1.5"><output id="math-amplitude-value">1.5</output></label><label>Frecuencia <input id="math-frequency" type="range" min="0.5" max="3" step="0.1" value="1"><output id="math-frequency-value">1</output></label></div><p class="muted">Arrastra para desplazar y usa la rueda o el trackpad para ampliar.</p></article><article class="demo-card"><div class="demo-heading"><div><span class="tag">Plotly · Interactivo 2D</span><h2>Comparación de señales</h2></div><button class="button small" id="plotly-update">Generar datos</button></div><div id="plotly-demo" class="plot-host plotly-host" aria-label="Demo interactiva de Plotly"></div><div class="demo-controls"><label>Series <select id="plotly-series"><option value="sine">Seno y coseno</option><option value="damped">Señal amortiguada</option><option value="scatter">Muestras dispersas</option></select></label></div><p class="muted">Usa la barra de Plotly para ampliar, desplazar, restablecer o guardar una imagen.</p></article><article class="demo-card demo-card-wide"><div class="demo-heading"><div><span class="tag">Plotly · Scatter 3D</span><h2>Explora una hélice tridimensional</h2></div></div><div id="plotly-3d-demo" class="plot-host plotly-host plotly-3d-host" aria-label="Scatter 3D interactivo de una hélice con Plotly"></div><p class="muted">Arrastra para girar los ejes X, Y y Z. Usa la rueda para ampliar y haz doble clic para restablecer la cámara.</p></article></section>
+<h2>Trabajar con plots en el IDE</h2>
+<p>Abre el panel <b>Plots</b> del IDE de JPScript para gestionar las visualizaciones del contexto. El botón <b>Añadir plot</b> abre un diálogo con tres opciones: <b>Añadir Mathplot</b>, <b>Añadir Plotly</b> y <b>Añadir URL externo</b>. El IDE inserta una definición inicial con un identificador único. Cada tarjeta muestra la previsualización y permite editar el gráfico, cambiar su identificador o borrarlo. El código fuente de los plots también se puede revisar en el panel. La acción para migrar aparece cuando se detectan definiciones antiguas inline en el script.</p>
+<p>Los editores visuales muestran una previsualización en vivo. Modifica los controles y comprueba el resultado antes de pulsar <b>Aplicar</b>; <b>Cancelar</b> descarta los cambios. Los iconos de ayuda explican cada campo. Al editar un plot, el IDE marca el contexto como modificado; guarda el contexto al terminar.</p>
+<h2>Editor MathPlot</h2>
+<p>MathPlot dibuja funciones, puntos, líneas, segmentos y áreas. El editor se organiza en tres pestañas:</p>
+<ul><li><b>Series</b> permite añadir series de datos. Se define una etiqueta y se elige la fuente con el selector de variables de salida o se introducen datos inline. Los puntos se pueden escribir como objetos en <b>Puntos X/Y</b> (coordenadas y atributos opcionales, como etiquetas) o como <b>Arrays X/Y</b> separados. Los formatos son excluyentes: al cambiar, el editor pregunta si se quieren transformar los datos, ignorarlos o cancelar.</li><li><b>Funciones</b> añade expresiones que se muestrean y dibujan. Configura la expresión, el rango X, el paso de muestreo o el máximo de muestras, el color, grosor y estilo de línea. El botón <b>Definiciones</b> muestra las funciones JPScript que pueden usarse en una expresión del gráfico. Los campos numéricos admiten variables escalares del contexto y expresiones aritméticas. La previsualización refleja cada cambio.</li><li><b>Estilo y ejes</b> reúne tamaño, fondo, cuadrícula y posición de leyenda. La escala automática se configura por separado para X e Y; también se puede definir el encuadre inicial. Los límites interactivos de X e Y son independientes del encuadre inicial. Configura el estilo de los ejes, el zoom y desplazamiento, la proporción 1:1, las coordenadas del cursor, las etiquetas de puntos y el resaltado de ejes.</li></ul>
+<p>Las series y las funciones comparten una leyenda. Puede ocultarse o colocarse en el pie, la cabecera o la esquina superior derecha. Los selectores de color permiten ajustar transparencia. Pulsa <b>Aplicar</b> para conservar la definición previsualizada.</p>
+<figure><img src="../assets/images/mathplot-editor.svg" alt="Editor MathPlot ilustrativo"><figcaption>Interfaz ilustrativa · Etiquetas en inglés</figcaption></figure>
+<h2>Chart Editor de Plotly</h2>
+<p>Pulsa <b>Editar</b> en un gráfico Plotly para abrir Chart Editor. En el panel izquierdo, las pestañas <b>Structure</b>, <b>Style</b> y <b>Annotate</b> organizan la figura. Structure permite gestionar trazas, subplots y transforms; en cada traza se selecciona el tipo y los valores X, Y o Z. Los selectores ofrecen las series compatibles de las variables de salida. Las series inline ya presentes en la figura se conservan como inline; no se editan desde el selector de variables. Style configura la apariencia de la figura y sus ejes, y Annotate añade etiquetas y elementos relacionados. El panel derecho muestra la previsualización interactiva. Pulsa <b>Apply</b> para actualizar el plot o <b>Cancel</b> para descartar los cambios.</p>
+<p>Chart Editor modifica los datos, la presentación y las anotaciones de la figura Plotly. El IDE conserva el identificador y el resto del contexto al aplicar los cambios. Vuelve a ejecutar JPScript si cambió el código fuente o los datos desde la última ejecución.</p>
+<figure><img src="../assets/images/plotly-editor.svg" alt="Editor Chart Plotly ilustrativo"><figcaption>Interfaz ilustrativa · Etiquetas en inglés</figcaption></figure>
+<h2>Editor de URL externo</h2>
+<p>Un plot externo muestra un recurso interactivo en un iframe. El editor permite escribir el URL o seleccionar una variable de texto de las salidas JPScript. Si el URL tiene una query string, el editor separa sus parámetros para editarlos individualmente. Los parámetros pueden proceder de una variable objeto o introducirse como pares clave/valor; cada valor también puede referenciar variables de salida. Configura el título y la proporción (16:9 por defecto) y comprueba la previsualización. El gráfico renderizado incluye un botón flotante para maximizar y restaurar su tamaño.</p>
+<h2>Expresiones y datos del contexto</h2>
+<p>Los campos numéricos de MathPlot aceptan valores literales o expresiones con variables escalares generadas por el contexto JPScript. Una función puede combinar, por ejemplo, una amplitud y frecuencia del contexto, y reutilizar esas variables en el encuadre o el paso de muestreo. El editor sugiere variables disponibles, incluidos atributos escalares de objetos como <code>param.m</code>. Al renderizar, el gráfico recibe solo las variables escalares que necesita.</p>
+<h2>Plots en la pregunta</h2>
+<p>Los gráficos se insertan en el enunciado y se representan con los valores finales del contexto. MathPlot ofrece zoom y desplazamiento según su configuración; Plotly muestra su barra de navegación y los recursos externos se cargan en un iframe aislado. Todos los gráficos tienen un control para maximizar y restaurar la visualización.</p>
+<div class="note"><b>Bundles de las demos</b><p>El sitio incluye copias locales de las librerías de visualización del plugin y no depende de un CDN externo.</p></div>
+<h2>Anexo técnico</h2>
+<p>Esta sección describe la serialización de las definiciones para autores de contextos e integraciones. Los editores visuales crean y actualizan estas estructuras.</p>
+<h3>Colección de plots del contexto</h3>
+<p>Los plots persistentes se guardan en el objeto <code>plots</code> del contexto. Cada propiedad es un identificador único; su registro indica el motor y contiene la definición correspondiente.</p>
+<pre><code>plots = {
+  "signal": {
+    "engine": "mathplot",
+    "definition": { "width": "auto", "height": 300 }
+  },
+  "scatter": {
+    "engine": "plotly",
+    "definition": { "figure": { "data": [], "layout": {} } }
+  }
+};</code></pre>
+<p>Los scripts antiguos pueden declarar plots inline en <code>plotdefs</code>. El IDE puede migrar las definiciones detectadas a la colección del contexto.</p>
+<h3>Definición MathPlot</h3>
+<p>La definición MathPlot contiene opciones del widget como dimensiones, ejes, encuadre inicial y datos. <code>samples</code> almacena series de datos y <code>piecewiseFunctions</code> expresiones de funciones. Las referencias a variables se representan como un objeto con una ruta <code>ref</code>. Los objetos punto inline y los arrays X/Y permanecen dentro de la definición.</p>
+<pre><code>{
+  "width": "auto",
+  "height": 300,
+  "initialFrame": { "xDomain": [-5, 5], "yDomain": [-2, 2] },
+  "samples": [{
+    "label": "Medidas",
+    "points": { "ref": "measurements" },
+    "style": { "shape": "circle", "color": "#2176bd" }
+  }],
+  "piecewiseFunctions": [{
+    "expr": "Ac * cos(2 * fc * pi * x)",
+    "domain": [-5, 5], "samples": 1000, "label": "Portadora"
+  }],
+  "legendPosition": "top-right"
+}</code></pre>
+<p>Los parámetros escalares de MathPlot pueden expresarse como cadenas numéricas. La expresión <code>"5 * Ts"</code> se evalúa con el contexto; una referencia directa como <code>{"ref":"plot_xmax"}</code> enlaza el ajuste a una variable.</p>
+<h3>Definición Plotly</h3>
+<p>Una definición Plotly contiene una figura estándar de Plotly. El objeto <code>figure</code> puede incluir datos de trazas, layout y configuración o frames opcionales. Las series seleccionadas desde variables de salida se guardan como referencias; los arrays inline se mantienen en la figura.</p>
+<pre><code>{
+  "engine": "plotly",
+  "definition": {
+    "figure": {
+      "data": [{
+        "type": "scatter", "mode": "lines",
+        "x": { "ref": "time" }, "y": { "ref": "signal" }
+      }],
+      "layout": { "title": { "text": "Señal" } },
+      "config": { "responsive": true, "displaylogo": false }
+    }
+  }
+}</code></pre>
+<p>Para un scatter 3D, añade una traza <code>scatter3d</code> con series X, Y y Z. La hélice interactiva anterior genera las coordenadas inline; esta definición enlaza los tres ejes con salidas de JPScript:</p>
+<pre><code>{
+  "engine": "plotly",
+  "definition": {
+    "figure": {
+      "data": [{
+        "type": "scatter3d", "mode": "lines+markers",
+        "name": "Trayectoria 3D",
+        "x": { "ref": "scatterx" },
+        "y": { "ref": "scattery" },
+        "z": { "ref": "scatterz" }
+      }],
+      "layout": { "title": { "text": "Scatter 3D" } },
+      "config": { "responsive": true, "displaylogo": false }
+    }
+  }
+}</code></pre>
+<h3>Definición de URL externo</h3>
+<p>Una definición externa guarda un URL, parámetros de consulta, título, altura y proporción opcional. El URL y los valores de parámetros pueden referenciar variables del contexto. También se puede referenciar un objeto entero para los parámetros.</p>
+<pre><code>{
+  "engine": "iframe",
+  "definition": {
+    "url": { "ref": "simulatorUrl" },
+    "params": { "ref": "simulatorParams" },
+    "title": "Simulador interactivo",
+    "height": 400,
+    "aspectRatio": "16:9"
+  }
+}</code></pre>
+<p>Consulta las <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/mathplotWidget.md">opciones completas de MathPlot</a> y la <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/plotly.md">documentación de Plotly</a>.</p>
 </div></main><footer class="site-footer"><div><a href="index.html" class="footer-brand"><img src="../assets/images/JPScriptLogo_small.png" alt="Numerical JPScript"></a><p>Tipo de pregunta de código abierto para Moodle</p></div><div class="institution-logos"><a href="https://www.uva.es"><img src="../assets/images/logo-cuatricromia-negativo.png" alt="Universidad de Valladolid"></a><a href="https://eduvalab.uva.es"><img src="../assets/images/eduvalab-logo.png" alt="EduvaLab"></a></div><p class="copyright">Numerical JPScript · <a href="https://github.com/juacas/moodle-qtype_numericaljps">GitHub</a> · <a href="../plots.html">English</a></p></footer><script src="../assets/vendor/require.min.js"></script><script src="../assets/js/plot-demos.js"></script></body></html>

@@ -43,13 +43,16 @@ define([], function() {
         return loadBuiltinRenderer(engine);
     };
 
-    const render = async function(container, definition) {
+    const render = async function(container, definition, functionScope, functionDefinitions) {
         if (!container) {
             throw new Error('Plot container is required.');
         }
         const engine = normalizeEngine(definition);
         const renderer = await getRenderer(engine);
-        return renderer.render(container, definition || {});
+        // Leave functionDefinitions undefined when the caller has no separate
+        // list. Mathplot definitions may already carry their compiled JPScript
+        // functions, and an artificial empty array would mask that fallback.
+        return renderer.render(container, definition || {}, functionScope || {}, functionDefinitions);
     };
 
     const destroy = async function(container, definition) {

@@ -102,9 +102,43 @@
         window.addEventListener('resize', function () { Plotly.Plots.resize(host); });
     }
 
+    function startPlotly3D(Plotly) {
+        var host = document.getElementById('plotly-3d-demo');
+        if (!host) {
+            return;
+        }
+        var x = [];
+        var y = [];
+        var z = [];
+        for (var i = 0; i <= 80; i++) {
+            var angle = i * Math.PI / 20;
+            x.push(Math.cos(angle));
+            y.push(Math.sin(angle));
+            z.push(i / 20);
+        }
+        Plotly.newPlot(host, [{
+            type: 'scatter3d', mode: 'lines+markers', name: 'Helix',
+            x: x, y: y, z: z,
+            line: {color: '#176fc1', width: 5},
+            marker: {size: 3, color: z, colorscale: 'Viridis', showscale: false}
+        }], {
+            title: {text: '3D scatter · helix', font: {size: 16}},
+            margin: {t: 48, r: 8, b: 8, l: 8},
+            paper_bgcolor: '#fff',
+            showlegend: false,
+            scene: {
+                aspectmode: 'cube',
+                xaxis: {title: 'X'}, yaxis: {title: 'Y'}, zaxis: {title: 'Z'},
+                camera: {eye: {x: 1.6, y: 1.6, z: 1.2}}
+            }
+        }, {responsive: true, displaylogo: false});
+        window.addEventListener('resize', function () { Plotly.Plots.resize(host); });
+    }
+
     require(['qtype_numericaljps/jps/mathPlotWidgetSafe', 'plotly'], function (MathPlotWidget, Plotly) {
         startMathPlot(MathPlotWidget);
         startPlotly(Plotly);
+        startPlotly3D(Plotly);
     }, function (error) {
         document.querySelectorAll('.plot-host').forEach(function (host) {
             host.innerHTML = '<p class="muted">The project visualization bundles failed to load.</p>';

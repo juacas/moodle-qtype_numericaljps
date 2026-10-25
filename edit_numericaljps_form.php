@@ -29,8 +29,8 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->dirroot . '/question/type/edit_question_form.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/questiontype.php');
 
-use qtype_numericaljps\jpscontextmanager;
 use qtype_numericaljps\jpscontext;
+use qtype_numericaljps\local\jps_context_service;
 
 /**
  * numericaljps editing form definition.
@@ -87,7 +87,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         } else if ($question && isset($question->jpscontextid)) {
             $currentjpscontextid = (int)$question->jpscontextid;
         }
-        $selectedctx = $currentjpscontextid ? jpscontextmanager::get_context_by_id($currentjpscontextid, true) : null;
+        $selectedctx = $currentjpscontextid ? jps_context_service::load($currentjpscontextid, true) : null;
         if (!$selectedctx) {
             $currentjpscontextid = 0;
         }
@@ -96,7 +96,7 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         $cardhtml = '<article id="jps-selected-context-card" class="jps-context-card jps-context-current ' .
             'jps-selected-context-card"';
         if ($selectedctx) {
-            $metadata = jpscontextmanager::context_metadata($selectedctx);
+            $metadata = jps_context_service::metadata($selectedctx);
             $cardhtml .= ' data-context-meta="' . s(json_encode($metadata, JSON_UNESCAPED_UNICODE)) . '"';
         }
         $cardhtml .= '>';

@@ -8,7 +8,7 @@ use templatable;
 use renderer_base;
 use moodle_url;
 use qtype_numericaljps\jpscontext;
-use qtype_numericaljps\jpscontextmanager;
+use qtype_numericaljps\local\jps_context_service;
 
 /**
  * Page class for the JPS Context Editor.
@@ -44,14 +44,14 @@ class jpseditor_page implements renderable, templatable {
                 "test_var = 42;\n".
                 "print('Hello, JPScript! test_var=' + test_var);\n";
         } else {
-            $this->jpscontext = jpscontextmanager::get_context_by_id($jpscontextid, true, $USER->id);
+            $this->jpscontext = jps_context_service::load((int)$jpscontextid, true, (int)$USER->id);
             if (!$this->jpscontext) {
                 throw new \moodle_exception('invalidrecord', 'error');
             }
         }
         // Test initial vars.
-        jpscontextmanager::add_default_initial_vars(
-            jpscontext: $this->jpscontext,
+        jps_context_service::add_attempt_defaults(
+            context: $this->jpscontext,
             step: null,
             question: null,
             user: $USER
@@ -63,12 +63,21 @@ class jpseditor_page implements renderable, templatable {
      * @return array{baseurl: string, courseid: int, jpscontext: jpscontext}
      */
     public function export_for_template(renderer_base $output): array {
+        // Function definitions are derived from the script, so they are not part of the
+        // persisted context JSON. Include them in the IDE's initial payload as well as
+        // in run responses; otherwise the Mathplot definitions panel stays empty until
+        // the user executes the script.
+        $contextdata = json_decode($this->jpscontext->to_json(), true, 512, JSON_THROW_ON_ERROR);
+        $plotdata = $this->jpscontext->get_plot_render_data();
+        $contextdata['available_plot_functions'] = (new \qtype_numericaljps\jpscript_mathjs_compiler(
+            $this->jpscontext->script ?? ''))->compile_all();
+        $contextdata['plot_function_definitions'] = $plotdata['functiondefinitions'];
         return [
             'courseid' => $this->courseid,
             'baseurl' => $this->baseurl->out(false),
             'jpscontext' => $this->jpscontext,
-            'jpscontextjsonenc' => self::encodeURIComponent($this->jpscontext->to_json()),
-            'sharedwarning' => jpscontextmanager::shared_usage_warning($this->jpscontext),
+            'jpscontextjsonenc' => self::encodeURIComponent(json_encode($contextdata, JSON_THROW_ON_ERROR)),
+            'sharedwarning' => jps_context_service::shared_usage_warning($this->jpscontext),
         ];
     }
     /**

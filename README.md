@@ -1,5 +1,7 @@
 # Numerical JPS (`qtype_numericaljps`)
 
+Los demás componentes Moodle deben integrar los contextos mediante la [API compartida de contextos JPScript](docs/context-api.md), sin acceder directamente a sus tablas ni a las clases internas de persistencia.
+
 Tipo de pregunta numérica para Moodle que ejecuta un programa **JPScript** al iniciar cada intento. El programa recibe variables de entrada y produce variables que se pueden insertar en el enunciado, las respuestas, la retroalimentación y las pistas. También puede definir gráficos interactivos. La calificación sigue el modelo de la pregunta numérica: respuestas con fracción, tolerancia y, opcionalmente, unidades.
 
 Esta documentación describe el código del plugin. El [README antiguo de JPScripter](https://github.com/juacas/JPScripter) corresponde al intérprete independiente y contiene sintaxis y funciones que han cambiado.
@@ -226,6 +228,27 @@ Los gráficos se guardan en la sección `plots` del contexto, separados del scri
 El script calcula las variables finales, por ejemplo `xs` e `ys`; cada `{"ref":"xs"}` se resuelve con `output_vars.xs` al dibujar. Las series inline permanecen en la definición. Si falta una referencia, el gráfico muestra el nombre de la variable ausente. La referencia de opciones MathPlot está en [`docs/mathplotWidget.md`](docs/mathplotWidget.md).
 
 En el editor visual MathPlot, cada serie puede introducirse en la pestaña **Puntos XY** (pares con etiqueta y atributos) o en **Arrays X/Y** (vectores inline o variables de salida). Los controles de Color y Relleno incluyen un deslizador **Alfa** para la transparencia.
+
+#### Expresiones en la configuración MathPlot
+
+Los campos numéricos de MathPlot aceptan números o expresiones. Puede combinar operaciones, paréntesis, constantes como `pi` y variables escalares calculadas por el script. En el editor, escriba la expresión en el campo numérico; el selector de variables ayuda a encontrar los valores disponibles. También puede usar atributos escalares de objetos, como `param.m`.
+
+Por ejemplo, si el script calcula `Ac`, `fc` y `plot_xmax`, puede configurar la función y sus límites así:
+
+```json
+{
+  "axes": {"xDomain": [0, "plot_xmax"]},
+  "piecewiseFunctions": [{
+    "expr": "Ac * cos(2 * fc * pi * x)",
+    "domain": [-5, 5],
+    "step": "1 / (20 * fc)",
+    "samples": 20000,
+    "width": 2
+  }]
+}
+```
+
+La misma forma de expresión se puede usar en otros valores numéricos, como altura, tamaño de puntos, grosor de línea, dominios, límites de zoom y separación de cuadrícula. Por ejemplo, `Ac / 2`, `2 * fc` o `param.m + 1`. Los campos de texto, colores y opciones no numéricas siguen esperando sus valores habituales.
 
 ### URL externo
 

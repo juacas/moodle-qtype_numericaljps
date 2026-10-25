@@ -13,6 +13,7 @@ define([
     let context = null;
     let changed = function() {};
     let outputVars = {};
+    let availableFunctionDefinitions = [];
     const registered = new Map();
     const clone = value => JSON.parse(JSON.stringify(value));
     const isRef = value => value && typeof value === 'object' && !Array.isArray(value) &&
@@ -27,6 +28,9 @@ define([
     }
 
     function setOutputVars(vars) { outputVars = vars && typeof vars === 'object' ? vars : {}; }
+    function setAvailableFunctionDefinitions(definitions) {
+        availableFunctionDefinitions = Array.isArray(definitions) ? definitions : [];
+    }
     function notify() { changed(); }
     function ids() { return context ? Object.keys(context.plots || {}) : []; }
     function hasLegacyPlots(script) { return SourceEditor.locateItems(script || '').length > 0; }
@@ -477,12 +481,13 @@ define([
                 delete edited.engine;
                 entry.definition = edited;
                 notify();
-            }, {outputVars, bindings});
+            }, {outputVars, bindings, functionDefinitions: availableFunctionDefinitions});
         }
     }
     function editPlotByIndex(index) { return editPlotByName(ids()[index]); }
     function init() { /* The IDE owns the add button and context lifecycle. */ }
-    return {init, setContext, setOutputVars, ids, hasLegacyPlots, resolved, insertNewPlot, rename, remove, source,
+    return {init, setContext, setOutputVars, setAvailableFunctionDefinitions, ids, hasLegacyPlots,
+        resolved, insertNewPlot, rename, remove, source,
         migrateLegacy,
         editPlotByName, editPlotByIndex, registerResolvedPlot, clearResolvedPlots};
 });

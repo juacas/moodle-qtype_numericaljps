@@ -23,8 +23,6 @@
  * @copyright  1999 onwards Martin Dougiamas {@link http://moodle.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-use qtype_numericaljps\jpscontextmanager;
-use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\local\jps_context_service;
 
 defined('MOODLE_INTERNAL') || die();
@@ -349,9 +347,9 @@ class qtype_numericaljps extends question_type {
         }
         // Save jpscontextid in qtype_numericaljps_context_map if needed.
         if ($jpscontextid > 0) {
-            jpscontextmanager::map_question_to_jpscontext($question->id, $jpscontextid);
+            jps_context_service::map_question($question->id, $jpscontextid);
         } else {
-            jpscontextmanager::unmap_question_from_jpscontext($question->id);
+            jps_context_service::unmap_question($question->id);
         }
         return true;
     }
@@ -360,7 +358,7 @@ class qtype_numericaljps extends question_type {
      */
     public function export_to_xml($question, qformat_xml $format, $extra = null)  {
         $data = parent::export_to_xml($question, $format, $extra);
-        $jpscontext = jpscontextmanager::get_context_by_id($question->options->jpscontextid);
+        $jpscontext = jps_context_service::load((int)$question->options->jpscontextid);
         $data .= '<jpscontext>';
         $data .= $format->xml_escape($jpscontext ? $jpscontext->to_json() : '');
         $data .= '</jpscontext>';
@@ -381,13 +379,9 @@ class qtype_numericaljps extends question_type {
 
         $jpscontextdata = $format->getpath($data, ['#','jpscontext','0','#'], false);
         if ($jpscontextdata) {
-            $jpscontextobj = jpscontext::from_json($jpscontextdata);
+            $jpscontextobj = jps_context_service::from_json($jpscontextdata);
             if ($jpscontextobj) {
-                $jpscontextobj = jpscontextmanager::get_or_store_context(
-                    ctx: $jpscontextobj,
-                    user: $USER,
-                    courseid: null
-                );
+                $jpscontextobj = jps_context_service::get_or_store($jpscontextobj, $USER, null);
                 $qo->jpscontextid = $jpscontextobj->id;
             }
         }
@@ -479,7 +473,7 @@ class qtype_numericaljps extends question_type {
         $DB->delete_records('question_numericaljps_answer', array('question' => $questionid));
         $DB->delete_records('question_numericaljps_options', array('questionid' => $questionid));
         $DB->delete_records('question_numericaljps_units', array('question' => $questionid));
-        jpscontextmanager::unmap_question_from_jpscontext($questionid);
+        jps_context_service::unmap_question($questionid);
         parent::delete_question($questionid, $contextid);
     }
 
