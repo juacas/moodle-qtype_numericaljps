@@ -82,6 +82,9 @@ define([], function() {
                 else { Promise.resolve(document.exitFullscreen()).catch(() => {}); }
             }
         };
+        const onWindowResize = () => {
+            if (expanded) { notifyResize(true); }
+        };
         button.addEventListener('click', () => {
             if (fallback) {
                 restoreFallback();
@@ -99,6 +102,7 @@ define([], function() {
         });
         document.addEventListener('fullscreenchange', update);
         document.addEventListener('keydown', onKeydown, true);
+        window.addEventListener('resize', onWindowResize);
         update();
         container.appendChild(button);
         const control = {destroy: () => {
@@ -106,6 +110,7 @@ define([], function() {
             disposed = true;
             document.removeEventListener('fullscreenchange', update);
             document.removeEventListener('keydown', onKeydown, true);
+            window.removeEventListener('resize', onWindowResize);
             if (document.fullscreenElement === container && document.exitFullscreen) {
                 Promise.resolve(document.exitFullscreen()).catch(() => {});
             }

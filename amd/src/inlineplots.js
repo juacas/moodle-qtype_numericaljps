@@ -32,6 +32,52 @@ define([
 
     const getWidgets = editor => Array.from(editor.getBody().querySelectorAll('.' + WIDGET + '[data-jps-plot]'));
 
+    /** Return the last node containing editable content, ignoring TinyMCE caret fillers. */
+    const lastContentNode = root => {
+        for (let index = root.childNodes.length - 1; index >= 0; index--) {
+            const child = root.childNodes[index];
+            if (child.nodeType === Node.TEXT_NODE) {
+                if (child.nodeValue.trim()) { return child; }
+                continue;
+            }
+            if (child.nodeType !== Node.ELEMENT_NODE || child.matches('br,[data-mce-bogus]')) { continue; }
+            if (child.matches('.' + WIDGET + '[data-jps-plot]')) { return child; }
+            const nested = lastContentNode(child);
+            return nested || child;
+        }
+        return null;
+    };
+
+    const createCaretParagraph = doc => {
+        const paragraph = doc.createElement('p');
+        paragraph.appendChild(doc.createElement('br')).setAttribute('data-mce-bogus', '1');
+        return paragraph;
+    };
+
+    /** Ensure Ctrl+End and pointer clicks have an editable position after a final plot. */
+    const ensureTrailingEditableBlock = editor => {
+        const body = editor.getBody();
+        const last = lastContentNode(body);
+        if (!last || last.nodeType !== Node.ELEMENT_NODE || !last.matches('.' + WIDGET + '[data-jps-plot]')) {
+            return null;
+        }
+        const paragraph = createCaretParagraph(editor.getDoc());
+        body.appendChild(paragraph);
+        return paragraph;
+    };
+
+    const trailingCaretBlock = (editor, widget) => {
+        let block = widget;
+        const body = editor.getBody();
+        while (block.parentElement && block.parentElement !== body) { block = block.parentElement; }
+        let next = block.nextElementSibling;
+        while (next && !lastContentNode(next)) {
+            if (next.matches('p,div')) { return next; }
+            next = next.nextElementSibling;
+        }
+        return null;
+    };
+
     const setSize = (widget, width, height) => {
         widget.dataset.jpsWidth = String(width);
         widget.dataset.jpsHeight = String(height);
@@ -254,6 +300,7 @@ define([
         catch (error) { window.console.warn('Unable to load inline plots.', error); return; }
         if (String(contextField()?.value || '') !== contextId || !editor.getBody()) { return; }
         replaceMarkers(editor, data);
+        ensureTrailingEditableBlock(editor);
         ensureEditorRoom(editor, state);
         for (const widget of getWidgets(editor)) {
             if (!force && state.rendered.has(widget)) { continue; }
@@ -431,6 +478,23 @@ define([
             refresh(editor, state, true);
         });
         editor.on('keydown', event => {
+            if (event.key === 'Enter') {
+                const widget = selectedWidget(editor, 'Enter');
+                if (!widget) { return; }
+                let paragraph = trailingCaretBlock(editor, widget);
+                if (!paragraph) {
+                    paragraph = createCaretParagraph(editor.getDoc());
+                    let block = widget;
+                    while (block.parentElement && block.parentElement !== editor.getBody()) {
+                        block = block.parentElement;
+                    }
+                    block.insertAdjacentElement('afterend', paragraph);
+                }
+                event.preventDefault();
+                editor.selection.setCursorLocation(paragraph, 0);
+                editor.focus();
+                return;
+            }
             if (event.key !== 'Backspace' && event.key !== 'Delete') { return; }
             const widget = selectedWidget(editor, event.key);
             if (!widget) { return; }
@@ -483,5 +547,5 @@ define([
         tiny.get().forEach(attach);
     };
 
-    return {init, serialize, beforeSerialize};
+    return {init, serialize, beforeSerialize, ensureTrailingEditableBlock};
 });

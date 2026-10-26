@@ -53,3 +53,23 @@ test('TinyMCE removes block-based previews before parsing inline plot content', 
   expect(node.innerHTML).not.toContain('plotly');
   expect(node.innerHTML).not.toContain('<svg');
 });
+
+test('TinyMCE adds one editable paragraph after a plot at the end of the document', () => {
+  const file = path.resolve(__dirname, '../../amd/src/inlineplots.js');
+  let module;
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (dependencies, factory) => { module = factory({}, {}, {}); },
+    document,
+    window,
+    Node
+  }, {filename: file});
+
+  const body = document.createElement('div');
+  body.innerHTML = '<p>Question</p><p><span class="jps-inline-plot" data-jps-plot="signal"></span></p>';
+  const editor = {getBody: () => body, getDoc: () => document};
+
+  expect(module.ensureTrailingEditableBlock(editor)).not.toBeNull();
+  expect(body.lastElementChild.outerHTML).toBe('<p><br data-mce-bogus="1"></p>');
+  expect(module.ensureTrailingEditableBlock(editor)).toBeNull();
+  expect(body.querySelectorAll(':scope > p')).toHaveLength(3);
+});

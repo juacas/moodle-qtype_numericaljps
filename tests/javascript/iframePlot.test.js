@@ -59,7 +59,7 @@ test('iframe fullscreen button expands and restores the rendered plot', async ()
   const renderer = load('iframePlotRenderer.js');
   const host = document.createElement('div');
   document.body.appendChild(host);
-  const handle = renderer.render(host, {url: 'https://example.org/view'});
+  const handle = renderer.render(host, {url: 'https://example.org/view', 'aspect-ratio': '1:4'});
   const wrapper = host.querySelector('.jps-iframe-plot-wrapper');
   const button = host.querySelector('button');
   Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: null});
@@ -78,10 +78,15 @@ test('iframe fullscreen button expands and restores the rendered plot', async ()
   expect(wrapper.requestFullscreen).toHaveBeenCalled();
   expect(button.getAttribute('aria-label')).toBe('Restaurar tamaño');
   expect(wrapper.style.height).toBe('100vh');
+  const iframe = wrapper.querySelector('iframe');
+  expect(iframe.style.width).toBe('100%');
+  expect(iframe.style.height).toBe('100%');
+  expect(iframe.style.left).toBe('0px');
+  expect(iframe.style.top).toBe('0px');
   button.click();
   expect(document.exitFullscreen).toHaveBeenCalled();
   expect(button.getAttribute('aria-label')).toBe('Pantalla completa');
-  expect(wrapper.style.height).toBe('100%');
+  expect(wrapper.style.height).toBe('auto');
   handle.destroy();
   expect(host.querySelector('iframe')).toBeNull();
   host.remove();
@@ -104,5 +109,5 @@ test('question plot dispatcher loads the dedicated iframe renderer', async () =>
   const container = document.createElement('div');
   const definition = {engine: 'iframe', url: 'https://example.org/view'};
   await dispatcher.render(container, definition);
-  expect(render).toHaveBeenCalledWith(container, definition);
+  expect(render).toHaveBeenCalledWith(container, definition, {}, undefined);
 });

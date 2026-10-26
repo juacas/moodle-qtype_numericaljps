@@ -59,10 +59,27 @@ define([
         if (figure.frames.length && typeof Plotly.addFrames === 'function') {
             await Plotly.addFrames(plotHost, figure.frames);
         }
-        PlotFullscreen.attach(plotHost, () => {
-            if (Plotly.Plots && typeof Plotly.Plots.resize === 'function') {
-                Plotly.Plots.resize(plotHost);
-            }
+        const originalSize = {
+            width: figure.layout.width,
+            height: figure.layout.height,
+            autosize: figure.layout.autosize
+        };
+        PlotFullscreen.attach(plotHost, expanded => {
+            const size = expanded ? {
+                width: plotHost.clientWidth || window.innerWidth || 800,
+                height: plotHost.clientHeight || window.innerHeight || 600,
+                autosize: false
+            } : {
+                width: originalSize.width === undefined ? null : originalSize.width,
+                height: originalSize.height === undefined ? null : originalSize.height,
+                autosize: originalSize.autosize === undefined ? true : originalSize.autosize
+            };
+            const resized = typeof Plotly.relayout === 'function' ? Plotly.relayout(plotHost, size) : Promise.resolve();
+            Promise.resolve(resized).then(() => {
+                if (Plotly.Plots && typeof Plotly.Plots.resize === 'function') {
+                    Plotly.Plots.resize(plotHost);
+                }
+            }).catch(error => window.console.warn('Unable to resize Plotly plot.', error));
         }, 'left');
 
         if (isJpsEditor()) {

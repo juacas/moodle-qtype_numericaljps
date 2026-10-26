@@ -56,3 +56,32 @@ test('passes the rendered plot index to the editor registration', async () => {
   await renderer.render({}, definition, 2);
   expect(controller.registerResolvedPlot).toHaveBeenCalledWith(definition, expect.any(Function), 2);
 });
+
+test('Plotly receives the fullscreen dimensions and restores its configured size', async () => {
+  let fullscreenResize;
+  const fullscreen = {
+    attach: jest.fn((container, resize) => { fullscreenResize = resize; }),
+    destroy: jest.fn()
+  };
+  const plotly = {
+    newPlot: jest.fn(async () => {}),
+    relayout: jest.fn(async () => {}),
+    Plots: {resize: jest.fn()}
+  };
+  const renderer = loadAmd('plotlyRenderer.js', {
+    'qtype_numericaljps/jps/plotCodeController': {},
+    'qtype_numericaljps/jps/plotlyRuntime': {load: async () => plotly},
+    'qtype_numericaljps/jps/plotFullscreen': fullscreen
+  });
+  const container = {clientWidth: 1200, clientHeight: 700};
+
+  await renderer.render(container, {figure: {data: [], layout: {width: 500, height: 300}}});
+  fullscreenResize(true);
+  await Promise.resolve();
+  expect(plotly.relayout).toHaveBeenLastCalledWith(container,
+    {width: 1200, height: 700, autosize: false});
+  fullscreenResize(false);
+  await Promise.resolve();
+  expect(plotly.relayout).toHaveBeenLastCalledWith(container,
+    {width: 500, height: 300, autosize: true});
+});

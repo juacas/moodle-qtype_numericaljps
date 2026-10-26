@@ -79,12 +79,9 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         container.replaceChildren(wrapper);
         const fit = expanded => {
             if (expanded) {
-                const viewportWidth = window.innerWidth || container.clientWidth || 800;
-                const width = viewportWidth;
-                const height = width / aspectRatio.value;
                 Object.assign(iframe.style, {
-                    position: 'absolute', inset: 'auto', left: '0', top: '50%',
-                    transform: 'translateY(-50%)', width: width + 'px', height: height + 'px'
+                    position: 'absolute', inset: '0', left: '0', top: '0', transform: '',
+                    width: '100%', height: '100%'
                 });
                 return;
             }
