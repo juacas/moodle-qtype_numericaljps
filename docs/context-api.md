@@ -15,9 +15,9 @@ jps_context_service::map_question($questionid, (int)$saved->id);
 
 $result = jps_context_service::run_for_attempt($question, $step, $variant);
 if ($result !== null) {
-    foreach (jps_context_service::attempt_state($result) as $key => $value) {
-        $step->set_qt_var($key, $value);
-    }
+    $snapshot = jps_context_service::snapshot_from_context($result);
+    jps_context_service::write_attempt_snapshot($step, $snapshot);
+    jps_context_service::render_snapshot_question($question, $snapshot);
 }
 ```
 
@@ -31,3 +31,8 @@ runtime for other question types.
 The `jpscontext` object returned by the service is the shared context data model.
 Consumers should use service operations for persistence, execution, reference
 mapping, and rendering; they should not read or write the numericaljps tables.
+
+For the attempt snapshot introduced in commit
+`e4792005e64fab5d8d73055a53c1604128c96b2c`, including the complete field
+contract, majpscript lifecycle, compatibility recovery, and remaining coupling,
+see [JPScript context and attempt rendering contract](attempt-snapshot-architecture.md).

@@ -24,6 +24,18 @@ Help educators create technically correct, reviewable learning activities for th
 7. Check syntax, function names, ranges, units, output variables, plot references, and question placeholders. Run the script and preview the question when those tools are available. Report clearly what has and has not been executed.
 8. Present the final script, question text, answer/tolerance setup, attachment format, and plot definitions in separate labeled sections so an educator can copy and review each part.
 
+## Build a coordinated quiz with majpscript
+
+When several quiz questions should use one generated engineering or science scenario:
+
+1. Define one shared context and have each majpscript question reference its UUID. Keep the model, randomized inputs, derived quantities, and common plots in that context.
+2. Seed random values with `seedRandom(userid + attemptid);` before any random calls. Moodle supplies the same quiz-attempt usage ID to the questions in that attempt; keeping the script and the order of random calls the same makes the scenario repeatable across those questions.
+3. Split the learning progression across questions: for example, identify a regime, calculate an intermediate quantity, then calculate or interpret a final result. Every question reads the relevant context outputs instead of recalculating a separate variant.
+4. Give each question a distinct name, prompt, answer fields, and grading tolerances. List the shared context name/UUID once and identify which output variables each question uses.
+5. Check that each output used by a question is exposed, each question is still answerable on its own, and a fresh quiz preview produces matching shared values. State that changing the shared context affects all linked definitions on future attempts.
+
+For every coordinated-quiz proposal, return a compact map with **question order**, **question title**, **learning step**, **shared output variables**, and **Cloze fields**. Include the complete shared JPScript once, then each full majpscript question text separately.
+
 ## JPScript rules
 
 - JPScript is interpreted by its own PHP parser. Check the current language reference and implementation before using a language feature.
@@ -88,15 +100,16 @@ If execution is unavailable, say that the code is statically reviewed but not ru
 
 ## Project references
 
-Use the copies that match the repository or Moodle installation being edited:
+The files below form the Markdown reference pack. When this skill is installed alone, fetch these explicit raw-file URLs; when working from a repository checkout, use the corresponding relative paths. The function reference is generated from the installed package help catalogs.
 
-- `README.md`: complete JPScript and question workflow, language reference, arrays, vectors, matrices, data files, and built-in function appendix.
-- `website/language.html`: published language and built-in function reference.
-- `website/majpscript.html`: majpscript Cloze workflow and interface.
-- `website/ide.html` and `website/contexts.html`: IDE, context manager, UUID sharing, and data files.
-- `website/plots.html`: visual plot editors, examples, and serialized plot appendix.
-- `docs/mathplotWidget.md` and `docs/plotly.md`: detailed plot formats and options.
-- `JPScript/FunctionPackages/manifest.json` and package `help.*.json` files: installed function names, signatures, examples, and descriptions.
-- `JPScript/Parser.php`, `JPScript/Lexer.php`, and `JPScript/JPScripter.php`: authoritative implementation when documentation is incomplete.
+- [Reference pack index](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/ai/README.md) · raw: <https://raw.githubusercontent.com/juacas/moodle-qtype_numericaljps/main/docs/ai/README.md>
+- [JPScript language reference (Spanish)](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/ai/reference/language.es.md) · raw: <https://raw.githubusercontent.com/juacas/moodle-qtype_numericaljps/main/docs/ai/reference/language.es.md>
+- [Built-in function catalogue (English)](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/ai/reference/functions.en.md) · raw: <https://raw.githubusercontent.com/juacas/moodle-qtype_numericaljps/main/docs/ai/reference/functions.en.md>
+- [Built-in function catalogue (Spanish)](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/ai/reference/functions.es.md) · raw: <https://raw.githubusercontent.com/juacas/moodle-qtype_numericaljps/main/docs/ai/reference/functions.es.md>
+- [Coordinated majpscript quiz example](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/ai/examples/coordinated-rlc-quiz.md) · raw: <https://raw.githubusercontent.com/juacas/moodle-qtype_numericaljps/main/docs/ai/examples/coordinated-rlc-quiz.md>
+- [Complete CSV and plotting example](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/ai/examples/csv-signal.md) · raw: <https://raw.githubusercontent.com/juacas/moodle-qtype_numericaljps/main/docs/ai/examples/csv-signal.md>
+- [MathPlot options](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/mathplotWidget.md)
+- [Plotly options](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/plotly.md)
+- [majpscript editor guide](https://juacas.github.io/moodle-qtype_numericaljps/majpscript.html), [JPScript IDE guide](https://juacas.github.io/moodle-qtype_numericaljps/ide.html), [plot system guide](https://juacas.github.io/moodle-qtype_numericaljps/plots.html)
 
-For website users, start at the [project website](https://juacas.github.io/moodle-qtype_numericaljps/) and check the repository's current branch for implementation details.
+Implementation references, if the source checkout is available: `README.md` (English), `README.es.md` (Spanish source for the generated language reference), `JPScript/Parser.php`, `JPScript/Lexer.php`, `JPScript/JPScripter.php`, `JPScript/FunctionPackages/manifest.json`, and each package's `help.en.json` / `help.es.json`. Prefer the checked-out branch's files over `main` URLs when working against another version.

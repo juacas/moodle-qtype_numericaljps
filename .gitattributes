@@ -8,4 +8,4 @@
 /node_modules export-ignore
 /amd/src export-ignore
 *.map export-ignore
-/docs
+/docs export-ignore
