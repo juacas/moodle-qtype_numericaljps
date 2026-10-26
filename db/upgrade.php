@@ -48,6 +48,15 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026102501, 'qtype', 'numericaljps');
     }
+    if ($oldversion < 2026102600) {
+        if (get_config('qtype_numericaljps', 'executionlogenabled') === false) {
+            set_config('executionlogenabled', 1, 'qtype_numericaljps');
+        }
+        if (get_config('qtype_numericaljps', 'executionlogretention') === false) {
+            set_config('executionlogretention', 180 * DAYSECS, 'qtype_numericaljps');
+        }
+        upgrade_plugin_savepoint(true, 2026102600, 'qtype', 'numericaljps');
+    }
     // Automatically generated Moodle v4.1.0 release upgrade line.
     // Put any upgrade step following this.
 

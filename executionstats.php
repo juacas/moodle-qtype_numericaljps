@@ -49,10 +49,21 @@ if ($overview && $overview->runs) {
             $cards[] = \qtype_numericaljps\jpscontextmanager::context_metadata($ctx);
         }
     }
+    $chartdata = \qtype_numericaljps\execution_statistics::execution_points_for_contexts($table->context_ids());
+    $chartdata['labels'] = [
+        'allpoints' => get_string('executionstats_allpoints', 'qtype_numericaljps'),
+        'title' => get_string('executionstats_charttitle', 'qtype_numericaljps'),
+        'axis' => get_string('executionstats_chartaxis', 'qtype_numericaljps'),
+    ];
+    echo html_writer::div('', 'mb-4', [
+        'id' => 'jps-execution-times-chart',
+        'data-jps-execution-chart' => json_encode($chartdata, JSON_THROW_ON_ERROR),
+    ]);
     echo html_writer::div($tablehtml, 'table-responsive', [
         'data-jps-contexts' => json_encode($cards, JSON_THROW_ON_ERROR),
     ]);
     $PAGE->requires->js_call_amd('qtype_numericaljps/contextstats', 'init');
+    $PAGE->requires->js_call_amd('qtype_numericaljps/executionchart', 'init');
 } else {
     echo html_writer::div(get_string('executionstats_nodata', 'qtype_numericaljps'), 'alert alert-info');
 }

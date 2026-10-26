@@ -30,6 +30,18 @@ if ($ADMIN->fulltree) {
         '10000',
         '/^(?:[1-9][0-9]*|(?:[1-9][0-9]*(?:\.[0-9]+)?|0*\.[0-9]*[1-9][0-9]*)(?:ms|s))$/'
     ));
+    $settings->add(new admin_setting_configcheckbox(
+        'qtype_numericaljps/executionlogenabled',
+        get_string('executionlogenabled', 'qtype_numericaljps'),
+        get_string('executionlogenabled_desc', 'qtype_numericaljps'),
+        1
+    ));
+    $settings->add(new admin_setting_configduration(
+        'qtype_numericaljps/executionlogretention',
+        get_string('executionlogretention', 'qtype_numericaljps'),
+        get_string('executionlogretention_desc', 'qtype_numericaljps'),
+        180 * DAYSECS
+    ));
     if ($hassiteconfig) {
         $link = html_writer::link(new moodle_url('/question/type/numericaljps/executionstats.php'),
             get_string('executionstats_open', 'qtype_numericaljps'), ['class' => 'btn btn-secondary']);

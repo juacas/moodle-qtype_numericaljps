@@ -11,6 +11,7 @@ final class execution_statistics {
     public static function record(int $contextid, ?string $uuid, int $version,
             float $seconds, int $steps, bool $failed): void {
         global $DB;
+        $enabled = get_config('qtype_numericaljps', 'executionlogenabled');
         if ($contextid <= 0 || !$uuid) {
             return; // Drafts and mismatched identifiers must not be attributed to a saved context.
         }
@@ -21,14 +22,17 @@ final class execution_statistics {
         }
         $durationus = max(0, (int)round($seconds * 1000000));
         $steps = max(0, $steps);
-        $DB->insert_record('qtype_numericaljps_run', (object)[
-            'contextid' => $contextid,
-            'contextversion' => $version,
-            'durationus' => $durationus,
-            'steps' => $steps,
-            'failed' => (int)$failed,
-            'timecreated' => time(),
-        ]);
+        if ($enabled === false || $enabled) {
+            $DB->insert_record('qtype_numericaljps_run', (object)[
+                'contextid' => $contextid,
+                'contextversion' => $version,
+                'durationus' => $durationus,
+                'steps' => $steps,
+                'failed' => (int)$failed,
+                'timecreated' => time(),
+            ]);
+        }
+        // The standard Moodle event is independent from the optional statistics table.
         \qtype_numericaljps\event\context_executed::create([
             'context' => \context_system::instance(),
             'objectid' => $contextid,
@@ -40,6 +44,28 @@ final class execution_statistics {
                 'failed' => (int)$failed,
             ],
         ])->trigger();
+    }
+
+    /**
+     * Delete execution measurements older than the configured retention period.
+     *
+     * @param int|null $now Current timestamp override used by tests.
+     * @return int Number of deleted measurements.
+     */
+    public static function purge_expired(?int $now = null): int {
+        global $DB;
+        $retention = get_config('qtype_numericaljps', 'executionlogretention');
+        $retention = $retention === false ? 180 * DAYSECS : (int)$retention;
+        if ($retention <= 0) {
+            return 0;
+        }
+        $cutoff = ($now ?? time()) - $retention;
+        $params = ['cutoff' => $cutoff];
+        $count = $DB->count_records_select('qtype_numericaljps_run', 'timecreated < :cutoff', $params);
+        if ($count) {
+            $DB->delete_records_select('qtype_numericaljps_run', 'timecreated < :cutoff', $params);
+        }
+        return $count;
     }
 
     /** Return the contexts with the highest mean or single-run execution time. */
@@ -73,6 +99,49 @@ final class execution_statistics {
                   FROM {qtype_numericaljps_run} r
                   JOIN {qtype_numericaljps_context} c ON c.id = r.contextid";
         return $DB->get_record_sql($sql) ?: null;
+    }
+
+    /**
+     * Return individual execution times for the platform and the contexts on the current table page.
+     *
+     * @param int[] $contextids Context IDs displayed in the table.
+     * @return array{all: float[], allcontextids: int[], contexts: array<int, array<string, mixed>>}
+     */
+    public static function execution_points_for_contexts(array $contextids): array {
+        global $DB;
+        $contextids = array_values(array_unique(array_map('intval', $contextids)));
+        $wanted = array_fill_keys($contextids, true);
+        $result = ['all' => [], 'allcontextids' => [], 'contexts' => []];
+        if ($contextids) {
+            $names = $DB->get_records_list('qtype_numericaljps_context', 'id', $contextids, '', 'id,name');
+            foreach ($contextids as $contextid) {
+                if (isset($names[$contextid])) {
+                    $result['contexts'][$contextid] = [
+                        'id' => $contextid,
+                        'name' => $names[$contextid]->name,
+                        'values' => [],
+                    ];
+                }
+            }
+        }
+        $sql = "SELECT r.id, r.contextid, r.durationus
+                  FROM {qtype_numericaljps_run} r
+                  JOIN {qtype_numericaljps_context} c ON c.id = r.contextid
+              ORDER BY r.id";
+        $records = $DB->get_recordset_sql($sql);
+        foreach ($records as $record) {
+            $contextid = (int)$record->contextid;
+            $milliseconds = (float)$record->durationus / 1000;
+            $result['all'][] = $milliseconds;
+            $result['allcontextids'][] = $contextid;
+            if (!isset($wanted[$contextid])) {
+                continue;
+            }
+            $result['contexts'][$contextid]['values'][] = $milliseconds;
+        }
+        $records->close();
+        $result['contexts'] = array_values($result['contexts']);
+        return $result;
     }
 
     /**

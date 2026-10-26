@@ -17,6 +17,7 @@ final class execution_statistics_test extends \advanced_testcase {
         $context = jpscontextmanager::store_as_new_version($context, $owner, null);
 
         set_config('executionlimit', '10000', 'qtype_numericaljps');
+        set_config('executionlogenabled', 1, 'qtype_numericaljps');
         $sink = $this->redirectEvents();
         (new jpscripter($context))->run_script();
         $row = $DB->get_record('qtype_numericaljps_run', ['contextid' => $context->id], '*', MUST_EXIST);
@@ -48,6 +49,37 @@ final class execution_statistics_test extends \advanced_testcase {
         $sink->close();
     }
 
+    public function test_log_can_be_disabled_and_expired_measurements_are_purged(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $owner = $this->getDataGenerator()->create_user();
+        $context = new jpscontext();
+        $context->name = 'Retention test';
+        $context = jpscontextmanager::store_as_new_version($context, $owner, null);
+
+        set_config('executionlogenabled', 0, 'qtype_numericaljps');
+        $sink = $this->redirectEvents();
+        execution_statistics::record((int)$context->id, $context->uuid, 1, 0.001, 10, false);
+        $this->assertSame(0, $DB->count_records('qtype_numericaljps_run'));
+        $this->assertCount(1, $sink->get_events());
+
+        set_config('executionlogenabled', 1, 'qtype_numericaljps');
+        foreach ([899, 900, 950] as $timecreated) {
+            execution_statistics::record((int)$context->id, $context->uuid, 1, 0.001, 10, false);
+            $recordid = $DB->get_field_sql('SELECT MAX(id) FROM {qtype_numericaljps_run}');
+            $DB->set_field('qtype_numericaljps_run', 'timecreated', $timecreated, ['id' => $recordid]);
+        }
+        set_config('executionlogretention', 100, 'qtype_numericaljps');
+        $this->assertSame(1, execution_statistics::purge_expired(1000));
+        $remaining = $DB->get_fieldset_select(
+            'qtype_numericaljps_run', 'timecreated', '1 = 1', [], 'timecreated');
+        $this->assertSame([900, 950], array_map('intval', $remaining));
+        set_config('executionlogretention', 0, 'qtype_numericaljps');
+        $this->assertSame(0, execution_statistics::purge_expired(2000));
+        $this->assertSame(2, $DB->count_records('qtype_numericaljps_run'));
+        $sink->close();
+    }
+
     public function test_rankings_and_context_deletion(): void {
         global $DB, $PAGE;
         $this->resetAfterTest();
@@ -70,6 +102,13 @@ final class execution_statistics_test extends \advanced_testcase {
         $this->assertSame(2, (int)$overview->contexts);
         $this->assertSame(1, (int)$overview->failures);
         $this->assertEqualsWithDelta(16000 / 3, (float)$overview->avgdurationus, 0.01);
+        $points = execution_statistics::execution_points_for_contexts([(int)$second->id, (int)$first->id]);
+        $this->assertSame([1.0, 9.0, 6.0], $points['all']);
+        $this->assertSame([(int)$first->id, (int)$first->id, (int)$second->id], $points['allcontextids']);
+        $this->assertSame('High mean', $points['contexts'][0]['name']);
+        $this->assertSame([6.0], $points['contexts'][0]['values']);
+        $this->assertSame('High peak', $points['contexts'][1]['name']);
+        $this->assertSame([1.0, 9.0], $points['contexts'][1]['values']);
 
         $this->setAdminUser();
         $PAGE->set_context(\context_system::instance());
