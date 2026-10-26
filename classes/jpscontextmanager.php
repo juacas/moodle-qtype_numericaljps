@@ -174,6 +174,7 @@ class jpscontextmanager {
         }
         $context = jpscontext::from_json($record->contextjson);
         $context->id = $record->id;
+        $context->uuid = $record->uuid;
         $context->name = $record->name;
         $context->version = $record->version;
         $context->timecreated = (int)$record->timecreated;
@@ -205,6 +206,7 @@ class jpscontextmanager {
         $context = jpscontext::from_json($record->contextjson);
         // Update serialized fields from db record.
         $context->id = $record->id;
+        $context->uuid = $record->uuid;
         $context->name = $record->name;
         $context->version = $record->version;
         $context->timecreated = (int)$record->timecreated;
@@ -447,6 +449,7 @@ class jpscontextmanager {
             if ($selectedctx) {
                 $records[$selectedctx->id] = (object)[
                     'id' => $selectedctx->id,
+                    'uuid' => $selectedctx->uuid,
                     'name' => $selectedctx->name,
                     'version' => $selectedctx->version,
                     'contextjson' => $selectedctx->to_json(),
@@ -456,6 +459,7 @@ class jpscontextmanager {
         foreach ($records as $record) {
             $context = jpscontext::from_json($record->contextjson);
             $context->id = $record->id;
+            $context->uuid = $record->uuid;
             $context->name = $record->name;
             $context->version = $record->version;
 

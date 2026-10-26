@@ -20,13 +20,17 @@ test('builds a horizontal all-points box and one box for each visible context', 
     labels: {allpoints: 'All points'},
     all: [1, 2, 3],
     allcontextids: [4, 5, 4],
-    contexts: [{id: 4, name: 'Signal domain', values: [1, 3]}]
+    allfailed: [false, true, false],
+    contexts: [{id: 4, name: 'Signal domain', values: [1, 3], failed: [false, true]}]
   });
 
-  expect(traces).toHaveLength(2);
-  expect(traces[0]).toMatchObject({name: 'All points', orientation: 'h', boxpoints: 'all'});
-  expect(traces[0].customdata).toEqual([4, 5, 4]);
-  expect(traces[1]).toMatchObject({name: 'Signal domain', x: [1, 3], customdata: [4, 4]});
+  expect(traces).toHaveLength(4);
+  expect(traces[0]).toMatchObject({name: 'All points', orientation: 'h', boxpoints: false});
+  expect(traces[1].customdata).toEqual([4, 5, 4]);
+  expect(traces[1].marker.color).toEqual(['#6a737b', '#c62828', '#6a737b']);
+  expect(traces[2]).toMatchObject({name: 'Signal domain', x: [1, 3], boxpoints: false});
+  expect(traces[3]).toMatchObject({x: [1, 3], customdata: [4, 4]});
+  expect(traces[3].marker.color[1]).toBe('#c62828');
 });
 
 test('clicking an observation reveals and highlights its table row', () => {

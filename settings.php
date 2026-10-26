@@ -17,7 +17,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig) {
-    $ADMIN->add('qtypesettings', new admin_externalpage('qtype_numericaljps_executionstats',
+    $ADMIN->add('reports', new admin_externalpage('qtype_numericaljps_executionstats',
         get_string('executionstats_title', 'qtype_numericaljps'),
         new moodle_url('/question/type/numericaljps/executionstats.php'), 'moodle/site:config'));
 }

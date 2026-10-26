@@ -9,7 +9,7 @@ defined('MOODLE_INTERNAL') || die();
 final class execution_statistics {
     /** Save one completed interpreter invocation, including controlled failures. */
     public static function record(int $contextid, ?string $uuid, int $version,
-            float $seconds, int $steps, bool $failed): void {
+            float $seconds, int $steps, bool $failed, ?string $errormessage = null): void {
         global $DB;
         $enabled = get_config('qtype_numericaljps', 'executionlogenabled');
         if ($contextid <= 0 || !$uuid) {
@@ -22,27 +22,37 @@ final class execution_statistics {
         }
         $durationus = max(0, (int)round($seconds * 1000000));
         $steps = max(0, $steps);
+        $errormessage = $failed ? trim((string)$errormessage) : null;
+        $runid = 0;
         if ($enabled === false || $enabled) {
-            $DB->insert_record('qtype_numericaljps_run', (object)[
+            $runid = (int)$DB->insert_record('qtype_numericaljps_run', (object)[
                 'contextid' => $contextid,
                 'contextversion' => $version,
                 'durationus' => $durationus,
                 'steps' => $steps,
                 'failed' => (int)$failed,
+                'errormessage' => $errormessage,
                 'timecreated' => time(),
             ]);
         }
         // The standard Moodle event is independent from the optional statistics table.
-        \qtype_numericaljps\event\context_executed::create([
+        $eventclass = $failed ? \qtype_numericaljps\event\context_error::class :
+            \qtype_numericaljps\event\context_executed::class;
+        $other = [
+            'contextversion' => $version,
+            'durationus' => $durationus,
+            'steps' => $steps,
+            'failed' => (int)$failed,
+            'runid' => $runid,
+        ];
+        if ($failed) {
+            $other['errormessage'] = $errormessage ?: get_string('executionerror_unknown', 'qtype_numericaljps');
+        }
+        $eventclass::create([
             'context' => \context_system::instance(),
             'objectid' => $contextid,
             'relateduserid' => (int)$context->userid,
-            'other' => [
-                'contextversion' => $version,
-                'durationus' => $durationus,
-                'steps' => $steps,
-                'failed' => (int)$failed,
-            ],
+            'other' => $other,
         ])->trigger();
     }
 
@@ -111,7 +121,7 @@ final class execution_statistics {
         global $DB;
         $contextids = array_values(array_unique(array_map('intval', $contextids)));
         $wanted = array_fill_keys($contextids, true);
-        $result = ['all' => [], 'allcontextids' => [], 'contexts' => []];
+        $result = ['all' => [], 'allcontextids' => [], 'allfailed' => [], 'contexts' => []];
         if ($contextids) {
             $names = $DB->get_records_list('qtype_numericaljps_context', 'id', $contextids, '', 'id,name');
             foreach ($contextids as $contextid) {
@@ -120,11 +130,12 @@ final class execution_statistics {
                         'id' => $contextid,
                         'name' => $names[$contextid]->name,
                         'values' => [],
+                        'failed' => [],
                     ];
                 }
             }
         }
-        $sql = "SELECT r.id, r.contextid, r.durationus
+        $sql = "SELECT r.id, r.contextid, r.durationus, r.failed
                   FROM {qtype_numericaljps_run} r
                   JOIN {qtype_numericaljps_context} c ON c.id = r.contextid
               ORDER BY r.id";
@@ -134,10 +145,12 @@ final class execution_statistics {
             $milliseconds = (float)$record->durationus / 1000;
             $result['all'][] = $milliseconds;
             $result['allcontextids'][] = $contextid;
+            $result['allfailed'][] = (bool)$record->failed;
             if (!isset($wanted[$contextid])) {
                 continue;
             }
             $result['contexts'][$contextid]['values'][] = $milliseconds;
+            $result['contexts'][$contextid]['failed'][] = (bool)$record->failed;
         }
         $records->close();
         $result['contexts'] = array_values($result['contexts']);

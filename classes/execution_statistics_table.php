@@ -78,6 +78,28 @@ final class execution_statistics_table extends \core_table\sql_table {
         return $links ? implode(\html_writer::empty_tag('br'), $links) : '—';
     }
 
+    public function col_runs(\stdClass $row): string {
+        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', [
+            'contextid' => (int)$row->id,
+        ]), (string)(int)$row->runs, [
+            'title' => get_string('executionstats_viewruns', 'qtype_numericaljps'),
+        ]);
+    }
+
+    public function col_failures(\stdClass $row): string {
+        $failures = (int)$row->failures;
+        if ($failures === 0) {
+            return '0';
+        }
+        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', [
+            'contextid' => (int)$row->id,
+            'error' => 1,
+        ]), (string)$failures, [
+            'class' => 'text-danger font-weight-bold',
+            'title' => get_string('executionstats_viewerrors', 'qtype_numericaljps'),
+        ]);
+    }
+
     private static function milliseconds($value): string {
         return format_float((float)$value / 1000, 3) . ' ms';
     }

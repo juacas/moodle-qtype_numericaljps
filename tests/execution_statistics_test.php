@@ -46,7 +46,14 @@ final class execution_statistics_test extends \advanced_testcase {
             ['contextid' => $context->id, 'failed' => 1]));
         $events = $sink->get_events();
         $this->assertCount(2, $events);
+        $this->assertInstanceOf(\qtype_numericaljps\event\context_error::class, $events[1]);
         $this->assertSame(1, (int)$events[1]->other['failed']);
+        $this->assertNotEmpty($events[1]->other['errormessage']);
+        $this->assertSame('error', $events[1]->action);
+        $failedrow = $DB->get_record('qtype_numericaljps_run',
+            ['contextid' => $context->id, 'failed' => 1], '*', MUST_EXIST);
+        $this->assertSame($events[1]->other['errormessage'], $failedrow->errormessage);
+        $this->assertStringContainsString($failedrow->errormessage, $events[1]->get_description());
         $sink->close();
     }
 
@@ -93,7 +100,7 @@ final class execution_statistics_test extends \advanced_testcase {
         $second = jpscontextmanager::store_as_new_version($second, $owner, null);
 
         execution_statistics::record((int)$first->id, $first->uuid, 1, 0.001, 10, false);
-        execution_statistics::record((int)$first->id, $first->uuid, 1, 0.009, 90, true);
+        execution_statistics::record((int)$first->id, $first->uuid, 1, 0.009, 90, true, 'Maximum steps reached');
         execution_statistics::record((int)$second->id, $second->uuid, 1, 0.006, 60, false);
 
         $this->assertSame((int)$second->id, (int)execution_statistics::slowest('average')[0]->id);
@@ -106,10 +113,12 @@ final class execution_statistics_test extends \advanced_testcase {
         $points = execution_statistics::execution_points_for_contexts([(int)$second->id, (int)$first->id]);
         $this->assertSame([1.0, 9.0, 6.0], $points['all']);
         $this->assertSame([(int)$first->id, (int)$first->id, (int)$second->id], $points['allcontextids']);
+        $this->assertSame([false, true, false], $points['allfailed']);
         $this->assertSame('High mean', $points['contexts'][0]['name']);
         $this->assertSame([6.0], $points['contexts'][0]['values']);
         $this->assertSame('High peak', $points['contexts'][1]['name']);
         $this->assertSame([1.0, 9.0], $points['contexts'][1]['values']);
+        $this->assertSame([false, true], $points['contexts'][1]['failed']);
 
         $this->setAdminUser();
         $PAGE->set_context(\context_system::instance());
@@ -122,6 +131,7 @@ final class execution_statistics_test extends \advanced_testcase {
         $this->assertStringContainsString('tsort=maxtime', $html);
         $this->assertStringContainsString('High peak', $html);
         $this->assertStringContainsString('High mean', $html);
+        $this->assertStringContainsString('executionlogs.php?contextid=' . (int)$first->id, $html);
 
         jpscontextmanager::delete_context_by_id((int)$first->id);
         $this->assertFalse($DB->record_exists('qtype_numericaljps_run', ['contextid' => $first->id]));

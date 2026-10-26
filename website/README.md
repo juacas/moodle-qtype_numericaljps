@@ -6,6 +6,8 @@ majpscript. It contains the static English website and its Spanish mirror in
 interface; the context, IDE and plot guides apply to both plugins.
 The pages are generated from the bilingual content in `build.py` and published
 by `.github/workflows/pages.yml` to GitHub Pages.
+The `skills/numericaljps-author/SKILL.md` document is a reusable Spanish-language
+AI authoring skill, linked from the bilingual AI skill guide.
 The language reference function tables come from the English and Spanish help
 catalogs beside each class in `JPScript/FunctionPackages/`.
 

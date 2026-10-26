@@ -2,32 +2,58 @@
 define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
     'use strict';
 
-    const trace = (name, values, contextids, colour) => ({
+    const boxTrace = (name, values, colour) => ({
         type: 'box',
         name,
         x: values,
-        customdata: contextids,
         orientation: 'h',
-        boxpoints: 'all',
-        jitter: 0.35,
-        pointpos: 0,
-        marker: {size: 6, opacity: 0.65, color: colour},
+        boxpoints: false,
         line: {color: colour},
         hovertemplate: '%{x:.3f} ms<extra>%{fullData.name}</extra>'
     });
 
-    /** Build one global trace and one trace for every context visible in the table. */
+    const pointsTrace = (name, values, contextids, failures, colour) => ({
+        type: 'scatter',
+        mode: 'markers',
+        name: name + ' samples',
+        x: values,
+        y: values.map(() => name),
+        customdata: contextids,
+        marker: {
+            size: 7,
+            opacity: 0.72,
+            color: values.map((value, index) => failures[index] ? '#c62828' : colour),
+            line: {color: values.map((value, index) => failures[index] ? '#8e0000' : colour), width: 0.5}
+        },
+        showlegend: false,
+        hovertemplate: '%{x:.3f} ms<extra>' + name + '</extra>'
+    });
+
+    /**
+     * Build one global box and sample trace plus one pair for every visible context.
+     * @param {Object} data Serialized execution measurements.
+     * @returns {Object[]} Plotly traces.
+     */
     function buildTraces(data) {
-        const traces = [trace(data.labels.allpoints, data.all, data.allcontextids, '#6a737b')];
+        const traces = [
+            boxTrace(data.labels.allpoints, data.all, '#6a737b'),
+            pointsTrace(data.labels.allpoints, data.all, data.allcontextids, data.allfailed || [], '#6a737b')
+        ];
         const colours = ['#0f6cbf', '#357a32', '#ca3120', '#613d7c', '#008196', '#f0ad4e'];
         (data.contexts || []).forEach((context, index) => {
-            traces.push(trace(context.name, context.values,
-                context.values.map(() => context.id), colours[index % colours.length]));
+            const colour = colours[index % colours.length];
+            traces.push(boxTrace(context.name, context.values, colour));
+            traces.push(pointsTrace(context.name, context.values,
+                context.values.map(() => context.id), context.failed || [], colour));
         });
         return traces;
     }
 
-    /** Scroll from an individual observation to its context row. */
+    /**
+     * Scroll from an individual observation to its context row.
+     * @param {number|string} contextid Saved context identifier.
+     * @returns {void}
+     */
     function revealContext(contextid) {
         const id = Number(contextid);
         if (!Number.isInteger(id) || id <= 0) { return; }
@@ -40,6 +66,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         button.focus({preventScroll: true});
     }
 
+    /** @returns {Promise<void>} Resolves when the chart has been rendered. */
     async function init() {
         const chart = document.querySelector('[data-jps-execution-chart]');
         if (!chart) { return; }
@@ -48,7 +75,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         const Plotly = await PlotlyRuntime.load();
         await Plotly.newPlot(chart, traces, {
             title: {text: data.labels.title},
-            height: Math.max(380, 125 + traces.length * 36),
+            height: Math.max(380, 125 + ((data.contexts || []).length + 1) * 36),
             margin: {l: 180, r: 25, t: 55, b: 60, autoexpand: true},
             showlegend: false,
             xaxis: {title: {text: data.labels.axis}, rangemode: 'tozero', automargin: true},
