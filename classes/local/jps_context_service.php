@@ -149,6 +149,26 @@ class jps_context_service {
         return self::snapshot_from_context($context)->to_state();
     }
 
+    /** Recompute the snapshot only when the context used by the attempt has changed. */
+    public static function refresh_attempt_state_for_regrade($question, \question_attempt_step $oldstep,
+            array $data): array {
+        $contextid = (int)($question->jpscontextid ?? 0);
+        if (!$contextid) {
+            return $data;
+        }
+        $context = self::load($contextid);
+        if (!$context) {
+            return $data;
+        }
+        $savedcontextid = (int)$oldstep->get_qt_var(attempt_render_snapshot::FIELD_CONTEXT_ID);
+        $savedversion = (int)$oldstep->get_qt_var(attempt_render_snapshot::FIELD_VERSION);
+        if ($savedcontextid === $contextid && $savedversion >= (int)$context->version) {
+            return $data;
+        }
+        $executed = self::run_for_attempt($question, $oldstep, null);
+        return $executed ? array_replace($data, self::attempt_state($executed)) : $data;
+    }
+
     /** Create an opaque render snapshot from an executed context. */
     public static function snapshot_from_context(jpscontext $context): attempt_render_snapshot {
         return attempt_render_snapshot::from_context($context);

@@ -254,25 +254,16 @@ class qtype_numericaljps_question extends question_graded_automatically {
         question_definition $oldquestion
     ) {
         $result = parent::update_attempt_state_data_for_new_version($oldstep, $oldquestion);
-        // Compute variables again for new version (if needed).
-        $oldversion = $oldstep->get_qt_var('_jps_version');
-        $oldjpscontextid = $oldstep->get_qt_var('_jpscontextid');
-        if (
-            $oldjpscontextid != $this->jpscontextid ||
-            (int)$oldversion < (int)$this->runversion
-        ) {
-            // Context changed or version increased, recompute vars.
-            $executedctx = self::compute_attempt_variables($this, $oldstep, null, (int)$this->runversion);
-            if ($executedctx !== null) {
-                // No context executed.
-                $this->runversion = $executedctx->version ?? 0;
-                $result = array_replace($result, self::context_attempt_state($executedctx));
-            }
-        }
         $snapshot = jps_context_service::snapshot_from_attempt(
-            $oldstep, (int)($this->jpscontextid ?? $oldjpscontextid ?? 0));
+            $oldstep, (int)($this->jpscontextid ?? 0));
         return jps_context_service::merge_attempt_state($result, $snapshot);
     }
+
+    public function update_attempt_state_data_for_regrade(array $data,
+            question_attempt_step $oldstep): array {
+        return jps_context_service::refresh_attempt_state_for_regrade($this, $oldstep, $data);
+    }
+
     /**
      * Replaces all placeholders in different parts of the question.
      * @param question_definition $question Question to update.
