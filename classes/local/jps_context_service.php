@@ -24,6 +24,16 @@ defined('MOODLE_INTERNAL') || die();
  */
 class jps_context_service {
 
+    /** Public attempt fields, kept here so consumers never duplicate the storage protocol. */
+    public static function attempt_state_fields(): array {
+        return attempt_render_snapshot::state_fields();
+    }
+
+    /** Whether a question attempt variable belongs to the shared JPScript snapshot. */
+    public static function is_attempt_state_field(string $name): bool {
+        return in_array($name, self::attempt_state_fields(), true);
+    }
+
     /** Load the legacy question helpers behind this service boundary. */
     private static function ensure_question_api(): void {
         global $CFG;
@@ -136,8 +146,26 @@ class jps_context_service {
 
     /** Build the saved attempt data for stable rendering and review. */
     public static function attempt_state(jpscontext $context): array {
-        self::ensure_question_api();
-        return \qtype_numericaljps_question::context_attempt_state($context);
+        return self::snapshot_from_context($context)->to_state();
+    }
+
+    /** Create an opaque render snapshot from an executed context. */
+    public static function snapshot_from_context(jpscontext $context): attempt_render_snapshot {
+        return attempt_render_snapshot::from_context($context);
+    }
+
+    /** Create an empty render snapshot. */
+    public static function empty_attempt_snapshot(array $outputvars = [], int $version = 0,
+            int $contextid = 0): attempt_render_snapshot {
+        return attempt_render_snapshot::empty($outputvars, $version, $contextid);
+    }
+
+    /** Persist every part of a render snapshot in a question attempt step. */
+    public static function write_attempt_snapshot(\question_attempt_step $step,
+            attempt_render_snapshot $snapshot): void {
+        foreach ($snapshot->to_state() as $name => $value) {
+            $step->set_qt_var($name, $value);
+        }
     }
 
     /** Get plot records saved in an attempt. */
@@ -159,6 +187,60 @@ class jps_context_service {
         self::ensure_question_api();
         return \qtype_numericaljps_question::get_step_plot_render_data_for_context(
             $step, $contextid, $outputvars);
+    }
+
+    /** Restore the complete snapshot, including compatibility recovery for older attempts. */
+    public static function snapshot_from_attempt(?\question_attempt_step $step, int $contextid = 0,
+            ?array $outputvars = null): attempt_render_snapshot {
+        self::ensure_question_api();
+        if ($outputvars === null) {
+            $decoded = json_decode((string)($step ? $step->get_qt_var(
+                attempt_render_snapshot::FIELD_VARS) : ''), true);
+            $outputvars = is_array($decoded) ? $decoded : [];
+        }
+        $renderdata = \qtype_numericaljps_question::get_step_plot_render_data_for_context(
+            $step, $contextid, $outputvars);
+        $version = (int)($step ? $step->get_qt_var(attempt_render_snapshot::FIELD_VERSION) : 0);
+        $savedcontextid = (int)($step ? $step->get_qt_var(attempt_render_snapshot::FIELD_CONTEXT_ID) : 0);
+        return new attempt_render_snapshot(
+            $outputvars,
+            $renderdata['plots'],
+            $version,
+            $savedcontextid ?: $contextid,
+            $renderdata['functiondefinitions'],
+            $renderdata['functionvars']
+        );
+    }
+
+    /** Apply a complete snapshot to a question without exposing its render components. */
+    public static function render_snapshot_question($question, attempt_render_snapshot $snapshot): void {
+        self::render_question($question, $snapshot->outputvars(), $snapshot->plots(),
+            $snapshot->functiondefinitions(), $snapshot->functionvars());
+    }
+
+    /** Apply a complete snapshot to an arbitrary question text fragment. */
+    public static function render_snapshot_text($text, attempt_render_snapshot $snapshot): string {
+        return self::render_text($text, $snapshot->outputvars(), $snapshot->plots(),
+            $snapshot->functiondefinitions(), $snapshot->functionvars());
+    }
+
+    /** Fill missing root attempt-state values from a snapshot. */
+    public static function merge_attempt_state(array $data, attempt_render_snapshot $snapshot): array {
+        foreach ($snapshot->to_state() as $name => $value) {
+            $data[$name] ??= $value;
+        }
+        return $data;
+    }
+
+    /** Copy the root snapshot fields through Moodle's subquestion prefix adapter. */
+    public static function copy_attempt_state_to_subquestion(array $data,
+            \question_attempt_step_subquestion_adapter $substep): array {
+        foreach (self::attempt_state_fields() as $name) {
+            if (array_key_exists($name, $data)) {
+                $data[$substep->add_prefix($name)] = $data[$name];
+            }
+        }
+        return $data;
     }
 
     /** Apply context variables and plots to a question definition. */

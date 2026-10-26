@@ -24,6 +24,7 @@
  */
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
+use qtype_numericaljps\local\jps_context_service;
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/question/type/questionbase.php');
@@ -140,15 +141,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
     /** Shared snapshot for numericaljps and embedded majpscript questions. */
     public static function context_attempt_state(jpscontext $ctx): array {
-        $plotrenderdata = $ctx->get_plot_render_data();
-        return [
-            '_jps_vars' => json_encode($ctx->get_outputvars()),
-            '_jps_plots' => json_encode($ctx->plots ?? []),
-            '_jps_version' => (int)$ctx->version,
-            '_jpscontextid' => (int)$ctx->id,
-            '_jps_plot_function_definitions' => json_encode($plotrenderdata['functiondefinitions']),
-            '_jps_plot_function_vars' => json_encode($plotrenderdata['functionvars']),
-        ];
+        return jps_context_service::attempt_state($ctx);
     }
 
     /** Restore derived plot functions saved with this attempt. */
@@ -229,21 +222,16 @@ class qtype_numericaljps_question extends question_graded_automatically {
         // TODO: Add jpscript vars if step does not already have them.
         $executedctx = self::compute_attempt_variables($this, $step, $variant, 0);
         if ($executedctx !== null) {
-            // No context executed.
-            $this->vars = $executedctx->get_outputvars();
-            $this->plots = $executedctx->plots ?? [];
-            $this->runversion = $executedctx->version ?? 0;
-            foreach (self::context_attempt_state($executedctx) as $name => $value) {
-                $step->set_qt_var($name, $value);
-            }
+            $snapshot = jps_context_service::snapshot_from_context($executedctx);
+            jps_context_service::write_attempt_snapshot($step, $snapshot);
         } else {
-            $this->vars = $this->get_step_vars($step);
-            $this->plots = self::get_step_plots($step);
+            $snapshot = jps_context_service::snapshot_from_attempt(
+                $step, (int)$this->jpscontextid);
         }
-        $plotrenderdata = self::get_step_plot_render_data_for_context($step,
-            (int)$this->jpscontextid, $this->vars);
-        self::apply_placeholders_to_question($this, $this->vars, $plotrenderdata['plots'],
-            $plotrenderdata['functiondefinitions'], $plotrenderdata['functionvars']);
+        $this->vars = $snapshot->outputvars();
+        $this->plots = $snapshot->plots();
+        $this->runversion = $snapshot->version();
+        jps_context_service::render_snapshot_question($this, $snapshot);
     }
     /**
      * Apply attempt state to question.
@@ -254,33 +242,12 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $point = $separators[0] ?? $this->ap->get_point();
         $separator = $separators[1] ?? $this->ap->get_separator();
         $this->ap->set_characters($point, $separator);
-        // Restore variables from step for consistent rendering.
-        $vars = $this->get_step_vars($step);
-        $this->plots = self::get_step_plots($step);
-        // Check jpscontext version and compute again if needed.
-        // TODO: Revisar el ciclo de vida. ¿Como se reevaluan las preguntas?
-        // ¿Se deben recalcular en algunos casos?
-        // Ejemplo: Durante una prueba se detecta un error, se cambia el script
-        // y se quiere que las mismas preguntas ya iniciadas usen el nuevo script.
-        // ¿se debe permitir esto?
-        // TODO: Si se recomputa hay que guardar los nuevos vars en el step. ¿Es legal?
-        $stepversion = (int)$step->get_qt_var('_jps_version');
-        $runctx = null; // self::compute_attempt_variables($this, $step, null, $stepversion + 1);
-        if ($runctx !== null) {
-            // Update vars only if script was run.
-            $this->vars = $runctx->get_outputvars();
-            $this->plots = $runctx->plots ?? [];
-            $vars = $this->vars;
-            // $step->set_qt_var('_jps_vars', json_encode($this->vars));
-            $this->runversion = $runctx->version ?? 0;
-            // Read only property.
-            // $step->set_qt_var('_jps_version', (int) $this->runversion);
-            // $step->set_qt_var('_jps_vars', json_encode($this->vars));
-        }
-        $plotrenderdata = self::get_step_plot_render_data_for_context($step,
-            (int)$this->jpscontextid, $vars);
-        self::apply_placeholders_to_question($this, $vars, $plotrenderdata['plots'],
-            $plotrenderdata['functiondefinitions'], $plotrenderdata['functionvars']);
+        $snapshot = jps_context_service::snapshot_from_attempt(
+            $step, (int)$this->jpscontextid);
+        $this->vars = $snapshot->outputvars();
+        $this->plots = $snapshot->plots();
+        $this->runversion = $snapshot->version();
+        jps_context_service::render_snapshot_question($this, $snapshot);
     }
     public function update_attempt_state_data_for_new_version(
         question_attempt_step $oldstep,
@@ -302,7 +269,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 $result = array_replace($result, self::context_attempt_state($executedctx));
             }
         }
-        return $result;
+        $snapshot = jps_context_service::snapshot_from_attempt(
+            $oldstep, (int)($this->jpscontextid ?? $oldjpscontextid ?? 0));
+        return jps_context_service::merge_attempt_state($result, $snapshot);
     }
     /**
      * Replaces all placeholders in different parts of the question.

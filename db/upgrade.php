@@ -76,6 +76,10 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026102601, 'qtype', 'numericaljps');
     }
+    if ($oldversion < 2026102602) {
+        // Render snapshots are a code-level API change; no database migration is required.
+        upgrade_plugin_savepoint(true, 2026102602, 'qtype', 'numericaljps');
+    }
     // Automatically generated Moodle v4.1.0 release upgrade line.
     // Put any upgrade step following this.
 
