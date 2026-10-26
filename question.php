@@ -106,7 +106,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         );
         // Run script.
         $scripter = new qtype_numericaljps\jpscripter($jpscontext);
-        $scripter->run_script();
+        $scripter->run_script(true);
         $runtimeinfo = $jpscontext->runtimeinfo ?? null;
         if (!empty($runtimeinfo->terminated) || !empty($runtimeinfo->error)) {
             // Do not initialise or persist a question step with values from a

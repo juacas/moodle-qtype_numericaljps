@@ -57,6 +57,25 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026102600, 'qtype', 'numericaljps');
     }
+    if ($oldversion < 2026102601) {
+        $legacy = get_config('qtype_numericaljps', 'executionlimit');
+        $maxsteps = 10000;
+        $maxtimems = 0;
+        if (is_string($legacy) && preg_match('/^[1-9][0-9]*$/D', trim($legacy))) {
+            $maxsteps = (int)$legacy;
+        } else if (is_string($legacy)
+                && preg_match('/^([0-9]+(?:\.[0-9]+)?)(ms|s)$/D', trim($legacy), $matches)) {
+            $maxsteps = 0;
+            $maxtimems = (int)ceil((float)$matches[1] * ($matches[2] === 's' ? 1000 : 1));
+        }
+        if (get_config('qtype_numericaljps', 'executionmaxsteps') === false) {
+            set_config('executionmaxsteps', $maxsteps, 'qtype_numericaljps');
+        }
+        if (get_config('qtype_numericaljps', 'executionmaxtimems') === false) {
+            set_config('executionmaxtimems', $maxtimems, 'qtype_numericaljps');
+        }
+        upgrade_plugin_savepoint(true, 2026102601, 'qtype', 'numericaljps');
+    }
     // Automatically generated Moodle v4.1.0 release upgrade line.
     // Put any upgrade step following this.
 

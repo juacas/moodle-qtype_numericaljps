@@ -63,10 +63,10 @@ class jpscripter {
     /**
      * Runs a JPScript script with the given context.
      * Modify the context to include output variables and console output.
-     * @param jpscontext $context The context for the script execution.
+     * @param bool $isSytemRun Whether this is automatic question-attempt generation or interactive use.
      * @return object The result of the script execution. Not a jpscontext, but an object with 'vars' and 'output' properties.
      */
-    public function run_script(): object {
+    public function run_script(bool $isSytemRun = false): object {
         require_once($GLOBALS['CFG']->dirroot . '/question/type/numericaljps/JPScript/DataFiles.php');
         // Timer start in microseconds.
         $starttime = microtime(true);
@@ -83,7 +83,7 @@ class jpscripter {
         $interp = new \JPScripterInterpreter($script);
         // Parse time in milliseconds.
         $this->parseTime = (int) ((microtime(true) - $starttime) * 1000);
-        $result = $interp->runScript($env);
+        $result = $interp->runScript($env, $isSytemRun ? 2.0 : 1.0);
         // Timer end.
         $endtime = microtime(true);
         $this->endTime = (int) (microtime(true)*1000000); // Store end time in seconds as timestamp.

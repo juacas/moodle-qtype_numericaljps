@@ -28,6 +28,10 @@ class JPScripterInterpreter {
     var $context;
     /** @var string|null Optional limit override; otherwise use the Moodle setting or 10000 steps. */
     public ?string $executionLimit = null;
+    /** @var int|null Optional maximum step override. Zero disables the step limit. */
+    public ?int $executionMaxSteps = null;
+    /** @var float|null Optional maximum time override in seconds. Zero disables the time limit. */
+    public ?float $executionMaxSeconds = null;
     /** @var string|null Optional language for package help (for example en or es). */
     public ?string $helpLanguage = null;
     /** @var JPScriptFunctionRegistry|null Optional function package installation. */
@@ -49,9 +53,10 @@ class JPScripterInterpreter {
     /**
      * Adapter to allow JpscriptIDE to run scripts on the server.
      * @param object $context
+     * @param float $timeLimitMultiplier Multiplier used only when the configured limit is time based.
      * @return object
      */
-    public function runScript(object $context): object {
+    public function runScript(object $context, float $timeLimitMultiplier = 1.0): object {
         $this->interp = null;
         $globals = $context->vars ?? [];
         $files = $context->files ?? [];
@@ -59,11 +64,25 @@ class JPScripterInterpreter {
 
         try {
             $env    = new Environment($globals);
-            $limit = $this->executionLimit;
-            if ($limit === null && defined('MOODLE_INTERNAL') && function_exists('get_config')) {
-                $limit = get_config('qtype_numericaljps', 'executionlimit') ?: null;
+            if ($this->executionLimit !== null) {
+                // Backwards-compatible override used by the CLI and integrations.
+                $control = JPScriptExecutionControl::fromSetting($this->executionLimit, $timeLimitMultiplier);
+            } else {
+                $maxsteps = $this->executionMaxSteps;
+                $maxseconds = $this->executionMaxSeconds;
+                if ($maxsteps === null && $maxseconds === null && defined('MOODLE_INTERNAL')
+                        && function_exists('get_config')) {
+                    $configuredsteps = get_config('qtype_numericaljps', 'executionmaxsteps');
+                    $configuredtimems = get_config('qtype_numericaljps', 'executionmaxtimems');
+                    $maxsteps = $configuredsteps === false ? 10000 : (int)$configuredsteps;
+                    $maxseconds = $configuredtimems === false ? 0.0 : (float)$configuredtimems / 1000;
+                }
+                $control = JPScriptExecutionControl::fromLimits(
+                    $maxsteps ?? 10000,
+                    $maxseconds ?? 0.0,
+                    $timeLimitMultiplier
+                );
             }
-            $control = JPScriptExecutionControl::fromSetting($limit ?? '10000');
             $language = $this->helpLanguage ?? ($context->language ?? null);
             $this->interp = new JPScripter($env, $output, $control, $files, $this->functionRegistry, $language);
             $this->interp->execProgram($this->ast);

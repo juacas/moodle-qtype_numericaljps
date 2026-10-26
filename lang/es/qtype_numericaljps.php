@@ -2,7 +2,12 @@
 $string['pluginname'] = 'Numérico JP Script';
 $string['attemptscriptfailed'] = 'No se pudo iniciar este intento porque JPScript no terminó correctamente: {$a}. No se ha guardado ningún intento. Puedes volver a intentarlo cuando se haya resuelto el problema del script o del tiempo límite.';
 $string['executionlimit'] = 'Límite de ejecución de JPScript';
-$string['executionlimit_desc'] = 'Indique un número máximo de pasos (por ejemplo, 10000) o un tiempo máximo desde el primer paso (por ejemplo, 500ms o 2s).';
+$string['executionlimit_desc'] = 'Indique un número máximo de pasos (por ejemplo, 10000) o un tiempo máximo desde el primer paso (por ejemplo, 500ms o 2s). Los límites temporales usan este valor en el editor JPScript y el doble durante la generación automática de intentos. Los límites por pasos no cambian.';
+$string['executionmaxsteps'] = 'Pasos máximos de ejecución';
+$string['executionmaxsteps_desc'] = 'Número máximo de pasos del intérprete por ejecución. El valor 0 desactiva este límite. Debe estar activo este límite o el límite de tiempo como mínimo.';
+$string['executionmaxtimems'] = 'Tiempo máximo de ejecución (ms)';
+$string['executionmaxtimems_desc'] = 'Tiempo transcurrido máximo en milisegundos, medido desde el primer paso del intérprete. El valor 0 desactiva este límite. La generación automática de intentos dispone del doble de este tiempo para tolerar cargas temporales del servidor. El límite de pasos no aumenta.';
+$string['executionlimitsrequired'] = 'Active al menos un límite de ejecución introduciendo un valor mayor que cero para los pasos o para el tiempo.';
 $string['executionstats_title'] = 'Estadísticas de ejecución de JPScript';
 $string['executionstats_intro'] = 'Las mediciones comienzan al instalar esta función. Los tiempos incluyen el análisis del código y la ejecución. Se incluyen las ejecuciones detenidas por errores controlados.';
 $string['executionstats_overview'] = 'Resumen de la plataforma';

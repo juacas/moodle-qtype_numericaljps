@@ -22,7 +22,8 @@ final class execution_control_test extends \advanced_testcase {
 
     public function test_moodle_setting_is_used_when_no_override_is_given(): void {
         $this->resetAfterTest();
-        set_config('executionlimit', '1', 'qtype_numericaljps');
+        set_config('executionmaxsteps', '1', 'qtype_numericaljps');
+        set_config('executionmaxtimems', '0', 'qtype_numericaljps');
 
         $result = (new \JPScripterInterpreter('value = 1;'))->runScript((object)['vars' => []]);
         $this->assertSame('Límite de pasos excedido', $result->error);
@@ -39,8 +40,47 @@ final class execution_control_test extends \advanced_testcase {
         $control->step();
     }
 
+    public function test_attempt_multiplier_only_extends_time_limits(): void {
+        $editor = \JPScriptExecutionControl::fromLimits(10000, 0.25);
+        $attempt = \JPScriptExecutionControl::fromLimits(10000, 0.25, 2.0);
+
+        $this->assertEqualsWithDelta(0.25, $editor->getMaxSeconds(), 0.000001);
+        $this->assertEqualsWithDelta(0.5, $attempt->getMaxSeconds(), 0.000001);
+        $this->assertSame(10000, $editor->getMaxSteps());
+        $this->assertSame(10000, $attempt->getMaxSteps());
+
+        // The legacy single-value API used by the CLI must apply the multiplier exactly once.
+        $legacyattempt = \JPScriptExecutionControl::fromSetting('250ms', 2.0);
+        $this->assertEqualsWithDelta(0.5, $legacyattempt->getMaxSeconds(), 0.000001);
+    }
+
+    public function test_invalid_time_multiplier_is_rejected(): void {
+        $this->expectException(\InvalidArgumentException::class);
+        \JPScriptExecutionControl::fromSetting('1s', 0);
+    }
+
     public function test_invalid_setting_is_rejected(): void {
         $this->expectException(\InvalidArgumentException::class);
         \JPScriptExecutionControl::fromSetting('0s');
+    }
+
+    public function test_at_least_one_limit_is_required(): void {
+        $this->expectException(\InvalidArgumentException::class);
+        \JPScriptExecutionControl::fromLimits(0, 0.0);
+    }
+
+    public function test_admin_settings_reject_disabling_both_limits(): void {
+        $setting = new \qtype_numericaljps\admin\execution_limit_setting(
+            'qtype_numericaljps/executionmaxsteps',
+            'Steps',
+            '',
+            '10000',
+            'qtype_numericaljps/executionmaxtimems'
+        );
+        $_POST['s_qtype_numericaljps_executionmaxtimems'] = '0';
+        $this->assertIsString($setting->validate('0'));
+        $_POST['s_qtype_numericaljps_executionmaxtimems'] = '100';
+        $this->assertTrue($setting->validate('0'));
+        unset($_POST['s_qtype_numericaljps_executionmaxtimems']);
     }
 }

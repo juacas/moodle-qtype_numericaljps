@@ -23,12 +23,19 @@ if ($hassiteconfig) {
 }
 
 if ($ADMIN->fulltree) {
-    $settings->add(new admin_setting_configtext(
-        'qtype_numericaljps/executionlimit',
-        get_string('executionlimit', 'qtype_numericaljps'),
-        get_string('executionlimit_desc', 'qtype_numericaljps'),
+    $settings->add(new \qtype_numericaljps\admin\execution_limit_setting(
+        'qtype_numericaljps/executionmaxsteps',
+        get_string('executionmaxsteps', 'qtype_numericaljps'),
+        get_string('executionmaxsteps_desc', 'qtype_numericaljps'),
         '10000',
-        '/^(?:[1-9][0-9]*|(?:[1-9][0-9]*(?:\.[0-9]+)?|0*\.[0-9]*[1-9][0-9]*)(?:ms|s))$/'
+        'qtype_numericaljps/executionmaxtimems'
+    ));
+    $settings->add(new \qtype_numericaljps\admin\execution_limit_setting(
+        'qtype_numericaljps/executionmaxtimems',
+        get_string('executionmaxtimems', 'qtype_numericaljps'),
+        get_string('executionmaxtimems_desc', 'qtype_numericaljps'),
+        '0',
+        'qtype_numericaljps/executionmaxsteps'
     ));
     $settings->add(new admin_setting_configcheckbox(
         'qtype_numericaljps/executionlogenabled',

@@ -26,7 +26,12 @@
 $string['acceptederror'] = 'Accepted error';
 $string['attemptscriptfailed'] = 'This question attempt could not start because its JPScript did not complete successfully: {$a}. No attempt was saved. You can try starting again after the timeout or script problem is resolved.';
 $string['executionlimit'] = 'JPScript execution limit';
-$string['executionlimit_desc'] = 'Enter a maximum number of steps (for example, 10000) or a maximum time measured from the first step (for example, 500ms or 2s).';
+$string['executionlimit_desc'] = 'Enter a maximum number of steps (for example, 10000) or a maximum time measured from the first step (for example, 500ms or 2s). Time limits use this value in the JPScript editor and twice this value during automatic question-attempt generation. Step limits are unchanged.';
+$string['executionmaxsteps'] = 'Maximum execution steps';
+$string['executionmaxsteps_desc'] = 'Maximum interpreter steps per execution. Set to 0 to disable this limit. At least this limit or the time limit must be enabled.';
+$string['executionmaxtimems'] = 'Maximum execution time (ms)';
+$string['executionmaxtimems_desc'] = 'Maximum elapsed time in milliseconds, measured from the first interpreter step. Set to 0 to disable this limit. Automatic question-attempt generation receives twice this time to tolerate temporary server load. The step limit is not increased.';
+$string['executionlimitsrequired'] = 'Enable at least one execution limit by entering a value greater than zero for steps or time.';
 $string['executionstats_title'] = 'JPScript execution statistics';
 $string['executionstats_intro'] = 'Measurements begin after this feature is installed. Times include script parsing and execution. Controlled script failures are included.';
 $string['executionstats_overview'] = 'Platform overview';

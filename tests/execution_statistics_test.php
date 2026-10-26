@@ -16,7 +16,8 @@ final class execution_statistics_test extends \advanced_testcase {
         $context->script = 'answer = 42;';
         $context = jpscontextmanager::store_as_new_version($context, $owner, null);
 
-        set_config('executionlimit', '10000', 'qtype_numericaljps');
+        set_config('executionmaxsteps', '10000', 'qtype_numericaljps');
+        set_config('executionmaxtimems', '0', 'qtype_numericaljps');
         set_config('executionlogenabled', 1, 'qtype_numericaljps');
         $sink = $this->redirectEvents();
         (new jpscripter($context))->run_script();
@@ -39,7 +40,7 @@ final class execution_statistics_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('qtype_numericaljps_run', ['contextid' => $context->id]));
         $this->assertCount(1, $sink->get_events());
 
-        set_config('executionlimit', '1', 'qtype_numericaljps');
+        set_config('executionmaxsteps', '1', 'qtype_numericaljps');
         (new jpscripter($context))->run_script();
         $this->assertSame(1, $DB->count_records('qtype_numericaljps_run',
             ['contextid' => $context->id, 'failed' => 1]));
