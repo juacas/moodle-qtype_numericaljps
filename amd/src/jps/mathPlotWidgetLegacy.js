@@ -2,7 +2,7 @@
  * MathPlotWidgetLegacy.js
  * @copyright 2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  */
-define(['d3', 'math'], function (d3, math) {
+define(['d3', 'math', 'filter_mathjaxloader/loader'], function (d3, math, MathJaxLoader) {
     'use strict';
     /**
      * MathPlotWidget class for rendering 2D plots with D3.js
@@ -16,6 +16,7 @@ define(['d3', 'math'], function (d3, math) {
         this.functionErrors = [];
         this.functionDefinitions = Array.isArray(options && options.jpsFunctionDefinitions) ?
             options.jpsFunctionDefinitions : [];
+        this._latexRenderGeneration = 0;
         this.opts = Object.assign({
             width: 600,
             height: 400,
@@ -276,6 +277,7 @@ define(['d3', 'math'], function (d3, math) {
         this._drawFunctions();
         this._drawSamples();
         this._drawLegend();
+        this._renderLatexTexts();
 
         if (this.opts.showCursorReadout && !this.cursorGroup) {
             this._setupCursorReadout();
@@ -475,6 +477,146 @@ define(['d3', 'math'], function (d3, math) {
             .text(String(exponent));
     };
 
+    /**
+     * Return the contents of an inline LaTeX marker, or null for ordinary text.
+     * Only a complete \(...\) value is interpreted so normal labels containing
+     * backslashes remain unchanged.
+     * @param {*} value Configured plot label.
+     * @returns {?string} LaTeX source without delimiters.
+     */
+    MathPlotWidget.prototype._latexSource = function (value) {
+        if (typeof value !== 'string') { return null; }
+        var match = value.match(/^\s*\\\(([\s\S]*)\\\)\s*$/);
+        return match ? match[1] : null;
+    };
+
+    /**
+     * Set SVG text and mark complete \(...\) labels for deferred MathJax rendering.
+     * @param {Object} label D3 SVG text selection.
+     * @param {*} value Configured label.
+     * @returns {Object} The supplied selection.
+     */
+    MathPlotWidget.prototype._setPlotText = function (label, value) {
+        var text = value === null || value === undefined ? '' : String(value);
+        var hasLatex = /\\\([\s\S]*?\\\)/.test(text);
+        label.text(hasLatex ? text.replace(/\\\(([\s\S]*?)\\\)/g, '$1') : text);
+        if (hasLatex) {
+            label.attr('data-jps-latex', text);
+        }
+        return label;
+    };
+
+    /**
+     * Set an axis label and its engineering-units multiplier as one SVG text element.
+     * Keeping both parts in one node lets SVG measure and position them together.
+     * @param {Object} label D3 text selection for the axis label.
+     * @param {string} text Configured axis label.
+     * @param {string} axis Axis name, x or y.
+     * @returns {Object} The supplied label selection.
+     */
+    MathPlotWidget.prototype._setAxisLabel = function (label, text, axis) {
+        var latex = this._latexSource(text);
+        var exponent = this._axisScaleExponent(axis);
+        if (latex !== null) {
+            if (exponent) {
+                latex += '\\;\\times 10^{' + exponent + '}';
+            }
+            this._setPlotText(label, '\\(' + latex + '\\)');
+            return label;
+        }
+        if (/\\\([\s\S]*?\\\)/.test(String(text || ''))) {
+            var mixedText = String(text || '');
+            if (exponent) {
+                mixedText += ' \\(\\times 10^{' + exponent + '}\\)';
+            }
+            this._setPlotText(label, mixedText);
+            return label;
+        }
+        this._setPlotText(label, text || '');
+        this._appendAxisScaleFactorToLabel(label, axis);
+        return label;
+    };
+
+    /**
+     * Replace marked SVG text nodes with MathJax CHTML held by SVG foreignObject.
+     * The original remains as a readable fallback until typesetting succeeds.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._renderLatexTexts = function () {
+        var svgNode = this.svg && this.svg.node ? this.svg.node() : null;
+        if (!svgNode || !MathJaxLoader || typeof MathJaxLoader.loadMathJax !== 'function') { return; }
+        var textNodes = svgNode.querySelectorAll('text[data-jps-latex]');
+        if (!textNodes.length) { return; }
+        var generation = ++this._latexRenderGeneration;
+        var self = this;
+        MathJaxLoader.loadMathJax().then(function () {
+            if (!window.MathJax || typeof window.MathJax.typesetPromise !== 'function') { return; }
+            Array.prototype.forEach.call(textNodes, function (textNode) {
+                if (!textNode.isConnected || generation !== self._latexRenderGeneration) { return; }
+                self._replaceTextWithLatex(textNode, generation);
+            });
+        }).catch(function () {
+            // Keep the readable SVG fallback when MathJax is unavailable.
+        });
+    };
+
+    /**
+     * Typeset one marked SVG text node and replace it after measuring the output.
+     * @param {SVGTextElement} textNode Source SVG text node.
+     * @param {number} generation Render generation used to discard stale promises.
+     * @returns {void} No return value.
+     */
+    MathPlotWidget.prototype._replaceTextWithLatex = function (textNode, generation) {
+        var namespace = 'http://www.w3.org/2000/svg';
+        var foreign = document.createElementNS(namespace, 'foreignObject');
+        var div = document.createElement('div');
+        var latex = textNode.getAttribute('data-jps-latex') || '';
+        var anchor = textNode.getAttribute('text-anchor') || textNode.style.textAnchor || 'start';
+        var x = Number(textNode.getAttribute('x')) || 0;
+        var y = Number(textNode.getAttribute('y')) || 0;
+        var initialWidth = Math.max(200, this.originalInnerWidth || 600);
+        var initialHeight = 80;
+
+        foreign.setAttribute('x', String(x));
+        foreign.setAttribute('y', String(y - initialHeight * 0.75));
+        foreign.setAttribute('width', String(initialWidth));
+        foreign.setAttribute('height', String(initialHeight));
+        foreign.setAttribute('class', ((textNode.getAttribute('class') || '') + ' jps-math-latex').trim());
+        if (textNode.getAttribute('transform')) {
+            foreign.setAttribute('transform', textNode.getAttribute('transform'));
+        }
+        div.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+        div.style.display = 'inline-block';
+        div.style.whiteSpace = 'nowrap';
+        div.style.lineHeight = '1';
+        div.style.font = textNode.style.font || window.getComputedStyle(textNode).font;
+        div.style.color = textNode.style.fill || textNode.getAttribute('fill') || '#000';
+        div.textContent = latex;
+        foreign.appendChild(div);
+        textNode.parentNode.insertBefore(foreign, textNode.nextSibling);
+
+        var self = this;
+        window.MathJax.typesetPromise([div]).then(function () {
+            if (!foreign.isConnected || generation !== self._latexRenderGeneration) {
+                foreign.remove();
+                return;
+            }
+            var bounds = div.getBoundingClientRect();
+            var width = Math.max(1, Math.ceil(bounds.width));
+            var height = Math.max(1, Math.ceil(bounds.height));
+            var adjustedX = x;
+            if (anchor === 'middle') { adjustedX -= width / 2; }
+            else if (anchor === 'end') { adjustedX -= width; }
+            foreign.setAttribute('x', String(adjustedX));
+            foreign.setAttribute('y', String(y - height * 0.78));
+            foreign.setAttribute('width', String(width + 2));
+            foreign.setAttribute('height', String(height + 2));
+            textNode.remove();
+        }).catch(function () {
+            foreign.remove();
+        });
+    };
+
     MathPlotWidget.prototype._setupZoom = function () {
         var self = this;
         if (!this.opts.enableZoomPan) { return; }
@@ -577,6 +719,7 @@ define(['d3', 'math'], function (d3, math) {
         this._drawAxes();
         this._drawFunctions();
         this._drawSamples();
+        this._renderLatexTexts();
         this._notifyViewChange();
     };
 
@@ -772,6 +915,7 @@ define(['d3', 'math'], function (d3, math) {
         this._drawAxes();
         this._drawFunctions();
         this._drawSamples();
+        this._renderLatexTexts();
         this._notifyViewChange();
     };
 
@@ -830,6 +974,7 @@ define(['d3', 'math'], function (d3, math) {
         this._drawAxes();
         this._drawFunctions();
         this._drawSamples();
+        this._renderLatexTexts();
         this._notifyViewChange();
     };
 
@@ -1205,12 +1350,12 @@ define(['d3', 'math'], function (d3, math) {
                         .attr('stroke', entry.color);
                 }
             }
-            legend.append('text')
+            var legendLabel = legend.append('text')
                 .attr('x', padding + symbolWidth)
                 .attr('y', centerY + fontSize * 0.35)
                 .style('font-size', fontSize + 'px')
-                .style('fill', '#222')
-                .text(entry.label);
+                .style('fill', '#222');
+            self._setPlotText(legendLabel, entry.label);
         });
     };
 
@@ -1435,9 +1580,8 @@ define(['d3', 'math'], function (d3, math) {
                 .attr('y', xLabelY)
                 .style('text-anchor', 'end')
                 .style('font', font)
-                .style('fill', labelColor)
-                .text(this.opts.axes.xLabel);
-            this._appendAxisScaleFactorToLabel(xAxisLabel, 'x');
+                .style('fill', labelColor);
+            this._setAxisLabel(xAxisLabel, this.opts.axes.xLabel, 'x');
             var labelNode = xAxisLabel.node();
             var availableLabelWidth = Math.max(1, this.originalInnerWidth - 16);
             if (labelNode && typeof labelNode.getComputedTextLength === 'function') {
@@ -1448,23 +1592,27 @@ define(['d3', 'math'], function (d3, math) {
             }
         }
 
+        var yAxisLabel = null;
         if (this.opts.axes.yLabel) {
             var yLabelX = x0 + 10;
             if (axisOnRight) { yLabelX = x0 - 10; }
-            g.append('text')
+            yAxisLabel = g.append('text')
+                .attr('class', 'axis-label-y')
                 .attr('x', yLabelX)
                 .attr('y', 15)
                 .style('text-anchor', axisOnRight ? 'end' : 'start')
                 .style('font', font)
-                .style('fill', labelColor)
-                .text(this.opts.axes.yLabel);
+                .style('fill', labelColor);
+            this._setAxisLabel(yAxisLabel, this.opts.axes.yLabel, 'y');
         }
         if (!xAxisLabel) {
             this._appendAxisScaleFactor(g, 'x', this.originalInnerWidth - 2,
                 Math.max(12, Math.min(this.originalInnerHeight - 4, y0 - 8)), 'end');
         }
-        this._appendAxisScaleFactor(g, 'y', Math.max(10, Math.min(this.originalInnerWidth - 8, x0 + 8)), 12,
-            axisOnRight ? 'end' : 'start');
+        if (!yAxisLabel) {
+            this._appendAxisScaleFactor(g, 'y', Math.max(10, Math.min(this.originalInnerWidth - 8, x0 + 8)), 12,
+                axisOnRight ? 'end' : 'start');
+        }
     };
 
     MathPlotWidget.prototype._drawFrameAxes = function (color, width, dashArray, font, labelColor) {
@@ -1504,28 +1652,32 @@ define(['d3', 'math'], function (d3, math) {
             .style('fill', labelColor);
 
         if (this.opts.axes.xLabel) {
-            this.gAxesLabels.append('text')
+            var xAxisLabel = this.gAxesLabels.append('text')
                 .attr('x', this.originalInnerWidth / 2)
                 .attr('y', this.originalInnerHeight + 35)
                 .style('text-anchor', 'middle')
                 .style('font', font)
-                .style('fill', labelColor)
-                .text(this.opts.axes.xLabel);
+                .style('fill', labelColor);
+            this._setPlotText(xAxisLabel, this.opts.axes.xLabel);
         }
 
+        var yAxisLabel = null;
         if (this.opts.axes.yLabel) {
-            this.gAxesLabels.append('text')
+            yAxisLabel = this.gAxesLabels.append('text')
+                .attr('class', 'axis-label-y')
                 .attr('transform', 'rotate(-90)')
                 .attr('x', -this.originalInnerHeight / 2)
                 .attr('y', -35)
                 .style('text-anchor', 'middle')
                 .style('font', font)
-                .style('fill', labelColor)
-                .text(this.opts.axes.yLabel);
+                .style('fill', labelColor);
+            this._setAxisLabel(yAxisLabel, this.opts.axes.yLabel, 'y');
         }
         this._appendAxisScaleFactor(this.gAxesFrame, 'x', this.originalInnerWidth - 2,
             this.originalInnerHeight - 5, 'end');
-        this._appendAxisScaleFactor(this.gAxesFrame, 'y', 4, 12, 'start');
+        if (!yAxisLabel) {
+            this._appendAxisScaleFactor(this.gAxesFrame, 'y', 4, 12, 'start');
+        }
     };
 
     MathPlotWidget.prototype._drawFunctions = function () {
@@ -1845,13 +1997,13 @@ define(['d3', 'math'], function (d3, math) {
                         }
 
                         if (pointLabelText) {
-                            g.append('text')
+                        var pointLabel = g.append('text')
                                 .attr('x', 0)
                                 .attr('y', -(size + 6))
                                 .attr('text-anchor', 'middle')
                                 .style('font', pointLabelFont)
-                                .style('fill', pointLabelColor)
-                                .text(pointLabelText);
+                            .style('fill', pointLabelColor);
+                        self._setPlotText(pointLabel, pointLabelText);
                         }
                     }
                 });

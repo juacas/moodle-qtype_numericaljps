@@ -133,7 +133,7 @@ define([
     }
 
     const help = {
-        'Etiqueta': 'Nombre de la serie o función que aparece en la leyenda. ' +
+        'Etiqueta': 'Nombre de la serie o función que aparece en la leyenda. Admite LaTeX entre \\( y \\). ' +
             'Las etiquetas individuales de puntos se muestran junto al punto.',
         'Valores X': 'Vector de coordenadas horizontales. Elige un array de output_vars o conserva la serie inline.',
         'Valores Y': 'Vector de coordenadas verticales. Elige un array de output_vars o conserva la serie inline.',
@@ -166,8 +166,9 @@ define([
             'pellizco vertical: escala Y. Arrastra para desplazar la vista.',
         'Resaltar ejes': 'Destaca las líneas X=0 e Y=0.',
         'Estilo': 'Ejes en el marco o ejes con flechas que cruzan el origen.',
-        'Etiqueta X': 'Texto del eje horizontal.',
-        'Etiqueta Y': 'Texto del eje vertical.',
+        'Etiqueta X': 'Texto del eje horizontal. Admite LaTeX entre \\( y \\), por ejemplo ' +
+            '\\(t\\;(\\mathrm{ms})\\).',
+        'Etiqueta Y': 'Texto del eje vertical. Admite LaTeX entre \\( y \\), por ejemplo \\(s(t)/A_0\\).',
         'Fuente': 'Fuente CSS para etiquetas y valores de los ejes.',
         'Color etiquetas': 'Color del texto de etiquetas y valores de los ejes.',
         'Opacidad': 'Opacidad de los ejes resaltados entre 0 y 1.',
@@ -645,7 +646,9 @@ define([
             options = options || {};
             const group = element('div', 'jps-math-range-group');
             group.dataset.range = rangeId;
-            group.appendChild(element('strong', 'jps-math-range-title', title));
+            const heading = element('div', 'jps-math-range-heading');
+            heading.appendChild(element('strong', 'jps-math-range-title', title));
+            group.appendChild(heading);
             const endpoints = element('div', 'jps-math-range-endpoints');
             const controls = ['Desde', 'Hasta'].map((label, index) => {
                 const value = (owner[key] || [])[index];
@@ -664,6 +667,10 @@ define([
                     setValue: next => { input.value = toLocalDateTimeInput(next); }
                 };
             });
+            if (options.copyCurrent) {
+                button(heading, 'Copiar encuadre actual', () => options.copyCurrent(controls),
+                    'btn btn-outline-secondary btn-sm jps-math-copy-frame');
+            }
             group.appendChild(endpoints);
             parent.appendChild(group);
             return controls;
@@ -685,32 +692,12 @@ define([
         document.body.appendChild(overlay);
 
         let widget;
-        let initialFrameControls = [];
         let tab = 'samples';
         let validationError = null;
         let previewError = null;
         let resizeFrame = null;
         const error = element('div', 'jps-math-error');
         actions.prepend(error);
-
-        /**
-         * Copy the interactive preview extent into the saved initial frame.
-         * @param {Object} view Current visible X and Y domains.
-         * @returns {void} No return value.
-         */
-        function updateInitialFrameFromView(view) {
-            const isDateX = usesDateXDomain(draft);
-            const toFrame = (values, dateAxis) => values.map(value =>
-                dateAxis ? new Date(value * 1000).toISOString() : value);
-            draft.initialFrame = draft.initialFrame || {};
-            draft.initialFrame.xDomain = toFrame(view.xDomain, isDateX);
-            draft.initialFrame.yDomain = view.yDomain.slice();
-            initialFrameControls.forEach((control, index) => {
-                const key = index < 2 ? 'xDomain' : 'yDomain';
-                const endpoint = index % 2;
-                control.setValue(draft.initialFrame[key][endpoint]);
-            });
-        }
 
         /** @returns {void} No parameters. */
         function refreshPreview() {
@@ -724,7 +711,7 @@ define([
                 const previewDefinition = materialize(view, outputVars);
                 previewDefinition.jpsFunctionDefinitions =
                     PlotFunctionScope.functionDefinitionsForPlot(previewDefinition, functionDefinitions);
-                previewDefinition.onViewChange = updateInitialFrameFromView;
+                delete previewDefinition.onViewChange;
                 const functionScope = PlotFunctionScope.forPlot(outputVars, previewDefinition, functionDefinitions);
                 if (widget) {
                     widget.functionScope = functionScope;
@@ -1265,15 +1252,6 @@ define([
                 frameControls.y.forEach(control => control.disable(autoScaleY));
             };
             const setAutoScale = (axis, value) => {
-                const key = axis === 'x' ? 'xDomain' : 'yDomain';
-                if (!value && widget && Array.isArray(widget[axis === 'x' ? 'currentXDomain' : 'currentYDomain'])) {
-                    const visibleDomain = widget[axis === 'x' ? 'currentXDomain' : 'currentYDomain'];
-                    const dateDomain = axis === 'x' && usesDateXDomain(draft);
-                    draft.initialFrame[key] = visibleDomain.map(endpoint =>
-                        dateDomain ? new Date(endpoint * 1000).toISOString() : endpoint);
-                    const controlsForAxis = frameControls[axis];
-                    controlsForAxis.forEach((control, index) => control.setValue(draft.initialFrame[key][index]));
-                }
                 if (axis === 'x') {
                     autoScaleX = value;
                     setValue(draft, 'autoScaleX', value);
@@ -1290,11 +1268,26 @@ define([
                 setAutoScale('y', value);
             });
             const dateDomain = usesDateXDomain(draft);
+            const copyCurrentFrame = (axis, controlsForAxis) => {
+                const domainProperty = axis === 'x' ? 'currentXDomain' : 'currentYDomain';
+                if (!widget || !Array.isArray(widget[domainProperty])) { return; }
+                const key = axis === 'x' ? 'xDomain' : 'yDomain';
+                const isDateDomain = axis === 'x' && usesDateXDomain(draft);
+                draft.initialFrame[key] = widget[domainProperty].map(endpoint =>
+                    isDateDomain ? new Date(endpoint * 1000).toISOString() : endpoint);
+                controlsForAxis.forEach((control, index) => control.setValue(draft.initialFrame[key][index]));
+            };
             frameControls.x.push(...rangeGroup(domains, 'Encuadre inicial X', draft.initialFrame, 'xDomain',
-                'initial-frame-x', {dateDomain: dateDomain, numericFieldOptions: {allowNegative: true}}));
+                'initial-frame-x', {
+                    dateDomain: dateDomain,
+                    numericFieldOptions: {allowNegative: true},
+                    copyCurrent: controlsForAxis => copyCurrentFrame('x', controlsForAxis)
+                }));
             frameControls.y.push(...rangeGroup(domains, 'Encuadre inicial Y', draft.initialFrame, 'yDomain',
-                'initial-frame-y', {numericFieldOptions: {allowNegative: true}}));
-            initialFrameControls = [...frameControls.x, ...frameControls.y];
+                'initial-frame-y', {
+                    numericFieldOptions: {allowNegative: true},
+                    copyCurrent: controlsForAxis => copyCurrentFrame('y', controlsForAxis)
+                }));
             updateFrameControls();
             const grid = card(controls, 'Cuadrícula y zoom');
             rangeGroup(grid, 'Límites X', draft, 'xDomain', 'limits-x', {

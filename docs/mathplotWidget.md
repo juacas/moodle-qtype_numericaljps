@@ -487,6 +487,7 @@ widget.resize();
 - Las funciones matemáticas usan la sintaxis de Math.js (soporta sin, cos, tan, sqrt, pow, etc.)
 - El cursor readout muestra coordenadas en tiempo real con fondo blanco semitransparente
 - `sample.label` y `piecewiseFunctions[].label` solo aparecen en la leyenda; `point.label` aparece junto a cada punto si `showPointLabels` está activo
+- Las etiquetas de ejes, series, funciones y puntos admiten fragmentos LaTeX delimitados con `\(` y `\)`. Por ejemplo: `"Señal \\(s(t)/A_0\\)"`. El texto situado fuera de los delimitadores se representa normalmente.
 
 ## Compatibilidad
 

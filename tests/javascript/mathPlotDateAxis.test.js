@@ -55,3 +55,87 @@ test('ISO dates in explicit point lists are recognized', () => {
   expect(plot._hasDateCoordinates()).toBe(true);
   expect(plot._computeDomains().yDomain).toEqual([6.3, 7.7]);
 });
+
+test('Y label and engineering multiplier share one SVG text element', () => {
+  const Widget = loadWidget();
+  const plot = Object.create(Widget.prototype);
+  plot.dateXAxis = false;
+  plot.opts = {axes: {}};
+  plot.yScale = {domain: () => [-2e6, 2e6]};
+
+  class FakeTextSelection {
+    constructor() {
+      this.value = '';
+      this.children = [];
+      this.attributes = {};
+    }
+    text(value) { this.value = String(value); return this; }
+    append(tag) {
+      const child = new FakeTextSelection();
+      child.tag = tag;
+      this.children.push(child);
+      return child;
+    }
+    attr(name, value) { this.attributes[name] = value; return this; }
+    style() { return this; }
+  }
+
+  const label = new FakeTextSelection();
+  plot._setAxisLabel(label, 'Amplitude', 'y');
+
+  expect(label.value).toBe('Amplitude');
+  expect(label.children.map(child => child.value)).toEqual([' ×10', '6']);
+  expect(label.children[1].attributes['baseline-shift']).toBe('super');
+});
+
+test('complete inline LaTeX markers are detected without changing ordinary text', () => {
+  const Widget = loadWidget();
+  const plot = Object.create(Widget.prototype);
+
+  expect(plot._latexSource('\\(s(t) / A_0\\)')).toBe('s(t) / A_0');
+  expect(plot._latexSource('  \\(\\Phi_1(t)\\)  ')).toBe('\\Phi_1(t)');
+  expect(plot._latexSource('Amplitude A_0')).toBeNull();
+  expect(plot._latexSource('prefix \\(x\\) suffix')).toBeNull();
+});
+
+test('LaTeX Y label includes its engineering multiplier in the same formula', () => {
+  const Widget = loadWidget();
+  const plot = Object.create(Widget.prototype);
+  plot.dateXAxis = false;
+  plot.opts = {axes: {}};
+  plot.yScale = {domain: () => [-2e-6, 2e-6]};
+
+  class FakeTextSelection {
+    constructor() {
+      this.value = '';
+      this.attributes = {};
+      this.children = [];
+    }
+    text(value) { this.value = String(value); return this; }
+    attr(name, value) { this.attributes[name] = value; return this; }
+    append() { const child = new FakeTextSelection(); this.children.push(child); return child; }
+    style() { return this; }
+  }
+
+  const label = new FakeTextSelection();
+  plot._setAxisLabel(label, '\\(s(t) / A_0\\)', 'y');
+
+  expect(label.attributes['data-jps-latex']).toBe('\\(s(t) / A_0\\;\\times 10^{-6}\\)');
+  expect(label.children).toHaveLength(0);
+});
+
+test('ordinary text can contain one or more inline LaTeX fragments', () => {
+  const Widget = loadWidget();
+  const plot = Object.create(Widget.prototype);
+  const label = {
+    value: '',
+    attributes: {},
+    text(value) { this.value = String(value); return this; },
+    attr(name, value) { this.attributes[name] = value; return this; }
+  };
+
+  plot._setPlotText(label, 'Señal \\(s(t)\\) y energía \\(E_s/N_0\\)');
+
+  expect(label.value).toBe('Señal s(t) y energía E_s/N_0');
+  expect(label.attributes['data-jps-latex']).toBe('Señal \\(s(t)\\) y energía \\(E_s/N_0\\)');
+});

@@ -1085,7 +1085,9 @@ body#jpsEditorBody.light .plot-widget-canvas {
 .jps-math-field input[type="checkbox"] { margin-left: auto; }
 .jps-math-field input:disabled { background: #eef1f4; color: #8793a0; cursor: not-allowed; }
 .jps-math-range-group { border-top: 1px solid #e2e9f1; padding: 7px 10px 4px; }
-.jps-math-range-title { display: block; margin: 0 0 4px; color: #506b8b; font-size: 13px; }
+.jps-math-range-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.jps-math-range-title { display: block; margin: 0; color: #506b8b; font-size: 13px; }
+.jps-math-copy-frame { white-space: nowrap; font-size: 11px; padding: 2px 6px; }
 .jps-math-range-endpoints { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .jps-math-range-endpoints > .jps-math-field { min-width: 0; flex-wrap: wrap; border-top: 0; padding: 3px 0; gap: 4px; }
 .jps-math-range-endpoints > .jps-math-field > span:first-child { flex: 1 0 100%; }

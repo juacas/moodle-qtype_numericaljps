@@ -157,14 +157,26 @@ test('style editor separates the initial frame from interactive axis limits and 
   expect(document.querySelectorAll('[data-range="zoom-scale"] input[type="text"]')).toHaveLength(2);
 });
 
-test('preview interactions update the initial X and Y frame controls', () => {
+test('initial frame changes only when its explicit copy button is used', () => {
   document.body.innerHTML = '';
-  const Widget = jest.fn().mockImplementation(() => ({update: jest.fn(), functionErrors: []}));
+  const widget = {
+    update: jest.fn(),
+    functionErrors: [],
+    currentXDomain: [-3, 3],
+    currentYDomain: [-4, 4]
+  };
+  const Widget = jest.fn().mockImplementation(() => widget);
   const onApply = jest.fn();
   loadEditor(Widget).open({initialFrame: {xDomain: [-2, 2], yDomain: [-1, 1]}}, onApply, {});
   document.querySelector('.jps-math-nav-button:nth-child(3)').click();
 
-  Widget.mock.calls[0][1].onViewChange({xDomain: [-3, 3], yDomain: [-4, 4]});
+  expect(Widget.mock.calls[0][1].onViewChange).toBeUndefined();
+  expect(Array.from(document.querySelectorAll('[data-range="initial-frame-x"] input[type="text"]'))
+    .map(input => input.value)).toEqual(['-2', '2']);
+  const copyButtons = document.querySelectorAll('.jps-math-copy-frame');
+  expect(copyButtons).toHaveLength(2);
+  copyButtons[0].click();
+  copyButtons[1].click();
   expect(Array.from(document.querySelectorAll('[data-range="initial-frame-x"] input[type="text"]'))
     .map(input => input.value)).toEqual(['-3', '3']);
   expect(Array.from(document.querySelectorAll('[data-range="initial-frame-y"] input[type="text"]'))
