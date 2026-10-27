@@ -64,6 +64,28 @@ final class question_test extends \advanced_testcase {
                 $question->grade_response(array('answer' => '3.14')));
     }
 
+    public function test_answer_expressions_are_opt_in_and_used_for_grading_and_validation(): void {
+        $question = \test_question_maker::make_question('numericaljps');
+        $this->assertFalse($question->is_complete_response(['answer' => '=3 + 0.14']));
+
+        $question->allowanswerexpressions = true;
+        $this->assertTrue($question->is_complete_response(['answer' => '=3 + 0.14']));
+        $this->assertSame('', $question->get_validation_error(['answer' => '=3 + 0.14']));
+        $this->assertEquals([1, question_state::$gradedright],
+            $question->grade_response(['answer' => '=3 + 0.14']));
+        $this->assertNotSame('', $question->get_validation_error(['answer' => '=unknown + 1']));
+    }
+
+    public function test_answer_expressions_keep_existing_unit_processing(): void {
+        $question = \test_question_maker::make_question('numericaljps');
+        $question->allowanswerexpressions = true;
+        $question->unitgradingtype = qtype_numericaljps::UNITGRADED;
+        $question->ap = new qtype_numericaljps_answer_processor(['m' => 1, 'cm' => 100], false, '.', ',');
+
+        $this->assertEquals([1, question_state::$gradedright],
+            $question->grade_response(['answer' => '=314 / 100 m']));
+    }
+
     public function test_grading_with_units(): void {
         $question = \test_question_maker::make_question('numericaljps');
         $question->unitgradingtype = qtype_numericaljps::UNITOPTIONAL;

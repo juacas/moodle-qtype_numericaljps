@@ -80,7 +80,10 @@ class JPScripterInterpreter {
                 $control = JPScriptExecutionControl::fromLimits(
                     $maxsteps ?? 10000,
                     $maxseconds ?? 0.0,
-                    $timeLimitMultiplier
+                    $timeLimitMultiplier,
+                    defined('MOODLE_INTERNAL') && function_exists('get_config')
+                        ? max(1, (int)(get_config('qtype_numericaljps', 'executionmaxgeneratedsize') ?: 20000))
+                        : 20000
                 );
             }
             $language = $this->helpLanguage ?? ($context->language ?? null);

@@ -7,22 +7,22 @@ final class JPScriptCorePackage extends JPScriptAbstractFunctionPackage {
 
     public function definitions(): array {
         return [
-            'print' => ['special' => true],
-            'info' => ['special' => true],
-            'sample' => ['special' => true],
-            'halt' => ['special' => true],
-            'bp' => ['special' => true],
+            'print' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces output as a side effect.', 'special' => true],
+            'info' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Exposes interpreter metadata.', 'special' => true],
+            'sample' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Dispatches another function dynamically.', 'special' => true],
+            'halt' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Changes interpreter control flow.', 'special' => true],
+            'bp' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Changes interpreter control flow.', 'special' => true],
             'str' => ['method' => 'BuiltinFunctions::to_string'],
             'toString' => ['method' => 'BuiltinFunctions::to_string'],
             'toNumber' => ['method' => 'BuiltinFunctions::to_number'],
-            'array' => ['method' => 'BuiltinFunctions::array'],
-            'len' => ['function' => 'count', 'extension' => 'standard'],
-            'range' => ['method' => 'BuiltinFunctions::range'],
-            'min' => ['method' => 'BuiltinFunctions::min'],
-            'max' => ['method' => 'BuiltinFunctions::max'],
+            'array' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Returns a collection; answer expressions are scalar.', 'method' => 'BuiltinFunctions::array'],
+            'len' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires a collection; answer expressions are scalar.', 'function' => 'count', 'extension' => 'standard'],
+            'range' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Returns a collection; answer expressions are scalar.', 'method' => 'BuiltinFunctions::range'],
+            'min' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accepts collection arguments; answer expressions are scalar.', 'method' => 'BuiltinFunctions::min'],
+            'max' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accepts collection arguments; answer expressions are scalar.', 'method' => 'BuiltinFunctions::max'],
             'round' => ['method' => 'BuiltinFunctions::round'],
-            'toPoints' => ['method' => 'BuiltinFunctions::to_points'],
-            'fromPoints' => ['method' => 'BuiltinFunctions::from_points'],
+            'toPoints' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Returns a collection; answer expressions are scalar.', 'method' => 'BuiltinFunctions::to_points'],
+            'fromPoints' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Returns a collection; answer expressions are scalar.', 'method' => 'BuiltinFunctions::from_points'],
         ];
     }
 

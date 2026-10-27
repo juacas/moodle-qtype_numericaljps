@@ -7,12 +7,14 @@ final class JPScriptExecutionControl {
 
     private function __construct(
         private readonly ?int $maxSteps,
-        private readonly ?float $maxSeconds
+        private readonly ?float $maxSeconds,
+        private readonly int $maxGeneratedSize
     ) {
     }
 
     /** Create a control from independent limits. Zero or null disables that limit. */
-    public static function fromLimits(?int $maxSteps, ?float $maxSeconds, float $timeMultiplier = 1.0): self {
+    public static function fromLimits(?int $maxSteps, ?float $maxSeconds, float $timeMultiplier = 1.0,
+            ?int $maxGeneratedSize = null): self {
         if (!is_finite($timeMultiplier) || $timeMultiplier <= 0) {
             throw new InvalidArgumentException('El multiplicador de tiempo debe ser positivo.');
         }
@@ -27,7 +29,11 @@ final class JPScriptExecutionControl {
         if ($maxSteps === null && $maxSeconds === null) {
             throw new InvalidArgumentException('Debe definirse al menos un límite de ejecución.');
         }
-        return new self($maxSteps, $maxSeconds);
+        $maxGeneratedSize ??= self::configuredGeneratedSizeLimit();
+        if ($maxGeneratedSize < 1) {
+            throw new InvalidArgumentException('El límite de datos generados debe ser positivo.');
+        }
+        return new self($maxSteps, $maxSeconds, $maxGeneratedSize);
     }
 
     /**
@@ -78,5 +84,52 @@ final class JPScriptExecutionControl {
 
     public function getMaxSeconds(): ?float {
         return $this->maxSeconds;
+    }
+
+    public function getMaxGeneratedSize(): int {
+        return $this->maxGeneratedSize;
+    }
+
+    /** Reject an allocation before a function or operator creates it. */
+    public function assertGeneratedSize(int $size): void {
+        if ($size < 0 || $size > $this->maxGeneratedSize) {
+            throw new RuntimeException("Límite de datos generados excedido ({$this->maxGeneratedSize}).");
+        }
+    }
+
+    /** Check strings and collection results at the runtime boundary. */
+    public function assertValueWithinLimits($value): void {
+        if (is_string($value)) {
+            $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+            $this->assertGeneratedSize($length);
+            return;
+        }
+        if (is_array($value)) {
+            $count = 0;
+            $pending = [$value];
+            while ($pending) {
+                $current = array_pop($pending);
+                foreach ($current as $item) {
+                    $count++;
+                    $this->assertGeneratedSize($count);
+                    if (is_array($item)) {
+                        $pending[] = $item;
+                    } else if (is_string($item)) {
+                        $length = function_exists('mb_strlen') ? mb_strlen($item, 'UTF-8') : strlen($item);
+                        $this->assertGeneratedSize($length);
+                    }
+                }
+            }
+        }
+    }
+
+    private static function configuredGeneratedSizeLimit(): int {
+        if (defined('MOODLE_INTERNAL') && function_exists('get_config')) {
+            $configured = get_config('qtype_numericaljps', 'executionmaxgeneratedsize');
+            if ($configured !== false && (int)$configured > 0) {
+                return (int)$configured;
+            }
+        }
+        return 20000;
     }
 }

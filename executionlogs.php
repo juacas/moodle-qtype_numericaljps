@@ -8,11 +8,15 @@ admin_externalpage_setup('qtype_numericaljps_executionstats');
 
 $contextid = required_param('contextid', PARAM_INT);
 $onlyerrors = optional_param('error', 0, PARAM_BOOL);
+$origin = optional_param('origin', 'reports', PARAM_ALPHA);
+if (!in_array($origin, ['reports', 'settings'], true)) {
+    $origin = 'reports';
+}
 $jpscontext = $DB->get_record('qtype_numericaljps_context', ['id' => $contextid], 'id,name,uuid', MUST_EXIST);
 $displayname = format_string($jpscontext->name);
 $title = get_string($onlyerrors ? 'executionerrors_title' : 'executionlogs_title',
     'qtype_numericaljps', $displayname);
-$baseparams = ['contextid' => $contextid];
+$baseparams = ['contextid' => $contextid] + ($origin === 'settings' ? ['origin' => 'settings'] : []);
 $url = new moodle_url('/question/type/numericaljps/executionlogs.php', $baseparams +
     ($onlyerrors ? ['error' => 1] : []));
 
@@ -20,6 +24,17 @@ $PAGE->set_url($url);
 $PAGE->set_title($title);
 $PAGE->set_heading($title);
 $PAGE->set_pagelayout('admin');
+$statsparams = $origin === 'settings' ? ['origin' => 'settings'] : [];
+$statsurl = new moodle_url('/question/type/numericaljps/executionstats.php', $statsparams);
+$PAGE->navbar->ignore_active();
+if ($origin === 'settings') {
+    $PAGE->navbar->add(get_string('pluginname', 'qtype_numericaljps'),
+        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps']));
+} else {
+    $PAGE->navbar->add(get_string('reports'), new moodle_url('/admin/category.php', ['category' => 'reports']));
+}
+$PAGE->navbar->add(get_string('executionstats_title', 'qtype_numericaljps'), $statsurl);
+$PAGE->navbar->add($title, $url);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading($title);

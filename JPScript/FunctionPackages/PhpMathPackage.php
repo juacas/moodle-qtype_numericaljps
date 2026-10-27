@@ -21,8 +21,8 @@ final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
             'math.abs' => ['function' => 'abs', 'extension' => 'standard'],
             'math.toBaseString' => ['method' => 'JPScriptPhpMathPackage::toBaseString'],
             'math.parseBaseInt' => ['method' => 'JPScriptPhpMathPackage::parseBaseInt'],
-            'math.random' => ['function' => 'rand', 'extension' => 'random'],
-            'math.seedRandom' => ['function' => 'srand', 'extension' => 'random'],
+            'math.random' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'rand', 'extension' => 'random'],
+            'math.seedRandom' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'srand', 'extension' => 'random'],
         ];
     }
 

@@ -7,13 +7,13 @@ final class JPScriptDataPackage extends JPScriptAbstractFunctionPackage {
 
     public function definitions(): array {
         return [
-            'data.load' => ['special' => true],
-            'data.column' => ['special' => true],
-            'data.attribute' => ['special' => true],
-            'data.loadNumber' => ['special' => true],
-            'data.loadTimes' => ['special' => true],
-            'data.loadAttribute' => ['special' => true],
-            'data.parseTimes' => ['special' => true],
+            'data.load' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accesses attached context data.', 'special' => true],
+            'data.column' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accesses attached context data.', 'special' => true],
+            'data.attribute' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accesses attached context data.', 'special' => true],
+            'data.loadNumber' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accesses attached context data.', 'special' => true],
+            'data.loadTimes' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accesses attached context data.', 'special' => true],
+            'data.loadAttribute' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accesses attached context data.', 'special' => true],
+            'data.parseTimes' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Accesses attached context data.', 'special' => true],
         ];
     }
 

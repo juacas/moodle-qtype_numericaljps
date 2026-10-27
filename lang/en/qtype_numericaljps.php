@@ -26,9 +26,17 @@
 $string['acceptederror'] = 'Accepted error';
 $string['attemptscriptfailed'] = 'This question attempt could not start because its JPScript did not complete successfully: {$a}. No attempt was saved. You can try starting again after the timeout or script problem is resolved.';
 $string['executionlimit'] = 'JPScript execution limit';
+$string['settingsarchitecture'] = 'Architecture and resource control';
+$string['settingsarchitecture_desc'] = 'JPScript (JavaScript-like in PHP Scripting) is parsed and executed by a dedicated PHP interpreter. Questions reference reusable contexts containing source code, attachments and plot definitions; selected final values are saved with each attempt and plots are rendered in the browser. The independent limits for interpreter steps, elapsed time and generated data size work together to fully bound the resources consumed by a script execution. Execution statistics let administrators verify those limits against real platform workloads. {$a}';
+$string['settingsarchitecture_more'] = 'Read the administrator guide';
 $string['executionlimit_desc'] = 'Enter a maximum number of steps (for example, 10000) or a maximum time measured from the first step (for example, 500ms or 2s). Time limits use this value in the JPScript editor and twice this value during automatic question-attempt generation. Step limits are unchanged.';
 $string['executionmaxsteps'] = 'Maximum execution steps';
 $string['executionmaxsteps_desc'] = 'Maximum interpreter steps per execution. Set to 0 to disable this limit. At least this limit or the time limit must be enabled.';
+$string['executionmaxgeneratedsize'] = 'Maximum generated data size';
+$string['executionmaxgeneratedsize_desc'] = 'Maximum characters in a generated string or total elements in a generated collection. Functions validate predictable allocations before executing. Default: 20000. Answer expressions always use 250.';
+$string['allowanswerexpressions'] = 'Allow expressions in answers';
+$string['allowanswerexpressions_help'] = 'Students may prefix a numerical or short-text answer with = to evaluate one context-free JPScript expression. Expressions are limited to 250 characters, 100 steps and scalar results.';
+$string['invalidanswerexpression'] = 'Invalid answer expression: {$a}';
 $string['executionmaxtimems'] = 'Maximum execution time (ms)';
 $string['executionmaxtimems_desc'] = 'Maximum elapsed time in milliseconds, measured from the first interpreter step. Set to 0 to disable this limit. Automatic question-attempt generation receives twice this time to tolerate temporary server load. The step limit is not increased.';
 $string['executionlimitsrequired'] = 'Enable at least one execution limit by entering a value greater than zero for steps or time.';

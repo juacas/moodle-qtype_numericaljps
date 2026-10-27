@@ -152,12 +152,14 @@ class qtype_numericaljps extends question_type {
                 $question->options->showunits = self::UNITNONE;
             }
             $question->options->unitsleft = 0;
+            $question->options->allowanswerexpressions = 0;
         } else {
             $question->options->unitgradingtype = $options->unitgradingtype;
             $question->options->unitpenalty = $options->unitpenalty;
             $question->options->showunits = $options->showunits;
             $question->options->unitsleft = $options->unitsleft;
             $question->options->jpscontextid = $options->jpscontextid;
+            $question->options->allowanswerexpressions = (int)($options->allowanswerexpressions ?? 0);
         }
 
         return true;
@@ -313,6 +315,7 @@ class qtype_numericaljps extends question_type {
             $options->unitpenalty = 1;
         }
         $options->jpscontextid = $jpscontextid;
+        $options->allowanswerexpressions = !empty($question->allowanswerexpressions) ? 1 : 0;
         $options->unitgradingtype = 0;
         if (isset($question->unitrole)) {
             // Saving the editing form.
@@ -362,6 +365,8 @@ class qtype_numericaljps extends question_type {
         $data .= '<jpscontext>';
         $data .= $format->xml_escape($jpscontext ? $jpscontext->to_json() : '');
         $data .= '</jpscontext>';
+        $data .= '<allowanswerexpressions>' . (!empty($question->options->allowanswerexpressions) ? '1' : '0') .
+            '</allowanswerexpressions>';
         return $data;
     }
     /**
@@ -376,6 +381,8 @@ class qtype_numericaljps extends question_type {
         global $USER;
         $qo = $format->import_numerical($data);
         $qo->qtype = 'numericaljps';
+        $qo->allowanswerexpressions = (int)$format->getpath(
+            $data, ['#', 'allowanswerexpressions', 0, '#'], 0);
 
         $jpscontextdata = $format->getpath($data, ['#','jpscontext','0','#'], false);
         if ($jpscontextdata) {
@@ -438,6 +445,7 @@ class qtype_numericaljps extends question_type {
         $question->ap = $this->make_answer_processor($questiondata->options->units, $questiondata->options->unitsleft);
         // Load JPScript context.
         $question->jpscontextid = $questiondata->options->jpscontextid;
+        $question->allowanswerexpressions = !empty($questiondata->options->allowanswerexpressions);
     }
 
     public function initialise_numericaljps_answers(question_definition $question, $questiondata) {
@@ -592,6 +600,7 @@ class qtype_numericaljps extends question_type {
             'showunits',
             'unitsleft',
             'jpscontextid',
+            'allowanswerexpressions',
         ];
     }
 }
@@ -802,6 +811,29 @@ class qtype_numericaljps_answer_processor {
             $numberstring = $complexvalue->getReal();
         }
         return [$numberstring, $unit, $multiplier];
+    }
+
+    /** Separate a configured inline unit without interpreting the expression itself. */
+    public function split_answer_expression(string $response, ?string $separateunit = null): array {
+        $response = trim($response);
+        if ($separateunit !== null) {
+            return [$response, ''];
+        }
+        $body = ltrim(substr(ltrim($response), 1));
+        $units = array_keys($this->units);
+        usort($units, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
+        foreach ($units as $unit) {
+            if ($unit === '') {
+                continue;
+            }
+            if ($this->unitsbefore && str_starts_with($body, $unit)) {
+                return ['=' . ltrim(substr($body, strlen($unit))), $unit];
+            }
+            if (!$this->unitsbefore && str_ends_with(rtrim($body), $unit)) {
+                return ['=' . rtrim(substr(rtrim($body), 0, -strlen($unit))), $unit];
+            }
+        }
+        return ['=' . $body, ''];
     }
 
     /**

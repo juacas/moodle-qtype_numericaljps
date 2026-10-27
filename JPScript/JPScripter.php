@@ -416,6 +416,7 @@ class JPScripter implements JPScriptFunctionContext {
         }
         switch ($node['type']) {
             case 'literal':
+                $this->executionControl->assertValueWithinLimits($node['value']);
                 return $node['value'];
 
             case 'var':
@@ -498,11 +499,14 @@ class JPScripter implements JPScriptFunctionContext {
                 return $this->evalBinary($op, $left, $right);
 
             case 'arrayLiteral':
-                return $this->buildArrayLiteral($node['elements']); // CHANGED
+                $array = $this->buildArrayLiteral($node['elements']); // CHANGED
+                $this->executionControl->assertValueWithinLimits($array);
+                return $array;
             case 'objectLiteral': // NEW: soporte de { key: expr, ... }
                 $obj = [];
                 foreach ($node['members'] as $m) {
                     $obj[$m['key']] = $this->evalExpr($m['value']);
+                    $this->executionControl->assertValueWithinLimits($obj);
                 }
                 return $obj;
             case 'prop':
@@ -553,7 +557,12 @@ class JPScripter implements JPScriptFunctionContext {
         switch ($op) {
             case '+':
                 if (is_string($left) || is_string($right)) {
-                    return self::toString($left) . self::toString($right);
+                    $lefttext = self::toString($left);
+                    $righttext = self::toString($right);
+                    $strlen = static fn(string $value): int => function_exists('mb_strlen')
+                        ? mb_strlen($value, 'UTF-8') : strlen($value);
+                    $this->executionControl->assertGeneratedSize($strlen($lefttext) + $strlen($righttext));
+                    return $lefttext . $righttext;
                 }
                 if (is_array($left) && is_array($right) && count($left) === count($right)) {
                     $result = [];
@@ -727,10 +736,77 @@ class JPScripter implements JPScriptFunctionContext {
         if ($definition === null) {
             throw new RuntimeException("Función '{$name}' no disponible.");
         }
+        $this->validateExpandingFunction($name, $args);
         if ($definition['special']) {
-            return $definition['package']->invokeSpecial($name, $args, $this);
+            $result = $definition['package']->invokeSpecial($name, $args, $this);
+        } else {
+            $result = $this->invokeInstalledFunction($definition['reflection'], $args);
         }
-        return $this->invokeInstalledFunction($definition['reflection'], $args);
+        $this->executionControl->assertValueWithinLimits($result);
+        return $result;
+    }
+
+    /** Preflight functions whose output allocation is controlled by arguments. */
+    private function validateExpandingFunction(string $name, array $args): void {
+        if ($name === 'str.repeat') {
+            $text = self::toString($args[0] ?? '');
+            $times = (int)self::toNumber($args[1] ?? 0);
+            if ($times < 0) {
+                throw new InvalidArgumentException('str.repeat espera un número de repeticiones no negativo.');
+            }
+            $length = function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text);
+            if ($length > 0 && $times > intdiv($this->executionControl->getMaxGeneratedSize(), $length)) {
+                $this->executionControl->assertGeneratedSize($this->executionControl->getMaxGeneratedSize() + 1);
+            }
+            $this->executionControl->assertGeneratedSize($length * $times);
+        } else if ($name === 'range') {
+            foreach (['inicio' => $args[0] ?? 0, 'fin' => $args[1] ?? null,
+                    'paso' => $args[2] ?? null] as $argumentname => $argument) {
+                if ($argument !== null && (is_array($argument) || is_object($argument) && !$argument instanceof Complex)) {
+                    throw new TypeError("range() espera un número escalar para {$argumentname}; se recibió " .
+                        get_debug_type($argument) . '.');
+                }
+            }
+            $start = self::toNumber($args[0] ?? 0);
+            $end = array_key_exists(1, $args) ? self::toNumber($args[1]) : $start;
+            $step = array_key_exists(2, $args) ? self::toNumber($args[2]) : 0;
+            if ($step == 0) {
+                $step = $start > $end ? -1 : 1;
+            }
+            $reachable = ($step > 0 && $start <= $end) || ($step < 0 && $start >= $end);
+            $size = $reachable ? (int)floor(abs(($end - $start) / $step)) + 1 : 0;
+            $this->executionControl->assertGeneratedSize($size);
+        } else if ($name === 'math.toBaseString') {
+            $width = isset($args[2]) ? (int)self::toNumber($args[2]) : 0;
+            $value = (int)self::toNumber($args[0] ?? 0);
+            $base = (int)self::toNumber($args[1] ?? 10);
+            if ($base < 2 || $base > 36 || $width < 0) {
+                throw new InvalidArgumentException('math.toBaseString espera base 2..36 y ancho no negativo.');
+            }
+            $digits = $value === 0 ? 1 : (int)floor(log(abs((float)$value), $base)) + 1;
+            $this->executionControl->assertGeneratedSize(max($digits, $width) + ($value < 0 ? 1 : 0));
+        } else if ($name === 'str.number_format') {
+            $decimals = isset($args[1]) ? (int)self::toNumber($args[1]) : 0;
+            if ($decimals < 0) {
+                throw new InvalidArgumentException('str.number_format espera un número de decimales no negativo.');
+            }
+            $this->executionControl->assertGeneratedSize($decimals + 32);
+        } else if ($name === 'str.chunk_split') {
+            $text = self::toString($args[0] ?? '');
+            $chunk = isset($args[1]) ? (int)self::toNumber($args[1]) : 76;
+            $ending = self::toString($args[2] ?? "\r\n");
+            if ($chunk < 1) {
+                throw new InvalidArgumentException('str.chunk_split espera un tamaño de fragmento positivo.');
+            }
+            $length = strlen($text);
+            $size = $length + (int)ceil($length / $chunk) * strlen($ending);
+            $this->executionControl->assertGeneratedSize($size);
+        } else if ($name === 'str.replace' && isset($args[0], $args[1], $args[2]) &&
+                is_string($args[0]) && is_string($args[1]) && is_string($args[2])) {
+            $occurrences = $args[0] === '' ? 0 : substr_count($args[2], $args[0]);
+            $size = strlen($args[2]) + $occurrences * (strlen($args[1]) - strlen($args[0]));
+            $this->executionControl->assertGeneratedSize(max(0, $size));
+        }
     }
 
     /** Let a package call another named function without exposing interpreter internals. */

@@ -53,6 +53,10 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         global $DB;
 
         self::add_jpscontext_selector_form($this->question, $mform, $this->context);
+        $mform->addElement('advcheckbox', 'allowanswerexpressions',
+            get_string('allowanswerexpressions', 'qtype_numericaljps'));
+        $mform->addHelpButton('allowanswerexpressions', 'allowanswerexpressions', 'qtype_numericaljps');
+        $mform->setDefault('allowanswerexpressions', 0);
         // Respuestas y opciones estándar.
         $this->add_per_answer_fields(
             $mform,

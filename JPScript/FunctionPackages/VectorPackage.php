@@ -7,18 +7,18 @@ final class JPScriptVectorPackage extends JPScriptAbstractFunctionPackage {
 
     public function definitions(): array {
         return [
-            'vec.sum' => ['method' => 'BuiltinFunctions::vec_sum'],
-            'vec.mean' => ['method' => 'BuiltinFunctions::vec_mean'],
-            'vec.median' => ['method' => 'BuiltinFunctions::vec_median'],
-            'vec.variance' => ['method' => 'BuiltinFunctions::vec_variance'],
-            'vec.stddev' => ['method' => 'BuiltinFunctions::vec_stddev'],
-            'vec.min' => ['method' => 'BuiltinFunctions::vec_min'],
-            'vec.max' => ['method' => 'BuiltinFunctions::vec_max'],
-            'vec.size' => ['method' => 'BuiltinFunctions::vec_size'],
-            'vec.dot' => ['method' => 'BuiltinFunctions::vec_dot'],
-            'vec.flip' => ['method' => 'BuiltinFunctions::vec_flip'],
-            'vec.transpose' => ['method' => 'BuiltinFunctions::vec_flip'],
-            'vec.select' => ['method' => 'BuiltinFunctions::vec_select'],
+            'vec.sum' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_sum'],
+            'vec.mean' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_mean'],
+            'vec.median' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_median'],
+            'vec.variance' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_variance'],
+            'vec.stddev' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_stddev'],
+            'vec.min' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_min'],
+            'vec.max' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_max'],
+            'vec.size' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_size'],
+            'vec.dot' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_dot'],
+            'vec.flip' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_flip'],
+            'vec.transpose' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_flip'],
+            'vec.select' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Requires or returns collections; answer expressions are scalar.', 'method' => 'BuiltinFunctions::vec_select'],
         ];
     }
 }

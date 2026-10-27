@@ -44,6 +44,12 @@ Enunciado: `Calcula el área de un rectángulo de base [base] y altura [altura].
 
 La tolerancia de una respuesta puede ser nominal (`0.1`), relativa (`5%`) o geométrica (`5g`). Las unidades son opcionales y, según la configuración de la pregunta, pueden introducirse junto al número o elegirse en un control separado; se pueden aplicar penalizaciones por unidad incorrecta.
 
+### Expresiones en respuestas del estudiante
+
+La opción **Permitir expresiones en las respuestas** permite anteponer `=`. Por ejemplo, `=2*pi` se evalúa antes de la calificación numérica. MAJPScript aplica la misma opción a sus campos numéricos y de texto corto. Las respuestas sin `=` conservan su significado actual, incluido el procesamiento de unidades y multiplicadores de Moodle.
+
+Las expresiones no pueden acceder a variables del contexto ni contener asignaciones, instrucciones de control, arrays u objetos. Se limitan a una expresión escalar, 250 caracteres, 100 pasos del intérprete y 250 caracteres generados. No están disponibles las funciones que acceden al contexto, alteran la ejecución, dependen del tiempo o del azar, o devuelven colecciones.
+
 ### Variables automáticas del intento
 
 Al ejecutar la pregunta se añaden a las variables de entrada `attemptstepid`, `questionid` y `attemptid`. Si se conoce el usuario, también se añaden `userid`, `firstname` y `lastname`. En el IDE, los identificadores de intento y pregunta toman el valor `0` cuando no existe un intento. Son datos de entrada; el script puede calcular otras variables a partir de ellos.

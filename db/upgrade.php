@@ -89,6 +89,19 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026102603, 'qtype', 'numericaljps');
     }
+    if ($oldversion < 2026102700) {
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('question_numericaljps_options');
+        $field = new xmldb_field('allowanswerexpressions', XMLDB_TYPE_INTEGER, '1', null,
+            XMLDB_NOTNULL, null, '0', 'jpscontextid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        if (get_config('qtype_numericaljps', 'executionmaxgeneratedsize') === false) {
+            set_config('executionmaxgeneratedsize', 20000, 'qtype_numericaljps');
+        }
+        upgrade_plugin_savepoint(true, 2026102700, 'qtype', 'numericaljps');
+    }
     // Automatically generated Moodle v4.1.0 release upgrade line.
     // Put any upgrade step following this.
 

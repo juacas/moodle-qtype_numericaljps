@@ -23,12 +23,30 @@ if ($hassiteconfig) {
 }
 
 if ($ADMIN->fulltree) {
+    $adminpath = str_starts_with(current_language(), 'es') ? '/es/admins.html' : '/admins.html';
+    $architecturelink = html_writer::link(
+        'https://juacas.github.io/moodle-qtype_numericaljps' . $adminpath,
+        get_string('settingsarchitecture_more', 'qtype_numericaljps'),
+        ['target' => '_blank', 'rel' => 'noopener']
+    );
+    $settings->add(new admin_setting_heading(
+        'qtype_numericaljps/settingsarchitecture',
+        get_string('settingsarchitecture', 'qtype_numericaljps'),
+        get_string('settingsarchitecture_desc', 'qtype_numericaljps', $architecturelink)
+    ));
     $settings->add(new \qtype_numericaljps\admin\execution_limit_setting(
         'qtype_numericaljps/executionmaxsteps',
         get_string('executionmaxsteps', 'qtype_numericaljps'),
         get_string('executionmaxsteps_desc', 'qtype_numericaljps'),
         '10000',
         'qtype_numericaljps/executionmaxtimems'
+    ));
+    $settings->add(new \qtype_numericaljps\admin\positive_integer_setting(
+        'qtype_numericaljps/executionmaxgeneratedsize',
+        get_string('executionmaxgeneratedsize', 'qtype_numericaljps'),
+        get_string('executionmaxgeneratedsize_desc', 'qtype_numericaljps'),
+        20000,
+        PARAM_INT
     ));
     $settings->add(new \qtype_numericaljps\admin\execution_limit_setting(
         'qtype_numericaljps/executionmaxtimems',
@@ -50,7 +68,9 @@ if ($ADMIN->fulltree) {
         180 * DAYSECS
     ));
     if ($hassiteconfig) {
-        $link = html_writer::link(new moodle_url('/question/type/numericaljps/executionstats.php'),
+        $link = html_writer::link(new moodle_url('/question/type/numericaljps/executionstats.php', [
+            'origin' => 'settings',
+        ]),
             get_string('executionstats_open', 'qtype_numericaljps'), ['class' => 'btn btn-secondary']);
         $settings->add(new admin_setting_description('qtype_numericaljps/executionstatslink',
             get_string('executionstats_title', 'qtype_numericaljps'), $link));

@@ -92,6 +92,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
                 'unitgradingtype',
                 'unitpenalty',
                 'jpscontextid',
+                'allowanswerexpressions',
             ]
         );
 

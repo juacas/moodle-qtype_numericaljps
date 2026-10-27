@@ -5,11 +5,24 @@ require_once($CFG->libdir . '/adminlib.php');
 
 admin_externalpage_setup('qtype_numericaljps_executionstats');
 
+$origin = optional_param('origin', 'reports', PARAM_ALPHA);
+if (!in_array($origin, ['reports', 'settings'], true)) {
+    $origin = 'reports';
+}
 $title = get_string('executionstats_title', 'qtype_numericaljps');
-$PAGE->set_url(new moodle_url('/question/type/numericaljps/executionstats.php'));
+$pageparams = $origin === 'settings' ? ['origin' => 'settings'] : [];
+$PAGE->set_url(new moodle_url('/question/type/numericaljps/executionstats.php', $pageparams));
 $PAGE->set_title($title);
 $PAGE->set_heading($title);
 $PAGE->set_pagelayout('admin');
+$PAGE->navbar->ignore_active();
+if ($origin === 'settings') {
+    $PAGE->navbar->add(get_string('pluginname', 'qtype_numericaljps'),
+        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps']));
+} else {
+    $PAGE->navbar->add(get_string('reports'), new moodle_url('/admin/category.php', ['category' => 'reports']));
+}
+$PAGE->navbar->add($title, $PAGE->url);
 $PAGE->requires->css(new moodle_url('/question/type/numericaljps/css/contextselector.css'));
 $PAGE->requires->strings_for_js([
     'contextui_context', 'contextui_close', 'contextui_selected', 'contextui_nodescription',
@@ -38,7 +51,7 @@ if ($overview && $overview->runs) {
     ];
     echo html_writer::div(implode(' · ', $facts), 'alert alert-info');
 
-    $table = new \qtype_numericaljps\execution_statistics_table($PAGE->url);
+    $table = new \qtype_numericaljps\execution_statistics_table($PAGE->url, $origin);
     ob_start();
     $table->out(25, false);
     $tablehtml = ob_get_clean();

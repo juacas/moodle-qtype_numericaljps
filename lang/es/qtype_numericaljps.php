@@ -2,9 +2,17 @@
 $string['pluginname'] = 'Numérico JP Script';
 $string['attemptscriptfailed'] = 'No se pudo iniciar este intento porque JPScript no terminó correctamente: {$a}. No se ha guardado ningún intento. Puedes volver a intentarlo cuando se haya resuelto el problema del script o del tiempo límite.';
 $string['executionlimit'] = 'Límite de ejecución de JPScript';
+$string['settingsarchitecture'] = 'Arquitectura y control de recursos';
+$string['settingsarchitecture_desc'] = 'JPScript (JavaScript-like in PHP Scripting) se analiza y ejecuta mediante un intérprete PHP específico. Las preguntas referencian contextos reutilizables que contienen código fuente, adjuntos y definiciones de plots; los valores finales seleccionados se guardan con cada intento y los plots se renderizan en el navegador. Los límites independientes de pasos del intérprete, tiempo transcurrido y tamaño de los datos generados actúan conjuntamente para acotar por completo los recursos consumidos por la ejecución de un script. Las estadísticas de ejecución permiten contrastar estos límites con la carga real de la plataforma. {$a}';
+$string['settingsarchitecture_more'] = 'Consultar la guía para administradores';
 $string['executionlimit_desc'] = 'Indique un número máximo de pasos (por ejemplo, 10000) o un tiempo máximo desde el primer paso (por ejemplo, 500ms o 2s). Los límites temporales usan este valor en el editor JPScript y el doble durante la generación automática de intentos. Los límites por pasos no cambian.';
 $string['executionmaxsteps'] = 'Pasos máximos de ejecución';
 $string['executionmaxsteps_desc'] = 'Número máximo de pasos del intérprete por ejecución. El valor 0 desactiva este límite. Debe estar activo este límite o el límite de tiempo como mínimo.';
+$string['executionmaxgeneratedsize'] = 'Tamaño máximo de datos generados';
+$string['executionmaxgeneratedsize_desc'] = 'Máximo de caracteres de una cadena generada o de elementos totales de una colección. Las funciones comprueban las reservas previsibles antes de ejecutarse. Por defecto: 20000. Las expresiones de respuesta usan siempre 250.';
+$string['allowanswerexpressions'] = 'Permitir expresiones en las respuestas';
+$string['allowanswerexpressions_help'] = 'El estudiante puede anteponer = a una respuesta numérica o de texto corto para evaluar una expresión JPScript sin contexto. Se limita a 250 caracteres, 100 pasos y resultados escalares.';
+$string['invalidanswerexpression'] = 'Expresión de respuesta no válida: {$a}';
 $string['executionmaxtimems'] = 'Tiempo máximo de ejecución (ms)';
 $string['executionmaxtimems_desc'] = 'Tiempo transcurrido máximo en milisegundos, medido desde el primer paso del intérprete. El valor 0 desactiva este límite. La generación automática de intentos dispone del doble de este tiempo para tolerar cargas temporales del servidor. El límite de pasos no aumenta.';
 $string['executionlimitsrequired'] = 'Active al menos un límite de ejecución introduciendo un valor mayor que cero para los pasos o para el tiempo.';

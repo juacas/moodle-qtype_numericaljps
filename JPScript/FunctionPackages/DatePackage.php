@@ -7,11 +7,11 @@ final class JPScriptDatePackage extends JPScriptAbstractFunctionPackage {
 
     public function definitions(): array {
         return [
-            'date.date' => ['function' => 'date', 'extension' => 'date'],
-            'date.time' => ['function' => 'time', 'extension' => 'date'],
-            'date.getdate' => ['function' => 'getdate', 'extension' => 'date'],
-            'date.strtotime' => ['function' => 'strtotime', 'extension' => 'date'],
-            'date.timestamp' => ['function' => 'time', 'extension' => 'date'],
+            'date.date' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Depends on server date or time.', 'function' => 'date', 'extension' => 'date'],
+            'date.time' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Depends on server date or time.', 'function' => 'time', 'extension' => 'date'],
+            'date.getdate' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Depends on server date or time.', 'function' => 'getdate', 'extension' => 'date'],
+            'date.strtotime' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Depends on server date or time.', 'function' => 'strtotime', 'extension' => 'date'],
+            'date.timestamp' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Depends on server date or time.', 'function' => 'time', 'extension' => 'date'],
         ];
     }
 }

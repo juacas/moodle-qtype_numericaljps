@@ -60,7 +60,13 @@ final class JPScriptFunctionRegistry {
                 // Preserve the old behavior for unavailable optional PHP extensions.
                 continue;
             }
-            $pending[$name] = ['package' => $package, 'reflection' => $reflection, 'special' => $special];
+            $allowed = $definition['allowedinanswerexpression'] ?? true;
+            $reason = $definition['answerexpressionreason'] ?? '';
+            if (!$allowed && (!is_string($reason) || trim($reason) === '')) {
+                throw new LogicException("{$name} debe explicar por qué no se permite en respuestas.");
+            }
+            $pending[$name] = ['package' => $package, 'reflection' => $reflection, 'special' => $special,
+                'allowedinanswerexpression' => (bool)$allowed, 'answerexpressionreason' => (string)$reason];
         }
         foreach ($declarations as $name => $_) {
             $this->declaredNames[$name] = true;
@@ -79,6 +85,14 @@ final class JPScriptFunctionRegistry {
     /** @return string[] */
     public function names(): array {
         return array_keys($this->functions);
+    }
+
+    public function isAllowedInAnswerExpression(string $name): bool {
+        return isset($this->functions[$name]) && $this->functions[$name]['allowedinanswerexpression'];
+    }
+
+    public function answerExpressionReason(string $name): string {
+        return (string)($this->functions[$name]['answerexpressionreason'] ?? '');
     }
 
     /** @return array<int, array{pack:string,function_count:int}> */

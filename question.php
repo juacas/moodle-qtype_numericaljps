@@ -57,6 +57,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
     public $jpscontextid = null;
     /** @var int context last ran version */
     public $runversion = 0;
+    /** @var bool Whether responses prefixed with = may contain a safe expression. */
+    public $allowanswerexpressions = false;
     /** @var qtype_numericaljps_answer_processor */
     public $ap;
 
@@ -66,6 +68,29 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $expected['unit'] = PARAM_RAW_TRIMMED;
         }
         return $expected;
+    }
+
+    /** Parse an ordinary response or evaluate its explicitly prefixed expression first. */
+    public function process_response_value(?string $response, ?string $separateunit = null,
+            bool $throw = false): array {
+        if (!$this->allowanswerexpressions || $response === null || !str_starts_with(ltrim($response), '=')) {
+            return $this->ap->apply_units($response, $separateunit);
+        }
+        try {
+            require_once __DIR__ . '/JPScript/AnswerExpression.php';
+            [$expressionresponse, $inlineunit] = $this->ap->split_answer_expression($response, $separateunit);
+            $value = JPScriptAnswerExpression::evaluateResponse($expressionresponse);
+            $number = JPScriptAnswerExpression::toText($value);
+            if ($separateunit === null && $inlineunit !== '') {
+                $number = $this->ap->add_unit($number, $inlineunit);
+            }
+            return $this->ap->apply_units($number, $separateunit);
+        } catch (Throwable $error) {
+            if ($throw) {
+                throw $error;
+            }
+            return [null, null, null];
+        }
     }
     public function has_separate_unit_field() {
         return $this->unitdisplay == qtype_numericaljps::UNITRADIO ||
@@ -621,7 +646,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             return false;
         }
 
-        [$value, $unit] = $this->ap->apply_units($response['answer']);
+        [$value, $unit] = $this->process_response_value($response['answer']);
         if (is_null($value)) {
             return false;
         }
@@ -649,7 +674,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
             return get_string('pleaseenterananswer', 'qtype_numericaljps');
         }
 
-        [$value, $unit] = $this->ap->apply_units($response['answer']);
+        try {
+            [$value, $unit] = $this->process_response_value($response['answer'], null, true);
+        } catch (Throwable $error) {
+            return get_string('invalidanswerexpression', 'qtype_numericaljps', $error->getMessage());
+        }
         if (is_null($value)) {
             return get_string('invalidnumber', 'qtype_numericaljps');
         }
@@ -808,7 +837,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else {
             $selectedunit = null;
         }
-        [$value, $unit, $multiplier] = $this->ap->apply_units(
+        [$value, $unit, $multiplier] = $this->process_response_value(
             $response['answer'],
             $selectedunit
         );
@@ -839,7 +868,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
         } else {
             $selectedunit = null;
         }
-        [$value, $unit, $multiplier] = $this->ap->apply_units($response['answer'], $selectedunit);
+        [$value, $unit, $multiplier] = $this->process_response_value($response['answer'], $selectedunit);
         $complex = $this->to_complex_value($value);
         /** @var qtype_numericaljps_answer $ans */
         $ans = $this->get_matching_answer($complex, $multiplier);
@@ -880,7 +909,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             } else {
                 $selectedunit = null;
             }
-            [$value, $unit, $multiplier] = $this->ap->apply_units(
+            [$value, $unit, $multiplier] = $this->process_response_value(
                 $currentanswer,
                 $selectedunit
             );

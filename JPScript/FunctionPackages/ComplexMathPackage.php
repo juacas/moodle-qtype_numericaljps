@@ -31,8 +31,8 @@ final class JPScriptComplexMathPackage extends JPScriptAbstractFunctionPackage {
             'ln' => ['method' => 'Complex::log'],
             'logbase' => ['method' => 'Complex::logBase'],
             'exp' => ['method' => 'Complex::exp'],
-            'random' => ['function' => 'rand', 'extension' => 'random'],
-            'seedRandom' => ['function' => 'srand', 'extension' => 'random'],
+            'random' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'rand', 'extension' => 'random'],
+            'seedRandom' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'srand', 'extension' => 'random'],
         ];
     }
 }

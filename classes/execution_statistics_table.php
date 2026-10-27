@@ -9,9 +9,12 @@ defined('MOODLE_INTERNAL') || die();
 final class execution_statistics_table extends \core_table\sql_table {
     /** @var array<int, array<int, string>> Courses for rows on the current page. */
     private array $courses = [];
+    /** @var string Page from which execution statistics were opened. */
+    private string $origin;
 
-    public function __construct(\moodle_url $url) {
+    public function __construct(\moodle_url $url, string $origin = 'reports') {
         global $DB;
+        $this->origin = $origin === 'settings' ? 'settings' : 'reports';
         parent::__construct('qtype_numericaljps_executionstats');
         $columns = ['context', 'owner', 'courses', 'runs', 'failures', 'mintime', 'avgtime', 'maxtime',
             'minsteps', 'avgsteps', 'maxsteps'];
@@ -79,9 +82,14 @@ final class execution_statistics_table extends \core_table\sql_table {
     }
 
     public function col_runs(\stdClass $row): string {
-        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', [
+        $params = [
             'contextid' => (int)$row->id,
-        ]), (string)(int)$row->runs, [
+        ];
+        if ($this->origin === 'settings') {
+            $params['origin'] = 'settings';
+        }
+        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', $params),
+            (string)(int)$row->runs, [
             'title' => get_string('executionstats_viewruns', 'qtype_numericaljps'),
         ]);
     }
@@ -91,10 +99,15 @@ final class execution_statistics_table extends \core_table\sql_table {
         if ($failures === 0) {
             return '0';
         }
-        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', [
+        $params = [
             'contextid' => (int)$row->id,
             'error' => 1,
-        ]), (string)$failures, [
+        ];
+        if ($this->origin === 'settings') {
+            $params['origin'] = 'settings';
+        }
+        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', $params),
+            (string)$failures, [
             'class' => 'text-danger font-weight-bold',
             'title' => get_string('executionstats_viewerrors', 'qtype_numericaljps'),
         ]);

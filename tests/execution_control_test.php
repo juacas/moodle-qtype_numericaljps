@@ -69,6 +69,27 @@ final class execution_control_test extends \advanced_testcase {
         \JPScriptExecutionControl::fromLimits(0, 0.0);
     }
 
+    public function test_generated_data_limit_is_checked_before_expanding_functions(): void {
+        $runner = new \JPScripterInterpreter('value = str.repeat("x", 11);');
+        $runner->executionMaxSteps = 100;
+        $runner->executionMaxSeconds = 0;
+        $runner->functionRegistry = \JPScriptDefaultFunctionPackages::registry();
+
+        $control = \JPScriptExecutionControl::fromLimits(100, null, 1.0, 10);
+        $output = [];
+        $runtime = new \JPScripter(new \Environment([]), $output, $control, [], $runner->functionRegistry);
+        $this->expectException(\RuntimeException::class);
+        $runtime->execProgram($runner->ast);
+    }
+
+    public function test_generated_data_admin_setting_requires_a_positive_integer(): void {
+        $setting = new \qtype_numericaljps\admin\positive_integer_setting(
+            'qtype_numericaljps/executionmaxgeneratedsize', 'Size', '', '20000', PARAM_INT);
+        $this->assertTrue($setting->validate('20000'));
+        $this->assertIsString($setting->validate('0'));
+        $this->assertIsString($setting->validate('-1'));
+    }
+
     public function test_admin_settings_reject_disabling_both_limits(): void {
         $setting = new \qtype_numericaljps\admin\execution_limit_setting(
             'qtype_numericaljps/executionmaxsteps',

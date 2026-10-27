@@ -66,6 +66,9 @@ class renderer extends qtype_renderer {
             'size' => 30,
             'class' => 'form-control d-inline',
         );
+        if ($question->allowanswerexpressions) {
+            $inputattributes['maxlength'] = 250;
+        }
 
         if ($options->readonly) {
             $inputattributes['readonly'] = 'readonly';
@@ -73,7 +76,7 @@ class renderer extends qtype_renderer {
 
         $feedbackimg = '';
         if ($options->correctness) {
-            [$value, $unit, $multiplier] = $question->ap->apply_units(
+            [$value, $unit, $multiplier] = $question->process_response_value(
                 $currentanswer,
                 $selectedunit
             );
@@ -171,7 +174,7 @@ class renderer extends qtype_renderer {
         } else {
             $selectedunit = null;
         }
-        list($value, $unit, $multiplier) = $question->ap->apply_units(
+        list($value, $unit, $multiplier) = $question->process_response_value(
                 $qa->get_last_qt_var('answer'), $selectedunit);
         $complexvalue = \Complex::parse((string)$value, false);
         $answer = $question->get_matching_answer($complexvalue, $multiplier);

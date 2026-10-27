@@ -44,6 +44,12 @@ Question text: `Calculate the area of a rectangle with base [base] and height [h
 
 Answer tolerance can be nominal (`0.1`), relative (`5%`), or geometric (`5g`). Units are optional. Depending on the question settings, students can enter a unit beside the number or select it separately; penalties can apply to an incorrect unit.
 
+### Expressions in student answers
+
+The question setting **Allow expressions in answers** lets students prefix an answer with `=`. For example, `=2*pi` is evaluated before numerical grading. MAJPScript applies the same option to its numerical and short-text fields. Answers without `=` keep their existing meaning, including Moodle's unit and multiplier processing.
+
+Answer expressions cannot access context variables and cannot contain assignments, control statements, arrays, or objects. They are limited to one scalar expression, 250 characters, 100 interpreter steps, and 250 generated characters. Functions that access context data, change execution, depend on time or randomness, or return collections are unavailable.
+
 ### Automatic attempt variables
 
 The question adds `attemptstepid`, `questionid`, and `attemptid` as input variables. When the user is known, it also adds `userid`, `firstname`, and `lastname`. In the IDE, question and attempt identifiers are `0` when no attempt exists. Scripts may use these inputs to calculate further values.
