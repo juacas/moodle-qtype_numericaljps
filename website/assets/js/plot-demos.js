@@ -10,6 +10,7 @@
             d3: 'vendor/d3.min',
             math: 'vendor/math.min',
             plotly: 'vendor/plotly-2.27.0.min',
+            'filter_mathjaxloader/loader': 'amd/mathjaxloader.min',
             'qtype_numericaljps/jps/mathPlotWidgetLegacy': 'amd/mathPlotWidgetLegacy.min',
             'qtype_numericaljps/jps/mathPlotWidgetSafe': 'amd/mathPlotWidgetSafe.min',
             'qtype_numericaljps/jps/iframePlotRenderer': 'amd/iframePlotRenderer.min',
