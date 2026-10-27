@@ -1,4 +1,4 @@
-"""Tutorial pages and importable contexts derived from the majpscript example ZIP."""
+"""Tutorial pages and importable contexts derived from the MAJPScript example ZIP."""
 import csv
 import io
 import json
@@ -305,9 +305,9 @@ def numericaljps_demo_plots(root):
 def examples_page(root, lang):
     spanish = lang == "es"
     enhanced_link = ("../" if spanish else "") + ENHANCED
-    intro = ("Siete ejercicios para comenzar: seis preguntas majpscript, incluido un circuito RLC aleatorio, "
+    intro = ("Siete ejercicios para comenzar: seis preguntas MAJPScript, incluido un circuito RLC aleatorio, "
              "y una pregunta numericaljps real con cinco plots. Cada caso muestra el JPScript, el plot y el enunciado." if spanish else
-             "Seven exercises to get started: six majpscript questions, including a random RLC circuit, "
+             "Seven exercises to get started: six MAJPScript questions, including a random RLC circuit, "
              "and a real numericaljps question with five plots. Each shows its JPScript, plot and question text.")
     caveat = ("El circuito usa funciones analíticas MathPlot y las variables escalares de cada intento. "
              "Los cinco ejemplos CSV muestran datos fijos. El ejemplo 7 muestra cuatro plots originales; la serie grafff se ilustra con los valores literales de sus variables." if spanish else
@@ -395,10 +395,10 @@ def examples_page(root, lang):
             parts.append('</div></section>')
     parts.append('<p class="note">' + (
         'Para reutilizar un ejemplo, importa el <code>contexto_importable.json</code> del ZIP ampliado en el gestor de contextos, '
-        'crea una pregunta majpscript y pega <code>enunciado_con_plot.html</code> en el editor del enunciado. '
+        'crea una pregunta MAJPScript y pega <code>enunciado_con_plot.html</code> en el editor del enunciado. '
         'Los CSV, cuando se usan, y el plot están incluidos en el contexto importable. El ejemplo 7 usa una pregunta numericaljps y respuesta [test_var].' if spanish else
         'To reuse an example, import its <code>contexto_importable.json</code> from the enhanced ZIP in the context manager, '
-        'create a majpscript question and paste <code>enunciado_con_plot.html</code> into the question editor. '
+        'create a MAJPScript question and paste <code>enunciado_con_plot.html</code> into the question editor. '
         'The CSV files, when used, and plot are included in the importable context. Example 7 uses a numericaljps question and answer [test_var].') + '</p>')
     return '\n'.join(parts)
 
@@ -424,8 +424,8 @@ def build_enhanced_examples(root):
                 continue
             plot = plot_record(item, source)
             context = {
-                'name': item['es'][0] + ' · majpscript',
-                'description': 'Ejemplo majpscript con script, adjuntos opcionales y plot.',
+                'name': item['es'][0] + ' · MAJPScript',
+                'description': 'Ejemplo MAJPScript con script, adjuntos opcionales y plot.',
                 'script': source['script'],
                 'files': {name: {'format': 'csv', 'content': content} for name, content in source['csv'].items()},
                 'plots': {item['plot']: plot},
@@ -444,6 +444,6 @@ def build_enhanced_examples(root):
                           'Cada carpeta contiene contexto_importable.json y enunciado_con_plot.html. '
                           'El ejercicio 01_circuitos genera R, L, C, f y V de forma reproducible, sin CSV. '
                           'Su MathPlot dibuja tres funciones analíticas con las variables escalares del intento. '
-                          'Los otros cinco ejercicios majpscript mantienen sus CSV y plots fijos. '
+                          'Los otros cinco ejercicios MAJPScript mantienen sus CSV y plots fijos. '
                           'El ejemplo 07 es una pregunta numericaljps real con cinco plots; importe su JSON y '
                           'configure la respuesta como [test_var].\n')
