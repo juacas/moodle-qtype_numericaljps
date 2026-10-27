@@ -2,6 +2,8 @@
 
 **Languages:** English · [Español](README.es.md)
 
+**JPScript — JavaScript for Problem Scripting.** A JavaScript-like scripting language interpreted securely in PHP for generating parametric Moodle questions.
+
 Other Moodle components should integrate JPScript contexts through the [shared context API](docs/context-api.md), without accessing its tables or persistence classes directly. The [attempt snapshot architecture](docs/attempt-snapshot-architecture.md) explains the structural change in commit `e479200`, its majpscript integration, and the remaining dependencies.
 
 Numerical JPS is a Moodle numerical question type that runs a **JPScript** program when an attempt starts. The program receives input variables and produces values that can be inserted into the question text, answers, feedback, and hints. It can also define interactive plots. Grading follows Moodle's numerical question model: answer fractions, tolerances, and optional units.
@@ -84,7 +86,7 @@ The [AI skill and self-contained Markdown references](docs/ai/README.md) include
 
 ## JPScript language reference
 
-JPScript resembles C or JavaScript, but has its own PHP parser and interpreter. Simple statements end in `;`; functions and control blocks use `{ ... }`. Variable names start with a letter or `_` and may contain digits.
+JPScript means **JavaScript for Problem Scripting**. It is JavaScript-like, but has its own secure PHP parser and interpreter. Simple statements end in `;`; functions and control blocks use `{ ... }`. Variable names start with a letter or `_` and may contain digits.
 
 ### Values, comments, and expressions
 

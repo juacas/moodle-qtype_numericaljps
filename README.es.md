@@ -2,6 +2,8 @@
 
 **Idiomas:** [English](README.md) · Español
 
+**JPScript — JavaScript for Problem Scripting.** Un lenguaje de scripting similar a JavaScript, interpretado de forma segura en PHP para generar preguntas paramétricas de Moodle.
+
 Los demás componentes Moodle deben integrar los contextos mediante la [API compartida de contextos JPScript](docs/context-api.md), sin acceder directamente a sus tablas ni a las clases internas de persistencia. La [arquitectura del snapshot de intento](docs/attempt-snapshot-architecture.md) explica el cambio estructural de `e479200`, su integración con majpscript y los acoplamientos que aún permanecen.
 
 Tipo de pregunta numérica para Moodle que ejecuta un programa **JPScript** al iniciar cada intento. El programa recibe variables de entrada y produce variables que se pueden insertar en el enunciado, las respuestas, la retroalimentación y las pistas. También puede definir gráficos interactivos. La calificación sigue el modelo de la pregunta numérica: respuestas con fracción, tolerancia y, opcionalmente, unidades.
@@ -84,7 +86,7 @@ El skill y las referencias autocontenidas para asistentes de IA están en [`docs
 
 ## Referencia de JPScript
 
-JPScript se parece a C o JavaScript, pero tiene su propio analizador e intérprete PHP. Las sentencias simples terminan en `;`. Las funciones y los bloques de control usan `{ ... }`. Los nombres de variables empiezan con una letra o `_` y pueden contener dígitos.
+JPScript significa **JavaScript for Problem Scripting**. Es un lenguaje similar a JavaScript, pero tiene su propio analizador e intérprete seguro en PHP. Las sentencias simples terminan en `;`. Las funciones y los bloques de control usan `{ ... }`. Los nombres de variables empiezan con una letra o `_` y pueden contener dígitos.
 
 ### Valores, comentarios y expresiones
 

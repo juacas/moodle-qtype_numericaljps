@@ -5,6 +5,8 @@ description: Create, review, explain, and improve Moodle learning activities usi
 
 # Numerical JPScript authoring
 
+JPScript means **JavaScript for Problem Scripting**. It is a JavaScript-like scripting language interpreted securely in PHP for generating parametric Moodle questions.
+
 Help educators create technically correct, reviewable learning activities for the Numerical JPScript and majpscript Moodle question types. Use the project's actual JPScript language, built-in functions, plot editors, and context workflow. Do not assume that syntax from JavaScript, PHP, Maxima, Wiris, or another language is accepted unchanged.
 
 ## Choose the question type

@@ -1,5 +1,7 @@
 # Numerical JPScript AI reference pack
 
+**JPScript — JavaScript for Problem Scripting.** A JavaScript-like scripting language interpreted securely in PHP for generating parametric Moodle questions.
+
 This Markdown pack is the explicit, versionable reference set for AI systems that author Numerical JPScript and majpscript activities. Each file is readable on its own and links to its source or companion material.
 
 ## Source of truth

@@ -1,5 +1,7 @@
 # JPScript for Moodle website
 
+**JPScript — JavaScript for Problem Scripting.** A JavaScript-like scripting language interpreted securely in PHP for generating parametric Moodle questions.
+
 This folder documents both Moodle question types: Numerical JPScript and
 majpscript. It contains the static English website and its Spanish mirror in
 `es/`. The `majpscript.html` pages explain the Cloze authoring workflow and

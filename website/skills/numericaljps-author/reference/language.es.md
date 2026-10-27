@@ -1,7 +1,7 @@
 ## Referencia del lenguaje JPScript
 
 > Generado desde la sección de referencia de [README.es.md](https://github.com/juacas/moodle-qtype_numericaljps/blob/main/README.es.md). Actualiza README.es.md y ejecuta `python3 docs/ai/generate_reference.py` para regenerarlo.
-JPScript se parece a C o JavaScript, pero tiene su propio analizador e intérprete PHP. Las sentencias simples terminan en `;`. Las funciones y los bloques de control usan `{ ... }`. Los nombres de variables empiezan con una letra o `_` y pueden contener dígitos.
+JPScript significa **JavaScript for Problem Scripting**. Es un lenguaje similar a JavaScript, pero tiene su propio analizador e intérprete seguro en PHP. Las sentencias simples terminan en `;`. Las funciones y los bloques de control usan `{ ... }`. Los nombres de variables empiezan con una letra o `_` y pueden contener dígitos.
 
 ### Valores, comentarios y expresiones
 
