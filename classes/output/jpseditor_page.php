@@ -29,7 +29,7 @@ class jpseditor_page implements renderable, templatable {
      * @param int $courseid
      * @param string $jpscontextid
      */
-    public function __construct(int $courseid = 0, string $jpscontextid = 'new') {
+    public function __construct(int $courseid = 0, string $jpscontextid = 'new', string $newcontextname = '') {
         global $DB;
         global $USER;
 
@@ -39,7 +39,9 @@ class jpseditor_page implements renderable, templatable {
         if ($jpscontextid === 'new') {
             $this->jpscontext = new jpscontext();
             $this->jpscontext->id = null;
-            $this->jpscontext->name = "new jpscript 🫢";
+            $newcontextname = trim($newcontextname);
+            $this->jpscontext->name = $newcontextname === '' ? "new jpscript 🫢" :
+                \core_text::substr($newcontextname, 0, 255);
             $this->jpscontext->script = "// Write your JPScript code here\n" .
                 "test_var = 42;\n".
                 "print('Hello, JPScript! test_var=' + test_var);\n";
@@ -67,11 +69,14 @@ class jpseditor_page implements renderable, templatable {
         // persisted context JSON. Include them in the IDE's initial payload as well as
         // in run responses; otherwise the Mathplot definitions panel stays empty until
         // the user executes the script.
-        $contextdata = json_decode($this->jpscontext->to_json(), true, 512, JSON_THROW_ON_ERROR);
+        // Keep object-shaped maps (notably plots/files) as JSON objects. Decoding
+        // with assoc=true turns an empty {} into [], and the IDE then cannot
+        // serialize plots added under string identifiers.
+        $contextdata = json_decode($this->jpscontext->to_json(), false, 512, JSON_THROW_ON_ERROR);
         $plotdata = $this->jpscontext->get_plot_render_data();
-        $contextdata['available_plot_functions'] = (new \qtype_numericaljps\jpscript_mathjs_compiler(
+        $contextdata->available_plot_functions = (new \qtype_numericaljps\jpscript_mathjs_compiler(
             $this->jpscontext->script ?? ''))->compile_all();
-        $contextdata['plot_function_definitions'] = $plotdata['functiondefinitions'];
+        $contextdata->plot_function_definitions = (object)$plotdata['functiondefinitions'];
         return [
             'courseid' => $this->courseid,
             'baseurl' => $this->baseurl->out(false),

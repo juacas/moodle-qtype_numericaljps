@@ -45,6 +45,18 @@
 .jps-code .jps-string{color:#b6e6a5}
 .jps-code .jps-comment{color:#91a4ba;font-style:italic}
 .jps-code .jps-operator{color:#f2d17e}
+.nav-dropdown{position:relative;display:inline-block;margin:0 0 0 3px;z-index:30}
+.nav-dropdown>summary{list-style:none;cursor:pointer;padding:5px 10px;border-radius:7px;color:#29425d;font-size:13px;font-weight:650}
+.nav-dropdown>summary::-webkit-details-marker{display:none}
+.nav-dropdown>summary::after{content:" ▾";font-size:10px;color:#71839a}
+.nav-dropdown[open]>summary,.nav-dropdown>summary:hover{background:#edf5fc;color:#145f9e}
+.nav-dropdown-menu{position:absolute;top:calc(100% + 5px);left:0;z-index:50;display:grid;min-width:245px;max-height:min(70vh,520px);overflow:auto;padding:6px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px #17283e24}
+.nav-dropdown-menu a{display:block;padding:7px 10px;border-radius:6px;font-size:13px;white-space:normal}
+.nav-dropdown-menu a:hover{background:#eef6fd;text-decoration:none}
+.coordinated-question{margin:10px 0;border:1px solid var(--line);border-radius:9px;background:#f8fbfe}
+.coordinated-question>summary{padding:11px 14px;cursor:pointer;color:#294866;font-weight:700}
+.coordinated-question>p,.coordinated-question>ul,.coordinated-question>ol{margin:8px 16px 14px}
+.coordinated-example .table-scroll{margin-bottom:28px}
 @media(max-width:750px){.example-source-grid{grid-template-columns:1fr}.example-tutorial{padding:14px}.example-chart{height:300px}}
 @media(max-width:750px){.example-plot-gallery{grid-template-columns:1fr}.example-plot-card .example-chart{height:320px}}
 

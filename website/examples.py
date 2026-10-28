@@ -31,12 +31,127 @@ EXAMPLES = [
      "es": ("Consulta bibliográfica", "Bibliografía", "El script selecciona un libro, compone su referencia y recorre el catálogo buscando obras del mismo autor. Cuenta esas obras, suma sus páginas y encuentra el título más reciente. El plot fijo muestra las páginas de todos los libros.")},
     {"folder": "07_numericaljps_demo", "plot": "grafff", "csv": [],
      "en": ("A numericaljps question with four plots", "numericaljps",
-            "Question 14857 demonstrates scalar, complex, vector, matrix and object outputs. The four plots below show a data series, functions, geometric areas and an external simulator. Its importable context also retains the original 3D Plotly definition."),
+            "This question demonstrates scalar, complex, vector, matrix and object outputs. The four plots below show a data series, functions, geometric areas and an external simulator. Its importable context also retains the original 3D Plotly definition."),
      "es": ("Una pregunta numericaljps con cuatro plots", "numericaljps",
-            "La pregunta 14857 muestra salidas escalares, complejas, vectores, matrices y objetos. Los cuatro plots inferiores presentan una serie de datos, funciones, áreas geométricas y un simulador externo. Su contexto importable conserva además la definición 3D de Plotly.")},
+            "Esta pregunta muestra salidas escalares, complejas, vectores, matrices y objetos. Los cuatro plots inferiores presentan una serie de datos, funciones, áreas geométricas y un simulador externo. Su contexto importable conserva además la definición 3D de Plotly.")},
+    {"folder": "08_subnetting_coordinado", "coordinated": True, "csv": [],
+     "en": ("Coordinated IPv4 subnetting quiz", "Networking",
+            "Four MAJPScript questions share one randomized context and guide a 60-minute seminar from subnet masks to routing decisions."),
+     "es": ("Quiz coordinado de subnetting IPv4", "Redes",
+            "Cuatro preguntas MAJPScript comparten un contexto aleatorio y guían un seminario de 60 minutos desde las máscaras hasta las decisiones de enrutamiento.")},
 ]
 
 NUMERICALJPS_PLOTS = ("grafff", "Funciones", "Areas", "iFrameSimuladores")
+
+SUBNETTING_SCRIPT = '''// Inicialización determinista por usuario e intento
+seedRandom(userid + attemptid);
+
+// --- BLOQUE 1 Y 2: Escenario base de subred fija ---
+oct3 = random(10, 99);
+prefix = random(25, 28);
+bits_host = 32 - prefix;
+block_size = pow(2, bits_host);
+total_ips = block_size;
+usable_hosts = total_ips - 2;
+
+var mask_d = 256 - block_size;
+mask_str = "255.255.255." + mask_d;
+
+var raw_host = random(1, 254);
+var sub_idx = intdiv(raw_host, block_size);
+net_d = sub_idx * block_size;
+bcast_d = net_d + block_size - 1;
+first_d = net_d + 1;
+last_d = bcast_d - 1;
+
+oct4 = raw_host;
+if (oct4 == net_d) { oct4 = first_d; }
+if (oct4 == bcast_d) { oct4 = last_d; }
+
+host_ip = "192.168." + oct3 + "." + oct4;
+net_ip = "192.168." + oct3 + "." + net_d;
+bcast_ip = "192.168." + oct3 + "." + bcast_d;
+first_ip = "192.168." + oct3 + "." + first_d;
+last_ip = "192.168." + oct3 + "." + last_d;
+
+// --- BLOQUE 3: Escenario VLSM progresivo ---
+oct2_vlsm = random(20, 80);
+base_vlsm_net = "172." + oct2_vlsm + ".0.0/24";
+req_A = random(50, 95);
+prefix_A = 25;
+net_A = "172." + oct2_vlsm + ".0.0/25";
+var usable_A = 126;
+req_B = random(18, 28);
+prefix_B = 27;
+net_B = "172." + oct2_vlsm + ".0.128/27";
+var usable_B = 30;
+prefix_C = 30;
+net_C = "172." + oct2_vlsm + ".0.160/30";
+var usable_C = 2;
+waste_total = (usable_A - req_A) + (usable_B - req_B);
+
+// --- BLOQUE 4: Diagnóstico de conectividad L2 vs L3 ---
+var same_sub = random(0, 1);
+if (same_sub == 1) {
+    if (oct4 != first_d) { host2_d = first_d; }
+    else { host2_d = last_d; }
+    comunicacion = "Directa a nivel 2 (mismo segmento, resolución vía ARP)";
+    distractor_com = "Enrutada a nivel 3 (reenvío a través del Default Gateway)";
+} else {
+    if (net_d >= 128) { host2_d = net_d - 2; }
+    else { host2_d = bcast_d + 2; }
+    comunicacion = "Enrutada a nivel 3 (reenvío a través del Default Gateway)";
+    distractor_com = "Directa a nivel 2 (mismo segmento, resolución vía ARP)";
+}
+host2_ip = "192.168." + oct3 + "." + host2_d;
+'''
+
+SUBNETTING_QUESTIONS = {
+    "es": [
+        ("Subnetting 1 · Máscara y capacidad", """<p>Se ha configurado una interfaz de red con la dirección IP y el prefijo CIDR <strong>[host_ip]/[prefix]</strong>.</p>
+<p>Completa los parámetros básicos:</p><ul>
+<li>Bits de host: {1:NUMERICAL:=[bits_host]:0}.</li>
+<li>Máscara decimal punteada: {1:SHORTANSWER:=[mask_str]}.</li>
+<li>Direcciones totales: {1:NUMERICAL:=[total_ips]:0}.</li>
+<li>Direcciones útiles asignables: {1:NUMERICAL:=[usable_hosts]:0}.</li></ul>"""),
+        ("Subnetting 2 · Límites de la subred", """<p>Usa la estación <strong>[host_ip]/[prefix]</strong> del ejercicio anterior.</p><ol>
+<li>Tamaño del bloque en el cuarto octeto: {1:NUMERICAL:=[block_size]:0}.</li>
+<li>Dirección de red: {1:SHORTANSWER:=[net_ip]}.</li>
+<li>Primera IP asignable: {1:SHORTANSWER:=[first_ip]}.</li>
+<li>Última IP asignable: {1:SHORTANSWER:=[last_ip]}.</li>
+<li>Dirección de broadcast: {1:SHORTANSWER:=[bcast_ip]}.</li></ol>"""),
+        ("Subnetting 3 · VLSM y eficiencia", """<p>Divide el bloque <strong>[base_vlsm_net]</strong> mediante VLSM sin solapamientos, empezando por la dirección más baja.</p><ul>
+<li>Desarrollo necesita [req_A] hosts: prefijo /{1:NUMERICAL:=[prefix_A]:0}, red {1:SHORTANSWER:=[net_A]}.</li>
+<li>Soporte necesita [req_B] hosts: prefijo /{1:NUMERICAL:=[prefix_B]:0}, red {1:SHORTANSWER:=[net_B]}.</li>
+<li>El enlace WAN necesita 2 hosts: prefijo /{1:NUMERICAL:=[prefix_C]:0}, red {1:SHORTANSWER:=[net_C]}.</li></ul>
+<p>¿Cuántas direcciones útiles quedan sin asignar en A y B? {1:NUMERICAL:=[waste_total]:0}.</p>"""),
+        ("Subnetting 4 · Enrutamiento y conectividad", """<p>El host <strong>[host_ip]/[prefix]</strong> envía tráfico unicast a <strong>[host2_ip]</strong>, cuya máscara es coherente con su red.</p>
+<p>¿Qué mecanismo usa el host emisor?</p><p>{1:MULTICHOICE_S:=[comunicacion]~[distractor_com]}</p>
+<p>Si ambos equipos comparten red, el emisor resuelve la MAC mediante ARP en el segmento local. Si pertenecen a subredes distintas, envía la trama a la MAC del Default Gateway.</p>"""),
+    ],
+    "en": [
+        ("Subnetting 1 · Mask and capacity", """<p>A network interface has IP address and CIDR prefix <strong>[host_ip]/[prefix]</strong>.</p>
+<p>Complete the basic parameters:</p><ul>
+<li>Host bits: {1:NUMERICAL:=[bits_host]:0}.</li>
+<li>Dotted-decimal subnet mask: {1:SHORTANSWER:=[mask_str]}.</li>
+<li>Total addresses: {1:NUMERICAL:=[total_ips]:0}.</li>
+<li>Usable host addresses: {1:NUMERICAL:=[usable_hosts]:0}.</li></ul>"""),
+        ("Subnetting 2 · Subnet boundaries", """<p>Use the workstation <strong>[host_ip]/[prefix]</strong> from the previous question.</p><ol>
+<li>Block size in the fourth octet: {1:NUMERICAL:=[block_size]:0}.</li>
+<li>Network address: {1:SHORTANSWER:=[net_ip]}.</li>
+<li>First assignable IP: {1:SHORTANSWER:=[first_ip]}.</li>
+<li>Last assignable IP: {1:SHORTANSWER:=[last_ip]}.</li>
+<li>Broadcast address: {1:SHORTANSWER:=[bcast_ip]}.</li></ol>"""),
+        ("Subnetting 3 · VLSM and efficiency", """<p>Subnet <strong>[base_vlsm_net]</strong> with VLSM, without overlap, starting at the lowest available address.</p><ul>
+<li>Development needs [req_A] hosts: prefix /{1:NUMERICAL:=[prefix_A]:0}, network {1:SHORTANSWER:=[net_A]}.</li>
+<li>Support needs [req_B] hosts: prefix /{1:NUMERICAL:=[prefix_B]:0}, network {1:SHORTANSWER:=[net_B]}.</li>
+<li>The WAN link needs 2 hosts: prefix /{1:NUMERICAL:=[prefix_C]:0}, network {1:SHORTANSWER:=[net_C]}.</li></ul>
+<p>How many usable addresses remain unassigned in A and B? {1:NUMERICAL:=[waste_total]:0}.</p>"""),
+        ("Subnetting 4 · Routing and connectivity", """<p>Host <strong>[host_ip]/[prefix]</strong> sends unicast traffic to <strong>[host2_ip]</strong>, whose mask matches its network.</p>
+<p>Which mechanism does the sending host use?</p><p>{1:MULTICHOICE_S:=[comunicacion]~[distractor_com]}</p>
+<p>When both devices share a network, the sender resolves the MAC address with ARP on the local segment. For another subnet, it sends the frame to the Default Gateway MAC address.</p>"""),
+    ],
+}
 
 SCRIPT_STEPS = {
     "01_morfologia": {
@@ -299,16 +414,98 @@ def demo_plots(item, source, lang):
 def numericaljps_demo_plots(root):
     """Share exercise 7 previews with the plot guide."""
     context = json.loads((root / "assets/examples/numericaljps_14857.json").read_text(encoding="utf-8"))
-    return dict(demo_plots(EXAMPLES[-1], {"context": context}, "es"))
+    item = next(example for example in EXAMPLES if example["folder"] == "07_numericaljps_demo")
+    return dict(demo_plots(item, {"context": context}, "es"))
+
+
+def subnetting_script(lang):
+    """Return the shared-context source with labels in the selected language."""
+    if lang == "es":
+        return SUBNETTING_SCRIPT
+    return (SUBNETTING_SCRIPT
+            .replace("// Inicialización determinista por usuario e intento",
+                     "// Deterministic per-user and per-attempt initialization")
+            .replace("// --- BLOQUE 1 Y 2: Escenario base de subred fija ---",
+                     "// --- BLOCKS 1 AND 2: Fixed-size subnet scenario ---")
+            .replace("// --- BLOQUE 3: Escenario VLSM progresivo ---",
+                     "// --- BLOCK 3: Progressive VLSM scenario ---")
+            .replace("// --- BLOQUE 4: Diagnóstico de conectividad L2 vs L3 ---",
+                     "// --- BLOCK 4: Layer 2 vs Layer 3 connectivity ---")
+            .replace("Directa a nivel 2 (mismo segmento, resolución vía ARP)",
+                     "Direct at layer 2 (same segment, ARP resolution)")
+            .replace("Enrutada a nivel 3 (reenvío a través del Default Gateway)",
+                     "Routed at layer 3 (forwarded through the Default Gateway)"))
+
+
+def coordinated_quiz_section(lang):
+    """Render the four-question shared-context subnetting seminar example."""
+    spanish = lang == "es"
+    item = next(example for example in EXAMPLES if example.get("coordinated"))
+    title, subject, description = item[lang]
+    rows = [
+        ("1", "Subnetting 1 · Máscara y capacidad", "Análisis CIDR y capacidad de hosts", "12 min",
+         "host_ip, prefix, bits_host, mask_str, total_ips, usable_hosts"),
+        ("2", "Subnetting 2 · Límites de la subred", "Red, broadcast y rango asignable", "18 min",
+         "host_ip, prefix, block_size, net_ip, bcast_ip, first_ip, last_ip"),
+        ("3", "Subnetting 3 · VLSM y eficiencia", "Dimensionamiento VLSM y desperdicio", "18 min",
+         "base_vlsm_net, req_A, prefix_A, net_A, req_B, prefix_B, net_B, prefix_C, net_C, waste_total"),
+        ("4", "Subnetting 4 · Enrutamiento y conectividad", "Decisión entre ARP local y Default Gateway", "12 min",
+         "host_ip, prefix, host2_ip, comunicacion, distractor_com"),
+    ]
+    if not spanish:
+        rows = [
+            ("1", "Subnetting 1 · Mask and capacity", "CIDR analysis and host capacity", "12 min",
+             "host_ip, prefix, bits_host, mask_str, total_ips, usable_hosts"),
+            ("2", "Subnetting 2 · Subnet boundaries", "Network, broadcast and assignable range", "18 min",
+             "host_ip, prefix, block_size, net_ip, bcast_ip, first_ip, last_ip"),
+            ("3", "Subnetting 3 · VLSM and efficiency", "VLSM sizing and address waste", "18 min",
+             "base_vlsm_net, req_A, prefix_A, net_A, req_B, prefix_B, net_B, prefix_C, net_C, waste_total"),
+            ("4", "Subnetting 4 · Routing and connectivity", "Choose local ARP or the Default Gateway", "12 min",
+             "host_ip, prefix, host2_ip, comunicacion, distractor_com"),
+        ]
+    questioncards = []
+    for (qtitle, qhtml), row in zip(SUBNETTING_QUESTIONS[lang], rows):
+        questioncards.append(
+            f'<details class="coordinated-question"><summary>{escape(qtitle)}</summary>'
+            f'<p><b>{"Variables de salida" if spanish else "Output variables"}:</b> '
+            f'<code>{escape(row[4])}</code></p>{qhtml}</details>'
+        )
+    table_rows = "".join(
+        f'<tr><td>{number}</td><td>{escape(name)}</td><td>{escape(stage)}</td>'
+        f'<td>{duration}</td></tr>' for number, name, stage, duration, _vars in rows
+    )
+    prefix = "08" if spanish else "08"
+    return (
+        f'<section class="example-tutorial coordinated-example" id="example-{item["folder"]}">'
+        f'<div class="example-heading"><span class="tag">{escape(subject)}</span>'
+        f'<h2>{prefix} · {escape(title)}</h2></div><p>{escape(description)}</p>'
+        f'<p>{"El quiz usa un UUID de contexto compartido por las cuatro preguntas. La semilla combina usuario e intento: las cuatro fases usan la misma topología y cada estudiante obtiene una variante reproducible." if spanish else "All four questions reference one shared context UUID. The seed combines user and attempt, so the four stages use the same topology while each student gets a reproducible variant."}</p>'
+        f'<div class="table-scroll"><table class="reference-table"><thead><tr>'
+        f'<th>{"Paso" if spanish else "Stage"}</th><th>{"Título" if spanish else "Question"}</th>'
+        f'<th>{"Objetivo pedagógico" if spanish else "Learning step"}</th>'
+        f'<th>{"Tiempo" if spanish else "Time"}</th></tr></thead><tbody>{table_rows}</tbody></table></div>'
+        f'<h3>{"Contexto JPScript compartido" if spanish else "Shared JPScript context"}</h3>'
+        f'<p>{"Crea un contexto nuevo desde el gestor, pega este código y selecciona el mismo UUID en cada pregunta MAJPScript." if spanish else "Create a context in the manager, paste this source, and select the same UUID in all four MAJPScript questions."}</p>'
+        f'<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code">{highlight_jps(subnetting_script(lang))}</code></pre></details>'
+        f'<h3>{"Preguntas MAJPScript" if spanish else "MAJPScript questions"}</h3>'
+        f'<p>{"Cada bloque se pega en el texto de una pregunta MAJPScript. Los campos Cloze usan referencias a variables del contexto." if spanish else "Paste each block into the question text of a MAJPScript question. The Cloze fields use context-variable references."}</p>'
+        + "".join(questioncards) +
+        f'<h3>{"Puesta en marcha del seminario" if spanish else "Seminar setup"}</h3>'
+        f'<ol class="example-steps"><li>{"Crea el contexto «Seminario Subnetting IPv4» y copia su UUID." if spanish else "Create the “IPv4 Subnetting Seminar” context and copy its UUID."}</li>'
+        f'<li>{"Crea las cuatro preguntas MAJPScript en la misma categoría y vincula a todas el contexto compartido." if spanish else "Create the four MAJPScript questions in one category and link each to the shared context."}</li>'
+        f'<li>{"Añádelas al quiz en orden y configura una pregunta por página para guiar la progresión." if spanish else "Add them to the quiz in order and set one question per page to guide progression."}</li>'
+        f'<li>{"Usa retroalimentación inmediata o modo adaptativo para revisar cada fase durante la sesión de 60 minutos." if spanish else "Use immediate feedback or adaptive mode to review each stage during the 60-minute session."}</li></ol>'
+        f'</section>'
+    )
 
 
 def examples_page(root, lang):
     spanish = lang == "es"
     enhanced_link = ("../" if spanish else "") + ENHANCED
-    intro = ("Siete ejercicios para comenzar: seis preguntas MAJPScript, incluido un circuito RLC aleatorio, "
-             "y una pregunta numericaljps real con cinco plots. Cada caso muestra el JPScript, el plot y el enunciado." if spanish else
-             "Seven exercises to get started: six MAJPScript questions, including a random RLC circuit, "
-             "and a real numericaljps question with five plots. Each shows its JPScript, plot and question text.")
+    intro = ("Ocho ejemplos para comenzar: preguntas MAJPScript y numericaljps con contextos reutilizables, "
+             "datos CSV, gráficos interactivos y un quiz coordinado de cuatro fases." if spanish else
+             "Eight examples to get started: MAJPScript and numericaljps questions with reusable contexts, "
+             "CSV data, interactive plots and a four-stage coordinated quiz.")
     caveat = ("El circuito usa funciones analíticas MathPlot y las variables escalares de cada intento. "
              "Los cinco ejemplos CSV muestran datos fijos. El ejemplo 7 muestra cuatro plots originales; la serie grafff se ilustra con los valores literales de sus variables." if spanish else
               "The circuit uses analytical MathPlot functions with scalar values from each attempt. "
@@ -327,6 +524,9 @@ def examples_page(root, lang):
     parts.append('</nav>')
     with zipfile.ZipFile(root / SOURCE) as bundle:
         for number, item in enumerate(EXAMPLES, 1):
+            if item.get("coordinated"):
+                parts.append(coordinated_quiz_section(lang))
+                continue
             title, subject, explanation = item[lang]
             source = read_example(bundle, item)
             previews = demo_plots(item, source, lang)
@@ -360,9 +560,9 @@ def examples_page(root, lang):
                              ('Captura de la pregunta renderizada en Moodle' if spanish else
                               'Screenshot of the rendered Moodle question') + '</summary>' +
                              f'<div class="example-preview-scroll"><figure><img src="{screenshot}" '
-                             f'alt="{("Pregunta numericaljps 14857 renderizada con cuatro plots" if spanish else "Rendered numericaljps question 14857 with four plots")}" loading="lazy">' +
-                             '<figcaption>' + ('Previsualización real de la pregunta 14857' if spanish else
-                                               'Real preview of question 14857') + '</figcaption></figure></div></details>')
+                             f'alt="{("Esta pregunta numericaljps renderizada con cuatro plots" if spanish else "This numericaljps question rendered with four plots")}" loading="lazy">' +
+                             '<figcaption>' + ('Previsualización real de esta pregunta' if spanish else
+                                               'Real preview of this question') + '</figcaption></figure></div></details>')
             parts.append('<div class="example-source-grid">')
             if item["folder"] == "06_circuitos":
                 parts.append('<p class="example-demo-note">' +
@@ -413,6 +613,21 @@ def build_enhanced_examples(root):
 
         for number, item in enumerate(EXAMPLES, 1):
             base = PREFIX + f'{number:02d}_{item["folder"].split("_", 1)[1]}/'
+            if item.get('coordinated'):
+                context = {
+                    'name': 'Seminario Subnetting IPv4',
+                    'description': 'Contexto compartido para cuatro preguntas MAJPScript de subnetting IPv4.',
+                    'script': SUBNETTING_SCRIPT,
+                    'files': {},
+                    'plots': {},
+                }
+                add_file(base + 'contexto.jps', SUBNETTING_SCRIPT)
+                add_file(base + 'contexto_importable.json', json.dumps(context, ensure_ascii=False, indent=2) + '\n')
+                for index, (_title, question) in enumerate(SUBNETTING_QUESTIONS['es'], 1):
+                    add_file(base + f'pregunta_{index}.html', question + '\n')
+                add_file(base + 'LEEME.txt',
+                         'Importa contexto_importable.json en el gestor de contextos y vincula su UUID a las cuatro preguntas MAJPScript.\n')
+                continue
             source = read_example(original, item)
             if item['folder'] == '07_numericaljps_demo':
                 context = source['context']

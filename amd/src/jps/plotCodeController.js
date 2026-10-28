@@ -80,6 +80,40 @@ define([
             !['__proto__', 'constructor', 'prototype'].includes(id);
     }
 
+    function parsePlotRecord(parsed, fallbackEngine) {
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+            throw new Error('El plot debe ser un objeto JSON.');
+        }
+        const wrapped = Object.prototype.hasOwnProperty.call(parsed, 'definition') ||
+            Object.prototype.hasOwnProperty.call(parsed, 'engine');
+        const engine = wrapped ? parsed.engine : fallbackEngine;
+        const definition = wrapped ? parsed.definition : parsed;
+        if (!['mathplot', 'plotly', 'iframe'].includes(engine)) {
+            throw new Error('engine debe ser "mathplot", "plotly" o "iframe".');
+        }
+        if (!definition || Array.isArray(definition) || typeof definition !== 'object') {
+            throw new Error('definition debe ser un objeto JSON.');
+        }
+        if (Object.prototype.hasOwnProperty.call(definition, 'name') ||
+                Object.prototype.hasOwnProperty.call(definition, 'engine')) {
+            throw new Error('name y engine deben estar fuera de definition.');
+        }
+        if (engine === 'plotly' && (!definition.figure || !Array.isArray(definition.figure.data))) {
+            throw new Error('Un Plotly necesita figure.data como array.');
+        }
+        if (engine === 'mathplot' && definition.samples && !Array.isArray(definition.samples)) {
+            throw new Error('samples debe ser un array.');
+        }
+        if (engine === 'iframe' && !(typeof definition.url === 'string' || isRef(definition.url))) {
+            throw new Error('El iframe necesita una URL literal o una referencia a outputvars.');
+        }
+        if (engine === 'iframe' && definition.params && (typeof definition.params !== 'object' ||
+                (Array.isArray(definition.params) && definition.params.length > 0))) {
+            throw new Error('params debe ser un objeto de parámetros de URL.');
+        }
+        return {engine, definition};
+    }
+
     function askEngine() {
         return new Promise(resolve => {
             const overlay = document.createElement('div');
@@ -90,6 +124,16 @@ define([
             dialog.setAttribute('aria-modal', 'true');
             const heading = document.createElement('h2');
             heading.textContent = 'Añadir plot';
+            const nameLabel = document.createElement('label');
+            nameLabel.textContent = 'Nombre del plot';
+            const nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.className = 'form-control';
+            nameInput.value = uniqueId('mathplot');
+            nameLabel.appendChild(nameInput);
+            const error = document.createElement('div');
+            error.setAttribute('role', 'alert');
+            error.style.color = '#b00020';
             const actions = document.createElement('div');
             actions.className = 'jps-add-plot-actions';
             const previous = document.activeElement;
@@ -101,20 +145,56 @@ define([
             }
             function keydown(event) { if (event.key === 'Escape') { close(null); } }
             [['mathplot', 'Añadir Mathplot'], ['plotly', 'Añadir Plotly'],
-                ['iframe', 'Añadir URL externo'], [null, 'Cancelar']].forEach(([value, label]) => {
+                ['iframe', 'Añadir URL externo']].forEach(([value, label]) => {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = value ? 'btn btn-primary' : 'btn btn-outline-secondary';
+                button.className = 'btn btn-primary';
                 button.textContent = label;
-                button.onclick = () => close(value);
+                button.onclick = () => {
+                    const id = nameInput.value.trim();
+                    if (!validId(id) || Object.prototype.hasOwnProperty.call(context.plots, id)) {
+                        error.textContent = 'El nombre debe ser válido, único y no estar vacío.';
+                        return;
+                    }
+                    close({engine: value, id});
+                };
                 actions.appendChild(button);
             });
-            dialog.append(heading, actions);
+            const paste = document.createElement('button');
+            paste.type = 'button';
+            paste.className = 'btn btn-outline-secondary';
+            paste.title = 'Pegar definición de plot';
+            paste.setAttribute('aria-label', 'Pegar definición de plot');
+            paste.innerHTML = '<i class="fa fa-clipboard" aria-hidden="true"></i>';
+            paste.onclick = async() => {
+                const id = nameInput.value.trim();
+                if (!validId(id) || Object.prototype.hasOwnProperty.call(context.plots, id)) {
+                    error.textContent = 'El nombre debe ser válido, único y no estar vacío.';
+                    return;
+                }
+                try {
+                    if (!navigator.clipboard || !navigator.clipboard.readText) {
+                        throw new Error('El navegador no permite leer el portapapeles.');
+                    }
+                    const pasted = JSON.parse(await navigator.clipboard.readText());
+                    const record = parsePlotRecord(pasted);
+                    close({record, id});
+                } catch (ex) {
+                    error.textContent = 'No se pudo pegar la definición: ' + ex.message;
+                }
+            };
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn btn-outline-secondary';
+            cancel.textContent = 'Cancelar';
+            cancel.onclick = () => close(null);
+            actions.append(paste, cancel);
+            dialog.append(heading, nameLabel, error, actions);
             overlay.appendChild(dialog);
             overlay.onclick = event => { if (event.target === overlay) { close(null); } };
             document.body.appendChild(overlay);
             document.addEventListener('keydown', keydown);
-            actions.firstChild.focus();
+            nameInput.focus();
         });
     }
 
@@ -123,15 +203,15 @@ define([
         if (!ids().length && SourceEditor.locateCollection(context.script || '')) {
             throw new Error('Migra primero los plotdefs existentes desde el botón Migrar del panel Plots.');
         }
-        const engine = await askEngine();
-        if (!engine) { return; }
-        const id = window.prompt('Identificador único del plot:', uniqueId(engine));
-        if (id === null) { return; }
-        const name = id.trim();
-        if (!validId(name) || Object.prototype.hasOwnProperty.call(context.plots, name)) {
-            window.alert('El identificador debe ser único y no estar vacío.');
+        const selection = await askEngine();
+        if (!selection) { return; }
+        const {id: name} = selection;
+        if (selection.record) {
+            context.plots[name] = selection.record;
+            notify();
             return;
         }
+        const engine = selection.engine;
         if (engine === 'iframe') {
             IframePlotEditor.open({name, url: '', params: {}, 'aspect-ratio': '16:9'}, definition => {
                 context.plots[name] = {engine: 'iframe', definition};
@@ -354,37 +434,19 @@ define([
         dialog.append(title, host, error, actions);
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
-        const model = monaco.editor.createModel(JSON.stringify(entry.definition, null, 2), 'json');
+        // Show the stored plot record as a whole so the JSON can be copied and
+        // pasted between contexts without losing its renderer type.
+        const model = monaco.editor.createModel(JSON.stringify({engine: entry.engine,
+            definition: entry.definition}, null, 2), 'json');
         const editor = monaco.editor.create(host, {model, automaticLayout: true, minimap: {enabled: false},
             scrollBeyondLastLine: false});
         function close() { editor.dispose(); model.dispose(); overlay.remove(); }
         cancel.onclick = close;
         apply.onclick = () => {
             try {
-                const value = JSON.parse(editor.getValue());
-                if (!value || Array.isArray(value) || typeof value !== 'object') {
-                    throw new Error('La definición debe ser un objeto JSON.');
-                }
-                if (Object.prototype.hasOwnProperty.call(value, 'name') ||
-                        Object.prototype.hasOwnProperty.call(value, 'engine')) {
-                    throw new Error('El identificador y el motor se editan fuera de la definición JSON.');
-                }
-                if (entry.engine === 'plotly' && (!value.figure || !Array.isArray(value.figure.data))) {
-                    throw new Error('Un Plotly necesita figure.data como array.');
-                }
-                if (entry.engine === 'mathplot' && value.samples && !Array.isArray(value.samples)) {
-                    throw new Error('samples debe ser un array.');
-                }
-                if ((entry.engine === 'iframe' || value.type === 'iframe') &&
-                        !(typeof value.url === 'string' || isRef(value.url))) {
-                    throw new Error('El iframe necesita una URL literal o una referencia a outputvars.');
-                }
-                if ((entry.engine === 'iframe' || value.type === 'iframe') && value.params &&
-                        (typeof value.params !== 'object' ||
-                            (Array.isArray(value.params) && value.params.length > 0))) {
-                    throw new Error('params debe ser un objeto de parámetros de URL.');
-                }
-                entry.definition = value;
+                const record = parsePlotRecord(JSON.parse(editor.getValue()), entry.engine);
+                entry.definition = record.definition;
+                entry.engine = record.engine;
                 close();
                 notify();
             } catch (ex) { error.textContent = ex.message; }

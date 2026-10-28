@@ -91,6 +91,18 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertCount(1, jpscontextmanager::get_user_collection((int)$USER->id));
     }
 
+    public function test_regular_save_preserves_persistent_plot_definitions(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = $this->context();
+        $saved = json_decode(\qtype_numericaljps\external\controller_jps::save_jpscontext(
+            SITEID, $context->to_json()), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(json_decode($context->to_json(), true)['plots'], $saved['plots']);
+        $reloaded = jpscontextmanager::get_context_by_id((int)$saved['ctx_id']);
+        $this->assertSame($context->plots, $reloaded->plots);
+    }
+
     public function test_import_cannot_replace_another_users_context(): void {
         $this->resetAfterTest();
         $this->setAdminUser();

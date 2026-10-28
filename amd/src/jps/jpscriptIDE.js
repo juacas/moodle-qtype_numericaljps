@@ -18,10 +18,11 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/plotBindings',
   'qtype_numericaljps/jps/plotFunctionScope',
   'qtype_numericaljps/jps/plotFullscreen',
+  'qtype_numericaljps/jps/mathPlotWidget',
   'qtype_numericaljps/contextdiff',
 ],
 (Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController, PlotBindings,
-  PlotFunctionScope, PlotFullscreen, ContextDiff) => {
+  PlotFunctionScope, PlotFullscreen, MathPlotWidget, ContextDiff) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -113,7 +114,7 @@ define('jpscriptIDE', [
         ]));
     }
 
-    let lastPlotDefs = {};
+    let lastPlotDefs = [];
     let commandHistory = [];
     let historyIndex = -1;
     let breakpoints = new Set();
@@ -378,132 +379,121 @@ define('jpscriptIDE', [
       }
       panel.style.display = 'flex';
       clearPlots();
-      require(['qtype_numericaljps/jps/mathPlotWidget'], function (MathPlotWidget) {
-        lastPlotDefs.forEach((def, i) => {
-          const box = document.createElement('div');
-          box.className = 'plot-widget-box';
-          box.dataset.plotId = def.name || 'Plot #' + (i + 1);
-          const title = document.createElement('div');
-          title.className = 'plot-widget-title';
-          const nameGroup = document.createElement('span');
-          nameGroup.className = 'plot-widget-name';
-          const label = document.createElement('span');
-          const id = def.name || 'Plot #' + (i + 1);
-          label.textContent = id + (def.title ? ' - ' + def.title : '');
-          const canRename = PlotCodeController.ids().includes(id);
-          if (canRename) {
-            label.title = 'Doble clic para cambiar el identificador';
-            label.ondblclick = () => PlotCodeController.rename(id);
-          }
-          nameGroup.appendChild(label);
-          if (canRename) {
-            const rename = document.createElement('button');
-            rename.type = 'button';
-            rename.className = 'icon-btn plot-name-edit';
-            rename.textContent = '✎';
-            rename.title = 'Cambiar el nombre del plot';
-            rename.setAttribute('aria-label', 'Cambiar el nombre del plot ' + id);
-            rename.onclick = event => {
-              event.stopPropagation();
-              const previousIds = PlotCodeController.ids();
-              PlotCodeController.rename(id);
-              const currentIds = PlotCodeController.ids();
-              if (currentIds.length !== previousIds.length || currentIds.includes(id)) { return; }
-              lastPlotDefs = currentIds.map(plotId => PlotCodeController.resolved(plotId));
-              renderPlots();
-            };
-            nameGroup.appendChild(rename);
-          }
-          title.appendChild(nameGroup);
-          const actions = document.createElement('span');
-          let editButton = null;
-            const edit = document.createElement('button');
-            edit.type = 'button';
-            edit.className = 'icon-btn';
-            edit.textContent = 'Editar';
-            edit.title = 'Editar este plot';
-            edit.disabled = true;
-            edit.onclick = () => PlotCodeController.editPlotByName(id).catch(error => {
-              window.console.error('Unable to edit plot configuration.', error);
-              window.alert(error.message);
-            });
-            actions.appendChild(edit);
-            const source = document.createElement('button');
-            source.type = 'button';
-            source.className = 'icon-btn';
-            source.textContent = '</>';
-            source.title = 'Editar código fuente de este plot';
-            source.disabled = !PlotCodeController.ids().includes(id);
-            source.onclick = () => PlotCodeController.source(id);
-            actions.appendChild(source);
-            // The renderer or the MathPlot path registers the definition after rendering.
-            editButton = edit;
-          const remove = document.createElement('button');
-          remove.type = 'button';
-          remove.className = 'icon-btn';
-          remove.title = 'Remove this plot';
-          remove.textContent = '✖';
-          remove.disabled = !PlotCodeController.ids().includes(id);
-          remove.onclick = () => PlotCodeController.remove(id);
-          actions.appendChild(remove);
-          title.appendChild(actions);
-          const canvas = document.createElement('div');
-          canvas.className = 'plot-widget-canvas';
-          box.appendChild(title);
-          box.appendChild(canvas);
-          el('plotsContainer').appendChild(box);
-          if (def.__error) {
-            canvas.textContent = def.__error;
-            const isUrlPlot = def.engine === 'iframe' || def.type === 'iframe';
-            edit.disabled = !isUrlPlot || !PlotCodeController.ids().includes(id);
-            edit.title = isUrlPlot ? 'Corregir la URL o sus parámetros' :
-              'Corrige las referencias desde el código fuente';
-            return;
-          }
-          const opts = Object.assign({
-            width: 'auto',
-            height: 'auto',
-            autoScale: true,
-            showGrid: true,
-            margin: { top: 15, right: 20, bottom: 40, left: 40 },
-            highlightAxes: true,
-            highlightAxesColor: '#333',
-            highlightAxesWidth: 2,
-            highlightAxesOpacity: 0.8,
-            enableZoomPan: true,
-            zoomScaleExtent: [1, 10],
-            axes: { xLabel: 'x', yLabel: 'f(x)' },
-            showCursorReadout: true
-          }, def, {jpsFunctionDefinitions: currentPlotFunctionDefinitions[id] || []});
-          let rendering;
-          try {
-            rendering = new MathPlotWidget(canvas, opts, i,
-              PlotFunctionScope.forPlot(currentOutputVars, opts, opts.jpsFunctionDefinitions));
-          } catch (error) {
-            canvas.textContent = error.message;
-            editButton.disabled = !(def.engine === 'iframe' || def.type === 'iframe') ||
-              !PlotCodeController.ids().includes(id);
-            return;
-          }
-          if (String(def.engine || 'mathplot').toLowerCase() === 'mathplot' && def.type !== 'iframe') {
-            PlotCodeController.registerResolvedPlot(def, next => rendering.update(next), i);
-          }
-          if (editButton) {
-            Promise.resolve(rendering).then(() => {
-              editButton.disabled = !PlotCodeController.ids().includes(id);
-            }).catch(error => {
-              window.console.error('Unable to render chart.', error);
-              editButton.title = error.message;
-            });
-          }
-        });
-        restoreScroll();
-      }, function(error) {
-        plotsContainer.textContent = 'No se pudo cargar el renderizador de plots: ' +
-          (error.message || String(error));
-        window.console.error('Unable to load plot renderer.', error);
-        restoreScroll();
+      lastPlotDefs.forEach((def, i) => {
+        const box = document.createElement('div');
+        box.className = 'plot-widget-box';
+        box.dataset.plotId = def.name || 'Plot #' + (i + 1);
+        const title = document.createElement('div');
+        title.className = 'plot-widget-title';
+        const nameGroup = document.createElement('span');
+        nameGroup.className = 'plot-widget-name';
+        const label = document.createElement('span');
+        const id = def.name || 'Plot #' + (i + 1);
+        label.textContent = id + (def.title ? ' - ' + def.title : '');
+        const canRename = PlotCodeController.ids().includes(id);
+        if (canRename) {
+          label.title = 'Doble clic para cambiar el identificador';
+          label.ondblclick = () => PlotCodeController.rename(id);
+        }
+        nameGroup.appendChild(label);
+        if (canRename) {
+          const rename = document.createElement('button');
+          rename.type = 'button';
+          rename.className = 'icon-btn plot-name-edit';
+          rename.textContent = '✎';
+          rename.title = 'Cambiar el nombre del plot';
+          rename.setAttribute('aria-label', 'Cambiar el nombre del plot ' + id);
+          rename.onclick = event => {
+            event.stopPropagation();
+            // The controller's change callback refreshes the panel.
+            PlotCodeController.rename(id);
+          };
+          nameGroup.appendChild(rename);
+        }
+        title.appendChild(nameGroup);
+        const actions = document.createElement('span');
+        let editButton = null;
+          const edit = document.createElement('button');
+          edit.type = 'button';
+          edit.className = 'icon-btn';
+          edit.textContent = 'Editar';
+          edit.title = 'Editar este plot';
+          edit.disabled = true;
+          edit.onclick = () => PlotCodeController.editPlotByName(id).catch(error => {
+            window.console.error('Unable to edit plot configuration.', error);
+            window.alert(error.message);
+          });
+          actions.appendChild(edit);
+          const source = document.createElement('button');
+          source.type = 'button';
+          source.className = 'icon-btn';
+          source.textContent = '</>';
+          source.title = 'Editar código fuente de este plot';
+          source.disabled = !PlotCodeController.ids().includes(id);
+          source.onclick = () => PlotCodeController.source(id);
+          actions.appendChild(source);
+          // The renderer or the MathPlot path registers the definition after rendering.
+          editButton = edit;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'icon-btn';
+        remove.title = 'Remove this plot';
+        remove.textContent = '✖';
+        remove.disabled = !PlotCodeController.ids().includes(id);
+        remove.onclick = () => PlotCodeController.remove(id);
+        actions.appendChild(remove);
+        title.appendChild(actions);
+        const canvas = document.createElement('div');
+        canvas.className = 'plot-widget-canvas';
+        box.appendChild(title);
+        box.appendChild(canvas);
+        el('plotsContainer').appendChild(box);
+        if (def.__error) {
+          canvas.textContent = def.__error;
+          const isUrlPlot = def.engine === 'iframe' || def.type === 'iframe';
+          edit.disabled = !isUrlPlot || !PlotCodeController.ids().includes(id);
+          edit.title = isUrlPlot ? 'Corregir la URL o sus parámetros' :
+            'Corrige las referencias desde el código fuente';
+          return;
+        }
+        const opts = Object.assign({
+          width: 'auto',
+          height: 'auto',
+          autoScale: true,
+          showGrid: true,
+          margin: { top: 15, right: 20, bottom: 40, left: 40 },
+          highlightAxes: true,
+          highlightAxesColor: '#333',
+          highlightAxesWidth: 2,
+          highlightAxesOpacity: 0.8,
+          enableZoomPan: true,
+          zoomScaleExtent: [1, 10],
+          axes: { xLabel: 'x', yLabel: 'f(x)' },
+          showCursorReadout: true
+        }, def, {jpsFunctionDefinitions: currentPlotFunctionDefinitions[id] || []});
+        let rendering;
+        try {
+          rendering = new MathPlotWidget(canvas, opts, i,
+            PlotFunctionScope.forPlot(currentOutputVars, opts, opts.jpsFunctionDefinitions));
+        } catch (error) {
+          canvas.textContent = error.message;
+          editButton.disabled = !(def.engine === 'iframe' || def.type === 'iframe') ||
+            !PlotCodeController.ids().includes(id);
+          return;
+        }
+        if (String(def.engine || 'mathplot').toLowerCase() === 'mathplot' && def.type !== 'iframe') {
+          PlotCodeController.registerResolvedPlot(def, next => rendering.update(next), i);
+        }
+        if (editButton) {
+          Promise.resolve(rendering).then(() => {
+            editButton.disabled = !PlotCodeController.ids().includes(id);
+          }).catch(error => {
+            window.console.error('Unable to render chart.', error);
+            editButton.title = error.message;
+          });
+        }
       });
+      restoreScroll();
     }
 
     /**

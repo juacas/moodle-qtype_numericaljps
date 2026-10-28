@@ -28,13 +28,17 @@ Their third-party license references are in `assets/vendor/NOTICE.txt`.
 
 The **Examples** page uses `assets/ejemplos_majpscript.zip` for exercises 1–6
 and `assets/examples/numericaljps_14857.json` plus its question source for
-exercise 7. The build creates `assets/ejemplos_majpscript_con_plots.zip` with
+example 7. Example 8 is a coordinated IPv4 subnetting seminar: one shared
+context feeds four MAJPScript questions. The build creates
+`assets/ejemplos_majpscript_con_plots.zip` with
 importable contexts and question text. Exercise 1 is a seeded series RLC circuit
 with three analytical MathPlot functions bound to attempt scalars; exercises
 2–6 use fixed CSV data. Exercise 7 demonstrates a numericaljps question with
 four live plots (grafff, Funciones, Areas and iFrameSimuladores), a fifth 3D
-Plotly definition in its importable context, and a numerical answer. The tutorial shows each script, plot
-definition, attachment when present, and question.
+Plotly definition in its importable context, and a numerical answer. Example 8
+includes the shared JPScript source, four Cloze question texts and an importable
+context. The Examples navigation menu links to each example. The tutorial shows
+each script, plot definition, attachment when present, and question.
 
 The screenshots in `assets/images/screenshots/` were captured from the local
 Moodle installation using the actual context manager, JPScript IDE, MathPlot

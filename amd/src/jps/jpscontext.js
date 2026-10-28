@@ -20,7 +20,11 @@ define([], () => {
       this.script = data.script ?? '';
       this.input_vars = data.input_vars ?? {};
       this.files = data.files ?? {};
-      this.plots = data.plots ?? {};
+      // Plots are a name-keyed map. Some Moodle JSON round trips decode an
+      // empty object as an empty PHP/JavaScript array; normalize it here so
+      // adding string keys survives clone()/JSON.stringify().
+      this.plots = data.plots && typeof data.plots === 'object' ?
+        (Array.isArray(data.plots) ? Object.assign({}, data.plots) : data.plots) : {};
       this.output_vars = data.output_vars ?? {};
       this.output_console = data.output_console ?? [];
       this.output_plots = data.output_plots ?? [];

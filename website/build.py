@@ -6,7 +6,7 @@ import re
 import shutil
 from html import escape
 from pathlib import Path
-from examples import examples_page, build_enhanced_examples, numericaljps_demo_plots
+from examples import EXAMPLES, examples_page, build_enhanced_examples, numericaljps_demo_plots
 
 ROOT = Path(__file__).resolve().parent
 PACKAGE_ROOT = ROOT.parent / "JPScript" / "FunctionPackages"
@@ -309,7 +309,7 @@ outputvars = [resistance, tolerance, voltage, current];</code></pre><p>Both call
 <p>See the <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/mathplotWidget.md">MathPlot reference</a> and <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/plotly.md">Plotly notes</a> for the complete renderer options.</p>
 """),
 "language": ("JPScript language reference", "Syntax, types, complete function catalogue, matrices and attached datasets.", REFERENCE_EN),
-"examples": ("Examples", "Seven MAJPScript and numericaljps exercises with random models, CSV data and interactive plots.", examples_page(ROOT, "en")),
+"examples": ("Examples", "Eight examples with reusable contexts, CSV data, interactive plots and a coordinated subnetting quiz.", examples_page(ROOT, "en")),
 "students": ("For students", "Read generated values, explore plots and submit an answer in Moodle.", """
 <p class="lead">Numerical JPScript and MAJPScript questions are answered through the familiar Moodle question page. The script runs behind the scenes to create the values for your attempt.</p><ol class="steps"><li><b>Read the scenario.</b> Check all values, units and rounding instructions.</li><li><b>Explore the plot.</b> Use zoom and pan controls where available. Reset the view if you lose the original scale.</li><li><b>Calculate your result.</b> Keep track of units and significant figures. Follow the requested answer format.</li><li><b>Enter and submit.</b> Complete the one numerical field or every embedded Cloze field, then submit as instructed by your teacher.</li></ol><figure><img src="assets/images/screenshots/majpscript-preview-answers.png" alt="Actual MAJPScript question showing the signal plot and numeric response fields"><figcaption>Real MAJPScript preview · signal plot and response fields</figcaption></figure><div class="note"><b>Plots are aids</b><p>Read axis labels and units carefully. A plotted curve may use rounded display values while grading uses the full calculated result.</p></div>
 """),
@@ -466,7 +466,7 @@ outputvars = [resistencia, tolerancia, voltaje, corriente];</code></pre><p>Las d
 <p>Consulta las <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/mathplotWidget.md">opciones completas de MathPlot</a> y la <a href="https://github.com/juacas/moodle-qtype_numericaljps/blob/main/docs/plotly.md">documentación de Plotly</a>.</p>
 """),
 "language": ("Referencia del lenguaje JPScript", "Sintaxis, tipos, catálogo de funciones, matrices y datos adjuntos.", REFERENCE_ES),
-"examples": ("Ejemplos", "Siete ejercicios MAJPScript y numericaljps con modelos aleatorios, datos CSV y gráficos interactivos.", examples_page(ROOT, "es")),
+"examples": ("Ejemplos", "Ocho ejemplos con contextos reutilizables, datos CSV, gráficos interactivos y un quiz coordinado de subnetting.", examples_page(ROOT, "es")),
 "students": ("Para estudiantes", "Consulta valores, explora gráficos y responde en Moodle.", """
 <p class="lead">Las preguntas Numerical JPScript y MAJPScript se responden en la página habitual de Moodle. El script se ejecuta en segundo plano para generar los valores de tu intento.</p><ol class="steps"><li><b>Lee el escenario.</b> Comprueba los valores, unidades e instrucciones de redondeo.</li><li><b>Explora el gráfico.</b> Usa zoom y desplazamiento si están disponibles. Restablece la vista si pierdes la escala.</li><li><b>Calcula el resultado.</b> Controla las unidades y cifras significativas. Sigue el formato pedido.</li><li><b>Introduce y envía.</b> Completa el campo numérico o todos los campos Cloze incrustados y entrega el intento según las instrucciones docentes.</li></ol><figure><img src="../assets/images/screenshots/majpscript-preview-answers.png" alt="Pregunta MAJPScript real con gráfico de señal y campos numéricos"><figcaption>Previsualización real de MAJPScript · señal y respuestas</figcaption></figure><div class="note"><b>Los plots son una ayuda</b><p>Lee con atención los nombres de ejes y unidades. El gráfico puede mostrar valores redondeados y la calificación usar el resultado completo.</p></div>
 """),
@@ -491,7 +491,7 @@ def real_plot_guide(lang):
                      f'<div id="guide-plot-{name}" class="plot-host example-chart" '
                      f'data-real-plot="{name}" aria-label="{escape(name)}"></div>'
                      f'<p class="muted">{caption}</p></article>')
-    math = ('<h3>' + ('Tres ejemplos del contexto 14857' if spanish else 'Three examples from context 14857') +
+    math = ('<h3>' + ('Tres ejemplos de esta pregunta' if spanish else 'Three examples from this question') +
             '</h3><div class="example-plot-gallery">' + ''.join(cards) + '</div>' +
             '<p><a href="examples.html#example-07_numericaljps_demo">' +
             ('Ver el JPScript y las definiciones →' if spanish else 'See the JPScript and definitions →') +
@@ -507,7 +507,7 @@ def real_plot_guide(lang):
     return math, external, '<script type="application/json" id="real-plot-guide-data">' + payload + '</script>'
 
 
-TEACHER_PAGES = ("majpscript", "cases", "contexts", "ide", "plots", "language", "examples")
+TEACHER_PAGES = ("majpscript", "cases", "contexts", "ide", "plots", "language")
 
 
 def site_navigation(lang, key):
@@ -516,20 +516,35 @@ def site_navigation(lang, key):
     primary = []
     for page in ("home", "teachers", "students", "admins"):
         current = ' aria-current="page"' if key == page else ""
-        active = key == page or (page == "teachers" and key in TEACHER_PAGES)
+        active = key == page or (page == "teachers" and (key in TEACHER_PAGES or key == "examples"))
         primary.append(
             f'<a class="{"active" if active else ""}" '
             f'href="{"index" if page == "home" else page}.html"{current}>'
             f'{escape(labels[page])}</a>'
         )
     secondary = []
-    if key == "teachers" or key in TEACHER_PAGES:
+    if key == "teachers" or key in TEACHER_PAGES or key == "examples":
         for child in TEACHER_PAGES:
             current = ' aria-current="page"' if key == child else ""
             secondary.append(
                 f'<a class="{"active" if key == child else ""}" href="{child}.html"{current}>'
                 f'{escape(labels[child])}</a>'
             )
+        spanish = lang == "es"
+        example_children = []
+        for item in EXAMPLES:
+            label = item["es" if spanish else "en"][0]
+            example_children.append(
+                f'<a href="examples.html#example-{escape(item["folder"])}">{escape(label)}</a>'
+            )
+        all_examples = "Todos los ejemplos" if spanish else "All examples"
+        menu_label = "Ejemplos" if spanish else "Examples"
+        open_attr = " open" if key == "examples" else ""
+        secondary.append(
+            f'<details class="nav-dropdown"{open_attr}><summary>{menu_label}</summary>'
+            f'<div class="nav-dropdown-menu"><a href="examples.html">{all_examples}</a>'
+            f'{"".join(example_children)}</div></details>'
+        )
     return "".join(primary), "".join(secondary)
 
 

@@ -535,6 +535,8 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
         function create() {
             const url = new URL(options.editorUrl, window.location.href);
             url.searchParams.set('jpscontextid', 'new');
+            const initialName = search.value.trim();
+            if (initialName) { url.searchParams.set('name', initialName); }
             const child = window.open(url.toString(), '_blank');
             if (!child) { Notification.alert(t('error'), t('popupblocked'), t('close')); return; }
             child.applyContextResult = async saved => {
