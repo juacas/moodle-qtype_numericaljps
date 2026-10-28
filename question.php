@@ -245,7 +245,12 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $this->ap->get_point() . '$' . $this->ap->get_separator()
         );
         // TODO: Add jpscript vars if step does not already have them.
-        $executedctx = self::compute_attempt_variables($this, $step, $variant, 0);
+        // An embedded MAJPScript answer sees the snapshot already written by
+        // its parent through the step adapter. Reuse it instead of executing
+        // the same context and attempting to persist prefixed copies.
+        $executedctx = jps_context_service::has_attempt_snapshot($step)
+            ? null
+            : self::compute_attempt_variables($this, $step, $variant, 0);
         if ($executedctx !== null) {
             $snapshot = jps_context_service::snapshot_from_context($executedctx);
             jps_context_service::write_attempt_snapshot($step, $snapshot);

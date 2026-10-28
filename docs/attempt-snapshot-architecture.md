@@ -71,7 +71,7 @@ On `apply_attempt_state()`, each question type obtains `snapshot_from_attempt($s
 
 For older steps that lack function metadata, `snapshot_from_attempt()` calls the Numerical JPScript plot recovery helper. It keeps the saved plot records and output values and attempts to compile missing MathPlot functions from the linked context's current script. This is compatibility recovery, not a replay of the old JPScript run. If the context source has changed since the attempt was made, reconstructed definitions can differ from the original; newly created attempts store the function metadata directly.
 
-On `update_attempt_state_data_for_new_version()`, the question types may run the context for a newer version and merge the resulting attempt state. `merge_attempt_state()` fills missing root snapshot values. majpscript also calls `copy_attempt_state_to_subquestion()` for each wrapped subquestion so the fields supplied to Moodle's prefixed subquestion state follow the same service-owned list. These version-update paths are distinct from ordinary attempt review.
+On `update_attempt_state_data_for_new_version()`, the question types may run the context for a newer version and merge the resulting attempt state. `merge_attempt_state()` fills missing root snapshot values. MAJPScript calls `merge_subquestion_attempt_state()` to retain shared JPScript fields at the root and apply Moodle's prefix only to state owned by an embedded answer. This avoids duplicating the snapshot and keeps every persisted name within Moodle's 32-character limit. These version-update paths are distinct from ordinary attempt review.
 
 ## Integration example
 
@@ -96,7 +96,7 @@ For context selection and lifecycle outside an attempt, use `add_question_contex
 
 - majpscript still extends Moodle's `qtype_multianswer` and uses Numerical JPScript for embedded numerical questions. Its parser/form still call `qtype_numericaljps::is_valid_number()` and its question type handles wrapped `question_numericaljps` records. The refactor isolates the **context and render-state protocol**, not the entire question type.
 - `jps_context_service` still delegates execution and placeholder rendering to `qtype_numericaljps_question` internally. That delegation is intentional while the external call surface remains stable.
-- `attempt_initializer` currently writes four prefixed majpscript fields directly for saved quiz attempts. Future changes to the snapshot field set must check that persistence path as well as the service and the majpscript adapter. This is a remaining protocol duplication.
+- `attempt_initializer` updates the root snapshot after Moodle assigns the persisted usage and step identifiers. Embedded MAJPScript answers read that shared root state through their adapter; they do not store prefixed snapshot copies.
 - The local context ID, version, plot records, and function metadata are attempt data. Do not substitute the latest live context outputs into an existing attempt during normal review.
 - majpscript requires the Numerical JPScript release containing this API (`2026102603` or newer), and the Moodle runtime must satisfy Numerical JPScript's own version requirements.
 

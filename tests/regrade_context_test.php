@@ -92,7 +92,7 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
 
         $step = $this->get_question_attempt()->get_step(0);
         $this->assertSame(2, (int)$step->get_qt_var('_jps_version'));
-        $this->assertSame($step->get_qt_var('_jps_vars'), $step->get_qt_var('_sub1_jps_vars'));
+        $this->assertNull($step->get_qt_var('_sub1_jps_vars'));
         $this->assertEquals(2.5, json_decode($step->get_qt_var('_jps_vars'), true)['value']);
         $this->check_current_mark(0);
         $this->assertStringContainsString('2.5', $this->get_question_attempt()->get_question_summary());

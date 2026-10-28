@@ -113,7 +113,7 @@ final class attempt_initializer_test extends \advanced_testcase {
         $vars = json_decode($step->get_qt_var('_jps_vars'), true);
         $this->assertSame((int)$attempt->uniqueid, (int)$vars['attemptid']);
         $this->assertSame((int)$step->get_id(), (int)$vars['attemptstepid']);
-        $this->assertSame($step->get_qt_var('_jps_vars'), $step->get_qt_var('sub1__jps_vars'));
+        $this->assertNull($step->get_qt_var('sub1__jps_vars'));
         $this->assertStringContainsString((string)$attempt->uniqueid, $qa->get_question_summary());
         $standardstep = \question_engine::load_questions_usage_by_activity($attempt->uniqueid)
             ->get_question_attempt(2)->get_step(0);

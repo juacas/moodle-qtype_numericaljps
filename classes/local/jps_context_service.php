@@ -188,6 +188,11 @@ class jps_context_service {
         }
     }
 
+    /** Whether the step already exposes a saved parent JPScript snapshot. */
+    public static function has_attempt_snapshot(\question_attempt_step $step): bool {
+        return $step->get_qt_var(attempt_render_snapshot::FIELD_VARS) !== null;
+    }
+
     /** Get plot records saved in an attempt. */
     public static function attempt_plots(?\question_attempt_step $step): array {
         self::ensure_question_api();
@@ -252,13 +257,33 @@ class jps_context_service {
         return $data;
     }
 
-    /** Copy the root snapshot fields through Moodle's subquestion prefix adapter. */
+    /**
+     * Merge state returned by an embedded question into its parent step.
+     *
+     * Snapshot fields remain at the root because they are shared by every
+     * embedded answer. Only state owned by the child receives Moodle's prefix.
+     */
+    public static function merge_subquestion_attempt_state(array $data, array $subquestiondata,
+            \question_attempt_step_subquestion_adapter $substep): array {
+        foreach ($subquestiondata as $name => $value) {
+            if (self::is_attempt_state_field($name)) {
+                $data[$name] ??= $value;
+            } else {
+                $data[$substep->add_prefix($name)] = $value;
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * Remove legacy prefixed snapshot copies produced by older consumers.
+     *
+     * @deprecated since 2026-10-28. Use merge_subquestion_attempt_state().
+     */
     public static function copy_attempt_state_to_subquestion(array $data,
             \question_attempt_step_subquestion_adapter $substep): array {
         foreach (self::attempt_state_fields() as $name) {
-            if (array_key_exists($name, $data)) {
-                $data[$substep->add_prefix($name)] = $data[$name];
-            }
+            unset($data[$substep->add_prefix($name)]);
         }
         return $data;
     }
