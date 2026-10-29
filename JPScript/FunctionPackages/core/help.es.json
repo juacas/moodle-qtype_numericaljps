@@ -79,7 +79,7 @@
   },
   "round": {
     "signature": "round(númeroOArray, decimales?)",
-    "description": "redondea un número complejo o cada elemento de un array; por defecto, cero decimales.",
+    "description": "redondea un número complejo o cada elemento de un array; los decimales deben ser enteros y por defecto son cero.",
     "example": "r = round(3.14159, 2);",
     "output": "r = 3.14"
   },

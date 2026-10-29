@@ -15,7 +15,7 @@ final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
             'math.acos' => ['function' => 'acos', 'extension' => 'standard'],
             'math.atan' => ['function' => 'atan', 'extension' => 'standard'],
             'math.sqrt' => ['function' => 'sqrt', 'extension' => 'standard'],
-            'math.pow' => ['function' => 'pow', 'extension' => 'standard'],
+            'math.pow' => ['method' => 'JPScriptPhpMathPackage::realPow'],
             'math.log' => ['function' => 'log', 'extension' => 'standard'],
             'math.exp' => ['function' => 'exp', 'extension' => 'standard'],
             'math.abs' => ['function' => 'abs', 'extension' => 'standard'],
@@ -24,6 +24,11 @@ final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
             'math.random' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'rand', 'extension' => 'random'],
             'math.seedRandom' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'srand', 'extension' => 'random'],
         ];
+    }
+
+    /** Compute a real power with the same zero and integer-power rules as JPScript. */
+    public static function realPow(float $base, float $exponent): float {
+        return Complex::pow(Complex::create($base, 0), Complex::create($exponent, 0))->toNumber();
     }
 
     /**

@@ -467,7 +467,7 @@ class BuiltinFunctions {
      * @param mixed $args
      */
     public static function round($num, $precision = 0) {
-        $precision = isset($precision) ? (int)JPScripter::toNumber($precision) : 0;
+        $precision = isset($precision) ? JPScripter::toInteger($precision, 'round: precisión') : 0;
         if (is_array($num)) {
             $result = [];
             foreach ($num as $n) {

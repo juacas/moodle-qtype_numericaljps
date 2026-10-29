@@ -53,7 +53,7 @@ final class JPScriptCorePackage extends JPScriptAbstractFunctionPackage {
                 $message = isset($args[0]) ? JPScripter::toString($args[0]) : null;
                 throw new HaltExecution($message);
             case 'bp':
-                $minimum = isset($args[0]) ? (int)JPScripter::toNumber($args[0]) : 0;
+                $minimum = isset($args[0]) ? JPScripter::toInteger($args[0], 'bp: paso mínimo') : 0;
                 if ($context->getStepCount() > $minimum) {
                     throw new HaltExecution('BP Reached');
                 }

@@ -1,7 +1,7 @@
 {
   "intdiv": {
     "signature": "intdiv(a, b)",
-    "description": "cociente entero de dos enteros; división por cero produce error.",
+    "description": "cociente de dos enteros reales; argumentos fraccionarios o división por cero producen error.",
     "example": "q = intdiv(7, 2);",
     "output": "q = 3"
   },
@@ -115,9 +115,9 @@
   },
   "pow": {
     "signature": "pow(base, exponente)",
-    "description": "potencia compleja.",
+    "description": "potencia real o compleja, equivalente al operador ^; 0^0 y cero con exponente negativo o complejo producen error.",
     "example": "p = pow(2, 3);",
-    "output": "p ≈ 8"
+    "output": "p = 8"
   },
   "log": {
     "signature": "log(z)",

@@ -1,0 +1,26 @@
+{
+  "bit.and": {
+    "signature": "bit.and(a, b)",
+    "description": "AND bit a bit de dos enteros con signo. Los argumentos y el resultado deben ser enteros seguros.",
+    "example": "valor = bit.and(12, 10);",
+    "output": "valor = 8"
+  },
+  "bit.or": {
+    "signature": "bit.or(a, b)",
+    "description": "OR bit a bit de dos enteros con signo. Los argumentos y el resultado deben ser enteros seguros.",
+    "example": "valor = bit.or(12, 10);",
+    "output": "valor = 14"
+  },
+  "bit.xor": {
+    "signature": "bit.xor(a, b)",
+    "description": "OR exclusivo bit a bit de dos enteros con signo. Los argumentos y el resultado deben ser enteros seguros.",
+    "example": "valor = bit.xor(12, 10);",
+    "output": "valor = 6"
+  },
+  "bit.not": {
+    "signature": "bit.not(valor)",
+    "description": "Complemento bit a bit de un entero con signo, igual a -valor - 1. El argumento y el resultado deben ser enteros seguros.",
+    "example": "valor = bit.not(12);",
+    "output": "valor = -13"
+  }
+}

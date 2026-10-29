@@ -1,7 +1,7 @@
 {
   "math.intdiv": {
     "signature": "math.intdiv(a, b)",
-    "description": "PHP integer division.",
+    "description": "integer quotient of two real integers; rejects fractional arguments and division by zero.",
     "example": "q = math.intdiv(7, 2);",
     "output": "q = 3"
   },
@@ -49,8 +49,8 @@
   },
   "math.pow": {
     "signature": "math.pow(base, exponent)",
-    "description": "PHP real power; use numeric strings when passing JPScript numeric literals.",
-    "example": "p = math.pow(\"2\", \"3\");",
+    "description": "real power; rejects complex results, 0^0 and zero with a negative exponent.",
+    "example": "p = math.pow(2, 3);",
     "output": "p = 8"
   },
   "math.log": {

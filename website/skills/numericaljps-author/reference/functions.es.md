@@ -168,7 +168,7 @@ m = max(3, 8, 2);
 
 **round(númeroOArray, decimales?)**
 
-redondea un número complejo o cada elemento de un array; por defecto, cero decimales.
+redondea un número complejo o cada elemento de un array; los decimales deben ser enteros y por defecto son cero.
 
 ```jps
 r = round(3.14159, 2);
@@ -438,7 +438,7 @@ fechas = data.parseTimes(["2026-10-18T22:00:00.000Z"], "Y-m-d\\TH:i:s.v\\Z", "UT
 
 **intdiv(a, b)**
 
-cociente entero de dos enteros; división por cero produce error.
+cociente de dos enteros reales; argumentos fraccionarios o división por cero producen error.
 
 ```jps
 q = intdiv(7, 2);
@@ -666,13 +666,13 @@ t = tanh(1);
 
 **pow(base, exponente)**
 
-potencia compleja.
+potencia real o compleja, equivalente al operador ^; 0^0 y cero con exponente negativo o complejo producen error.
 
 ```jps
 p = pow(2, 3);
 ```
 
-**Resultado:** `p ≈ 8`
+**Resultado:** `p = 8`
 
 ### `log`
 
@@ -746,6 +746,56 @@ seedRandom(userid + attemptid);
 ```
 
 **Resultado:** `null; generador inicializado con una semilla reproducible para este usuario e intento.`
+
+## Lógica de bits
+
+### `bit.and`
+
+**bit.and(a, b)**
+
+AND bit a bit de dos enteros con signo. Los argumentos y el resultado deben ser enteros seguros.
+
+```jps
+valor = bit.and(12, 10);
+```
+
+**Resultado:** `valor = 8`
+
+### `bit.or`
+
+**bit.or(a, b)**
+
+OR bit a bit de dos enteros con signo. Los argumentos y el resultado deben ser enteros seguros.
+
+```jps
+valor = bit.or(12, 10);
+```
+
+**Resultado:** `valor = 14`
+
+### `bit.xor`
+
+**bit.xor(a, b)**
+
+OR exclusivo bit a bit de dos enteros con signo. Los argumentos y el resultado deben ser enteros seguros.
+
+```jps
+valor = bit.xor(12, 10);
+```
+
+**Resultado:** `valor = 6`
+
+### `bit.not`
+
+**bit.not(valor)**
+
+Complemento bit a bit de un entero con signo, igual a -valor - 1. El argumento y el resultado deben ser enteros seguros.
+
+```jps
+valor = bit.not(12);
+```
+
+**Resultado:** `valor = -13`
 
 ## Cadenas
 
@@ -1141,7 +1191,7 @@ t = date.strtotime("2026-01-15");
 
 **math.intdiv(a, b)**
 
-división entera de PHP.
+cociente de dos enteros reales; rechaza argumentos fraccionarios y la división por cero.
 
 ```jps
 q = math.intdiv(7, 2);
@@ -1237,10 +1287,10 @@ r = math.sqrt(9);
 
 **math.pow(base, exponente)**
 
-potencia real de PHP; use cadenas numéricas si parte de literales JPScript.
+potencia real; rechaza resultados complejos, 0^0 y cero con exponente negativo.
 
 ```jps
-p = math.pow("2", "3");
+p = math.pow(2, 3);
 ```
 
 **Resultado:** `p = 8`

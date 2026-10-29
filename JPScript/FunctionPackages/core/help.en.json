@@ -79,7 +79,7 @@
   },
   "round": {
     "signature": "round(numberOrArray, decimals?)",
-    "description": "Rounds a complex number or each array element; defaults to zero decimal places.",
+    "description": "Rounds a complex number or each array element; decimals must be an integer and defaults to zero.",
     "example": "r = round(3.14159, 2);",
     "output": "r = 3.14"
   },

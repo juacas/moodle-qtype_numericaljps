@@ -161,6 +161,8 @@ resultado = doble(4);
 
 Los números de JPScript se representan con `Complex`. El intérprete convierte automáticamente los `int` y `float` de las variables de entrada y de los resultados de funciones PHP, también dentro de arrays anidados. Conserva las claves, las cadenas numéricas, los booleanos y `null`. Al llamar a una función PHP con parámetros `int` o `float`, convierte de nuevo los valores reales al tipo requerido; un valor con parte imaginaria no puede convertirse a real. Estas reglas se centralizan en `JPScripter::normalizeNumbers()` y en el adaptador de llamadas PHP, documentados con PHPDoc.
 
+Los argumentos enteros, como los de `intdiv`, `random`, el número de decimales de `round` y las longitudes de cadenas, deben ser enteros reales finitos dentro del rango admitido. Los valores fraccionarios producen error y no se truncan; utilice explícitamente `floor`, `ceil` o `round` para convertirlos. `^` y `pow` comparten las reglas de potencia real y compleja y evalúan los exponentes enteros por cuadrados. Ambos rechazan `0^0` y la potencia de cero con exponente negativo o no real. `math.pow` acepta argumentos reales y exige un resultado real.
+
 Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Las funciones con prefijo se llaman con punto, por ejemplo `str.upper("hola")`. El anexo al final del README detalla los parámetros y aporta un ejemplo de cada función registrada.
 
 | Grupo | Funciones |
@@ -168,6 +170,7 @@ Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScr
 | Salida y control | `print(...)` escribe en la consola; `halt(mensaje)` termina; `info()` da metadatos, `info("functions")` enumera los nombres disponibles. `bp(pasos)` es una ayuda interna para los puntos de interrupción del IDE. |
 | Conversión y arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)`, `range(inicio, fin, paso)`, `sample(array, nombreFuncion)`. |
 | Matemáticas | `min(...)`, `max(...)`, `round(x, decimales)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)`, `seedRandom(semilla)`. |
+| Lógica de bits | `bit.and(a,b)`, `bit.or(a,b)`, `bit.xor(a,b)`, `bit.not(valor)`. |
 | Vectores y matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, muestra)`, `vec.stddev(v, muestra)`, `vec.min(v)`, `vec.max(v)`, `vec.size(datos)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(datos,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
 | Adjuntos (`data.`) | `load(nombre, omitirCabecera)`, `column(matriz, índice)` (**Caducada**), `attribute(array, ruta)`, `loadNumber(nombre, columna, omitirCabecera)`, `loadTimes(nombreCsv, columna, formato, omitirCabecera)`, `loadAttribute(nombre, ruta)`, `parseTimes(textos, formato, zonaHoraria)`. |
 | Cadenas (`str.`) | `len`, `strpos`, `stripos`, `strrpos`, `substr`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `explode`, `implode`, `join`, `replace`, `repeat`, `split`, `strcmp`, `strncmp`, `strcasecmp`, `substr_count`, `chunk_split`, `printf`, `intval`, `floatval`, `val`, `is_numeric`, `number_format`. |
@@ -378,13 +381,24 @@ Este catálogo corresponde a los nombres devueltos por `info("functions")` en es
 | `data.loadTimes` | `(nombreCsv, columna, formato, omitirCabecera?)`: carga la columna CSV indicada por ordinal desde 1 como fechas y devuelve cadenas ISO 8601 UTC. `"timestamp"` convierte segundos Unix enteros; los demás formatos siguen los tokens PHP. | `fechas = data.loadTimes("fechas.csv", 1, "Y-m-d\\TH:i:s.v\\Z", true);` |
 | `data.loadAttribute` | `(nombreJson, ruta)`: carga un array JSON y extrae directamente el atributo indicado de cada objeto. | `nombres = data.loadAttribute("personas.json", "nombre");` |
 
+### Lógica de bits
+
+Las funciones operan sobre enteros con signo en complemento a dos. Los argumentos y los resultados deben estar entre `-(2^53-1)` y `2^53-1` y dentro del rango entero de PHP, para que los números de JPScript los representen sin ambigüedad. Las fracciones, valores no reales y resultados fuera de rango producen error. Para complementar un valor sin signo de ancho fijo se puede aplicar una máscara: `bit.and(bit.not(12), 255)` devuelve `243`.
+
+| Función | Parámetros y funcionamiento | Ejemplo y resultado |
+| --- | --- | --- |
+| `bit.and` | `(a, b)`: AND bit a bit. | `valor = bit.and(12, 10);` → `8` |
+| `bit.or` | `(a, b)`: OR bit a bit. | `valor = bit.or(12, 10);` → `14` |
+| `bit.xor` | `(a, b)`: OR exclusivo bit a bit. | `valor = bit.xor(12, 10);` → `6` |
+| `bit.not` | `(valor)`: complemento bit a bit, igual a `-valor - 1`. | `valor = bit.not(12);` → `-13` |
+
 ### Matemáticas y números complejos
 
 Las funciones de esta tabla sin prefijo usan la implementación de números complejos de JPScript cuando corresponde. `log` es logaritmo decimal; `ln` es logaritmo natural.
 
 | Función | Parámetros y funcionamiento | Ejemplo |
 | --- | --- | --- |
-| `intdiv` | `(a, b)`: cociente entero de dos enteros; división por cero produce error. | `q = intdiv(7, 2);` |
+| `intdiv` | `(a, b)`: cociente de dos enteros reales; los argumentos fraccionarios y la división por cero producen error. | `q = intdiv(7, 2);` |
 | `abs` | `(z)`: módulo de un número complejo. | `m = abs(3+4i);` |
 | `abs2` | `(z)`: cuadrado del módulo. | `m2 = abs2(3+4i);` |
 | `arg` | `(z)`: argumento o ángulo de `z`, en radianes. | `a = arg(1+1i);` |
@@ -403,7 +417,7 @@ Las funciones de esta tabla sin prefijo usan la implementación de números comp
 | `sinh` | `(z)`: seno hiperbólico complejo. | `s = sinh(1);` |
 | `cosh` | `(z)`: coseno hiperbólico complejo. | `c = cosh(1);` |
 | `tanh` | `(z)`: tangente hiperbólica compleja. | `t = tanh(1);` |
-| `pow` | `(base, exponente)`: potencia compleja. | `p = pow(2, 3);` |
+| `pow` | `(base, exponente)`: potencia real o compleja, equivalente a `^`; `0^0` produce error. | `p = pow(2, 3);` |
 | `log` | `(z)`: logaritmo complejo en base 10. | `l = log(100);` |
 | `ln` | `(z)`: logaritmo complejo natural. | `l = ln(e);` |
 | `logbase` | `(z, base)`: logaritmo complejo de `z` en la base indicada. | `l = logbase(8, 2);` |
@@ -461,7 +475,7 @@ Este grupo usa funciones matemáticas reales de PHP. A diferencia de `sin`, `sqr
 
 | Función | Parámetros y funcionamiento | Ejemplo |
 | --- | --- | --- |
-| `math.intdiv` | `(a, b)`: división entera de PHP. | `q = math.intdiv(7, 2);` |
+| `math.intdiv` | `(a, b)`: división de dos enteros reales; rechaza valores fraccionarios. | `q = math.intdiv(7, 2);` |
 | `math.sin` | `(x)`: seno real, en radianes. | `s = math.sin(1);` |
 | `math.cos` | `(x)`: coseno real, en radianes. | `c = math.cos(1);` |
 | `math.tan` | `(x)`: tangente real, en radianes. | `t = math.tan(1);` |
@@ -469,7 +483,7 @@ Este grupo usa funciones matemáticas reales de PHP. A diferencia de `sin`, `sqr
 | `math.acos` | `(x)`: arco coseno real. | `a = math.acos(0.5);` |
 | `math.atan` | `(x)`: arco tangente real. | `a = math.atan(1);` |
 | `math.sqrt` | `(x)`: raíz cuadrada real; un argumento negativo no da un número complejo. | `r = math.sqrt(9);` |
-| `math.pow` | `(base, exponente)`: potencia real de PHP; use cadenas numéricas si parte de literales JPScript. | `p = math.pow("2", "3");` |
+| `math.pow` | `(base, exponente)`: potencia real; rechaza resultados complejos y `0^0`. | `p = math.pow(2, 3);` |
 | `math.log` | `(x, base?)`: logaritmo natural o de la base indicada. | `l = math.log(8, 2);` |
 | `math.exp` | `(x)`: exponencial real. | `v = math.exp(1);` |
 | `math.abs` | `(x)`: valor absoluto real. | `v = math.abs(-3);` |

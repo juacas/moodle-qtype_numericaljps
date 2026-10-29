@@ -78,9 +78,9 @@ final class numeric_normalization_test extends \basic_testcase {
 
     public function test_php_integer_and_float_parameters_accept_runtime_numbers(): void {
         $script = 'quotient = intdiv(integer, 2); sine = math.sin(decimal); '
-            . 'text = str.repeat("x", 2.9); seedRandom(integer); dice = random(1, 1); '
+            . 'text = str.repeat("x", 2); seedRandom(integer); dice = random(1, 1); '
             . 'isnumber = str.is_numeric(integer); parsed = str.intval(integer); '
-            . 'nativefloat = str.floatval(decimal);';
+            . 'nativefloat = str.floatval(decimal); roundeddown = floor(2.9); explicit = str.intval(2.9);';
         $result = (new \JPScripterInterpreter($script))->runScript((object)[
             'vars' => ['integer' => 7, 'decimal' => 0.5],
         ]);
@@ -93,6 +93,8 @@ final class numeric_normalization_test extends \basic_testcase {
         $this->assertTrue($result->vars['isnumber']);
         $this->assertSame(7.0, $result->vars['parsed']->toNumber());
         $this->assertSame(0.5, $result->vars['nativefloat']->toNumber());
+        $this->assertSame(2.0, $result->vars['roundeddown']->toNumber());
+        $this->assertSame(2.0, $result->vars['explicit']->toNumber());
     }
 
     public function test_non_real_values_are_rejected_by_real_php_functions(): void {
@@ -100,6 +102,19 @@ final class numeric_normalization_test extends \basic_testcase {
 
         $this->assertTrue($result->terminated);
         $this->assertStringContainsString('non-zero imaginary part', $result->error);
+    }
+
+    public function test_integer_parameters_reject_nonintegral_values_without_truncation(): void {
+        foreach (['intdiv(226,15.9)', 'math.intdiv(7,2.5)', 'intdiv(7,1i)', 'intdiv(null,2)',
+                'str.repeat("x",2.9)', 'str.substr("abc",1.5)', 'str.number_format(1,1.5)',
+                'str.chunk_split("abc",1.5)', 'round(1.23,1.5)', 'seedRandom(1.5)',
+                'math.toBaseString(2.5,2)', 'math.toBaseString(2,2.5)', 'math.toBaseString(2,2,1.5)',
+                'math.parseBaseInt("10",2.5)', 'bp(1.5)'] as $expression) {
+            $result = (new \JPScripterInterpreter('value = ' . $expression . ';'))
+                ->runScript((object)['vars' => []]);
+            $this->assertTrue($result->terminated, $expression);
+            $this->assertStringContainsString('entero', $result->error, $expression);
+        }
     }
 
     public function test_array_range_bound_reports_a_type_error(): void {

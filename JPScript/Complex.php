@@ -922,7 +922,8 @@ class Complex implements JsonSerializable {
     /**
      * Power of two Complex values.
      *
-     * Computes z1^z2 using exponential/logarithmic form.
+     * Uses real arithmetic or integer exponentiation where possible, and the
+     * principal complex logarithm for the remaining cases.
      * Returns a Complex value.
      */
     public static function pow(Complex $c1, Complex $c2): Complex {
@@ -935,15 +936,39 @@ class Complex implements JsonSerializable {
         $bi = $c2->getIm();
 
         if ($ar == 0.0 && $ai == 0.0) {
-            $r = $i = 0.0;
-        } else {
-            $logr = log($c1->abs());
-            $theta = $c1->arg();
-            $rho = exp($logr * $br - $bi * $theta);
-            $beta = $theta * $br + $bi * $logr;
-            $r = $rho * cos($beta);
-            $i = $rho * sin($beta);
+            if ($br == 0.0 && $bi == 0.0) {
+                throw new Complex_Exception('0^0 is indeterminate.');
+            }
+            if ($bi != 0.0 || $br < 0.0) {
+                throw new Complex_Exception('Zero cannot be raised to a negative or non-real exponent.');
+            }
+            return new Complex(0.0, 0.0);
         }
+        if ($bi == 0.0 && is_finite($br) && floor($br) == $br) {
+            $exponent = abs($br);
+            $factor = $br < 0 ? ($ai == 0.0 ? new Complex(1.0 / $ar, 0.0) :
+                self::div(new Complex(1.0, 0.0), $c1)) : $c1;
+            $result = new Complex(1.0, 0.0);
+            while ($exponent >= 1.0) {
+                if (fmod($exponent, 2.0) == 1.0) {
+                    $result = self::mult($result, $factor);
+                }
+                $exponent = floor($exponent / 2.0);
+                if ($exponent >= 1.0) { $factor = self::mult($factor, $factor); }
+            }
+            return $result;
+        }
+        if ($ai == 0.0 && $bi == 0.0 && $ar > 0.0) {
+            return new Complex(pow($ar, $br), 0.0);
+        }
+        $logr = log($c1->abs());
+        // The principal branch uses +π on the negative real axis, regardless
+        // of the sign of a zero imaginary component produced by unary minus.
+        $theta = $ai == 0.0 && $ar < 0.0 ? M_PI : $c1->arg();
+        $rho = exp($logr * $br - $bi * $theta);
+        $beta = $theta * $br + $bi * $logr;
+        $r = $rho * cos($beta);
+        $i = $rho * sin($beta);
         return new Complex($r, $i);
     }
 
@@ -1008,19 +1033,7 @@ class Complex implements JsonSerializable {
         } elseif (!is_numeric($real)) {
             throw new InvalidArgumentException("An real number is needed as second parameter");
         } else {
-            $ar = $c1->getReal();
-            $ai = $c1->getIm();
-            if ($ar == 0 && $ai == 0) {
-                $r = $i = 0.0;
-            } else {
-                $logr = log($c1->abs());
-                $theta = $c1->arg();
-                $rho = exp($logr * $real);
-                $beta = $theta * $real;
-                $r = $rho * cos($beta);
-                $i = $rho * sin($beta);
-            }
-            return new Complex($r, $i);
+            return self::pow($c1, new Complex($real, 0));
         }
     }
 }

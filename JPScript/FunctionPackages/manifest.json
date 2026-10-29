@@ -3,6 +3,7 @@
   {"id": "vec", "class": "JPScriptVectorPackage", "file": "VectorPackage.php", "title": {"en": "Vectors and matrices", "es": "Vectores y matrices"}},
   {"id": "data", "class": "JPScriptDataPackage", "file": "DataPackage.php", "title": {"en": "Attached data and date series", "es": "Adjuntos y series de fechas"}},
   {"id": "complexmath", "class": "JPScriptComplexMathPackage", "file": "ComplexMathPackage.php", "title": {"en": "Complex mathematics", "es": "Matemáticas complejas"}},
+  {"id": "bit", "class": "JPScriptBitPackage", "file": "BitPackage.php", "title": {"en": "Bitwise logic", "es": "Lógica de bits"}},
   {"id": "str", "class": "JPScriptStringPackage", "file": "StringPackage.php", "title": {"en": "Strings", "es": "Cadenas"}},
   {"id": "date", "class": "JPScriptDatePackage", "file": "DatePackage.php", "title": {"en": "Dates", "es": "Fechas"}},
   {"id": "math", "class": "JPScriptPhpMathPackage", "file": "PhpMathPackage.php", "title": {"en": "PHP real mathematics", "es": "Matemáticas reales de PHP"}}

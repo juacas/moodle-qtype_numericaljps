@@ -168,7 +168,7 @@ m = max(3, 8, 2);
 
 **round(numberOrArray, decimals?)**
 
-Rounds a complex number or each array element; defaults to zero decimal places.
+Rounds a complex number or each array element; decimals must be an integer and defaults to zero.
 
 ```jps
 r = round(3.14159, 2);
@@ -442,7 +442,7 @@ fechas = data.parseTimes(["2026-10-18T22:00:00.000Z"], "Y-m-d\\TH:i:s.v\\Z", "UT
 
 **intdiv(a, b)**
 
-Integer quotient; division by zero raises an error.
+integer quotient of two real integers; fractional arguments or division by zero raise an error.
 
 ```jps
 q = intdiv(7, 2);
@@ -670,13 +670,13 @@ t = tanh(1);
 
 **pow(base, exponent)**
 
-Complex power.
+real or complex power, equivalent to the ^ operator; 0^0 and zero with a negative or complex exponent raise an error.
 
 ```jps
 p = pow(2, 3);
 ```
 
-**Output:** `p ≈ 8`
+**Output:** `p = 8`
 
 ### `log`
 
@@ -750,6 +750,56 @@ seedRandom(userid + attemptid);
 ```
 
 **Output:** `null; generator initialized with a reproducible seed for this user and attempt.`
+
+## Bitwise logic
+
+### `bit.and`
+
+**bit.and(a, b)**
+
+Bitwise AND of two signed integers. Inputs and result must be safe integers.
+
+```jps
+value = bit.and(12, 10);
+```
+
+**Output:** `value = 8`
+
+### `bit.or`
+
+**bit.or(a, b)**
+
+Bitwise OR of two signed integers. Inputs and result must be safe integers.
+
+```jps
+value = bit.or(12, 10);
+```
+
+**Output:** `value = 14`
+
+### `bit.xor`
+
+**bit.xor(a, b)**
+
+Bitwise exclusive OR of two signed integers. Inputs and result must be safe integers.
+
+```jps
+value = bit.xor(12, 10);
+```
+
+**Output:** `value = 6`
+
+### `bit.not`
+
+**bit.not(value)**
+
+Bitwise complement of a signed integer, equal to -value - 1. Input and result must be safe integers.
+
+```jps
+value = bit.not(12);
+```
+
+**Output:** `value = -13`
 
 ## Strings
 
@@ -1145,7 +1195,7 @@ t = date.strtotime("2026-01-15");
 
 **math.intdiv(a, b)**
 
-PHP integer division.
+integer quotient of two real integers; rejects fractional arguments and division by zero.
 
 ```jps
 q = math.intdiv(7, 2);
@@ -1241,10 +1291,10 @@ r = math.sqrt(9);
 
 **math.pow(base, exponent)**
 
-PHP real power; use numeric strings when passing JPScript numeric literals.
+real power; rejects complex results, 0^0 and zero with a negative exponent.
 
 ```jps
-p = math.pow("2", "3");
+p = math.pow(2, 3);
 ```
 
 **Output:** `p = 8`

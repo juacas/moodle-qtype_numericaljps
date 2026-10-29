@@ -161,6 +161,8 @@ result = twice(4);
 
 JPScript numbers are represented as `Complex` values. The interpreter automatically normalizes `int` and `float` values from inputs and PHP function results, including nested arrays. Keys, numeric strings, booleans, and `null` are preserved. Before calling a PHP function with an `int` or `float` parameter, a real JPScript number is converted back to the required type; a number with a nonzero imaginary part cannot be converted to a real value. `JPScripter::normalizeNumbers()` and the PHP-call adapter centralize these rules.
 
+Integer arguments, including those of `intdiv`, `random`, `round`'s decimal count and string lengths, must be finite real integers in the supported range. Fractional values cause an error instead of being truncated; explicitly apply `floor`, `ceil` or `round` when conversion is intended. `^` and `pow` share real and complex power semantics, with integer exponents evaluated by repeated squaring. Both reject `0^0` and zero raised to a negative or non-real exponent. `math.pow` accepts real inputs and requires a real result.
+
 The function names below come from the registry in [`JPScript/JPScripter.php`](JPScript/JPScripter.php). Prefixed functions use dot notation, for example `str.upper("hello")`. The appendix gives each registered function's signature, description, example, and output.
 
 | Group | Functions |
@@ -168,6 +170,7 @@ The function names below come from the registry in [`JPScript/JPScripter.php`](J
 | Output and control | `print(...)` writes to the console; `halt(message)` ends execution; `info()` reports metadata, `info("functions")` lists available names, and `bp(steps)` helps IDE breakpoints. |
 | Conversion and arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)`, `range(start, end, step)`, `sample(array, functionName)`. |
 | Mathematics | `min(...)`, `max(...)`, `round(x, decimals)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)`, `seedRandom(seed)`. |
+| Bitwise logic | `bit.and(a,b)`, `bit.or(a,b)`, `bit.xor(a,b)`, `bit.not(value)`. |
 | Vectors and matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, sample)`, `vec.stddev(v, sample)`, `vec.min(v)`, `vec.max(v)`, `vec.size(data)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(data,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(points)`. |
 | Attachments (`data.`) | `load(name, skipHeader)`, `column(matrix, index)` (**Deprecated**), `attribute(array, path)`, `loadNumber(name, column, skipHeader)`, `loadTimes(csvName, column, format, skipHeader)`, `loadAttribute(name, path)`, `parseTimes(texts, format, timezone)`. |
 | Strings (`str.`) | `len`, `strpos`, `stripos`, `strrpos`, `substr`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `explode`, `implode`, `join`, `replace`, `repeat`, `split`, `strcmp`, `strncmp`, `strcasecmp`, `substr_count`, `chunk_split`, `printf`, `intval`, `floatval`, `val`, `is_numeric`, `number_format`. |
@@ -769,13 +772,33 @@ dates = data.parseTimes(["2026-10-18T22:00:00.000Z"], "Y-m-d\\TH:i:s.v\\Z", "UTC
 
 **Output:** `dates = ["2026-10-18T22:00:00.000Z"] (timezone is used only to parse the input date)`
 
+### Bitwise logic
+
+These functions operate on signed integers using two's complement. Arguments and results must be within `-(2^53-1)` to `2^53-1`, as well as the PHP integer range, to remain representable by JPScript numbers. Fractions, non-real values and results outside the range raise an error. To complement a fixed-width unsigned value, mask the result, for example `bit.and(bit.not(12), 255)` returns `243`.
+
+#### `bit.and`
+
+**bit.and(a, b)** performs bitwise AND. Example: `value = bit.and(12, 10);` → `value = 8`.
+
+#### `bit.or`
+
+**bit.or(a, b)** performs bitwise OR. Example: `value = bit.or(12, 10);` → `value = 14`.
+
+#### `bit.xor`
+
+**bit.xor(a, b)** performs bitwise exclusive OR. Example: `value = bit.xor(12, 10);` → `value = 6`.
+
+#### `bit.not`
+
+**bit.not(value)** returns the bitwise complement, `-value - 1`. Example: `value = bit.not(12);` → `value = -13`.
+
 ### Complex mathematics
 
 #### `intdiv`
 
 **intdiv(a, b)**
 
-Integer quotient; division by zero raises an error.
+Integer quotient; fractional arguments and division by zero raise an error.
 
 ```jps
 q = intdiv(7, 2);
@@ -1003,13 +1026,13 @@ t = tanh(1);
 
 **pow(base, exponent)**
 
-Complex power.
+Real or complex power, equivalent to `^`. `0^0` and zero raised to a negative or non-real exponent raise an error.
 
 ```jps
 p = pow(2, 3);
 ```
 
-**Output:** `p ≈ 8`
+**Output:** `p = 8`
 
 #### `log`
 
@@ -1478,7 +1501,7 @@ t = date.strtotime("2026-01-15");
 
 **math.intdiv(a, b)**
 
-PHP integer division.
+Integer quotient of two real integers; fractional arguments and division by zero raise an error.
 
 ```jps
 q = math.intdiv(7, 2);
@@ -1574,10 +1597,10 @@ r = math.sqrt(9);
 
 **math.pow(base, exponent)**
 
-PHP real power; use numeric strings when passing JPScript numeric literals.
+Real power. The inputs and result must be real; `0^0` and zero raised to a negative exponent raise an error.
 
 ```jps
-p = math.pow("2", "3");
+p = math.pow(2, 3);
 ```
 
 **Output:** `p = 8`

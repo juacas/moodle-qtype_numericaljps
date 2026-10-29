@@ -1,7 +1,7 @@
 {
   "math.intdiv": {
     "signature": "math.intdiv(a, b)",
-    "description": "división entera de PHP.",
+    "description": "cociente de dos enteros reales; rechaza argumentos fraccionarios y la división por cero.",
     "example": "q = math.intdiv(7, 2);",
     "output": "q = 3"
   },
@@ -49,8 +49,8 @@
   },
   "math.pow": {
     "signature": "math.pow(base, exponente)",
-    "description": "potencia real de PHP; use cadenas numéricas si parte de literales JPScript.",
-    "example": "p = math.pow(\"2\", \"3\");",
+    "description": "potencia real; rechaza resultados complejos, 0^0 y cero con exponente negativo.",
+    "example": "p = math.pow(2, 3);",
     "output": "p = 8"
   },
   "math.log": {

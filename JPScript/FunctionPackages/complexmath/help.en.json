@@ -1,7 +1,7 @@
 {
   "intdiv": {
     "signature": "intdiv(a, b)",
-    "description": "Integer quotient; division by zero raises an error.",
+    "description": "integer quotient of two real integers; fractional arguments or division by zero raise an error.",
     "example": "q = intdiv(7, 2);",
     "output": "q = 3"
   },
@@ -115,9 +115,9 @@
   },
   "pow": {
     "signature": "pow(base, exponent)",
-    "description": "Complex power.",
+    "description": "real or complex power, equivalent to the ^ operator; 0^0 and zero with a negative or complex exponent raise an error.",
     "example": "p = pow(2, 3);",
-    "output": "p ≈ 8"
+    "output": "p = 8"
   },
   "log": {
     "signature": "log(z)",

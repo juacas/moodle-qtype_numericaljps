@@ -588,17 +588,6 @@ class JPScripter implements JPScriptFunctionContext {
             case '/':
                 return Complex::div($left, $right);
             case '^':
-                // Keep real powers exactly real when the real domain permits it.
-                // Complex::pow uses polar coordinates and can otherwise introduce
-                // a tiny imaginary residue for cases such as (-2)^2.
-                if ($left instanceof Complex && $right instanceof Complex &&
-                        $left->getIm() == 0.0 && $right->getIm() == 0.0) {
-                    $base = $left->getReal();
-                    $exponent = $right->getReal();
-                    if ($base > 0 || ($base < 0 && floor($exponent) == $exponent)) {
-                        return Complex::create(pow($base, $exponent), 0);
-                    }
-                }
                 return Complex::pow($left, $right);
             case '==': return Complex::areEqual($left, $right);
             case '!=': return !Complex::areEqual($left, $right);
@@ -677,6 +666,24 @@ class JPScripter implements JPScriptFunctionContext {
         if (is_string($v) && is_numeric($v)) return 0 + $v;
         return 0.0;
     }
+
+    /** Convert a real integral argument to a PHP integer without truncation. */
+    public static function toInteger($value, string $argument): int {
+        if ($value instanceof Complex) {
+            if ($value->getIm() != 0.0) {
+                throw new InvalidArgumentException("{$argument} debe ser un entero real.");
+            }
+            $value = $value->getReal();
+        } else if (is_string($value) && is_numeric($value)) {
+            $value = 0 + $value;
+        }
+        if (is_int($value)) { return $value; }
+        if (!is_float($value) || !is_finite($value) || floor($value) != $value ||
+                $value < (float)PHP_INT_MIN || $value >= (float)PHP_INT_MAX) {
+            throw new InvalidArgumentException("{$argument} debe ser un entero real finito dentro del rango admitido.");
+        }
+        return (int)$value;
+    }
     /**
      * Cast to string. Mainly for printing messages.
      * @param mixed $v
@@ -740,7 +747,7 @@ class JPScripter implements JPScriptFunctionContext {
         if ($definition['special']) {
             $result = $definition['package']->invokeSpecial($name, $args, $this);
         } else {
-            $result = $this->invokeInstalledFunction($definition['reflection'], $args);
+            $result = $this->invokeInstalledFunction($definition['reflection'], $args, $name);
         }
         $this->executionControl->assertValueWithinLimits($result);
         return $result;
@@ -750,7 +757,7 @@ class JPScripter implements JPScriptFunctionContext {
     private function validateExpandingFunction(string $name, array $args): void {
         if ($name === 'str.repeat') {
             $text = self::toString($args[0] ?? '');
-            $times = (int)self::toNumber($args[1] ?? 0);
+            $times = self::toInteger($args[1] ?? 0, 'str.repeat: número de repeticiones');
             if ($times < 0) {
                 throw new InvalidArgumentException('str.repeat espera un número de repeticiones no negativo.');
             }
@@ -777,23 +784,23 @@ class JPScripter implements JPScriptFunctionContext {
             $size = $reachable ? (int)floor(abs(($end - $start) / $step)) + 1 : 0;
             $this->executionControl->assertGeneratedSize($size);
         } else if ($name === 'math.toBaseString') {
-            $width = isset($args[2]) ? (int)self::toNumber($args[2]) : 0;
-            $value = (int)self::toNumber($args[0] ?? 0);
-            $base = (int)self::toNumber($args[1] ?? 10);
+            $width = isset($args[2]) ? self::toInteger($args[2], 'math.toBaseString: ancho') : 0;
+            $value = self::toInteger($args[0] ?? 0, 'math.toBaseString: valor');
+            $base = self::toInteger($args[1] ?? 10, 'math.toBaseString: base');
             if ($base < 2 || $base > 36 || $width < 0) {
                 throw new InvalidArgumentException('math.toBaseString espera base 2..36 y ancho no negativo.');
             }
             $digits = $value === 0 ? 1 : (int)floor(log(abs((float)$value), $base)) + 1;
             $this->executionControl->assertGeneratedSize(max($digits, $width) + ($value < 0 ? 1 : 0));
         } else if ($name === 'str.number_format') {
-            $decimals = isset($args[1]) ? (int)self::toNumber($args[1]) : 0;
+            $decimals = isset($args[1]) ? self::toInteger($args[1], 'str.number_format: decimales') : 0;
             if ($decimals < 0) {
                 throw new InvalidArgumentException('str.number_format espera un número de decimales no negativo.');
             }
             $this->executionControl->assertGeneratedSize($decimals + 32);
         } else if ($name === 'str.chunk_split') {
             $text = self::toString($args[0] ?? '');
-            $chunk = isset($args[1]) ? (int)self::toNumber($args[1]) : 76;
+            $chunk = isset($args[1]) ? self::toInteger($args[1], 'str.chunk_split: tamaño') : 76;
             $ending = self::toString($args[2] ?? "\r\n");
             if ($chunk < 1) {
                 throw new InvalidArgumentException('str.chunk_split espera un tamaño de fragmento positivo.');
@@ -853,25 +860,27 @@ class JPScripter implements JPScriptFunctionContext {
      * Adapt runtime arguments to a registered PHP function's declared parameter types.
      *
      * Complex parameters retain their value; real Complex arguments become native
-     * int/float values for PHP numeric parameters. Integer parameters use an explicit
-     * cast to avoid PHP's implicit float-to-int precision-loss deprecations. Non-real
+     * int/float values for PHP numeric parameters. Integer parameters are validated
+     * without truncation. Non-real
      * complex numbers cannot be passed to real numeric parameters.
      * Internal PHP functions with mixed parameters also receive real Complex values
      * as native numbers (for example intval and is_numeric).
      *
      * @param ReflectionFunctionAbstract $method Registered PHP callable.
      * @param array $args Arguments evaluated by the interpreter.
+     * @param string $name Public JPScript function name for diagnostics.
      * @return mixed Raw PHP result; the expression call boundary normalizes it.
      * @throws Complex_Exception If a non-real number is required to be real.
      */
-    private function invokeInstalledFunction(ReflectionFunctionAbstract $method, array $args) {
+    private function invokeInstalledFunction(ReflectionFunctionAbstract $method, array $args, string $name) {
         $params = $method->getParameters();
         // Convert Complex arguments to php types if needed.
         foreach ($params as $i => $param) {
-            if (!isset($args[$i])) {
+            if (!array_key_exists($i, $args)) {
                 continue;
             }
             $type = $param->getType();
+            if ($args[$i] === null && $type && $type->allowsNull()) { continue; }
             $numericdetected = false;
             $integerrequired = false;
             // If type is reflectionUnionType, find named type inside and detect numerics.
@@ -904,10 +913,11 @@ class JPScripter implements JPScriptFunctionContext {
                 }
             }
             // Convert Complex to number.
-            if ($numericdetected) {
+            if ($integerrequired) {
+                $args[$i] = self::toInteger($args[$i], "{$name}: argumento " . ($i + 1) . " ({$param->getName()})");
+            } else if ($numericdetected) {
                 if ($args[$i] instanceof \Complex) {
-                    $number = self::toNumber($args[$i]);
-                    $args[$i] = $integerrequired ? (int)$number : $number;
+                    $args[$i] = self::toNumber($args[$i]);
                 }
             }
         }
