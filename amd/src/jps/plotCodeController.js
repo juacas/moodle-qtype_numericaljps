@@ -14,6 +14,7 @@ define([
     let changed = function() {};
     let outputVars = {};
     let availableFunctionDefinitions = [];
+    let originalPlotIds = new WeakMap();
     const registered = new Map();
     const clone = value => JSON.parse(JSON.stringify(value));
     const isRef = value => value && typeof value === 'object' && !Array.isArray(value) &&
@@ -22,6 +23,10 @@ define([
     function setContext(next, onChange) {
         context = next;
         context.plots = context.plots || {};
+        originalPlotIds = new WeakMap();
+        Object.entries(context.plots).forEach(([id, entry]) => {
+            if (entry && typeof entry === 'object') { originalPlotIds.set(entry, id); }
+        });
         changed = onChange || function() {};
         setOutputVars(context.output_vars);
         registered.clear();
@@ -33,6 +38,13 @@ define([
     }
     function notify() { changed(); }
     function ids() { return context ? Object.keys(context.plots || {}) : []; }
+    function getRenames() {
+        if (!context) { return []; }
+        return Object.entries(context.plots).flatMap(([name, entry]) => {
+            const previousName = entry && typeof entry === 'object' ? originalPlotIds.get(entry) : undefined;
+            return previousName !== undefined && previousName !== name ? [{previousName, name}] : [];
+        });
+    }
     function hasLegacyPlots(script) { return SourceEditor.locateItems(script || '').length > 0; }
     function record(id) {
         if (!context || !Object.prototype.hasOwnProperty.call(context.plots, id)) {
@@ -548,7 +560,7 @@ define([
     }
     function editPlotByIndex(index) { return editPlotByName(ids()[index]); }
     function init() { /* The IDE owns the add button and context lifecycle. */ }
-    return {init, setContext, setOutputVars, setAvailableFunctionDefinitions, ids, hasLegacyPlots,
+    return {init, setContext, setOutputVars, setAvailableFunctionDefinitions, ids, getRenames, hasLegacyPlots,
         resolved, insertNewPlot, rename, remove, source,
         migrateLegacy,
         editPlotByName, editPlotByIndex, registerResolvedPlot, clearResolvedPlots};

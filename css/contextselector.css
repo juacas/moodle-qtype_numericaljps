@@ -60,6 +60,7 @@
 .jps-import-review-added .jps-import-review-change-kind { color: #157347; }
 .jps-import-review-removed .jps-import-review-change-kind { color: #b42318; }
 .jps-import-review-changed .jps-import-review-change-kind { color: #875e00; }
+.jps-import-review-renamed .jps-import-review-change-kind { color: #875e00; }
 .jps-import-review-unchanged { color: var(--bs-secondary-color, #667085); }
 .jps-import-review-code { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
 .jps-import-review-view-tabs { display: flex; gap: .35rem; margin: .5rem 0 0; border-bottom: 1px solid var(--bs-border-color, #d0d5dd); }

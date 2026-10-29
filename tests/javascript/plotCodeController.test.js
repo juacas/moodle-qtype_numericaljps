@@ -106,6 +106,22 @@ describe('persistent plot definitions', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
+  test('tracks rename chains by plot identity until the context is saved', () => {
+    const ctx = context();
+    const {api} = loadController(ctx);
+    window.prompt.mockReturnValueOnce('intermediate').mockReturnValueOnce('final');
+    api.rename('chart');
+    api.rename('intermediate');
+    ctx.plots.chart = {engine: 'mathplot', definition: {samples: []}};
+    expect(api.getRenames()).toEqual([{previousName: 'chart', name: 'final'}]);
+    api.setContext(ctx);
+    expect(api.getRenames()).toEqual([]);
+    window.prompt.mockReturnValueOnce('other');
+    api.rename('final');
+    api.remove('other');
+    expect(api.getRenames()).toEqual([]);
+  });
+
   test('visual MathPlot edit stores chosen vectors as refs', async () => {
     const ctx = {script: 'xs = [1, 2];', output_vars: {xs: [1, 2], other: [5, 6]}, plots: {
       math: {engine: 'mathplot', definition: {samples: [{x_data: {ref: 'xs'}, y_data: [3, 4]}]}}

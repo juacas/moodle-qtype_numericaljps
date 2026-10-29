@@ -50,6 +50,7 @@ class jpseditor_renderer extends plugin_renderer_base {
             'contextui_added',
             'contextui_removed',
             'contextui_changed',
+            'contextui_renamed',
             'contextui_cancel',
             'contextui_attachments',
             'contextui_plots',

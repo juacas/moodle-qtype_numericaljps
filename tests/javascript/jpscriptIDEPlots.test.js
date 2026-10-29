@@ -19,16 +19,19 @@ test('renaming, editing and saving plots keeps one card per definition', async (
 
   let context;
   let changed;
+  let renames = [];
   const plots = {
     init: jest.fn(),
-    setContext: (ctx, callback) => { context = ctx; changed = callback; },
+    setContext: (ctx, callback) => { context = ctx; changed = callback; renames = []; },
     setOutputVars: jest.fn(), setAvailableFunctionDefinitions: jest.fn(),
     hasLegacyPlots: () => false,
     ids: () => Object.keys(context.plots),
     resolved: id => ({...context.plots[id].definition, name: id, engine: 'mathplot'}),
+    getRenames: () => renames,
     rename: id => {
       context.plots.renamed = context.plots[id];
       delete context.plots[id];
+      renames = [{previousName: id, name: 'renamed'}];
       changed();
     },
     editPlotByName: async id => { context.plots[id].definition.title = 'Edited'; changed(); },
@@ -40,11 +43,12 @@ test('renaming, editing and saving plots keeps one card per definition', async (
   };
   const monaco = {editor: {setModelMarkers: jest.fn()}};
   window.monaco = monaco;
+  const diff = {areEqual: () => true, plotEntries: value => value.plots, review: jest.fn()};
   const dependencies = [
     jest.fn(), {createEditor: () => editor}, {validate: () => ({markers: [], errors: []})},
     {collectVars: () => ({})}, JpsContext, {}, plots, {}, {forPlot: () => ({})},
     {destroy: jest.fn()}, function MathPlotWidget() { this.update = jest.fn(); },
-    {areEqual: () => true}
+    diff
   ];
   let IDE;
   vm.runInNewContext(fs.readFileSync(path.join(plugin, 'amd/src/jps/jpscriptIDE.js'), 'utf8'), {
@@ -64,6 +68,9 @@ test('renaming, editing and saving plots keeps one card per definition', async (
   expect(ids()).toEqual(['first', 'second']);
   document.querySelector('.plot-name-edit').click();
   expect(ids()).toEqual(['second', 'renamed']);
+  document.getElementById('dirtyIndicator').click();
+  const plotSection = diff.review.mock.calls[0][0].sections.find(section => section.title === 'contextui_plots');
+  expect(plotSection.renames).toEqual([{previousName: 'first', name: 'renamed'}]);
   document.getElementById('showPlotsBtn').click();
   document.getElementById('showPlotsBtn').click();
   expect(ids()).toEqual(['second', 'renamed']);

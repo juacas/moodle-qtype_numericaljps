@@ -247,6 +247,7 @@ $string['contextui_attachments'] = 'Attachments';
 $string['contextui_nochanges'] = 'No changes';
 $string['contextui_added'] = 'Added';
 $string['contextui_removed'] = 'Removed';
+$string['contextui_renamed'] = 'Renamed';
 $string['contextui_changed'] = 'Modified';
 $string['contextui_cancel'] = 'Cancel';
 $string['contextui_confirmimport'] = 'Confirm import';

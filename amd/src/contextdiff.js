@@ -38,17 +38,29 @@ define([], function() {
         return value && typeof value === 'object' ? value : {};
     }
 
-    /** Return added, removed and modified keys for a section in two contexts. */
-    function compareEntries(previous, incoming) {
+    /** Compare entries, including explicit identities for renamed items. */
+    function compareEntries(previous, incoming, renames = []) {
         const before = entries(previous);
         const after = entries(incoming);
-        const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+        const consumedBefore = new Set();
+        const consumedAfter = new Set();
         const changes = [];
+        renames.forEach(({previousName, name}) => {
+            if (previousName === name || consumedBefore.has(previousName) || consumedAfter.has(name) ||
+                    !Object.prototype.hasOwnProperty.call(before, previousName) ||
+                    !Object.prototype.hasOwnProperty.call(after, name)) { return; }
+            consumedBefore.add(previousName);
+            consumedAfter.add(name);
+            changes.push({name, previousName, kind: 'renamed', modified: !sameValue(before[previousName], after[name])});
+        });
+        const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
         keys.forEach(name => {
+            const hadBefore = !consumedBefore.has(name) && Object.prototype.hasOwnProperty.call(before, name);
+            const hasAfter = !consumedAfter.has(name) && Object.prototype.hasOwnProperty.call(after, name);
             let kind;
-            if (!Object.prototype.hasOwnProperty.call(before, name)) { kind = 'added'; }
-            else if (!Object.prototype.hasOwnProperty.call(after, name)) { kind = 'removed'; }
-            else if (!sameValue(before[name], after[name])) { kind = 'changed'; }
+            if (!hadBefore && hasAfter) { kind = 'added'; }
+            else if (hadBefore && !hasAfter) { kind = 'removed'; }
+            else if (hadBefore && hasAfter && !sameValue(before[name], after[name])) { kind = 'changed'; }
             if (kind) { changes.push({name, kind}); }
         });
         return changes;
@@ -159,7 +171,7 @@ define([], function() {
     }
 
     function addChangeSummary(parent, section, translate) {
-        const changes = compareEntries(section.previous, section.incoming);
+        const changes = compareEntries(section.previous, section.incoming, section.renames);
         const container = node('section', 'jps-import-review-changes');
         const changeButtons = new Map();
         const heading = node('button', 'jps-import-review-section-select', section.title);
@@ -171,13 +183,16 @@ define([], function() {
             container.appendChild(node('p', 'jps-import-review-unchanged', translate('nochanges')));
         } else {
             const list = node('ul');
-            changes.forEach(({name, kind}) => {
+            changes.forEach(change => {
+                const {name, previousName, kind, modified} = change;
                 const item = node('li', 'jps-import-review-' + kind);
                 const select = node('button', 'jps-import-review-change-select');
                 select.type = 'button';
-                select.append(node('span', 'jps-import-review-change-kind', translate(kind)), node('span', '', name));
-                select.onclick = () => section.onSelect(name);
-                changeButtons.set(name, select);
+                const label = previousName === undefined ? name : previousName + ' → ' + name;
+                const changeLabel = translate(kind) + (modified ? ' · ' + translate('changed') : '');
+                select.append(node('span', 'jps-import-review-change-kind', changeLabel), node('span', '', label));
+                select.onclick = () => section.onSelect(change);
+                changeButtons.set(change, select);
                 item.appendChild(select);
                 list.appendChild(item);
             });
@@ -337,14 +352,22 @@ define([], function() {
                 fallbackPanels.incoming.textContent = selectedDiff.incoming;
             }
         };
-        const selectSection = (section, name) => {
+        const selectSection = (section, change) => {
             let previous = section.previous;
             let incoming = section.incoming;
             let title = section.title;
-            if (name !== undefined) {
-                previous = entries(previous)[name];
-                incoming = entries(incoming)[name];
-                title += ' · ' + name;
+            let name;
+            if (change !== undefined) {
+                name = change.name;
+                const previousName = change.previousName === undefined ? name : change.previousName;
+                previous = change.kind === 'added' ? undefined : entries(previous)[previousName];
+                incoming = change.kind === 'removed' ? undefined : entries(incoming)[name];
+                const label = change.previousName === undefined ? name : previousName + ' → ' + name;
+                title += ' · ' + label;
+                if (change.kind === 'renamed') {
+                    previous = {[previousName]: previous};
+                    incoming = {[name]: incoming};
+                }
             } else if (section.diffPrevious !== undefined || section.diffIncoming !== undefined) {
                 previous = section.diffPrevious;
                 incoming = section.diffIncoming;
@@ -357,19 +380,19 @@ define([], function() {
             };
             details.querySelectorAll('.jps-import-review-section-select, .jps-import-review-change-select')
                 .forEach(button => button.classList.remove('active'));
-            if (name === undefined) {
+            if (change === undefined) {
                 section.heading.classList.add('active');
             } else {
-                section.changeButtons.get(name).classList.add('active');
+                section.changeButtons.get(change).classList.add('active');
             }
             renderSelectedDiff();
         };
         (options.sections || []).forEach(section => {
             section.changeButtons = new Map();
             const originalOnSelect = section.onSelect;
-            section.onSelect = name => {
-                if (originalOnSelect) { originalOnSelect(name); }
-                selectSection(section, name);
+            section.onSelect = change => {
+                if (originalOnSelect) { originalOnSelect(change && change.name); }
+                selectSection(section, change);
             };
             const controls = addChangeSummary(details, section, translate);
             section.heading = controls.heading;

@@ -52,6 +52,60 @@ function loadContextDiff() {
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
+test('matches renamed plots even when identifiers are reused or removed', () => {
+  const {api} = loadContextDiff();
+  const before = {old: {title: 'before'}, taken: {title: 'removed'}};
+  const after = {taken: {title: 'after'}, old: {title: 'new'}};
+  const changes = api.compareEntries(before, after, [{previousName: 'old', name: 'taken'}]);
+  expect(JSON.parse(JSON.stringify(changes))).toEqual([
+    {previousName: 'old', name: 'taken', kind: 'renamed', modified: true},
+    {name: 'old', kind: 'added'},
+    {name: 'taken', kind: 'removed'}
+  ]);
+});
+
+test('shows one renamed entry and compares its old and new definitions', async() => {
+  document.body.innerHTML = '';
+  const {api, models} = loadContextDiff();
+  const review = api.review({
+    title: 'Changes', translate: key => key,
+    previous: {}, incoming: {},
+    sections: [{title: 'Plots', format: 'json',
+      previous: {old: {title: 'before'}}, incoming: {new: {title: 'after'}},
+      renames: [{previousName: 'old', name: 'new'}]}],
+    buttons: [{value: 'cancel', label: 'Cancel'}]
+  });
+  await flush();
+  const items = document.querySelectorAll('.jps-import-review-change-select');
+  expect(items).toHaveLength(1);
+  expect(items[0].textContent).toContain('renamed');
+  expect(items[0].textContent).toContain('changed');
+  expect(items[0].textContent).toContain('old → new');
+  items[0].click();
+  expect(JSON.parse(models[0].value)).toEqual({old: {title: 'before'}});
+  expect(JSON.parse(models[1].value)).toEqual({new: {title: 'after'}});
+  document.querySelector('.jps-import-review-controls button').click();
+  await review;
+});
+
+test('compares additions and removals correctly when a renamed plot reuses a name', async() => {
+  document.body.innerHTML = '';
+  const {api, models} = loadContextDiff();
+  const review = api.review({title: 'Changes', translate: key => key, previous: {}, incoming: {},
+    sections: [{title: 'Plots', format: 'json',
+      previous: {old: {id: 1}, taken: {id: 2}}, incoming: {taken: {id: 1}, old: {id: 3}},
+      renames: [{previousName: 'old', name: 'taken'}]}], buttons: [{value: 'cancel', label: 'Cancel'}]});
+  await flush();
+  document.querySelector('.jps-import-review-added button').click();
+  expect(models[0].value).toBe('null');
+  expect(JSON.parse(models[1].value)).toEqual({id: 3});
+  document.querySelector('.jps-import-review-removed button').click();
+  expect(JSON.parse(models[0].value)).toEqual({id: 2});
+  expect(models[1].value).toBe('null');
+  document.querySelector('.jps-import-review-controls button').click();
+  await review;
+});
+
 test('selecting a changed context item updates the Monaco diff with its serialized values', async() => {
   document.body.innerHTML = '';
   const {api, models, monaco} = loadContextDiff();

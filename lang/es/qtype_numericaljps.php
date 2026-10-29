@@ -117,6 +117,7 @@ $string['contextui_attachments'] = 'Adjuntos';
 $string['contextui_nochanges'] = 'Sin cambios';
 $string['contextui_added'] = 'Añadido';
 $string['contextui_removed'] = 'Eliminado';
+$string['contextui_renamed'] = 'Renombrado';
 $string['contextui_changed'] = 'Modificado';
 $string['contextui_cancel'] = 'Cancelar';
 $string['contextui_confirmimport'] = 'Confirmar importación';

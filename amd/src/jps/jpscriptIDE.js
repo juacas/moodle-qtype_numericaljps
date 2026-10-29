@@ -93,7 +93,8 @@ define('jpscriptIDE', [
           {title: getString('attachments'), format: 'csv', previous: previous.files, incoming: context.files},
           {title: getString('plots'), format: 'json',
             previous: ContextDiff.plotEntries(previous, inlinePlotLabel),
-            incoming: ContextDiff.plotEntries(context, inlinePlotLabel)}
+            incoming: ContextDiff.plotEntries(context, inlinePlotLabel),
+            renames: PlotCodeController.getRenames()}
         ],
         buttons
       };
