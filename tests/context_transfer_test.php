@@ -103,6 +103,23 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame($context->plots, $reloaded->plots);
     }
 
+    public function test_save_and_run_keep_empty_named_collections_as_json_objects(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $context = new jpscontext();
+        $context->name = 'Empty collections';
+        $context->script = 'answer = 42;';
+        $service = \qtype_numericaljps\external\controller_jps::class;
+        $saved = json_decode($service::save_jpscontext(SITEID, $context->to_json()), false, 512, JSON_THROW_ON_ERROR);
+        $run = json_decode($service::run_jpscontext($context->to_json(), SITEID), false, 512, JSON_THROW_ON_ERROR);
+        // Existing service parameter declaration emits this Moodle developer notice.
+        $this->assertDebuggingCalled('External function parameters: invalid OPTIONAL value specified.');
+        foreach ([$saved, $run] as $response) {
+            $this->assertInstanceOf(\stdClass::class, $response->files);
+            $this->assertInstanceOf(\stdClass::class, $response->plots);
+        }
+    }
+
     public function test_import_cannot_replace_another_users_context(): void {
         $this->resetAfterTest();
         $this->setAdminUser();

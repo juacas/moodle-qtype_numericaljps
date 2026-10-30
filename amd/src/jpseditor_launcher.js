@@ -154,13 +154,15 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                             warning.hidden = !savedCtx.sharedwarning;
                         }
                         // Tell opener to update with the saved context.
-                        if (typeof window.applyContextResult === 'function') {
+                        try {
+                            if (typeof window.applyContextResult !== 'function') {
+                                throw new Error('No se encontró la función de actualización de la ventana de origen.');
+                            }
                             await window.applyContextResult(savedCtx);
-                        } else {
-                            Notification.alert('Advertencia', 'No se pudo actualizar el formulario en la ventana padre.'
-                                + ' Puede grabar el script pero el formulario no se actualizará automáticamente.', 'Cerrar');
-                            window.console.warn('No se pudo actualizar el contexto en la ventana padre:'
-                                + ' función applyContextResult no encontrada.');
+                        } catch (error) {
+                            window.console.warn('JPScript guardado; no se pudo actualizar la ventana de origen.', error);
+                            Notification.alert('Advertencia', 'El contexto JPScript se guardó, pero no se pudo actualizar '
+                                + 'la ventana de origen. Recárgala para ver los cambios.', 'Cerrar');
                         }
                         // Desactiva el guard hasta nueva modificación.
                         disableCloseGuard();

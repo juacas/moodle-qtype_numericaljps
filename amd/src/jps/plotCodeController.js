@@ -9,12 +9,12 @@ define([
     'qtype_numericaljps/jps/plotBindings'
 ], function(SourceEditor, ChartEditor, MathPlotEditor, IframePlotEditor, PlotBindings) {
     'use strict';
+    const ideString = (key, value) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', value);
 
     let context = null;
     let changed = function() {};
     let outputVars = {};
     let availableFunctionDefinitions = [];
-    let originalPlotIds = new WeakMap();
     const registered = new Map();
     const clone = value => JSON.parse(JSON.stringify(value));
     const isRef = value => value && typeof value === 'object' && !Array.isArray(value) &&
@@ -23,10 +23,6 @@ define([
     function setContext(next, onChange) {
         context = next;
         context.plots = context.plots || {};
-        originalPlotIds = new WeakMap();
-        Object.entries(context.plots).forEach(([id, entry]) => {
-            if (entry && typeof entry === 'object') { originalPlotIds.set(entry, id); }
-        });
         changed = onChange || function() {};
         setOutputVars(context.output_vars);
         registered.clear();
@@ -38,17 +34,10 @@ define([
     }
     function notify() { changed(); }
     function ids() { return context ? Object.keys(context.plots || {}) : []; }
-    function getRenames() {
-        if (!context) { return []; }
-        return Object.entries(context.plots).flatMap(([name, entry]) => {
-            const previousName = entry && typeof entry === 'object' ? originalPlotIds.get(entry) : undefined;
-            return previousName !== undefined && previousName !== name ? [{previousName, name}] : [];
-        });
-    }
     function hasLegacyPlots(script) { return SourceEditor.locateItems(script || '').length > 0; }
     function record(id) {
         if (!context || !Object.prototype.hasOwnProperty.call(context.plots, id)) {
-            throw new Error('No existe el plot "' + id + '".');
+            throw new Error(ideString('plotmissing', id));
         }
         return context.plots[id];
     }
@@ -57,7 +46,7 @@ define([
         const missing = missingRefs(id);
         if (missing.length) {
             return {name: id, engine: entry.engine, type: entry.definition.type,
-                __error: 'Variables no disponibles: ' + missing.join(', ')};
+                __error: ideString('plotmissingvars', missing.join(', '))};
         }
         return PlotBindings.materialize(Object.assign({}, entry.definition, {name: id, engine: entry.engine}), outputVars);
     }
@@ -94,34 +83,34 @@ define([
 
     function parsePlotRecord(parsed, fallbackEngine) {
         if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
-            throw new Error('El plot debe ser un objeto JSON.');
+            throw new Error(ideString('plotjsonobject'));
         }
         const wrapped = Object.prototype.hasOwnProperty.call(parsed, 'definition') ||
             Object.prototype.hasOwnProperty.call(parsed, 'engine');
         const engine = wrapped ? parsed.engine : fallbackEngine;
         const definition = wrapped ? parsed.definition : parsed;
         if (!['mathplot', 'plotly', 'iframe'].includes(engine)) {
-            throw new Error('engine debe ser "mathplot", "plotly" o "iframe".');
+            throw new Error(ideString('plotjsonengine'));
         }
         if (!definition || Array.isArray(definition) || typeof definition !== 'object') {
-            throw new Error('definition debe ser un objeto JSON.');
+            throw new Error(ideString('plotjsondefinition'));
         }
         if (Object.prototype.hasOwnProperty.call(definition, 'name') ||
                 Object.prototype.hasOwnProperty.call(definition, 'engine')) {
-            throw new Error('name y engine deben estar fuera de definition.');
+            throw new Error(ideString('plotjsonnames'));
         }
         if (engine === 'plotly' && (!definition.figure || !Array.isArray(definition.figure.data))) {
-            throw new Error('Un Plotly necesita figure.data como array.');
+            throw new Error(ideString('plotjsonfigure'));
         }
         if (engine === 'mathplot' && definition.samples && !Array.isArray(definition.samples)) {
-            throw new Error('samples debe ser un array.');
+            throw new Error(ideString('plotjsonsamples'));
         }
         if (engine === 'iframe' && !(typeof definition.url === 'string' || isRef(definition.url))) {
-            throw new Error('El iframe necesita una URL literal o una referencia a outputvars.');
+            throw new Error(ideString('plotjsonurl'));
         }
         if (engine === 'iframe' && definition.params && (typeof definition.params !== 'object' ||
                 (Array.isArray(definition.params) && definition.params.length > 0))) {
-            throw new Error('params debe ser un objeto de parámetros de URL.');
+            throw new Error(ideString('plotjsonparams'));
         }
         return {engine, definition};
     }
@@ -132,14 +121,16 @@ define([
             overlay.className = 'jps-add-plot-overlay';
             const dialog = document.createElement('div');
             dialog.className = 'jps-add-plot-dialog';
+            dialog.id = 'jps-add-plot-dialog';
             dialog.setAttribute('role', 'dialog');
             dialog.setAttribute('aria-modal', 'true');
             const heading = document.createElement('h2');
-            heading.textContent = 'Añadir plot';
+            heading.textContent = ideString('addplot');
             const nameLabel = document.createElement('label');
-            nameLabel.textContent = 'Nombre del plot';
+            nameLabel.textContent = ideString('plotname');
             const nameInput = document.createElement('input');
             nameInput.type = 'text';
+            nameInput.id = 'jps-add-plot-name';
             nameInput.className = 'form-control';
             nameInput.value = uniqueId('mathplot');
             nameLabel.appendChild(nameInput);
@@ -156,8 +147,8 @@ define([
                 resolve(value);
             }
             function keydown(event) { if (event.key === 'Escape') { close(null); } }
-            [['mathplot', 'Añadir Mathplot'], ['plotly', 'Añadir Plotly'],
-                ['iframe', 'Añadir URL externo']].forEach(([value, label]) => {
+            [['mathplot', ideString('addmathplot')], ['plotly', ideString('addplotly')],
+                ['iframe', ideString('addexternal')]].forEach(([value, label]) => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'btn btn-primary';
@@ -165,7 +156,7 @@ define([
                 button.onclick = () => {
                     const id = nameInput.value.trim();
                     if (!validId(id) || Object.prototype.hasOwnProperty.call(context.plots, id)) {
-                        error.textContent = 'El nombre debe ser válido, único y no estar vacío.';
+                        error.textContent = ideString('plotunique');
                         return;
                     }
                     close({engine: value, id});
@@ -174,31 +165,32 @@ define([
             });
             const paste = document.createElement('button');
             paste.type = 'button';
+            paste.id = 'jps-add-plot-paste';
             paste.className = 'btn btn-outline-secondary';
-            paste.title = 'Pegar definición de plot';
-            paste.setAttribute('aria-label', 'Pegar definición de plot');
+            paste.title = ideString('plotpaste');
+            paste.setAttribute('aria-label', ideString('plotpaste'));
             paste.innerHTML = '<i class="fa fa-clipboard" aria-hidden="true"></i>';
             paste.onclick = async() => {
                 const id = nameInput.value.trim();
                 if (!validId(id) || Object.prototype.hasOwnProperty.call(context.plots, id)) {
-                    error.textContent = 'El nombre debe ser válido, único y no estar vacío.';
+                    error.textContent = ideString('plotunique');
                     return;
                 }
                 try {
                     if (!navigator.clipboard || !navigator.clipboard.readText) {
-                        throw new Error('El navegador no permite leer el portapapeles.');
+                        throw new Error(ideString('clipboarddenied'));
                     }
                     const pasted = JSON.parse(await navigator.clipboard.readText());
                     const record = parsePlotRecord(pasted);
                     close({record, id});
                 } catch (ex) {
-                    error.textContent = 'No se pudo pegar la definición: ' + ex.message;
+                    error.textContent = ideString('plotpasteerror', ex.message);
                 }
             };
             const cancel = document.createElement('button');
             cancel.type = 'button';
             cancel.className = 'btn btn-outline-secondary';
-            cancel.textContent = 'Cancelar';
+            cancel.textContent = ideString('cancel');
             cancel.onclick = () => close(null);
             actions.append(paste, cancel);
             dialog.append(heading, nameLabel, error, actions);
@@ -213,7 +205,7 @@ define([
     async function insertNewPlot() {
         if (!context) { return; }
         if (!ids().length && SourceEditor.locateCollection(context.script || '')) {
-            throw new Error('Migra primero los plotdefs existentes desde el botón Migrar del panel Plots.');
+            throw new Error(ideString('plotmigratefirst'));
         }
         const selection = await askEngine();
         if (!selection) { return; }
@@ -247,12 +239,34 @@ define([
         notify();
     }
 
+    async function pasteNewPlot() {
+        if (!context) { return; }
+        if (!ids().length && SourceEditor.locateCollection(context.script || '')) {
+            throw new Error(ideString('plotmigratefirst'));
+        }
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+            throw new Error(ideString('clipboarddenied'));
+        }
+        const parsed = JSON.parse(await navigator.clipboard.readText());
+        const entry = parsePlotRecord(parsed);
+        const suggestion = validId(parsed.name) && !Object.prototype.hasOwnProperty.call(context.plots, parsed.name) ?
+            parsed.name : uniqueId(entry.engine);
+        const answer = window.prompt(ideString('plotnameprompt'), suggestion);
+        if (answer === null) { return; }
+        const id = answer.trim();
+        if (!validId(id) || Object.prototype.hasOwnProperty.call(context.plots, id)) {
+            throw new Error(ideString('plotunique'));
+        }
+        context.plots[id] = entry;
+        notify();
+    }
+
     function rename(oldId) {
-        const answer = window.prompt('Nuevo identificador del plot:', oldId);
+        const answer = window.prompt(ideString('plotrenameprompt'), oldId);
         if (answer === null) { return; }
         const id = answer.trim();
         if (!validId(id) || (id !== oldId && Object.prototype.hasOwnProperty.call(context.plots, id))) {
-            window.alert('El identificador debe ser único y no estar vacío.');
+            window.alert(ideString('plotidunique'));
             return;
         }
         if (id === oldId) { return; }
@@ -260,11 +274,11 @@ define([
         ids().forEach(key => { next[key === oldId ? id : key] = context.plots[key]; });
         context.plots = next;
         notify();
-        window.alert('Revisa los marcadores [plot-' + oldId + '] y cámbialos a [plot-' + id + '].');
+        window.alert(ideString('plotrenamewarning', {old: oldId, new: id}));
     }
 
     function remove(id) {
-        if (!window.confirm('¿Borrar el plot "' + id + '"?')) { return; }
+        if (!window.confirm(ideString('deleteplotconfirm', id))) { return; }
         delete context.plots[id];
         registered.delete(id);
         notify();
@@ -325,14 +339,14 @@ define([
         const vars = outputVars;
         const definitions = vars.plotdefs;
         if (ids().length || !definitions || typeof definitions !== 'object' || !Object.keys(definitions).length) {
-            throw new Error('No hay definiciones antiguas pendientes de migrar.');
+            throw new Error(ideString('plotmigratenone'));
         }
         const match = SourceEditor.locateCollection(script);
         const items = SourceEditor.locateItems(script, vars);
         if (!match || (match.kind === 'array' && !Array.isArray(definitions)) ||
                 items.length !== Object.keys(definitions).length ||
                 (script.match(/\bplotdefs\b/g) || []).length !== 1) {
-            throw new Error('La asignación de plotdefs no es una lista u objeto literal aislado. Revísala antes de migrar.');
+            throw new Error(ideString('plotmigrateinvalid'));
         }
         function problem(node, value, path) {
             if (node.type === 'expression') {
@@ -343,19 +357,15 @@ define([
                 const constant = constantNumber(node.raw);
                 if (constant !== undefined && constant === value) { return null; }
                 if (constant !== undefined) {
-                    return path + ': "' + node.raw + '" vale ' + constant +
-                        ', pero la última ejecución guardó ' + JSON.stringify(value) + '. Ejecute JPScript de nuevo.';
+                    return ideString('migrateconstant', {path, expression: node.raw, constant, value: JSON.stringify(value)});
                 }
                 const advice = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(node.raw) ?
-                    'La referencia no coincide con el valor final de la variable. Ejecute JPScript de nuevo; ' +
-                    'si cambió después de definir el plot, decida si debe usar su valor final o un valor inline.' :
-                    'Calcule la expresión en una variable final fuera de plotdefs, ' +
-                    'use esa variable aquí y ejecute JPScript de nuevo.';
+                    ideString('migraterefadvice') : ideString('migrateexpradvice');
                 return path + ': "' + node.raw + '". ' + advice;
             }
             if (node.type === 'array') {
                 if (!Array.isArray(value) || node.items.length !== value.length) {
-                    return path + ': la estructura cambió desde la última ejecución. Ejecute JPScript de nuevo.';
+                    return ideString('migratestructure', path);
                 }
                 for (let i = 0; i < node.items.length; i++) {
                     const error = problem(node.items[i], value[i], path + '[' + i + ']');
@@ -365,7 +375,7 @@ define([
             }
             if (node.type === 'object') {
                 if (!value || typeof value !== 'object' || Array.isArray(value)) {
-                    return path + ': la estructura cambió desde la última ejecución. Ejecute JPScript de nuevo.';
+                    return ideString('migratestructure', path);
                 }
                 for (const entry of node.entries) {
                     const error = problem(entry.node, value[entry.key], path + '.' + entry.key);
@@ -374,30 +384,28 @@ define([
                 return null;
             }
             return node.type === 'literal' && node.value === value ? null :
-                path + ': el valor cambió desde la última ejecución. Ejecute JPScript de nuevo.';
+                ideString('migratevalue', path);
         }
         const next = {};
         items.forEach((item, index) => {
             const key = match.kind === 'object' ? item.key : index;
             if (!Object.prototype.hasOwnProperty.call(definitions, key)) {
-                throw new Error('El plot "' + item.name + '" no coincide con la última ejecución. Ejecute JPScript de nuevo.');
+                throw new Error(ideString('migratemismatch', item.name));
             }
             const definition = clone(definitions[key]);
             const ast = SourceEditor.parseObject(item.text);
             if (!item.name) {
-                throw new Error('El plot #' + (index + 1) +
-                    ' no tiene un atributo name literal. Añada name: "identificador-unico" y ejecute JPScript de nuevo.');
+                throw new Error(ideString('migratenoname', index + 1));
             }
             if (!validId(item.name)) {
-                throw new Error('El identificador "' + item.name + '" del plot #' + (index + 1) +
-                    ' no es válido. Evite corchetes y caracteres de control.');
+                throw new Error(ideString('migrateinvalidid', {name: item.name, index: index + 1}));
             }
             if (Object.prototype.hasOwnProperty.call(next, item.name)) {
-                throw new Error('El identificador "' + item.name + '" está duplicado. Cambie uno de los atributos name.');
+                throw new Error(ideString('migrateduplicate', item.name));
             }
             const error = problem(ast, definition, item.name);
             if (error) {
-                throw new Error('No se puede migrar el plot "' + item.name + '". ' + error);
+                throw new Error(ideString('migrateerror', {name: item.name, error}));
             }
             delete definition.name;
             delete definition.engine;
@@ -405,12 +413,12 @@ define([
         });
         const start = script.lastIndexOf('plotdefs', match.start);
         if (start < 0 || !/^plotdefs\s*=\s*$/.test(script.slice(start, match.start))) {
-            throw new Error('No se pudo aislar la asignación antigua de plotdefs.');
+            throw new Error(ideString('plotmigrateisolate'));
         }
         let end = match.end + 1;
         while (/\s/.test(script[end] || '') && end < script.length) { end++; }
         if (script[end] === ';') { end++; }
-        if (!window.confirm('Migrar ' + items.length + ' plots y quitar su definición del script?')) { return null; }
+        if (!window.confirm(ideString('plotmigrateconfirm', items.length))) { return null; }
         context.plots = next;
         delete context.output_vars.plotdefs;
         outputVars = context.output_vars;
@@ -428,7 +436,7 @@ define([
         Object.assign(dialog.style, {width: 'min(1000px,95vw)', height: 'min(800px,90vh)', background: '#fff',
             color: '#111', display: 'flex', flexDirection: 'column', padding: '12px', gap: '8px'});
         const title = document.createElement('strong');
-        title.textContent = 'Definición JSON — ' + id;
+        title.textContent = ideString('plotjsonheading', id);
         const host = document.createElement('div');
         host.style.cssText = 'flex:1 1 auto;min-height:0;';
         const error = document.createElement('div');
@@ -438,10 +446,10 @@ define([
         actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
         const cancel = document.createElement('button');
         cancel.className = 'btn btn-outline-secondary';
-        cancel.textContent = 'Cancelar';
+        cancel.textContent = ideString('cancel');
         const apply = document.createElement('button');
         apply.className = 'btn btn-primary';
-        apply.textContent = 'Aplicar';
+        apply.textContent = ideString('apply');
         actions.append(cancel, apply);
         dialog.append(title, host, error, actions);
         overlay.appendChild(dialog);
@@ -560,8 +568,8 @@ define([
     }
     function editPlotByIndex(index) { return editPlotByName(ids()[index]); }
     function init() { /* The IDE owns the add button and context lifecycle. */ }
-    return {init, setContext, setOutputVars, setAvailableFunctionDefinitions, ids, getRenames, hasLegacyPlots,
-        resolved, insertNewPlot, rename, remove, source,
+    return {init, setContext, setOutputVars, setAvailableFunctionDefinitions, ids, hasLegacyPlots,
+        resolved, insertNewPlot, pasteNewPlot, rename, remove, source,
         migrateLegacy,
         editPlotByName, editPlotByIndex, registerResolvedPlot, clearResolvedPlots};
 });

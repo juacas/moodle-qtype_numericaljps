@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('./ideStringsHelper');
 
 const root = path.resolve(__dirname, '../../amd/src/jps');
 
@@ -31,7 +32,7 @@ function loadController(ctx, chartEditor = {open: jest.fn()}, mathEditor = {open
   const code = fs.readFileSync(path.join(root, 'plotCodeController.js'), 'utf8');
   vm.runInNewContext(code, {
     define: (deps, factory) => { api = factory(sourceEditor(), chartEditor, mathEditor, iframeEditor, bindings); },
-    document, window, monaco: {}, Map, Set, Promise
+    document, window, navigator, monaco: {}, Map, Set, Promise, M
   });
   const onChange = jest.fn();
   api.setContext(ctx, onChange);
@@ -53,6 +54,20 @@ describe('persistent plot definitions', () => {
     window.alert = jest.fn();
     window.confirm = jest.fn(() => true);
     window.prompt = jest.fn();
+  });
+
+  test('paste validates the full plot record and creates it with the chosen name', async () => {
+    const ctx = context();
+    const {api, onChange} = loadController(ctx);
+    Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+      readText: jest.fn(async () => JSON.stringify({engine: 'mathplot', definition: {samples: []}}))
+    }});
+    window.prompt.mockReturnValue('pasted');
+    await api.pasteNewPlot();
+    expect(ctx.plots.pasted.engine).toBe('mathplot');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    await expect(api.pasteNewPlot()).rejects.toThrow('único');
+    expect(Object.keys(ctx.plots)).toHaveLength(2);
   });
 
   test('resolves refs from the latest output without replacing the stored definition', () => {
@@ -106,20 +121,19 @@ describe('persistent plot definitions', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
-  test('tracks rename chains by plot identity until the context is saved', () => {
+  test('preserves the plot object across successive renames', () => {
     const ctx = context();
     const {api} = loadController(ctx);
+    const original = ctx.plots.chart;
     window.prompt.mockReturnValueOnce('intermediate').mockReturnValueOnce('final');
     api.rename('chart');
     api.rename('intermediate');
     ctx.plots.chart = {engine: 'mathplot', definition: {samples: []}};
-    expect(api.getRenames()).toEqual([{previousName: 'chart', name: 'final'}]);
-    api.setContext(ctx);
-    expect(api.getRenames()).toEqual([]);
+    expect(ctx.plots.final).toBe(original);
     window.prompt.mockReturnValueOnce('other');
     api.rename('final');
     api.remove('other');
-    expect(api.getRenames()).toEqual([]);
+    expect(ctx.plots.other).toBeUndefined();
   });
 
   test('visual MathPlot edit stores chosen vectors as refs', async () => {
@@ -128,7 +142,8 @@ describe('persistent plot definitions', () => {
     }};
     const mathEditor = {open: jest.fn((definition, apply, options) => {
       expect(options.bindings[0].x_data).toBe('xs');
-      expect(definition.samples[0].x_data).toEqual([1, 2]);
+      expect(definition.samples[0].x_data).toEqual({ref: 'xs'});
+      expect(options.outputVars.xs).toEqual([1, 2]);
       const edited = JSON.parse(JSON.stringify(definition));
       edited.samples[0].x_data = [5, 6];
       apply(edited, [{x_data: 'other'}]);
@@ -177,8 +192,8 @@ describe('persistent plot definitions', () => {
     let apply;
     const iframeEditor = {open: jest.fn((definition, callback) => { apply = callback; })};
     const {api, onChange} = loadController(ctx, undefined, undefined, iframeEditor);
-    window.prompt.mockReturnValue('external');
     const insertion = api.insertNewPlot();
+    document.getElementById('jps-add-plot-name').value = 'external';
     const choice = Array.from(document.querySelectorAll('.jps-add-plot-actions button'))
       .find(button => button.textContent === 'Añadir URL externo');
     expect(choice).toBeDefined();

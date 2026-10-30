@@ -2,8 +2,12 @@
  * JPScript Context - manages input/output structures and serialization.
  * Mirrors the PHP jpscontext class for consistency across server/client.
  */
-define([], () => {
+define(['qtype_numericaljps/jps/attachmentCollection'], Attachments => {
   'use strict';
+
+  // Named collections can arrive as [] when an older server encodes an empty map.
+  const namedMap = value => value && typeof value === 'object' ?
+    (Array.isArray(value) ? Object.assign({}, value) : value) : {};
 
   /**
    * JPScript Context class.
@@ -18,13 +22,9 @@ define([], () => {
       this.context_version = data.context_version ?? 1;
       this.last_run = data.last_run ?? null;
       this.script = data.script ?? '';
-      this.input_vars = data.input_vars ?? {};
-      this.files = data.files ?? {};
-      // Plots are a name-keyed map. Some Moodle JSON round trips decode an
-      // empty object as an empty PHP/JavaScript array; normalize it here so
-      // adding string keys survives clone()/JSON.stringify().
-      this.plots = data.plots && typeof data.plots === 'object' ?
-        (Array.isArray(data.plots) ? Object.assign({}, data.plots) : data.plots) : {};
+      this.input_vars = namedMap(data.input_vars);
+      this.files = Attachments.normalize(data.files);
+      this.plots = namedMap(data.plots);
       this.output_vars = data.output_vars ?? {};
       this.output_console = data.output_console ?? [];
       this.output_plots = data.output_plots ?? [];
@@ -111,6 +111,10 @@ define([], () => {
         other = other.toObject();
       }
       Object.assign(this, other);
+      ['input_vars', 'plots'].forEach(key => {
+        if (Object.prototype.hasOwnProperty.call(other, key)) { this[key] = namedMap(other[key]); }
+      });
+      if (Object.prototype.hasOwnProperty.call(other, 'files')) { this.files = Attachments.normalize(other.files); }
       return this;
     }
 

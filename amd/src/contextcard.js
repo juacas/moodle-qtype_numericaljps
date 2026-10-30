@@ -37,8 +37,9 @@ define([], function() {
         metadata.version = Number(saved.context_version ?? saved.version ?? previous.version ?? 1);
         metadata.timecreated = saved.timecreated ?? previous.timecreated ?? Math.floor(Date.now() / 1000);
         metadata.timemodified = saved.timemodified ?? Math.floor(Date.now() / 1000);
-        metadata.scriptsize = typeof saved.script === 'string' ? new Blob([saved.script]).size :
-            saved.scriptsize ?? previous.scriptsize ?? 0;
+        metadata.scriptsize = typeof saved.scriptsize === 'number' ? saved.scriptsize :
+            typeof saved.script === 'string' ? new TextEncoder().encode(saved.script).length :
+                previous.scriptsize ?? 0;
         metadata.outputvars = typeof saved.outputvars === 'number' ? saved.outputvars :
             saved.output_vars ? Object.keys(saved.output_vars).length : previous.outputvars ?? 0;
         const persistedPlots = saved.plots && Object.keys(saved.plots).length;

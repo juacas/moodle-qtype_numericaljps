@@ -4,7 +4,7 @@
  *
  */
 /* global monaco */
-define('jpscriptEditor', function(){
+define('jpscriptEditor', ['qtype_numericaljps/jps/jpscriptFormatter'], function(Formatter){
   'use strict';
   const JPSCRIPT_KEYWORDS = ['func','function','global','var','return','if','else','while','for','foreach','print','halt', 'unset'];
   /**
@@ -24,6 +24,35 @@ define('jpscriptEditor', function(){
 
     // Register language
     monaco.languages.register({ id:'jpscript' });
+
+    // Indent relative to the line containing the opening brace. Monaco then
+    // aligns a closing brace with that line, even after a long if/for header.
+    monaco.languages.setLanguageConfiguration('jpscript', {
+      comments: {lineComment: '//', blockComment: ['/*', '*/']},
+      brackets: [['{', '}'], ['[', ']'], ['(', ')']],
+      autoClosingPairs: [
+        {open: '{', close: '}'}, {open: '[', close: ']'}, {open: '(', close: ')'},
+        {open: '"', close: '"', notIn: ['string', 'comment']},
+        {open: "'", close: "'", notIn: ['string', 'comment']}
+      ],
+      indentationRules: {
+        increaseIndentPattern: /^(?!\s*(?:\/\/|#)).*\{[^}]*$/,
+        decreaseIndentPattern: /^\s*\}/
+      },
+      onEnterRules: [{
+        beforeText: /^(?!\s*(?:\/\/|#)).*\{\s*$/,
+        afterText: /^\s*\}/,
+        action: {indentAction: monaco.languages.IndentAction.IndentOutdent}
+      }]
+    });
+
+    monaco.languages.registerDocumentFormattingEditProvider('jpscript', {
+      provideDocumentFormattingEdits: (model, options) => {
+        const source = model.getValue();
+        const formatted = Formatter.format(source, options);
+        return formatted === source ? [] : [{range: model.getFullModelRange(), text: formatted}];
+      }
+    });
 
     // Tokenizer
     monaco.languages.setMonarchTokensProvider('jpscript',{
@@ -79,6 +108,11 @@ define('jpscriptEditor', function(){
       automaticLayout:true,
       minimap:{enabled:true},
       parameterHints:{enabled:true},
+      autoIndent:'full',
+      insertSpaces:true,
+      tabSize:4,
+      quickSuggestions:{other:true, comments:false, strings:false},
+      suggestOnTriggerCharacters:true,
       fontSize:13,
       lineNumbers:'on',
       glyphMargin: false
@@ -117,7 +151,19 @@ define('jpscriptEditor', function(){
     });
 
     // Autocomplete provider
-    setupAutoComplete(functionList, functionHelp);
+    const activeFunctionArgument = setupAutoComplete(functionList, functionHelp);
+    let signatureTimer = null;
+    const cursorListener = editor.onDidChangeCursorPosition(() => {
+      window.clearTimeout(signatureTimer);
+      signatureTimer = window.setTimeout(() => {
+        const model = editor.getModel();
+        const position = editor.getPosition();
+        if (model && position && activeFunctionArgument(model.getValue(), model.getOffsetAt(position))) {
+          editor.trigger('jpscript', 'editor.action.triggerParameterHints', {});
+        }
+      }, 120);
+    });
+    editor.onDidDispose(() => { window.clearTimeout(signatureTimer); cursorListener.dispose(); });
     positionCompletionHelp(editor);
 
     return editor;
@@ -385,7 +431,7 @@ define('jpscriptEditor', function(){
     }
 
     monaco.languages.registerCompletionItemProvider('jpscript',{
-      triggerCharacters:['.'],
+      triggerCharacters:['.', '(', ','],
       provideCompletionItems:(model, position)=>{
         const source = model.getValue();
         const { identifiers, functions, objAttrs } = buildSymbolIndex(source);
@@ -452,11 +498,16 @@ define('jpscriptEditor', function(){
       let quote = null;
       let escaped = false;
       let lineComment = false;
+      let blockComment = false;
       for (let i = 0; i < offset; i++) {
         const ch = source[i];
         const next = source[i + 1];
         if (lineComment) {
           if (ch === '\n') { lineComment = false; }
+          continue;
+        }
+        if (blockComment) {
+          if (ch === '*' && next === '/') { blockComment = false; i++; }
           continue;
         }
         if (quote) {
@@ -466,6 +517,7 @@ define('jpscriptEditor', function(){
           continue;
         }
         if (ch === '/' && next === '/') { lineComment = true; i++; continue; }
+        if (ch === '/' && next === '*') { blockComment = true; i++; continue; }
         if (ch === '#') { lineComment = true; continue; }
         if (ch === '"' || ch === "'") { quote = ch; continue; }
         if (ch === '(' || ch === '[' || ch === '{') {
@@ -482,14 +534,31 @@ define('jpscriptEditor', function(){
           delimiters[delimiters.length - 1].argument++;
         }
       }
+      if (quote || lineComment || blockComment) { return null; }
       for (let i = delimiters.length - 1; i >= 0; i--) {
         const delimiter = delimiters[i];
         if (delimiter.type !== '(') { continue; }
         const beforeCall = source.slice(0, delimiter.index);
         const match = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*$/.exec(beforeCall);
-        if (match && functionHelp[match[1]]) {
+        if (match && (functionHelp[match[1]] || userFunctionHelp(source, match[1]))) {
           return {name: match[1], argument: delimiter.argument};
         }
+      }
+      return null;
+    }
+
+    /**
+     * Locate a user function declaration to provide its argument names.
+     * @param {string} source Script source.
+     * @param {string} name Function name.
+     * @returns {Object|null} Signature information, if declared.
+     */
+    function userFunctionHelp(source, name) {
+      if (!/^[A-Za-z_]\w*$/.test(name)) { return null; }
+      const declarations = /\b(?:func|function)\s+([A-Za-z_]\w*)\s*\(([^()]*)\)/g;
+      let match;
+      while ((match = declarations.exec(source))) {
+        if (match[1] === name) { return {signature: name + '(' + match[2].trim() + ')', description: ''}; }
       }
       return null;
     }
@@ -502,7 +571,7 @@ define('jpscriptEditor', function(){
         const source = model.getValue();
         const activeCall = activeFunctionArgument(source, model.getOffsetAt(position));
         if (!activeCall) { return null; }
-        const help = functionHelp[activeCall.name];
+        const help = functionHelp[activeCall.name] || userFunctionHelp(source, activeCall.name);
         const signature = help.signature;
         const open = signature.indexOf('(');
         const close = signature.lastIndexOf(')');
@@ -554,6 +623,7 @@ define('jpscriptEditor', function(){
         return { suggestions: [] };
       }
     });
+    return activeFunctionArgument;
   }
   /**
    * Configure the editor theme dark/light.

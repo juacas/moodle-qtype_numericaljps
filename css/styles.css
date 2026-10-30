@@ -13,6 +13,10 @@ body#jpsEditorBody {
     --plot-header-color: #4FC1FF;
     --plot-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
     --toolbar-button-color: #ddd;
+    --tab-text: #b8c3cf;
+    --tab-active: #4fc1ff;
+    --tab-active-bg: #252b31;
+    --control-hover: #383e45;
 
     margin: 0;
     font-family: var(--font);
@@ -37,6 +41,10 @@ body#jpsEditorBody.light {
     --plot-header-color: #0d65b5;
     --plot-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
     --toolbar-button-color: #222;
+    --tab-text: #495967;
+    --tab-active: #075d9f;
+    --tab-active-bg: #fff;
+    --control-hover: #e0e7ee;
 
     color: #222;
     background: var(--bg);
@@ -217,7 +225,8 @@ body#jpsEditorBody.light #toolbar {
 }
 
 #jpsEditorBody .jps-files-dialog h2 { margin: 0; font-size: 18px; }
-#jpsEditorBody .jps-files-dialog button {
+#jpsEditorBody .jps-files-dialog button,
+#jpsEditorBody .jps-attachment-view button {
     color: inherit;
     background: var(--panel);
     border: 1px solid var(--border);
@@ -226,6 +235,7 @@ body#jpsEditorBody.light #toolbar {
     cursor: pointer;
 }
 #jpsEditorBody .jps-files-dialog button:hover,
+#jpsEditorBody .jps-attachment-view button:hover,
 #jpsEditorBody .jps-files-dialog button.selected { border-color: #4fc1ff; }
 #jpsEditorBody .jps-files-main { display: flex; flex: 1; min-height: 0; }
 #jpsEditorBody .jps-files-sidebar {
@@ -241,12 +251,16 @@ body#jpsEditorBody.light #toolbar {
 #jpsEditorBody .jps-files-row { display: flex; gap: 4px; margin-bottom: 4px; }
 #jpsEditorBody .jps-files-row button:first-child {
     flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     min-width: 0;
     overflow: hidden;
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+#jpsEditorBody .jps-files-entry-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #jpsEditorBody .jps-files-row input {
     flex: 1;
     min-width: 0;
@@ -262,14 +276,6 @@ body#jpsEditorBody.light #toolbar {
     min-width: 0;
     min-height: 0;
 }
-#jpsEditorBody .jps-files-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border);
-}
-#jpsEditorBody .jps-files-type { flex: 1; }
 #jpsEditorBody .jps-files-tabs {
     display: flex;
     gap: 4px;
@@ -357,6 +363,51 @@ body#jpsEditorBody.light #toolbar {
 #jpsEditorBody .jps-files-status { min-height: 24px; margin: 0; padding: 4px 12px; }
 #jpsEditorBody .jps-files-status.error { color: #e56b6b; }
 
+/* Use the IDE palette for both the attachment dialog and embedded cards. */
+body#jpsEditorBody .jps-files-dialog,
+body#jpsEditorBody #plotPanel .jps-attachment-view {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--toolbar-button-color);
+}
+body#jpsEditorBody .jps-files-dialog button,
+body#jpsEditorBody #plotPanel .jps-attachment-view button {
+    font: inherit;
+    line-height: 1.25;
+    color: var(--toolbar-button-color);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: none;
+}
+body#jpsEditorBody .jps-files-dialog button:hover,
+body#jpsEditorBody #plotPanel .jps-attachment-view button:hover { background: var(--control-hover); }
+body#jpsEditorBody #plotPanel .jps-attachment-view button[hidden] { display: none; }
+body#jpsEditorBody .jps-files-tabs button,
+body#jpsEditorBody #plotPanel .jps-files-tabs button {
+    color: var(--tab-text);
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 5px 8px;
+}
+body#jpsEditorBody .jps-files-tabs button[aria-selected="true"],
+body#jpsEditorBody #plotPanel .jps-files-tabs button[aria-selected="true"] {
+    color: var(--tab-active);
+    background: var(--tab-active-bg);
+    border-bottom-color: var(--tab-active);
+    font-weight: 600;
+}
+body#jpsEditorBody .jps-files-csv-tools button.jps-files-csv-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 30px;
+    height: 26px;
+    padding: 0 5px;
+}
+
 body#jpsEditorBody .badge {
     background: #333;
     padding: 2px 6px;
@@ -427,7 +478,7 @@ body#jpsEditorBody.light #plotPanel {
 #jpsEditorBody #editorTitle,
 #jpsEditorBody #inputVarsPanel h2,
 #jpsEditorBody #outputVarsPanel h2,
-#jpsEditorBody #plotPanel h2,
+#jpsEditorBody #objectPanelHeading,
 #jpsEditorBody #consolePanel h2 {
     margin: 0;
     font-size: 12px;
@@ -440,7 +491,7 @@ body#jpsEditorBody.light #plotPanel {
 body#jpsEditorBody.light #editorTitle,
 body#jpsEditorBody.light #inputVarsPanel h2,
 body#jpsEditorBody.light #outputVarsPanel h2,
-body#jpsEditorBody.light #plotPanel h2,
+body#jpsEditorBody.light #objectPanelHeading,
 body#jpsEditorBody.light #consolePanel h2 {
     background: #ececec;
     border-color: var(--border);
@@ -759,14 +810,68 @@ body#jpsEditorBody.light .icon-btn:hover { background: #ccc; }
     overflow: hidden;
     min-width: 220px;
     transition: width .15s ease;
+    font-size: 12px;
 }
 
-#jpsEditorBody #plotPanel h2.panel-heading {
+#jpsEditorBody #plotPanel .panel-heading {
     background: var(--plot-header-bg);
     color: var(--plot-header-color);
     font-weight: 600;
     letter-spacing: .5px;
     border-bottom: 1px solid var(--border);
+}
+
+#jpsEditorBody .jps-object-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+body#jpsEditorBody #plotPanel .jps-object-tabs { display: flex; gap: 2px; min-width: 0; align-self: stretch; }
+body#jpsEditorBody #plotPanel .jps-object-tabs button {
+    color: var(--tab-text);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 7px 8px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+body#jpsEditorBody #plotPanel .jps-object-tabs button:hover { background: var(--control-hover); }
+body#jpsEditorBody #plotPanel .jps-object-tabs button[aria-selected="true"] {
+    color: var(--tab-active);
+    background: var(--tab-active-bg);
+    border-bottom-color: var(--tab-active);
+}
+#jpsEditorBody .jps-object-container { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px; }
+#jpsEditorBody .jps-object-container[hidden] { display: none; }
+#jpsEditorBody .jps-attachment-view { height: 300px; display: flex; flex-direction: column; overflow: hidden; }
+#jpsEditorBody .jps-attachment-view .jps-files-tabbar {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border-bottom: 1px solid var(--border);
+}
+#jpsEditorBody .jps-attachment-view .jps-files-tabs {
+    flex: 0 0 auto;
+    border-bottom: 0;
+}
+#jpsEditorBody .jps-attachment-view .jps-files-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 8px;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 #jpsEditorBody .plot-widget-box {
@@ -813,6 +918,18 @@ body#jpsEditorBody.light .icon-btn:hover { background: #ccc; }
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+#jpsEditorBody .jps-file-format {
+    flex: 0 0 auto;
+    padding: 2px 5px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--tab-active);
+    background: var(--tab-active-bg);
+    font: 600 10px/1.2 monospace;
+}
+#jpsEditorBody .jps-file-format[hidden] { display: none; }
+#jpsEditorBody .jps-attachment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 body#jpsEditorBody .plot-widget-title button.plot-name-edit {
     min-width: 20px;

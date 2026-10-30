@@ -78,7 +78,7 @@ The IDE opens from the question's context selector and contains:
 
 Clicking `▶` validates the code and sends it to the server-side PHP interpreter. The summary reports steps, position, and execution result. Output variables and plots update after a run. The console can retain or clear its content between runs. Its command line suggests functions and variables as you type: `↑` and `↓` move through suggestions, `Tab` or `Enter` inserts the selected suggestion, and `Esc` closes the list. With the list closed, `Enter` runs the command. New output scrolls to the bottom when the console was already at the bottom; scrolling upward preserves the reader's position. Console commands use the available variables as context for exploration and do not replace the saved script.
 
-Breakpoints can be set in the editor gutter. `⏭` continues to the next breakpoint and `⏹` ends the debugging session. The example button loads [`sample.jps`](sample.jps) and replaces the current editor content; save first if you need to keep it. **Running and saving are separate actions:** inspect the result, then save the context before closing the IDE.
+Breakpoints can be set in the editor gutter. `⏭` continues to the next breakpoint and `⏹` ends the debugging session. **Running and saving are separate actions:** inspect the result, then save the context before closing the IDE.
 
 ## AI reference pack
 

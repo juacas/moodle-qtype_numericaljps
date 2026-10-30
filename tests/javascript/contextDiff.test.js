@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const loadAttachments = require('./attachmentCollectionHelper');
 
 function loadContextDiff() {
   const file = path.resolve(__dirname, '../../amd/src/contextdiff.js');
@@ -35,7 +36,7 @@ function loadContextDiff() {
   };
   window.monaco = monaco;
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { api = factory(); },
+    define: (deps, factory) => { api = factory(loadAttachments()); },
     document,
     window,
     M: {cfg: {wwwroot: '/moodle'}},
@@ -51,6 +52,85 @@ function loadContextDiff() {
 }
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('dirty comparison matches the visible sections for empty maps and actual edits', () => {
+  const {api} = loadContextDiff();
+  const before = {ctx_id: 1, context_version: 1, name: 'Example', description: '', script: 'x=1;',
+    files: {}, plots: {}, input_vars: {}};
+  const after = {...before, ctx_id: 2, context_version: 2, files: [], plots: [], input_vars: []};
+  expect(api.areEqual(before, after)).toBe(true);
+  expect(api.compareEntries(before.files, after.files)).toHaveLength(0);
+  after.files = {'data.csv': {format: 'csv', content: 'x,y\n1,2'}};
+  expect(api.areEqual(before, after)).toBe(false);
+  expect(JSON.parse(JSON.stringify(api.compareEntries(before.files, after.files))))
+    .toEqual([{name: 'data.csv', kind: 'added'}]);
+});
+
+test('empty collections and added attachments never create phantom CSV rows', async() => {
+  document.body.innerHTML = '';
+  const {api, models} = loadContextDiff();
+  const review = api.review({title: 'Changes', translate: key => key, previous: {}, incoming: {},
+    sections: [
+      {title: 'Empty', format: 'csv', previous: {}, incoming: []},
+      {title: 'Added', format: 'csv', previous: [], incoming: {format: {format: 'csv', content: 'x,y\n1,2'}}}
+    ], buttons: [{value: 'cancel', label: 'Cancel'}]});
+  await flush();
+  const sections = document.querySelectorAll('.jps-import-review-changes');
+  expect(sections[0].textContent).toContain('nochanges');
+  sections[0].querySelector('.jps-import-review-section-select').click();
+  expect(models[0].value).toBe('{}');
+  expect(models[1].value).toBe('{}');
+  sections[1].querySelector('.jps-import-review-change-select').click();
+  expect(models[0].value).toBe('');
+  expect(models[1].value).toBe('x,y\n1,2');
+  document.querySelector('.jps-import-review-controls button').click();
+  await review;
+});
+
+test('compares the exact JSON attachment content with JSON highlighting', async() => {
+  document.body.innerHTML = '';
+  const {api, models} = loadContextDiff();
+  const before = '{\n  "name": "before"\n}';
+  const after = '{\n  "name": "after"\n}';
+  const review = api.review({title: 'Changes', translate: key => key, previous: {}, incoming: {},
+    sections: [{title: 'Attachments', format: 'csv',
+      previous: {'data.json': {format: 'json', content: before}},
+      incoming: {'data.json': {format: 'json', content: after}}}],
+    buttons: [{value: 'cancel', label: 'Cancel'}]});
+  await flush();
+  document.querySelector('.jps-import-review-change-select').click();
+  expect(models[0].value).toBe(before);
+  expect(models[1].value).toBe(after);
+  expect(models[0].language).toBe('json');
+  expect(models[1].language).toBe('json');
+  document.querySelector('.jps-import-review-section-select').click();
+  expect(models[0].value).toBe(before);
+  expect(models[1].value).toBe(after);
+  document.querySelector('.jps-import-review-controls button').click();
+  await review;
+});
+
+test('shows a renamed and edited attachment as one change with its real content', async() => {
+  document.body.innerHTML = '';
+  const {api, models} = loadContextDiff();
+  const review = api.review({title: 'Changes', translate: key => key, previous: {}, incoming: {},
+    sections: [{title: 'Attachments', format: 'csv',
+      previous: {'before.json': {format: 'json', content: '{"v": 1}'}},
+      incoming: {'after.json': {format: 'json', content: '{"v": 2}'}},
+      renames: [{previousName: 'before.json', name: 'after.json'}]}],
+    buttons: [{value: 'cancel', label: 'Cancel'}]});
+  await flush();
+  const items = document.querySelectorAll('.jps-import-review-change-select');
+  expect(items).toHaveLength(1);
+  expect(items[0].textContent).toContain('renamed');
+  expect(items[0].textContent).toContain('changed');
+  expect(items[0].textContent).toContain('before.json → after.json');
+  items[0].click();
+  expect(models[0].value).toBe('{"v": 1}');
+  expect(models[1].value).toBe('{"v": 2}');
+  document.querySelector('.jps-import-review-controls button').click();
+  await review;
+});
 
 test('matches renamed plots even when identifiers are reused or removed', () => {
   const {api} = loadContextDiff();
@@ -142,9 +222,8 @@ test('selecting a changed context item updates the Monaco diff with its serializ
     .find(button => button.textContent.includes('data'));
   attachment.click();
   expect(models[0].language).toBe('plaintext');
-  expect(models[0].value).toContain('name,format,content');
-  expect(models[0].value).toContain('data,csv');
-  expect(models[1].value).toContain('1,3');
+  expect(models[0].value).toBe('x,y\n1,2');
+  expect(models[1].value).toBe('x,y\n1,3');
 
   const plot = Array.from(document.querySelectorAll('.jps-import-review-change-select'))
     .find(button => button.textContent.includes('curve'));

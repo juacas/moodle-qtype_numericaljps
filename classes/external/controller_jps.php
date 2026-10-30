@@ -211,10 +211,11 @@ class controller_jps extends external_api {
     /** Include current usage metadata and a non-blocking advisory after saving. */
     private static function saved_context_json(jpscontext $ctx): string {
         $current = jps_context_service::load((int)$ctx->id, true);
-        return json_encode(array_merge(
-            json_decode($ctx->to_json(), true, 512, JSON_THROW_ON_ERROR),
-            jps_context_service::metadata($current)
-        ), JSON_THROW_ON_ERROR);
+        $data = json_decode($ctx->to_json(), false, 512, JSON_THROW_ON_ERROR);
+        foreach (jps_context_service::metadata($current) as $key => $value) {
+            $data->$key = $value;
+        }
+        return json_encode($data, JSON_THROW_ON_ERROR);
     }
     /**
      * Return structure of save_jpscontext service.
@@ -469,10 +470,10 @@ class controller_jps extends external_api {
 
     /** Add derived Math.js function definitions to a run response without persisting them. */
     private static function context_run_json(jpscontext $context): string {
-        $data = json_decode($context->to_json(), true, 512, JSON_THROW_ON_ERROR);
+        $data = json_decode($context->to_json(), false, 512, JSON_THROW_ON_ERROR);
         $plotdata = $context->get_plot_render_data();
-        $data['plot_function_definitions'] = $plotdata['functiondefinitions'];
-        $data['available_plot_functions'] = (new \qtype_numericaljps\jpscript_mathjs_compiler(
+        $data->plot_function_definitions = (object)$plotdata['functiondefinitions'];
+        $data->available_plot_functions = (new \qtype_numericaljps\jpscript_mathjs_compiler(
             $context->script ?? ''))->compile_all();
         return json_encode($data, JSON_THROW_ON_ERROR);
     }

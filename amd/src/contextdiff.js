@@ -1,6 +1,6 @@
 /** Shared JPScript context comparison and review dialog. */
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
-define([], function() {
+define(['qtype_numericaljps/jps/attachmentCollection'], function(Attachments) {
     'use strict';
 
     const node = (tag, className, text) => {
@@ -25,8 +25,11 @@ define([], function() {
     /** Compare the persisted fields that determine whether a context needs saving. */
     function areEqual(left, right) {
         if (!left || !right) { return false; }
-        const keys = ['ctx_id', 'context_version', 'script', 'input_vars', 'files', 'plots', 'name', 'description'];
-        return keys.every(key => sameValue(left[key], right[key]));
+        const keys = ['script', 'name', 'description'];
+        const maps = ['input_vars', 'plots'];
+        return keys.every(key => sameValue(left[key], right[key])) &&
+            maps.every(key => sameValue(entries(left[key]), entries(right[key]))) &&
+            sameValue(Attachments.normalize(left.files), Attachments.normalize(right.files));
     }
 
     function entries(value) {
@@ -311,25 +314,9 @@ define([], function() {
         updateView();
 
         /** Return source text for one selected comparison item. */
-        const serialize = (value, format, name) => {
+        const serialize = (value, format) => {
             if (format === 'jpscript') { return value === null || value === undefined ? '' : String(value); }
-            if (format === 'csv') {
-                const csvCell = cell => {
-                    if (cell === null || cell === undefined) { return ''; }
-                    if (typeof cell === 'object') { cell = JSON.stringify(cell, null, 2); }
-                    const text = String(cell);
-                    return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
-                };
-                const attachments = value && typeof value === 'object' && !Array.isArray(value) &&
-                    !Object.prototype.hasOwnProperty.call(value, 'format') &&
-                    !Object.prototype.hasOwnProperty.call(value, 'content') ? Object.entries(value) :
-                    [[name || 'attachment', value]];
-                return [['name', 'format', 'content']].concat(attachments.map(([key, file]) => [
-                    key,
-                    file && typeof file === 'object' ? file.format || '' : '',
-                    file && typeof file === 'object' ? file.content || '' : file
-                ])).map(row => row.map(csvCell).join(',')).join('\r\n');
-            }
+            if (format === 'attachment') { return value && typeof value.content === 'string' ? value.content : ''; }
             if (typeof value === 'string' && format === 'text') { return value; }
             return JSON.stringify(value === undefined ? null : value, null, 2);
         };
@@ -357,6 +344,7 @@ define([], function() {
             let incoming = section.incoming;
             let title = section.title;
             let name;
+            let format = section.format || 'json';
             if (change !== undefined) {
                 name = change.name;
                 const previousName = change.previousName === undefined ? name : change.previousName;
@@ -364,7 +352,7 @@ define([], function() {
                 incoming = change.kind === 'removed' ? undefined : entries(incoming)[name];
                 const label = change.previousName === undefined ? name : previousName + ' → ' + name;
                 title += ' · ' + label;
-                if (change.kind === 'renamed') {
+                if (change.kind === 'renamed' && format !== 'csv') {
                     previous = {[previousName]: previous};
                     incoming = {[name]: incoming};
                 }
@@ -372,10 +360,34 @@ define([], function() {
                 previous = section.diffPrevious;
                 incoming = section.diffIncoming;
             }
+            if (format === 'csv') {
+                if (change === undefined) {
+                    const keys = new Set([...Object.keys(previous), ...Object.keys(incoming)]);
+                    if (keys.size === 1) {
+                        const key = keys.values().next().value;
+                        previous = previous[key];
+                        incoming = incoming[key];
+                    } else {
+                        // A collection has no single file's contents: show its actual records as JSON.
+                        format = 'json';
+                    }
+                }
+                if (format === 'csv') {
+                    const oldFormat = previous && previous.format;
+                    const newFormat = incoming && incoming.format;
+                    if (oldFormat && newFormat && oldFormat !== newFormat) {
+                        format = 'json';
+                    } else {
+                        format = 'attachment';
+                    }
+                }
+            }
+            const language = format === 'attachment' &&
+                ((incoming && incoming.format) || (previous && previous.format)) === 'json' ? 'json' : format;
             selectedDiff = {
-                previous: serialize(previous, section.format || 'json', name),
-                incoming: serialize(incoming, section.format || 'json', name),
-                format: section.format || 'json',
+                previous: serialize(previous, format),
+                incoming: serialize(incoming, format),
+                format: language,
                 title
             };
             details.querySelectorAll('.jps-import-review-section-select, .jps-import-review-change-select')
@@ -388,6 +400,10 @@ define([], function() {
             renderSelectedDiff();
         };
         (options.sections || []).forEach(section => {
+            if (section.format === 'csv') {
+                section.previous = Attachments.normalize(section.previous);
+                section.incoming = Attachments.normalize(section.incoming);
+            }
             section.changeButtons = new Map();
             const originalOnSelect = section.onSelect;
             section.onSelect = change => {

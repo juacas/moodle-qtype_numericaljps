@@ -20,9 +20,10 @@ define('jpscriptIDE', [
   'qtype_numericaljps/jps/plotFullscreen',
   'qtype_numericaljps/jps/mathPlotWidget',
   'qtype_numericaljps/contextdiff',
+  'qtype_numericaljps/jps/contextObjectIdentity',
 ],
 (Split, jpscriptEditor, validation, vars, jpscontext, dataFileManager, PlotCodeController, PlotBindings,
-  PlotFunctionScope, PlotFullscreen, MathPlotWidget, ContextDiff) => {
+  PlotFunctionScope, PlotFullscreen, MathPlotWidget, ContextDiff, ContextObjectIdentity) => {
     /**
      * Application state and functions.
      * jpscontext: initial script and vars context object
@@ -41,6 +42,9 @@ define('jpscriptIDE', [
     /** Final scalar output values used to evaluate MathPlot expressions. */
     let currentOutputVars = {};
     let currentPlotFunctionDefinitions = {};
+    let activeObjectTab = 'plots';
+    let attachmentViews = [];
+    const objectIdentity = ContextObjectIdentity.create();
     /**
      * Last saved context for dirty check.
      */
@@ -51,6 +55,7 @@ define('jpscriptIDE', [
      * @returns
      */
     function el(id) { return document.getElementById(id); }
+    const ideString = (key, value) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', value);
     const getString = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
 
     /**
@@ -90,11 +95,12 @@ define('jpscriptIDE', [
             incoming: {script: context.script || '', name: context.name, description: context.description}},
           {title: getString('inputvariables'), format: 'json',
             previous: previous.input_vars, incoming: context.input_vars},
-          {title: getString('attachments'), format: 'csv', previous: previous.files, incoming: context.files},
+          {title: getString('attachments'), format: 'csv', previous: previous.files, incoming: context.files,
+            renames: objectIdentity.getRenames('files', activejpscontext.files)},
           {title: getString('plots'), format: 'json',
             previous: ContextDiff.plotEntries(previous, inlinePlotLabel),
             incoming: ContextDiff.plotEntries(context, inlinePlotLabel),
-            renames: PlotCodeController.getRenames()}
+            renames: objectIdentity.getRenames('plots', activejpscontext.plots)}
         ],
         buttons
       };
@@ -143,7 +149,8 @@ define('jpscriptIDE', [
       }
       updateBreakpointDecorations();
       updateDebugUI();
-      appendConsoleLine(`Breakpoint line ${lineNumber}: ${breakpoints.has(lineNumber) ? 'ON' : 'OFF'}`);
+      appendConsoleLine(ideString('console_breakpoint', {line: lineNumber,
+        state: ideString(breakpoints.has(lineNumber) ? 'console_on' : 'console_off')}));
     }
     /**
      * Update the visual decorations for breakpoints in the editor.
@@ -278,7 +285,8 @@ define('jpscriptIDE', [
     function updateMigratePlotsButton() {
       const button = el('migratePlotsBtn');
       if (button) {
-        button.hidden = !PlotCodeController.hasLegacyPlots(monacoEditor ? monacoEditor.getValue() : '');
+        button.hidden = activeObjectTab !== 'plots' ||
+          !PlotCodeController.hasLegacyPlots(monacoEditor ? monacoEditor.getValue() : '');
       }
     }
 
@@ -297,16 +305,15 @@ define('jpscriptIDE', [
       if (ctx !== null) {
         (ctx.output_console || []).forEach(l => appendConsoleLine(l));
         if (ctx.runtimeinfo.error) { appendConsoleLine('ERROR: ' + ctx.error);}
-        appendConsoleLine('--- Run Summary ---');
+        appendConsoleLine(ideString('console_summary'));
         if (ctx.runtimeinfo.terminated) {
-          appendConsoleLine('Stopped. Reason: ' + (ctx.runtimeinfo.reason ?? '') + " ");
+          appendConsoleLine(ideString('console_stopped', ctx.runtimeinfo.reason ?? ''));
         }
-        appendConsoleLine(" Line: " + (ctx.runtimeinfo.line ?? '-') + ' Col:' + (ctx.runtimeinfo.col ?? '-')
-              + ' Steps: ' + (ctx.runtimeinfo.steps ?? '-')
-              + " Server time: " + (ctx.runtimeinfo.executionTimeMs ?? '-') + ' ms'
-              + " Parse time: " + (ctx.runtimeinfo.parseTime ?? '-') + ' ms');
+        appendConsoleLine(ideString('console_lineinfo', {line: ctx.runtimeinfo.line ?? '-', col: ctx.runtimeinfo.col ?? '-',
+          steps: ctx.runtimeinfo.steps ?? '-', server: ctx.runtimeinfo.executionTimeMs ?? '-',
+          parse: ctx.runtimeinfo.parseTime ?? '-'}));
         if (ctx.runtimeinfo.lastValue !== undefined) {
-          appendConsoleLine('Last value: ' + JSON.stringify(ctx.runtimeinfo.lastValue));
+          appendConsoleLine(ideString('console_lastvalue', JSON.stringify(ctx.runtimeinfo.lastValue)));
         }
       }
       renderOutputVars(ctx);
@@ -323,9 +330,10 @@ define('jpscriptIDE', [
         lastPlotDefs = [];
       }
       if (lastPlotDefs.length) {
-        appendConsoleLine('Plots available: ' + lastPlotDefs.length);
+        appendConsoleLine(ideString('console_plots', lastPlotDefs.length));
       }
       renderPlots();
+      updateObjectCounts();
       c.scrollTop = c.scrollHeight;
     }
 
@@ -373,6 +381,7 @@ define('jpscriptIDE', [
         }));
       };
       PlotCodeController.clearResolvedPlots();
+      updateObjectCounts();
       if (!lastPlotDefs.length) {
         clearPlots();
         panel.style.display = 'flex';
@@ -383,6 +392,7 @@ define('jpscriptIDE', [
       lastPlotDefs.forEach((def, i) => {
         const box = document.createElement('div');
         box.className = 'plot-widget-box';
+        box.id = 'jps-plot-card-' + i;
         box.dataset.plotId = def.name || 'Plot #' + (i + 1);
         const title = document.createElement('div');
         title.className = 'plot-widget-title';
@@ -393,17 +403,18 @@ define('jpscriptIDE', [
         label.textContent = id + (def.title ? ' - ' + def.title : '');
         const canRename = PlotCodeController.ids().includes(id);
         if (canRename) {
-          label.title = 'Doble clic para cambiar el identificador';
+          label.title = ideString('plotdoubleclick');
           label.ondblclick = () => PlotCodeController.rename(id);
         }
         nameGroup.appendChild(label);
         if (canRename) {
           const rename = document.createElement('button');
           rename.type = 'button';
+          rename.id = 'jps-plot-rename-' + i;
           rename.className = 'icon-btn plot-name-edit';
           rename.textContent = '✎';
-          rename.title = 'Cambiar el nombre del plot';
-          rename.setAttribute('aria-label', 'Cambiar el nombre del plot ' + id);
+          rename.title = ideString('plotrename');
+          rename.setAttribute('aria-label', ideString('plotrename') + ' ' + id);
           rename.onclick = event => {
             event.stopPropagation();
             // The controller's change callback refreshes the panel.
@@ -416,9 +427,10 @@ define('jpscriptIDE', [
         let editButton = null;
           const edit = document.createElement('button');
           edit.type = 'button';
+          edit.id = 'jps-plot-edit-' + i;
           edit.className = 'icon-btn';
-          edit.textContent = 'Editar';
-          edit.title = 'Editar este plot';
+          edit.textContent = ideString('edit');
+          edit.title = ideString('plotedit');
           edit.disabled = true;
           edit.onclick = () => PlotCodeController.editPlotByName(id).catch(error => {
             window.console.error('Unable to edit plot configuration.', error);
@@ -427,9 +439,10 @@ define('jpscriptIDE', [
           actions.appendChild(edit);
           const source = document.createElement('button');
           source.type = 'button';
+          source.id = 'jps-plot-source-' + i;
           source.className = 'icon-btn';
           source.textContent = '</>';
-          source.title = 'Editar código fuente de este plot';
+          source.title = ideString('ploteditsource');
           source.disabled = !PlotCodeController.ids().includes(id);
           source.onclick = () => PlotCodeController.source(id);
           actions.appendChild(source);
@@ -437,9 +450,11 @@ define('jpscriptIDE', [
           editButton = edit;
         const remove = document.createElement('button');
         remove.type = 'button';
+        remove.id = 'jps-plot-delete-' + i;
         remove.className = 'icon-btn';
-        remove.title = 'Remove this plot';
-        remove.textContent = '✖';
+        remove.title = ideString('plotdelete');
+        remove.setAttribute('aria-label', ideString('plotdelete') + ' ' + id);
+        remove.innerHTML = '<i class="fa fa-trash" aria-hidden="true"></i>';
         remove.disabled = !PlotCodeController.ids().includes(id);
         remove.onclick = () => PlotCodeController.remove(id);
         actions.appendChild(remove);
@@ -453,8 +468,8 @@ define('jpscriptIDE', [
           canvas.textContent = def.__error;
           const isUrlPlot = def.engine === 'iframe' || def.type === 'iframe';
           edit.disabled = !isUrlPlot || !PlotCodeController.ids().includes(id);
-          edit.title = isUrlPlot ? 'Corregir la URL o sus parámetros' :
-            'Corrige las referencias desde el código fuente';
+          edit.title = isUrlPlot ? ideString('ploturlfix') :
+            ideString('plotrefsfix');
           return;
         }
         const opts = Object.assign({
@@ -497,6 +512,113 @@ define('jpscriptIDE', [
       restoreScroll();
     }
 
+    /** Update the two counters from the same collections used by the panels. */
+    function updateObjectCounts() {
+      const plotsTab = el('plotsTab');
+      const filesTab = el('attachmentsTab');
+      if (plotsTab) { plotsTab.textContent = plotsTab.dataset.label + ' (' + lastPlotDefs.length + ')'; }
+      if (filesTab) {
+        filesTab.textContent = filesTab.dataset.label + ' (' + Object.keys(activejpscontext?.files || {}).length + ')';
+      }
+    }
+
+    /** Rebuild attachment cards and release their embedded Monaco instances. */
+    function renderAttachments() {
+      const container = el('attachmentsContainer');
+      if (!container || !activejpscontext) { return; }
+      const scrollTop = container.scrollTop;
+      const drafts = new Map(attachmentViews.map(view => view.getDraft()).filter(Boolean)
+        .map(draft => [draft.key, draft]));
+      attachmentViews.forEach(view => view.close());
+      attachmentViews = [];
+      container.replaceChildren();
+      updateObjectCounts();
+      if (activeObjectTab !== 'attachments') { return; }
+      Object.keys(activejpscontext.files || {}).forEach((name, index) => {
+        const card = document.createElement('div');
+        card.className = 'plot-widget-box jps-attachment-card';
+        card.id = 'jps-attachment-card-' + index;
+        card.dataset.attachmentName = name;
+        const header = document.createElement('div');
+        header.className = 'plot-widget-title';
+        const nameGroup = document.createElement('span');
+        nameGroup.className = 'plot-widget-name';
+        const formatBadge = document.createElement('span');
+        formatBadge.className = 'jps-file-format';
+        formatBadge.id = 'jps-attachment-format-' + index;
+        const updateFormat = format => {
+          formatBadge.textContent = format ? format.toUpperCase() : '';
+          formatBadge.hidden = !format;
+          formatBadge.title = format ? ideString('formatlabel') + ': ' + format.toUpperCase() : '';
+        };
+        updateFormat(activejpscontext.files[name].format);
+        const label = document.createElement('span');
+        label.className = 'jps-attachment-name';
+        label.textContent = name;
+        const rename = document.createElement('button');
+        rename.type = 'button'; rename.className = 'icon-btn plot-name-edit'; rename.textContent = '✎';
+        rename.id = 'jps-attachment-rename-' + index;
+        rename.title = ideString('attachmentrename');
+        rename.setAttribute('aria-label', rename.title + ' ' + name);
+        rename.onclick = () => {
+          try { dataFileManager.rename(activejpscontext.files, name, attachmentsChanged); }
+          catch (error) { window.alert(error.message); }
+        };
+        nameGroup.append(formatBadge, label, rename);
+        const actions = document.createElement('span');
+        const edit = document.createElement('button');
+        edit.type = 'button'; edit.className = 'icon-btn'; edit.textContent = ideString('edit');
+        edit.id = 'jps-attachment-edit-' + index;
+        edit.title = ideString('attachmentedit') + ' ' + name;
+        edit.onclick = () => dataFileManager.open(activejpscontext.files, attachmentsChanged, {selectedName: name});
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'icon-btn';
+        remove.id = 'jps-attachment-delete-' + index;
+        remove.title = ideString('attachmentdelete') + ' ' + name;
+        remove.setAttribute('aria-label', remove.title);
+        remove.innerHTML = '<i class="fa fa-trash" aria-hidden="true"></i>';
+        remove.onclick = () => {
+          if (!window.confirm(ideString('deletefileconfirm', name))) { return; }
+          delete activejpscontext.files[name];
+          attachmentsChanged();
+        };
+        actions.append(edit, remove);
+        header.append(nameGroup, actions);
+        const viewer = document.createElement('div');
+        viewer.className = 'jps-attachment-view';
+        viewer.id = 'jps-attachment-view-' + index;
+        card.append(header, viewer);
+        container.appendChild(card);
+        attachmentViews.push(dataFileManager.open(activejpscontext.files, attachmentsChanged,
+          {container: viewer, selectedName: name, idPrefix: 'jps-attachment-' + index,
+            draft: drafts.get(name), onContentChange: checkDirty, onFormatChange: updateFormat}));
+      });
+      container.scrollTop = scrollTop;
+    }
+
+    /** Synchronize attachment cards and the context dirty flag after a saved edit. */
+    function attachmentsChanged() { renderAttachments(); checkDirty(); }
+
+    /**
+     * Select a panel and update the corresponding toolbar.
+     * @param {string} tab Selected panel.
+     * @returns {void}
+     */
+    function selectObjectTab(tab) {
+      activeObjectTab = tab;
+      const plots = tab === 'plots';
+      el('plotsTab').setAttribute('aria-selected', String(plots));
+      el('attachmentsTab').setAttribute('aria-selected', String(!plots));
+      el('plotsContainer').hidden = !plots;
+      el('attachmentsContainer').hidden = plots;
+      el('addPlotBtn').title = plots ? ideString('addplot') : ideString('managelinks');
+      el('addPlotBtn').setAttribute('aria-label', el('addPlotBtn').title);
+      updateMigratePlotsButton();
+      if (!plots) {
+        if (!attachmentViews.length) { renderAttachments(); }
+      } else { renderPlots(); }
+    }
+
     /**
      * Update the debug UI elements based on the current state.
      * @returns
@@ -531,8 +653,8 @@ define('jpscriptIDE', [
       if (!debugMode) { return; }
       debugMode = false;
       updateDebugUI();
-      appendConsoleLine('--- Debug session stopped ---');
-      appendConsoleLine('Steps reset to 0');
+      appendConsoleLine(ideString('console_debugstop'));
+      appendConsoleLine(ideString('console_stepsreset'));
     }
     /**
      * Enable debug mode.
@@ -543,7 +665,7 @@ define('jpscriptIDE', [
       lastSteps = 0;
       debugMode = true;
       updateDebugUI();
-      appendConsoleLine('--- Debug mode activated ---');
+      appendConsoleLine(ideString('console_debugstart'));
     }
      /**
        *
@@ -570,12 +692,12 @@ define('jpscriptIDE', [
      */
     async function executeScript(useDebugMode = false) {
       if (!setupValidation(monacoEditor)()) {
-        appendConsoleLine('Validation errors: fix the script before running.');
+        appendConsoleLine(ideString('console_validation'));
         return;
       }
 
       if (hasEmptyVarRow()) {
-        appendConsoleLine('Fill all variable names before running.');
+        appendConsoleLine(ideString('console_varnames'));
         return;
       }
 
@@ -586,14 +708,14 @@ define('jpscriptIDE', [
       }
 
       if (!useDebugMode) {
-        appendConsoleLine('--- Running script ---');
+        appendConsoleLine(ideString('console_running'));
       } else {
-        appendConsoleLine('--- Continuing to next breakpoint ---');
+        appendConsoleLine(ideString('console_continuing'));
       }
 
       if (breakpointsEnabled && breakpoints.size > 0 && useDebugMode) {
         enterDebugMode();
-        appendConsoleLine(`Breakpoints active at lines: ${[...breakpoints].sort((a, b) => a - b).join(', ')}`);
+        appendConsoleLine(ideString('console_breakpoints', [...breakpoints].sort((a, b) => a - b).join(', ')));
       } else {
         stopDebugSession();
       }
@@ -624,6 +746,7 @@ define('jpscriptIDE', [
         data.script = originalCode; // Restore original code to remove bp calls.
         activejpscontext.merge(data);
         activejpscontext.plots = payload.plots;
+        activejpscontext.files = payload.files;
         lastSteps = data.runtimeinfo.steps || 0;
         checkDirty();
         // Render and update context outputs (affect dirty flag).
@@ -633,15 +756,15 @@ define('jpscriptIDE', [
           && activejpscontext.runtimeinfo.reason
           && activejpscontext.runtimeinfo.reason.includes('BP Reached')
         ) {
-          appendConsoleLine('⏸ Paused at breakpoint. Click ⏭ to continue or ⏹ to stop.');
+          appendConsoleLine(ideString('console_paused'));
         } else {
           if (debugMode) {
-            appendConsoleLine('✓ Script completed');
+            appendConsoleLine(ideString('console_complete'));
             stopDebugSession();
           }
         }
       } catch (e) {
-        appendConsoleLine('Runtime error: ' + e.message);
+        appendConsoleLine(ideString('console_runtimeerror', e.message));
         if (debugMode) {
           stopDebugSession();
         }
@@ -660,11 +783,10 @@ define('jpscriptIDE', [
     }
     /**
      * Setup action buttons and their handlers.
-     * @param {*} runValidation
      * @param {Array} functionList Built-in names supplied by the interpreter.
      * @param {Object} functionHelp Built-in signatures and descriptions.
      */
-    function setupActions(runValidation, functionList, functionHelp) {
+    function setupActions(functionList, functionHelp) {
       // Initialize input vars from jpscontext.inputvars
       renderInputVars(activejpscontext);
       // Context name input: sync with jpscontext and mark dirty on change
@@ -706,43 +828,10 @@ define('jpscriptIDE', [
       el('inputVarsBody').addEventListener('change', updateContextInputVars);
 
       el('addVarBtn').onclick = () => {
-        if (hasEmptyVarRow()) { appendConsoleLine('Cannot add variable: fill empty name first.'); return; }
+        if (hasEmptyVarRow()) { appendConsoleLine(ideString('console_addvarerror')); return; }
         vars.addVarRow(el('inputVarsBody'), '', ''); updateContextInputVars(); checkDirty();
       };
       el('clearVarsBtn').onclick = () => { el('inputVarsBody').innerHTML = ''; updateContextInputVars(); checkDirty(); };
-
-      el('filesBtn').onclick = () => dataFileManager.open(activejpscontext.files, checkDirty);
-
-      el('sampleBtn').onclick = () => {
-        // Load sample script from URL.
-        fetch('sample.jps')
-          .then(response => response.text())
-          .then(text => {
-            monacoEditor.setValue(text);
-            el('inputVarsBody').innerHTML = '';
-            vars.addVarRow(el('inputVarsBody'), 'counter', '0');
-            activejpscontext.input_vars = vars.collectVars(el('inputVarsBody'));
-            activejpscontext.plots = {
-              'sample-curve': {
-                engine: 'mathplot',
-                definition: {
-                  width: 'auto', height: 250, autoScale: true,
-                  samples: [{x_data: [0, 1, 2, 3], y_data: [0, 1, 4, 9],
-                    label: 'Ejemplo', style: {shape: 'segment', color: 'steelblue'}}]
-                }
-              }
-            };
-            lastPlotDefs = PlotCodeController.ids().map(id => PlotCodeController.resolved(id));
-            renderPlots();
-            el('plotPanel').style.display = 'flex';
-            breakpoints.clear();
-            updateBreakpointDecorations();
-            stopDebugSession();
-            runValidation();
-            el('console').textContent = '';
-            checkDirty();
-        }).catch(err => { appendConsoleLine('Error loading sample script: ' + err.message); });
-      };
 
       el('runBtn').onclick = () => executeScript(false);
       el('continueBtn').onclick = () => executeScript(true);
@@ -755,12 +844,22 @@ define('jpscriptIDE', [
         preserveChk.onchange = () => {
           preserveConsole = preserveChk.checked;
           localStorage.setItem('preserveConsole', preserveConsole ? '1' : '0');
-          appendConsoleLine('Preserve Console: ' + (preserveConsole ? 'ON' : 'OFF'));
+          appendConsoleLine(ideString('console_preserved', ideString(preserveConsole ? 'console_on' : 'console_off')));
         };
       }
 
-      el('showPlotsBtn').onclick = () => { renderPlots(); };
-      el('addPlotBtn').onclick = () => PlotCodeController.insertNewPlot().catch(error => window.alert(error.message));
+      el('plotsTab').onclick = () => selectObjectTab('plots');
+      el('attachmentsTab').onclick = () => selectObjectTab('attachments');
+      el('showPlotsBtn').onclick = () => { if (activeObjectTab === 'plots') { renderPlots(); } else { renderAttachments(); } };
+      el('addPlotBtn').onclick = () => {
+        if (activeObjectTab === 'attachments') { dataFileManager.open(activejpscontext.files, attachmentsChanged); }
+        else { PlotCodeController.insertNewPlot().catch(error => window.alert(error.message)); }
+      };
+      el('pasteObjectBtn').onclick = () => {
+        const operation = activeObjectTab === 'plots' ? PlotCodeController.pasteNewPlot() :
+          dataFileManager.paste(activejpscontext.files, attachmentsChanged);
+        operation.catch(error => window.alert(error.message));
+      };
       el('migratePlotsBtn').onclick = () => {
         try {
           const script = PlotCodeController.migrateLegacy(monacoEditor.getValue());
@@ -830,8 +929,7 @@ define('jpscriptIDE', [
         }
         if (item.output) {
           const resultLabel = document.createElement('strong');
-          resultLabel.textContent = document.documentElement.lang.toLowerCase().startsWith('es')
-            ? 'Resultado' : 'Output';
+          resultLabel.textContent = ideString('console_output');
           completionHelp.appendChild(resultLabel);
           const result = document.createElement('pre');
           result.textContent = item.output;
@@ -896,22 +994,22 @@ define('jpscriptIDE', [
         }
         functionList.forEach(name => {
           const help = functionHelp[name] || {};
-          const fallback = document.documentElement.lang.toLowerCase().startsWith('es') ? 'Función' : 'Function';
+          const fallback = ideString('console_function');
           add(name, help.signature || fallback, help.description || '', help.example || '', help.output || '');
         });
         const context = activejpscontext || {};
         [context.input_vars, context.output_vars, vars.collectVars(el('inputVarsBody'))].forEach(values => {
           Object.keys(values || {}).forEach(name => {
-            add(name, 'Variable');
+            add(name, ideString('variable'));
             const value = values[name];
             if (value && typeof value === 'object' && !Array.isArray(value)) {
-              Object.keys(value).forEach(key => add(name + '.' + key, 'Propiedad'));
+              Object.keys(value).forEach(key => add(name + '.' + key, ideString('property')));
             }
           });
         });
         const code = monacoEditor ? monacoEditor.getValue() : '';
         for (const match of code.matchAll(/\b(?:func|function)\s+([A-Za-z_]\w*)\s*\(/g)) {
-          add(match[1], 'Función del script');
+          add(match[1], ideString('console_scriptfunction'));
         }
         matches = Array.from(available.values()).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
         suggestions.replaceChildren();
@@ -946,7 +1044,7 @@ define('jpscriptIDE', [
         hideSuggestions();
         let cmd = cmdInput.value.trim();
         if (!cmd) {
-          appendConsoleLine('Empty command.');
+          appendConsoleLine(ideString('console_empty'));
           return;
         }
         appendConsoleLine('> ' + cmd);
@@ -974,7 +1072,7 @@ define('jpscriptIDE', [
           }
           renderOutputVars(data);
         } catch (e) {
-          appendConsoleLine('Console error: ' + e.message);
+          appendConsoleLine(ideString('console_error', e.message));
         }
         cmdInput.value = '';
       };
@@ -1029,7 +1127,7 @@ define('jpscriptIDE', [
      */
     function setTheme(newTheme) {
         jpscriptEditor.setTheme(newTheme);
-        appendConsoleLine('Theme: ' + newTheme);
+        appendConsoleLine(ideString('console_theme', newTheme));
     }
       let prevEditorW = null;
       let prevPlotW = null;
@@ -1098,11 +1196,14 @@ define('jpscriptIDE', [
       if (ctx === null || typeof ctx !== 'object') {
         return;
       }
+      attachmentViews.forEach(view => view.close());
+      attachmentViews = [];
       activejpscontext = new jpscontext(ctx);
+      objectIdentity.reset({plots: activejpscontext.plots, files: activejpscontext.files});
       PlotCodeController.setContext(activejpscontext, () => {
         lastPlotDefs = PlotCodeController.ids().map(id => PlotCodeController.resolved(id));
         renderPlots();
-        checkDirty(true);
+        checkDirty();
       });
       // Keep a copy of saved context for dirty check.
       clearDirty();
@@ -1121,7 +1222,7 @@ define('jpscriptIDE', [
       if (uuidSpan && typeof activejpscontext.uuid === 'string') {
         uuidSpan.textContent = 'UUID: ' + activejpscontext.uuid;
       } else if (uuidSpan) {
-        uuidSpan.textContent = 'UUID Will be assigned on first save.';
+        uuidSpan.textContent = ideString('uuidpending');
       }
       const sharedWarning = el('contextSharedWarningIcon');
       if (sharedWarning) {
@@ -1135,6 +1236,7 @@ define('jpscriptIDE', [
       monacoEditor.setValue(activejpscontext.script);
       // Render output vars and plots if provided
       renderResult(activejpscontext);
+      renderAttachments();
     }
 
     /**
@@ -1302,11 +1404,11 @@ define('jpscriptIDE', [
       let code = "";//activejpscontext.script || '';
       monacoEditor = jpscriptEditor.createEditor('editor', code, toggleBreakpoint, functionlist, functionHelp);
       PlotCodeController.init(monacoEditor);
-      const runValidation = setupValidation(monacoEditor);
+      setupValidation(monacoEditor);
 
       setupSplits();
       // Setup buttons and actions
-      setupActions(runValidation, functionlist, functionHelp);
+      setupActions(functionlist, functionHelp);
       setupThemeToggle();
       updateDebugUI();
       lockPlotIfEditorAtMin();
@@ -1371,13 +1473,12 @@ define('jpscriptIDE', [
     /**
      * Compare savedcontext and jpscontext.
      * If different, mark the current context as modified and refresh Save buttons.
-     * @param {boolean} force Force the context to be marked dirty.
      */
-    function checkDirty(force = false) {
+    function checkDirty() {
       // Activa el guard de cierre al iniciar.
       updateContext();
       const wasDirty = isDirtyFlag;
-      isDirtyFlag = force || !ContextDiff.areEqual(savedcontext, activejpscontext);
+      isDirtyFlag = !ContextDiff.areEqual(savedcontext, activejpscontext);
       if (isDirtyFlag && !wasDirty) {
         onIDECallback(activejpscontext, 'dirty');
       }
@@ -1389,11 +1490,9 @@ define('jpscriptIDE', [
      * Call after a successful save.
      */
     function clearDirty() {
-      if (isDirtyFlag == true) {
-        savedcontext = activejpscontext.clone();
-        isDirtyFlag = false;
-        updateExitSaveButtons();
-      }
+      savedcontext = activejpscontext.clone();
+      isDirtyFlag = false;
+      updateExitSaveButtons();
     }
   /**
      * Enable/disable Save and Save&Exit buttons based on dirty state and callback availability.
@@ -1407,14 +1506,14 @@ define('jpscriptIDE', [
       saveBtn.disabled = !canSave;
       saveCopyBtn.disabled = !canSave;
       if (!hasCallback) {
-        saveBtn.title = 'Save not available. IDE disconnected from parent page.';
-        saveCopyBtn.title = 'Save a Copy not available. IDE disconnected from parent page.';
+        saveBtn.title = ideString('savedisconnected');
+        saveCopyBtn.title = ideString('savecopydisconnected');
       } else if (isDirtyFlag) {
-        saveBtn.title = 'Save changes';
-        saveCopyBtn.title = 'Save current script as a new copy';
+        saveBtn.title = ideString('savechanges');
+        saveCopyBtn.title = ideString('savecopytitle');
       } else {
-        saveBtn.title = 'No changes to save';
-        saveCopyBtn.title = 'No changes to save';
+        saveBtn.title = ideString('nochanges');
+        saveCopyBtn.title = ideString('nochanges');
       }
     }
     /**

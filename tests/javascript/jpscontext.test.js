@@ -1,12 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const loadAttachments = require('./attachmentCollectionHelper');
 
 test('JPScript context retains derived plot functions for editor clones without persisting them', () => {
   let JpsContext;
   const filename = path.resolve(__dirname, '../../amd/src/jps/jpscontext.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    define: (dependencies, factory) => { JpsContext = factory(); },
+    define: (dependencies, factory) => { JpsContext = factory(loadAttachments()); },
     JSON,
     Object,
     Array
@@ -28,7 +29,7 @@ test('empty array plot maps retain plots added under string identifiers when clo
   let JpsContext;
   const filename = path.resolve(__dirname, '../../amd/src/jps/jpscontext.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    define: (dependencies, factory) => { JpsContext = factory(); },
+    define: (dependencies, factory) => { JpsContext = factory(loadAttachments()); },
     JSON,
     Object,
     Array
@@ -41,4 +42,19 @@ test('empty array plot maps retain plots added under string identifiers when clo
   expect(saved.plots).toEqual({
     'new-mathplot': {engine: 'mathplot', definition: {samples: []}}
   });
+});
+
+test('normalizes named collections received on load and execution before adding attachments', () => {
+  let JpsContext;
+  const filename = path.resolve(__dirname, '../../amd/src/jps/jpscontext.js');
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+    define: (dependencies, factory) => { JpsContext = factory(loadAttachments()); }, JSON, Object, Array
+  }, {filename});
+  const context = new JpsContext({files: [], input_vars: []});
+  context.merge({files: [], input_vars: [], plots: []});
+  context.files['data.csv'] = {format: 'csv', content: 'x,y\n1,2'};
+  const saved = JSON.parse(context.clone().toJSON());
+  expect(saved.files).toEqual({'data.csv': {format: 'csv', content: 'x,y\n1,2'}});
+  expect(saved.input_vars).toEqual({});
+  expect(saved.plots).toEqual({});
 });

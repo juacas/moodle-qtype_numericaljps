@@ -2,9 +2,11 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const {TextEncoder} = require('util');
+const loadAttachments = require('./attachmentCollectionHelper');
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function loadManager(responses, renderer) {
+function loadManager(responses, renderer, cardBlob = Blob) {
   const file = path.resolve(__dirname, '../../amd/src/contextmanager.js');
   delete window.monaco;
   let manager;
@@ -64,7 +66,7 @@ function loadManager(responses, renderer) {
   let contextCard;
   const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
   vm.runInNewContext(fs.readFileSync(cardFile, 'utf8'), {
-    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob
+    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob: cardBlob, TextEncoder
   }, {filename: cardFile});
   let contextSelector;
   const selectorFile = path.resolve(__dirname, '../../amd/src/contextselector.js');
@@ -75,7 +77,7 @@ function loadManager(responses, renderer) {
   let contextDiff;
   const diffFile = path.resolve(__dirname, '../../amd/src/contextdiff.js');
   vm.runInNewContext(fs.readFileSync(diffFile, 'utf8'), {
-    define: (deps, factory) => { contextDiff = factory(); },
+    define: (deps, factory) => { contextDiff = factory(loadAttachments()); },
     document, window, M
   }, {filename: diffFile});
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
@@ -479,6 +481,25 @@ test('IDE save callback updates the edited context in cards and list without ano
   document.querySelector('.jps-context-view-button[data-view="cards"]').click();
   expect(document.querySelector('.jps-context-card.jps-context-recently-edited').textContent)
     .toContain('Alfa IDE');
+  open.mockRestore();
+});
+
+test('IDE save refreshes the card using the server byte count when Blob is unavailable', async () => {
+  document.body.innerHTML = '<button id="opener">Abrir</button>';
+  const child = {};
+  const open = jest.spyOn(window, 'open').mockReturnValue(child);
+  const onSaved = jest.fn();
+  const {manager} = loadManager({collection: contexts}, undefined, {});
+  manager.open({courseid: 3, selected: '1', editorUrl: 'https://example.test/jpseditor.php',
+    onSelect: jest.fn(), onSaved, onDeleted: jest.fn()});
+  await flush();
+  Array.from(document.querySelectorAll('.jps-context-card'))
+    .find(card => card.textContent.includes('Alfa')).querySelector('[data-jps-action="edit"]').click();
+  await child.applyContextResult({ctx_id: 1, name: 'Subnetting', context_version: 6,
+    script: 'á', scriptsize: 2754, output_vars: {}, plots: []});
+  expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 1, scriptsize: 2754}));
+  expect(Array.from(document.querySelectorAll('.jps-context-card'))
+    .find(card => card.textContent.includes('Subnetting')).textContent).toContain('Script: 2.7 KB');
   open.mockRestore();
 });
 

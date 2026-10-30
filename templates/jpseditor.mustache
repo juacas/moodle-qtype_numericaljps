@@ -19,15 +19,13 @@
       <input id="jpsContextDescription" type="text" placeholder="{{#str}} contextui_descriptionplaceholder, qtype_numericaljps {{/str}}" />
     </div>
     <div class="jps-toolbar-actions">
-      <button id="saveBtn" class="jps-toolbar-button" title="Save">Save</button>
-      <button id="saveCopyBtn" class="jps-toolbar-button" title="Save as copy">Save as copy</button>
-      <button id="filesBtn" class="jps-toolbar-button jps-toolbar-button-icon" type="button" title="Gestionar adjuntos de datos" aria-label="Gestionar adjuntos de datos">📎</button>
+      <button id="saveBtn" class="jps-toolbar-button" title="{{#str}} jpside_save, qtype_numericaljps {{/str}}">{{#str}} jpside_save, qtype_numericaljps {{/str}}</button>
+      <button id="saveCopyBtn" class="jps-toolbar-button" title="{{#str}} jpside_savecopy, qtype_numericaljps {{/str}}">{{#str}} jpside_savecopy, qtype_numericaljps {{/str}}</button>
       <button id="dirtyIndicator" type="button" class="jps-dirty-indicator"
             title="{{#str}} contextui_dirtyindicator, qtype_numericaljps {{/str}}"
             aria-label="{{#str}} contextui_dirtyindicator, qtype_numericaljps {{/str}}" hidden>⚠</button>
-      <button id="exitBtn" class="jps-toolbar-button" title="Exit">Exit</button>
-      <button id="sampleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Load sample code">{{#pix}} icons8-user-manual-48, qtype_numericaljps {{/pix}}</button>
-      <button id="themeToggleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Toggle light/dark theme">{{#pix}}icons8-change-theme-48, qtype_numericaljps {{/pix}}</button>
+      <button id="exitBtn" class="jps-toolbar-button" title="{{#str}} jpside_exit, qtype_numericaljps {{/str}}">{{#str}} jpside_exit, qtype_numericaljps {{/str}}</button>
+      <button id="themeToggleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="{{#str}} jpside_changetheme, qtype_numericaljps {{/str}}">{{#pix}}icons8-change-theme-48, qtype_numericaljps {{/pix}}</button>
     </div>
   </div>
 
@@ -45,9 +43,9 @@
                  style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <span>Script (JPScript)</span>
                 <span class="script-actions" style="display:flex;align-items:center;gap:4px;">
-                    <button id="runBtn" class="icon-btn" title="Run script">▶</button>
-                    <button id="continueBtn" class="icon-btn" title="Continue to next breakpoint" disabled>⏭</button>
-                    <button id="stopDebugBtn" class="icon-btn" title="Stop debug session" disabled>⏹</button>
+                    <button id="runBtn" class="icon-btn" title="{{#str}} jpside_run, qtype_numericaljps {{/str}}">▶</button>
+                    <button id="continueBtn" class="icon-btn" title="{{#str}} jpside_continue, qtype_numericaljps {{/str}}" disabled>⏭</button>
+                    <button id="stopDebugBtn" class="icon-btn" title="{{#str}} jpside_stop, qtype_numericaljps {{/str}}" disabled>⏹</button>
                 </span>
             </div>
             <div id="editor"></div>
@@ -57,20 +55,20 @@
         <div id="varsGroup" style="display:flex; flex:1; overflow:hidden; flex-direction:column;">
             <div id="inputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
                 <h2 class="panel-heading vars-heading">
-                    <span>Input Variables</span>
+                    <span>{{#str}} jpside_inputvars, qtype_numericaljps {{/str}}</span>
                     <span class="vars-actions">
-                        <button id="addVarBtn" class="icon-btn" title="Add variable">＋</button>
-                        <button id="clearVarsBtn" class="icon-btn" title="Clear all variables">🗑</button>
+                        <button id="addVarBtn" class="icon-btn" title="{{#str}} jpside_addvar, qtype_numericaljps {{/str}}">＋</button>
+                        <button id="clearVarsBtn" class="icon-btn" title="{{#str}} jpside_clearvars, qtype_numericaljps {{/str}}">🗑</button>
                     </span>
                 </h2>
                 <div class="panel-body">
                     <table id="inputVarsTable">
                         <thead>
                         <tr>
-                            <th style="width:30%">Name</th>
-                            <th style="width:15%">Type</th>
-                            <th>Value</th>
-                            <th style="width:50px">Del</th>
+                            <th style="width:30%">{{#str}} jpside_name, qtype_numericaljps {{/str}}</th>
+                            <th style="width:15%">{{#str}} jpside_type, qtype_numericaljps {{/str}}</th>
+                            <th>{{#str}} jpside_value, qtype_numericaljps {{/str}}</th>
+                            <th style="width:50px">{{#str}} jpside_delete, qtype_numericaljps {{/str}}</th>
                         </tr>
                         </thead>
                         <tbody id="inputVarsBody"></tbody>
@@ -80,7 +78,7 @@
 
             <div id="outputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
                 <h2 class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
-                    <span>Output Variables</span>
+                    <span>{{#str}} jpside_outputvars, qtype_numericaljps {{/str}}</span>
                 </h2>
                 <div class="panel-body" style="flex:1 1 auto; min-height:0;">
                     <div id="outputVarsPanel"></div>
@@ -89,29 +87,32 @@
         </div>
 
         <div id="plotPanel" class="panel plotPanel">
-            <h2 class="panel-heading">
-                <span>Plots</span>
-                <span class="jps-plot-actions">
-                    <button id="addPlotBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Añadir plot" aria-label="Añadir plot">＋</button>
-                    <button id="migratePlotsBtn" class="jps-toolbar-button" title="Migrar plotdefs del script" hidden>Migrar</button>
-                    <button id="showPlotsBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="Actualizar visualizaciones" aria-label="Actualizar visualizaciones">⟳</button>
+            <div id="objectPanelHeading" class="panel-heading jps-object-heading">
+                <div id="objectPanelTabs" class="jps-object-tabs" role="tablist">
+                    <button id="plotsTab" type="button" role="tab" aria-controls="plotsContainer" aria-selected="true" data-label="{{#str}} contextui_plots, qtype_numericaljps {{/str}}">{{#str}} contextui_plots, qtype_numericaljps {{/str}} (0)</button>
+                    <button id="attachmentsTab" type="button" role="tab" aria-controls="attachmentsContainer" aria-selected="false" data-label="{{#str}} contextui_attachments, qtype_numericaljps {{/str}}">{{#str}} contextui_attachments, qtype_numericaljps {{/str}} (0)</button>
+                </div>
+                <span id="objectPanelActions" class="jps-plot-actions">
+                    <button id="addPlotBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="{{#str}} jpside_addplot, qtype_numericaljps {{/str}}" aria-label="{{#str}} jpside_addplot, qtype_numericaljps {{/str}}">＋</button>
+                    <button id="pasteObjectBtn" type="button" class="jps-toolbar-button jps-toolbar-button-icon" title="{{#str}} jpside_paste, qtype_numericaljps {{/str}}" aria-label="{{#str}} jpside_paste, qtype_numericaljps {{/str}}"><i class="fa fa-clipboard" aria-hidden="true"></i></button>
+                    <button id="migratePlotsBtn" class="jps-toolbar-button" title="{{#str}} jpside_migratetitle, qtype_numericaljps {{/str}}" hidden>{{#str}} jpside_migrate, qtype_numericaljps {{/str}}</button>
+                    <button id="showPlotsBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="{{#str}} jpside_refresh, qtype_numericaljps {{/str}}" aria-label="{{#str}} jpside_refresh, qtype_numericaljps {{/str}}">⟳</button>
                 </span>
-            </h2>
-            <div id="plotsContainer" style="flex:1 1 auto; min-height:0; overflow:auto; padding:6px;">
-                Plot area
             </div>
+            <div id="plotsContainer" class="jps-object-container" role="tabpanel" aria-labelledby="plotsTab"></div>
+            <div id="attachmentsContainer" class="jps-object-container" role="tabpanel" aria-labelledby="attachmentsTab" hidden></div>
         </div>
     </div>
 
     <div id="consolePanel">
         <h2 class="panel-heading"
             style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>Console (print)</span>
+            <span>{{#str}} jpside_console, qtype_numericaljps {{/str}}</span>
             <span class="console-actions">
-                <button id="consoleClearBtn" class="icon-btn" title="Clear console">🗑</button>
+                <button id="consoleClearBtn" class="icon-btn" title="{{#str}} jpside_clearconsole, qtype_numericaljps {{/str}}">🗑</button>
                 <label>
                     <input type="checkbox" id="preserveConsoleChk" />
-                    Preserve Console
+                    {{#str}} jpside_preserveconsole, qtype_numericaljps {{/str}}
                 </label>
             </span>
         </h2>
@@ -119,13 +120,13 @@
             <div class="console-command-wrapper">
                 <input id="consoleCmd" type="text" autocomplete="off" aria-autocomplete="list"
                     aria-controls="consoleSuggestions" aria-expanded="false"
-                    placeholder="Command (e.g. inc(); counter = counter + 1; print(counter);)" />
+                    placeholder="{{#str}} jpside_commandplaceholder, qtype_numericaljps {{/str}}" />
                 <div id="consoleCompletion" hidden>
                     <div id="consoleSuggestions" role="listbox"></div>
                     <div id="consoleCompletionHelp" role="status" aria-live="polite" hidden></div>
                 </div>
             </div>
-            <button id="consoleExecBtn" title="Execute command">Exec</button>
+            <button id="consoleExecBtn" title="{{#str}} jpside_runcommand, qtype_numericaljps {{/str}}">{{#str}} jpside_exec, qtype_numericaljps {{/str}}</button>
         </div>
         <div class="panel-body" style="display:flex; flex-direction:column; padding:0;">
             <pre id="console" style="flex:1; margin:0; padding:8px;"></pre>

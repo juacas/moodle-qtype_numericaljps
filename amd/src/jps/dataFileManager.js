@@ -1,6 +1,7 @@
 /** CSV and JSON attachments in the JPScript IDE. */
 define([], () => {
   'use strict';
+  const ideString = (key, value) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', value);
   const MAX_FILES = 20;
   const MAX_FILE_BYTES = 262144;
   const MAX_TOTAL_BYTES = 1048576;
@@ -61,14 +62,14 @@ define([], () => {
         if (!(row.length === 1 && row[0] === '')) { rows.push(row); }
         row = [];
       } else {
-        if (closed) { throw new Error('CSV: texto después de una comilla de cierre.'); }
+        if (closed) { throw new Error(ideString('csverrorafterquote')); }
         cell += char;
       }
     }
-    if (quoted) { throw new Error('CSV: falta una comilla de cierre.'); }
+    if (quoted) { throw new Error(ideString('csverrorunclosed')); }
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
     if (!rows.length || rows.some((item) => item.length !== rows[0].length)) {
-      throw new Error('CSV: las filas deben tener columnas separadas por comas o punto y coma.');
+      throw new Error(ideString('csverrorwidth'));
     }
     return rows;
   }
@@ -83,20 +84,58 @@ define([], () => {
     if (text[0] === '{' || text[0] === '[') { JSON.parse(text); return 'json'; }
     const rows = parseCsv(text);
     if (rows[0].length < 2 && hint !== 'csv') {
-      throw new Error('CSV: no se detectan columnas separadas por comas o punto y coma.');
+      throw new Error(ideString('csverrorseparator'));
     }
     return 'csv';
   }
 
   /**
+   * Validate and save one attachment using the same rules in every entry point.
+   * @param {Object} files Attachment map.
+   * @param {string} name Requested name.
+   * @param {string} content File contents.
+   * @param {string|null} hint Format hint.
+   * @param {string|null} oldKey Existing name, if editing.
+   * @returns {Object} Saved name and format.
+   */
+  function store(files, name, content, hint, oldKey = null) {
+    const format = detect(content, hint);
+    if (!format) { throw new Error(ideString('fileempty')); }
+    name = name.trim();
+    if (!name) { throw new Error(ideString('filenamerequired')); }
+    if (!/\.(csv|json)$/i.test(name)) { name += '.' + format; }
+    if (bytes(name) > 120 || hasForbiddenNameCharacter(name) || !name.toLowerCase().endsWith('.' + format)) {
+      throw new Error(ideString('fileextension', format));
+    }
+    if (name !== oldKey && Object.prototype.hasOwnProperty.call(files, name)) {
+      throw new Error(ideString('fileduplicate'));
+    }
+    const oldsize = oldKey !== null && files[oldKey] ? bytes(files[oldKey].content) : 0;
+    const total = Object.values(files).reduce((sum, item) => sum + bytes(item.content), 0);
+    if ((oldKey === null && Object.keys(files).length >= MAX_FILES) ||
+        bytes(content) > MAX_FILE_BYTES || total - oldsize + bytes(content) > MAX_TOTAL_BYTES) {
+      throw new Error(ideString('filelimits'));
+    }
+    const record = oldKey !== null ? files[oldKey] : null;
+    if (oldKey !== null && oldKey !== name) { delete files[oldKey]; }
+    files[name] = record ? Object.assign(record, {format, content}) : {format, content};
+    return {name, format};
+  }
+
+  /**
    * @param {Object} files Attachment map.
    * @param {Function} onChange Callback called after changes.
+   * @param {Object} options Optional selected file or embedded editor container.
+   * @returns {Object} Handle to dispose the editor.
    */
-  function open(files, onChange) {
+  function open(files, onChange, options = {}) {
     const entries = Object.entries(files).map(([name, file]) => ({
       key: name, name, content: file.content, format: file.format, dirty: false
     }));
-    let selected = entries[0] || null;
+    let selected = entries.find(entry => entry.key === options.selectedName) || entries[0] || null;
+    if (selected && options.draft && options.draft.key === selected.key && options.draft.dirty) {
+      Object.assign(selected, options.draft);
+    }
     const element = (tag, classname, label) => {
       const el = document.createElement(tag);
       if (classname) { el.className = classname; }
@@ -106,48 +145,72 @@ define([], () => {
     const button = (label) => { const el = element('button', '', label); el.type = 'button'; return el; };
     const overlay = element('div', 'jps-files-overlay');
     const dialog = element('div', 'jps-files-dialog');
+    const prefix = options.idPrefix || 'jps-files-dialog';
+    dialog.id = prefix;
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
-    dialog.setAttribute('aria-label', 'Adjuntos de datos');
+    dialog.setAttribute('aria-label', ideString('attachments'));
     const header = element('header');
-    const closeButton = button('Cerrar');
-    header.append(element('h2', '', 'Adjuntos de datos'), closeButton);
+    const closeButton = button(ideString('close'));
+    closeButton.id = prefix + '-close';
+    header.append(element('h2', '', ideString('attachments')), closeButton);
     const main = element('div', 'jps-files-main');
+    main.id = prefix + '-main';
     const sidebar = element('div', 'jps-files-sidebar');
+    sidebar.id = prefix + '-sidebar';
     const list = element('div', 'jps-files-list');
-    const load = button('Cargar');
-    const create = button('Crear nuevo');
+    list.id = prefix + '-list';
+    const load = button(ideString('load'));
+    const create = button(ideString('create'));
+    const pasteButton = button(ideString('paste'));
+    const save = button(ideString('save'));
+    load.id = prefix + '-load';
+    create.id = prefix + '-create';
+    pasteButton.id = prefix + '-paste';
+    save.id = prefix + '-save';
     const picker = element('input');
     picker.type = 'file';
     picker.accept = '.csv,.json,text/csv,application/json';
     picker.hidden = true;
-    sidebar.append(list, load, create, picker);
+    sidebar.append(list, load, create, pasteButton, save, picker);
     const right = element('div', 'jps-files-right');
-    const actions = element('div', 'jps-files-actions');
-    const type = element('span', 'jps-files-type');
-    const clear = button('Vaciar');
-    const save = button('Guardar');
-    actions.append(type, clear, save);
+    right.id = prefix + '-viewer';
     const tabs = element('div', 'jps-files-tabs');
+    tabs.id = prefix + '-tabs';
     tabs.setAttribute('role', 'tablist');
-    const formattedTab = button('Vista formateada');
-    const sourceTab = button('Código fuente');
+    const formattedTab = button(ideString('formatted'));
+    const sourceTab = button('</>');
+    sourceTab.title = ideString('source');
+    sourceTab.setAttribute('aria-label', ideString('source'));
+    formattedTab.id = prefix + '-formatted-tab';
+    sourceTab.id = prefix + '-source-tab';
     formattedTab.setAttribute('role', 'tab');
     sourceTab.setAttribute('role', 'tab');
     tabs.append(formattedTab, sourceTab);
     const formatted = element('div', 'jps-files-formatted');
+    formatted.id = prefix + '-formatted';
     formatted.setAttribute('role', 'tabpanel');
     const editor = element('textarea', 'jps-files-editor');
+    editor.id = prefix + '-source';
     editor.setAttribute('role', 'tabpanel');
-    editor.setAttribute('aria-label', 'Código fuente del adjunto seleccionado');
-    editor.placeholder = 'Pega o escribe CSV o JSON. El formato se detecta automáticamente.';
-    right.append(actions, tabs, formatted, editor);
-    main.append(sidebar, right);
+    editor.setAttribute('aria-label', ideString('attachmentsource'));
+    editor.placeholder = ideString('attachmentplaceholder');
     const status = element('p', 'jps-files-status');
+    status.id = prefix + '-status';
     status.setAttribute('role', 'status');
-    dialog.append(header, main, status);
-    overlay.appendChild(dialog);
-    document.body.appendChild(overlay);
+    if (options.container) {
+      const tabBar = element('div', 'jps-files-tabbar');
+      tabBar.id = prefix + '-tabbar';
+      tabBar.append(tabs, status);
+      right.append(tabBar, formatted, editor);
+      options.container.appendChild(right);
+    } else {
+      right.append(tabs, formatted, editor);
+      main.append(sidebar, right);
+      dialog.append(header, main, status);
+      overlay.appendChild(dialog);
+      document.body.appendChild(overlay);
+    }
     let activeTab = 'formatted';
     let jsonEditor = null;
     let csvRows = null;
@@ -160,6 +223,7 @@ define([], () => {
      */
     function message(value, error = false) {
       status.textContent = value;
+      status.title = value;
       status.classList.toggle('error', error);
     }
 
@@ -184,9 +248,24 @@ define([], () => {
      */
     function changed(knownFormat = null) {
       selected.dirty = true;
-      type.textContent = (knownFormat || formatOf(selected) || 'Sin tipo').toUpperCase();
-      renderList();
-      message('Contenido modificado. Pulsa Guardar para aplicarlo.');
+      if (options.onFormatChange) { options.onFormatChange(knownFormat || formatOf(selected)); }
+      if (options.container && selected.key !== null) {
+        // Keep even temporarily invalid text in the context; the user can fix it
+        // without losing work, and server validation still protects persistence.
+        try {
+          const result = store(files, selected.name, selected.content, selected.format, selected.key);
+          selected.format = result.format;
+          message('');
+        } catch (error) {
+          Object.assign(files[selected.key], {format: selected.format, content: selected.content});
+          message(error.message, true);
+        }
+        selected.dirty = false;
+        if (options.onContentChange) { options.onContentChange(); }
+      } else {
+        renderList();
+        message(ideString('filecontentschanged'));
+      }
     }
 
     /**
@@ -205,16 +284,26 @@ define([], () => {
       formatted.replaceChildren();
       if (!csvRows || !csvRows.length) { return; }
       const tools = element('div', 'jps-files-csv-tools');
-      const addRow = button('Añadir fila');
-      const addColumn = button('Añadir columna');
+      const addRow = button();
+      addRow.id = prefix + '-add-row';
+      addRow.title = ideString('addrow');
+      addRow.setAttribute('aria-label', addRow.title);
+      addRow.className = 'jps-files-csv-icon';
+      addRow.innerHTML = '<i class="fa fa-plus" aria-hidden="true"></i><i class="fa fa-bars" aria-hidden="true"></i>';
+      const addColumn = button();
+      addColumn.id = prefix + '-add-column';
+      addColumn.title = ideString('addcolumn');
+      addColumn.setAttribute('aria-label', addColumn.title);
+      addColumn.className = 'jps-files-csv-icon';
+      addColumn.innerHTML = '<i class="fa fa-plus" aria-hidden="true"></i><i class="fa fa-columns" aria-hidden="true"></i>';
       addRow.onclick = () => {
-        if (csvRows.length >= 10000) { message('El CSV admite hasta 10000 filas.', true); return; }
+        if (csvRows.length >= 10000) { message(ideString('csvmaxrows'), true); return; }
         csvRows.push(Array(csvRows[0].length).fill(''));
         csvPage = Math.floor((csvRows.length - 1) / 100);
         commitCsv(); renderCsvTable();
       };
       addColumn.onclick = () => {
-        if (csvRows[0].length >= 256) { message('El CSV admite hasta 256 columnas.', true); return; }
+        if (csvRows[0].length >= 256) { message(ideString('csvmaxcols'), true); return; }
         csvRows.forEach((row) => row.push(''));
         commitCsv(); renderCsvTable();
       };
@@ -231,7 +320,7 @@ define([], () => {
        */
       function removeColumnHandler(column) {
         return () => {
-          if (csvRows[0].length === 1) { message('Debe quedar al menos una columna.', true); return; }
+          if (csvRows[0].length === 1) { message(ideString('csvmincol'), true); return; }
           csvRows.forEach((row) => row.splice(column, 1));
           commitCsv(); renderCsvTable();
         };
@@ -240,7 +329,7 @@ define([], () => {
         const th = element('th');
         th.appendChild(element('span', '', String(col + 1)));
         const remove = button('×');
-        remove.title = 'Borrar columna ' + (col + 1);
+        remove.title = ideString('delcolumn', col + 1);
         remove.setAttribute('aria-label', remove.title);
         remove.onclick = removeColumnHandler(col);
         th.appendChild(remove);
@@ -254,7 +343,7 @@ define([], () => {
        */
       function removeRowHandler(rowIndex) {
         return () => {
-          if (csvRows.length === 1) { message('Debe quedar al menos una fila.', true); return; }
+          if (csvRows.length === 1) { message(ideString('csvminrow'), true); return; }
           csvRows.splice(rowIndex, 1);
           csvPage = Math.min(csvPage, Math.floor((csvRows.length - 1) / 100));
           commitCsv(); renderCsvTable();
@@ -267,7 +356,7 @@ define([], () => {
         const rowHeader = element('th');
         rowHeader.appendChild(element('span', '', String(rowIndex + 1)));
         const remove = button('×');
-        remove.title = 'Borrar fila ' + (rowIndex + 1);
+        remove.title = ideString('delrow', rowIndex + 1);
         remove.setAttribute('aria-label', remove.title);
         remove.onclick = removeRowHandler(rowIndex);
         rowHeader.appendChild(remove);
@@ -277,7 +366,7 @@ define([], () => {
           const input = element('input');
           input.type = 'text';
           input.value = value;
-          input.setAttribute('aria-label', 'Fila ' + (rowIndex + 1) + ', columna ' + (col + 1));
+          input.setAttribute('aria-label', ideString('cell', {row: rowIndex + 1, column: col + 1}));
           input.oninput = () => { csvRows[rowIndex][col] = input.value; commitCsv(); };
           td.appendChild(input);
           tr.appendChild(td);
@@ -288,14 +377,14 @@ define([], () => {
       formatted.appendChild(scroller);
       if (csvRows.length > 100) {
         const paging = element('div', 'jps-files-csv-paging');
-        const previous = button('Anterior');
-        const next = button('Siguiente');
+        const previous = button(ideString('previous'));
+        const next = button(ideString('next'));
         previous.disabled = csvPage === 0;
         next.disabled = start + 100 >= csvRows.length;
         previous.onclick = () => { csvPage--; renderCsvTable(); };
         next.onclick = () => { csvPage++; renderCsvTable(); };
-        paging.append(previous, element('span', '', 'Filas ' + (start + 1) + '–' + Math.min(start + 100, csvRows.length)
-          + ' de ' + csvRows.length), next);
+        paging.append(previous, element('span', '', ideString('pagerows', {start: start + 1,
+          end: Math.min(start + 100, csvRows.length), total: csvRows.length})), next);
         formatted.appendChild(paging);
       }
     }
@@ -312,13 +401,13 @@ define([], () => {
       disposeJsonEditor();
       formatted.replaceChildren();
       if (!selected || !selected.content.trim()) {
-        formatted.textContent = 'Pega CSV o JSON en Código fuente para comenzar.';
+        formatted.textContent = ideString('fileinitial');
         return;
       }
       const format = formatOf(selected);
       if (format === 'json') {
         if (!window.monaco || !window.monaco.editor) {
-          formatted.textContent = 'El editor JSON no está disponible.';
+          formatted.textContent = ideString('jsonunavailable');
           return;
         }
         const host = element('div', 'jps-files-monaco');
@@ -348,7 +437,7 @@ define([], () => {
           renderCsvTable();
         } catch (error) { formatted.textContent = error.message; }
       } else {
-        formatted.textContent = 'Corrige el contenido en Código fuente para reconocer CSV o JSON.';
+        formatted.textContent = ideString('fileinvalid');
       }
     }
 
@@ -360,7 +449,6 @@ define([], () => {
       formattedTab.setAttribute('aria-selected', String(isFormatted));
       sourceTab.setAttribute('aria-selected', String(!isFormatted));
       if (isFormatted) { renderFormatted(); } else { disposeJsonEditor(); }
-      type.textContent = (formatOf(selected) || 'Sin tipo').toUpperCase();
     }
 
     /**
@@ -371,7 +459,7 @@ define([], () => {
       const input = element('input');
       input.type = 'text';
       input.value = entry.name;
-      input.setAttribute('aria-label', 'Nombre del adjunto');
+      input.setAttribute('aria-label', ideString('filenamearia'));
       row.replaceChild(input, row.firstChild);
       let done = false;
       const finish = (commit) => {
@@ -380,7 +468,7 @@ define([], () => {
         if (commit && entry.name !== input.value.trim()) {
           entry.name = input.value.trim();
           entry.dirty = true;
-          message('Nombre modificado. Pulsa Guardar para aplicarlo.');
+          message(ideString('filenamemodified'));
         }
         renderList();
       };
@@ -422,18 +510,22 @@ define([], () => {
           entries.splice(entries.indexOf(entry), 1);
           if (selected === entry) { selected = entries[0] || null; }
           renderSelection();
-          message('Adjunto borrado. Guarda el contexto para conservar el cambio.');
+          message(ideString('filedeleted'));
         };
       }
       for (const entry of entries) {
         const row = element('div', 'jps-files-row');
-        const select = button((entry.name || 'Nuevo adjunto') + (entry.dirty ? ' *' : ''));
-        select.title = 'Seleccionar; doble clic para cambiar el nombre';
+        const select = button();
+        const format = formatOf(entry);
+        if (format) { select.appendChild(element('span', 'jps-file-format', format.toUpperCase())); }
+        select.appendChild(element('span', 'jps-files-entry-name',
+          (entry.name || ideString('filecreatedlabel')) + (entry.dirty ? ' *' : '')));
+        select.title = ideString('filechoose');
         select.className = entry === selected ? 'selected' : '';
         select.onclick = selectEntryHandler(entry, select);
         select.ondblclick = () => { select.onclick(); editName(entry, row); };
         const remove = button('×');
-        remove.title = 'Borrar ' + (entry.name || 'nuevo adjunto');
+        remove.title = ideString('deleteitem', entry.name || ideString('filenewlabel'));
         remove.setAttribute('aria-label', remove.title);
         remove.onclick = removeEntryHandler(entry);
         row.append(select, remove);
@@ -444,7 +536,6 @@ define([], () => {
     /** @returns {void} No parameters. */
     function renderSelection() {
       editor.disabled = !selected;
-      clear.disabled = !selected;
       save.disabled = !selected;
       editor.value = selected ? selected.content : '';
       renderList();
@@ -456,34 +547,20 @@ define([], () => {
       if (!selected) { return; }
       try {
         const content = selected.content;
-        const format = detect(content, selected.format);
-        if (!format) { throw new Error('Escribe o pega contenido CSV o JSON antes de guardar.'); }
-        let name = selected.name.trim();
-        if (!name) { throw new Error('Asigna un nombre con doble clic en la lista.'); }
-        if (!/\.(csv|json)$/i.test(name)) { name += '.' + format; }
-        if (bytes(name) > 120 || hasForbiddenNameCharacter(name) ||
-            !name.toLowerCase().endsWith('.' + format)) {
-          throw new Error('El nombre debe terminar en .' + format + ' y no contener rutas.');
+        const intendedName = selected.name.trim();
+        if (entries.some(entry => entry !== selected && entry.name && entry.name === intendedName)) {
+          throw new Error(ideString('fileduplicate'));
         }
-        if (entries.some((entry) => entry !== selected && (entry.name === name || entry.key === name))) {
-          throw new Error('Ya existe un adjunto con ese nombre.');
-        }
-        const oldsize = selected.key === null ? 0 : bytes(files[selected.key].content);
-        const total = Object.values(files).reduce((sum, item) => sum + bytes(item.content), 0);
-        if ((selected.key === null && Object.keys(files).length >= MAX_FILES) ||
-            bytes(content) > MAX_FILE_BYTES || total - oldsize + bytes(content) > MAX_TOTAL_BYTES) {
-          throw new Error('Se supera el límite de 20 ficheros, 256 KiB por fichero o 1 MiB en total.');
-        }
-        if (selected.key !== null && selected.key !== name) { delete files[selected.key]; }
-        files[name] = {format, content};
+        const result = store(files, selected.name, content, selected.format, selected.key);
+        const {name, format} = result;
         selected.key = name;
         selected.name = name;
         selected.format = format;
         selected.content = content;
         selected.dirty = false;
-        onChange();
         renderSelection();
-        message(name + ' guardado. Guarda el contexto para conservar el cambio.');
+        message(ideString('filesaved', name));
+        onChange();
       } catch (error) { message(error.message, true); }
     }
 
@@ -491,14 +568,14 @@ define([], () => {
     function close() {
       disposeJsonEditor();
       document.removeEventListener('keydown', onKeyDown);
-      overlay.remove();
+      if (options.container) { right.remove(); } else { overlay.remove(); }
     }
     /**
      * @param {KeyboardEvent} event Keyboard event.
      */
     function onKeyDown(event) { if (event.key === 'Escape') { close(); } }
     closeButton.onclick = close;
-    document.addEventListener('keydown', onKeyDown);
+    if (!options.container) { document.addEventListener('keydown', onKeyDown); }
     formattedTab.onclick = () => { activeTab = 'formatted'; showTab(); };
     sourceTab.onclick = () => { activeTab = 'source'; showTab(); editor.focus(); };
     editor.oninput = () => {
@@ -506,23 +583,33 @@ define([], () => {
       selected.content = editor.value;
       changed();
     };
-    clear.onclick = () => {
-      selected.content = '';
-      editor.value = '';
-      changed();
-      activeTab = 'source';
-      showTab();
-      editor.focus();
-    };
     save.onclick = saveSelected;
+    pasteButton.onclick = async () => {
+      try {
+        if (entries.length >= MAX_FILES) { throw new Error(ideString('filemax')); }
+        const name = await paste(files, () => {});
+        if (name === null) { return; }
+        if (entries.some(entry => entry.key === name || entry.name === name)) {
+          delete files[name];
+          throw new Error(ideString('fileduplicate'));
+        }
+        const file = files[name];
+        selected = {key: name, name, content: file.content, format: file.format, dirty: false};
+        entries.push(selected);
+        activeTab = 'formatted';
+        renderSelection();
+        message(ideString('fileadded', name));
+        onChange();
+      } catch (error) { message(error.message, true); }
+    };
     create.onclick = () => {
-      if (entries.length >= MAX_FILES) { message('Se admiten como máximo 20 adjuntos.', true); return; }
+      if (entries.length >= MAX_FILES) { message(ideString('filemax'), true); return; }
       selected = {key: null, name: '', content: '', format: null, dirty: true};
       entries.push(selected);
       activeTab = 'source';
       renderSelection();
       editName(selected, list.lastChild);
-      message('Asigna un nombre y pega o escribe el contenido.');
+      message(ideString('filecreated'));
     };
     load.onclick = () => picker.click();
     picker.onchange = async () => {
@@ -530,24 +617,59 @@ define([], () => {
       picker.value = '';
       if (!file) { return; }
       try {
-        if (entries.length >= MAX_FILES) { throw new Error('Se admiten como máximo 20 adjuntos.'); }
-        if (file.size > MAX_FILE_BYTES) { throw new Error('El fichero supera 256 KiB.'); }
+        if (entries.length >= MAX_FILES) { throw new Error(ideString('filemax')); }
+        if (file.size > MAX_FILE_BYTES) { throw new Error(ideString('filetoolarge')); }
         const content = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
         if (entries.some((entry) => entry.name === file.name || entry.key === file.name)) {
-          throw new Error('Ya existe un adjunto con ese nombre.');
+          throw new Error(ideString('fileduplicate'));
         }
         const hint = /\.csv$/i.test(file.name) ? 'csv' : null;
         selected = {key: null, name: file.name, content, format: hint, dirty: true};
         entries.push(selected);
         activeTab = 'formatted';
         renderSelection();
-        message('Fichero cargado. Revisa el contenido y pulsa Guardar.');
+        message(ideString('fileloaded'));
       } catch (error) { message(error.message, true); }
     };
     renderSelection();
-    closeButton.focus();
-    return {close};
+    if (!options.container) { closeButton.focus(); }
+    return {close, getDraft: () => selected && selected.dirty ? Object.assign({}, selected) : null};
   }
 
-  return {open};
+  /**
+   * Paste and validate a new attachment.
+   * @param {Object} files Attachment map.
+   * @param {Function} onChange Change callback.
+   * @returns {Promise<string|null>} Name of the added attachment, or null when cancelled.
+   */
+  async function paste(files, onChange) {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      throw new Error(ideString('clipboarddenied'));
+    }
+    const content = await navigator.clipboard.readText();
+    const format = detect(content);
+    if (!format) { throw new Error(ideString('clipboardempty')); }
+    const name = window.prompt(ideString('filename'), 'datos.' + format);
+    if (name === null) { return null; }
+    const result = store(files, name, content, format);
+    onChange();
+    return result.name;
+  }
+
+  /**
+   * Rename an attachment while preserving its content and format.
+   * @param {Object} files Attachment map.
+   * @param {string} oldName Existing name.
+   * @param {Function} onChange Change callback.
+   * @returns {void}
+   */
+  function rename(files, oldName, onChange) {
+    const name = window.prompt(ideString('filerenameprompt'), oldName);
+    if (name === null || name.trim() === oldName) { return; }
+    const file = files[oldName];
+    store(files, name, file.content, file.format, oldName);
+    onChange();
+  }
+
+  return {open, paste, rename};
 });

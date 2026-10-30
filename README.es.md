@@ -78,7 +78,7 @@ El editor se abre desde el selector de contextos de la pregunta y dispone de:
 
 Al pulsar `▶`, el IDE valida el código y lo envía al intérprete PHP del servidor. El resumen indica pasos, posición y resultado de la ejecución. Las variables de salida y los gráficos se actualizan tras ejecutar. La consola permite conservar o limpiar su contenido entre ejecuciones. Su línea de comandos sugiere funciones y variables disponibles mientras se escribe; `↑` y `↓` recorren las sugerencias, `Tab` o `Enter` insertan la seleccionada y `Esc` cierra la lista. Sin la lista abierta, `Enter` ejecuta el comando. La salida sigue automáticamente el final de la consola si esta ya estaba allí; si se ha desplazado hacia arriba, conserva la posición. El comando de consola se ejecuta con las variables disponibles como contexto, pero sirve para explorar: no reemplaza el script guardado.
 
-Se pueden marcar puntos de interrupción en el margen del editor. `⏭` continúa hasta el siguiente punto y `⏹` termina la sesión de depuración. El botón del ejemplo carga [`sample.jps`](sample.jps) y sustituye el contenido actual del editor; guarde si desea conservarlo. **Ejecutar y guardar son acciones distintas**: compruebe el resultado y guarde el contexto antes de cerrar.
+Se pueden marcar puntos de interrupción en el margen del editor. `⏭` continúa hasta el siguiente punto y `⏹` termina la sesión de depuración. **Ejecutar y guardar son acciones distintas**: compruebe el resultado y guarde el contexto antes de cerrar.
 
 ## Paquete de referencia para IA
 

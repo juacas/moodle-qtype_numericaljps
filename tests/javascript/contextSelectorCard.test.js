@@ -2,6 +2,19 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const {TextEncoder} = require('util');
+
+test('card metadata uses the saved byte count and computes UTF-8 when it is absent', () => {
+  const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
+  let card;
+  vm.runInNewContext(fs.readFileSync(cardFile, 'utf8'), {
+    define: (deps, factory) => { card = factory(); }, document, M: {}, Blob: {}, TextEncoder
+  }, {filename: cardFile});
+  expect(card.mergeMetadata({}, {ctx_id: 1, script: 'á😀', scriptsize: 2754}).scriptsize).toBe(2754);
+  expect(card.mergeMetadata({}, {ctx_id: 1, script: 'á😀', scriptsize: 0}).scriptsize).toBe(0);
+  expect(card.mergeMetadata({}, {ctx_id: 1, script: 'á😀'}).scriptsize).toBe(6);
+  expect(card.mergeMetadata({scriptsize: 9}, {ctx_id: 1}).scriptsize).toBe(9);
+});
 
 test('manager selection updates the hidden context ID and its visible card', () => {
   document.body.innerHTML = `
@@ -20,7 +33,7 @@ test('manager selection updates the hidden context ID and its visible card', () 
   const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
   const M = {util: {get_string: key => translations[key.replace('contextui_', '')] || key}};
   vm.runInNewContext(fs.readFileSync(cardFile, 'utf8'), {
-    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob
+    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob, TextEncoder
   }, {filename: cardFile});
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
     define: (deps, factory) => { selector = factory(() => ({}), {alert: jest.fn()}, ajax, contextCard); },
@@ -89,7 +102,7 @@ test('an unselected context never requests variables for ID zero', () => {
   const cardFile = path.resolve(__dirname, '../../amd/src/contextcard.js');
   const M = {util: {get_string: key => key}};
   vm.runInNewContext(fs.readFileSync(cardFile, 'utf8'), {
-    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob
+    define: (deps, factory) => { contextCard = factory(); }, document, M, Blob, TextEncoder
   }, {filename: cardFile});
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
     define: (deps, factory) => { selector = factory(() => ({}), {alert: jest.fn()}, ajax, contextCard); },

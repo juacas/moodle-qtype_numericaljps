@@ -32,7 +32,11 @@ define([
 
     const getWidgets = editor => Array.from(editor.getBody().querySelectorAll('.' + WIDGET + '[data-jps-plot]'));
 
-    /** Return the last node containing editable content, ignoring TinyMCE caret fillers. */
+    /**
+     * Return the last node containing editable content, ignoring TinyMCE caret fillers.
+     * @param {Node} root Root node to search.
+     * @returns {Node|null} Last content node, if any.
+     */
     const lastContentNode = root => {
         for (let index = root.childNodes.length - 1; index >= 0; index--) {
             const child = root.childNodes[index];
@@ -54,7 +58,11 @@ define([
         return paragraph;
     };
 
-    /** Ensure Ctrl+End and pointer clicks have an editable position after a final plot. */
+    /**
+     * Ensure Ctrl+End and pointer clicks have an editable position after a final plot.
+     * @param {Object} editor TinyMCE editor instance.
+     * @returns {Element|null} Created editable paragraph, if needed.
+     */
     const ensureTrailingEditableBlock = editor => {
         const body = editor.getBody();
         const last = lastContentNode(body);
