@@ -38,6 +38,35 @@ When several quiz questions should use one generated engineering or science scen
 
 For every coordinated-quiz proposal, return a compact map with **question order**, **question title**, **learning step**, **shared output variables**, and **Cloze fields**. Include the complete shared JPScript once, then each full majpscript question text separately.
 
+## Create a Moodle quiz backup, including without Moodle
+
+A `.mbz` must contain a complete Moodle activity backup, including its question bank, question-type data and referenced files. A context JSON or a standalone question XML file is not an activity backup. Choose one of these workflows according to the available tools. Neither requires access to a production Moodle site.
+
+### Offline construction from a compatible backup
+
+Use this workflow when Moodle is unavailable. Obtain a Moodle-generated activity backup of the same Moodle release and compatible numericaljps/majpscript plugin versions, containing the required question types and features. Prefer a verified, user-data-free template with the same slot and answer types; retain the original backup metadata rather than inventing a newer version. In a checkout, `website/assets/backups/01_circuitos.mbz` is a Moodle 5.3 majpscript example and `website/assets/backup-telematics.mbz` is a coordinated multi-question example. Public copies are available under `https://github.com/juacas/moodle-qtype_numericaljps/tree/main/website/assets`; select a matching version or use a backup supplied by the user. These examples are templates, not universal schemas for other Moodle or plugin versions.
+
+1. Extract the gzip-compressed tar archive into an isolated working directory using a safe extractor that rejects absolute paths, `..` paths and links escaping that directory. Inspect `moodle_backup.xml`, `questions.xml`, `files.xml`, `activities/quiz_*/quiz.xml` and `inforef.xml`, and the existing question-type plugin elements. Consult the target versions' backup and restore implementations when the requested question types, answer fields, attachments or plots differ from the template. Preserve required companion XML files and backup settings; do not synthesize a backup from only the script and Cloze text.
+2. Modify the XML using an XML parser and the context JSON using a JSON parser, preserving Unicode and escaping. Replace quiz title and content, question names and texts, answers, feedback and tolerances, context script, input variables, files and plots as required. Use the actual serialized question and answer structure of the template: in particular, majpscript stores Cloze subquestions and their sequence as well as placeholders in the parent text. Update the parent, child questions, answer records and sequence consistently; inserting raw Cloze text alone does not generate these records offline.
+3. For added or cloned questions, allocate unique IDs in each relevant backup entity and update all references, including question bank entries and versions, parent/child IDs and majpscript sequence, quiz slots and their question references, category references and question-type context IDs. Reuse one context UUID and consistent context data for questions intended to share it; assign a new UUID to an independent context. Do not copy unrelated questions, scripts, attachments, plots, personal data or attempts from the template. Keep file metadata and content-addressed payloads consistent for any Moodle-managed files; JPScript context attachments must remain in its serialized context.
+4. Set each slot's `maxmark` and question marks as intended. Set quiz `sumgrades` to the sum of all slot `maxmark` values; it must be positive when `grade` is positive. Ensure the gradebook and quiz settings remain coherent. Keep the corresponding quiz sections and question references valid, and ensure every output variable or plot marker used in question text is defined by the shared context.
+5. Check every XML and embedded context JSON parses; verify IDs and references, slot order, marks and total, subquestion sequence and answers, context UUIDs, scripts, attachments, plots and question text. Verify Moodle-managed file hashes and referenced payloads, if present. Confirm backup settings exclude users, grades and attempts. Create a gzip-compressed tar `.mbz` with `moodle_backup.xml` at the archive root and all required files. If the template contains `.ARCHIVE_INDEX`, regenerate it with correct paths and sizes or omit it rather than shipping a stale index. Reopen the produced archive and repeat the structural checks on its contents.
+6. Deliver the `.mbz`, target Moodle and plugin versions, and restoration instructions. State explicitly that offline structural checks do not establish restore or attempt correctness. If a compatible Moodle later becomes available, perform the restore and attempt checks below and report the result; do not claim they were performed beforehand.
+
+### When a Moodle environment is available
+
+1. In a disposable course, create the context, questions and quiz using Moodle APIs; associate the intended context with each question and add slots with their intended marks. After changing marks, recalculate the quiz total before backup:
+
+   ```php
+   quiz_add_quiz_question($question->id, $quiz);
+   $quizobj = \mod_quiz\quiz_settings::create($quiz->id);
+   $quizobj->get_grade_calculator()->recompute_quiz_sumgrades();
+   ```
+
+   Verify that `sumgrades` equals the sum of slot `maxmark` values and is positive for a graded quiz.
+2. Use `backup_controller` with `backup::TYPE_1ACTIVITY`, `backup::FORMAT_MOODLE` and `backup::MODE_GENERAL`; disable user data and execute the backup. Preserve its source version and include required context, question bank records and files.
+3. For either workflow, restore into an isolated course, preferably on another site. Check slots, question types, context links, scripts, attachments, plots, answers, tolerances and marks. Start and save an actual quiz attempt and preview or submit representative answers. Report any failure and the checks actually performed.
+
 ## JPScript rules
 
 - JPScript is interpreted by its own PHP parser. Check the current language reference and implementation before using a language feature.

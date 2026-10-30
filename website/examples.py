@@ -3,6 +3,8 @@ import csv
 import io
 import json
 import re
+import tarfile
+import xml.etree.ElementTree as ET
 import zipfile
 from html import escape
 
@@ -418,26 +420,7 @@ def numericaljps_demo_plots(root):
     return dict(demo_plots(item, {"context": context}, "es"))
 
 
-def subnetting_script(lang):
-    """Return the shared-context source with labels in the selected language."""
-    if lang == "es":
-        return SUBNETTING_SCRIPT
-    return (SUBNETTING_SCRIPT
-            .replace("// Inicialización determinista por usuario e intento",
-                     "// Deterministic per-user and per-attempt initialization")
-            .replace("// --- BLOQUE 1 Y 2: Escenario base de subred fija ---",
-                     "// --- BLOCKS 1 AND 2: Fixed-size subnet scenario ---")
-            .replace("// --- BLOQUE 3: Escenario VLSM progresivo ---",
-                     "// --- BLOCK 3: Progressive VLSM scenario ---")
-            .replace("// --- BLOQUE 4: Diagnóstico de conectividad L2 vs L3 ---",
-                     "// --- BLOCK 4: Layer 2 vs Layer 3 connectivity ---")
-            .replace("Directa a nivel 2 (mismo segmento, resolución vía ARP)",
-                     "Direct at layer 2 (same segment, ARP resolution)")
-            .replace("Enrutada a nivel 3 (reenvío a través del Default Gateway)",
-                     "Routed at layer 3 (forwarded through the Default Gateway)"))
-
-
-def coordinated_quiz_section(lang):
+def coordinated_quiz_section(root, lang):
     """Render the four-question shared-context subnetting seminar example."""
     spanish = lang == "es"
     item = next(example for example in EXAMPLES if example.get("coordinated"))
@@ -463,13 +446,6 @@ def coordinated_quiz_section(lang):
             ("4", "Subnetting 4 · Routing and connectivity", "Choose local ARP or the Default Gateway", "12 min",
              "host_ip, prefix, host2_ip, comunicacion, distractor_com"),
         ]
-    questioncards = []
-    for (qtitle, qhtml), row in zip(SUBNETTING_QUESTIONS[lang], rows):
-        questioncards.append(
-            f'<details class="coordinated-question"><summary>{escape(qtitle)}</summary>'
-            f'<p><b>{"Variables de salida" if spanish else "Output variables"}:</b> '
-            f'<code>{escape(row[4])}</code></p>{qhtml}</details>'
-        )
     table_rows = "".join(
         f'<tr><td>{number}</td><td>{escape(name)}</td><td>{escape(stage)}</td>'
         f'<td>{duration}</td></tr>' for number, name, stage, duration, _vars in rows
@@ -484,12 +460,7 @@ def coordinated_quiz_section(lang):
         f'<th>{"Paso" if spanish else "Stage"}</th><th>{"Título" if spanish else "Question"}</th>'
         f'<th>{"Objetivo pedagógico" if spanish else "Learning step"}</th>'
         f'<th>{"Tiempo" if spanish else "Time"}</th></tr></thead><tbody>{table_rows}</tbody></table></div>'
-        f'<h3>{"Contexto JPScript compartido" if spanish else "Shared JPScript context"}</h3>'
-        f'<p>{"Crea un contexto nuevo desde el gestor, pega este código y selecciona el mismo UUID en cada pregunta MAJPScript." if spanish else "Create a context in the manager, paste this source, and select the same UUID in all four MAJPScript questions."}</p>'
-        f'<details open><summary>JPScript · contexto.jps</summary><pre><code class="jps-code">{highlight_jps(subnetting_script(lang))}</code></pre></details>'
-        f'<h3>{"Preguntas MAJPScript" if spanish else "MAJPScript questions"}</h3>'
-        f'<p>{"Cada bloque se pega en el texto de una pregunta MAJPScript. Los campos Cloze usan referencias a variables del contexto." if spanish else "Paste each block into the question text of a MAJPScript question. The Cloze fields use context-variable references."}</p>'
-        + "".join(questioncards) +
+        + telematics_backup_section(root, lang) +
         f'<h3>{"Puesta en marcha del seminario" if spanish else "Seminar setup"}</h3>'
         f'<ol class="example-steps"><li>{"Crea el contexto «Seminario Subnetting IPv4» y copia su UUID." if spanish else "Create the “IPv4 Subnetting Seminar” context and copy its UUID."}</li>'
         f'<li>{"Crea las cuatro preguntas MAJPScript en la misma categoría y vincula a todas el contexto compartido." if spanish else "Create the four MAJPScript questions in one category and link each to the shared context."}</li>'
@@ -497,6 +468,61 @@ def coordinated_quiz_section(lang):
         f'<li>{"Usa retroalimentación inmediata o modo adaptativo para revisar cada fase durante la sesión de 60 minutos." if spanish else "Use immediate feedback or adaptive mode to review each stage during the 60-minute session."}</li></ol>'
         f'</section>'
     )
+
+
+def telematics_backup_section(root, lang):
+    """Read the quiz, contexts and original Cloze fields directly from the Moodle backup."""
+    spanish = lang == 'es'
+    with tarfile.open(root / 'assets/backup-telematics.mbz', 'r:gz') as archive:
+        questions = ET.fromstring(archive.extractfile('questions.xml').read())
+        quiz = ET.fromstring(archive.extractfile('activities/quiz_1374/quiz.xml').read())
+
+    entries = {}
+    by_id = {}
+    for entry in questions.findall('.//question_bank_entry'):
+        for question in entry.findall('./question_version/question_versions/questions/question'):
+            by_id[question.get('id')] = question
+            if question.findtext('qtype') == 'majpscript':
+                entries[entry.get('id')] = question
+    slots = sorted(quiz.findall('.//question_instance'), key=lambda slot: int(slot.findtext('slot')))
+    quiz_questions = [entries[slot.findtext('.//questionbankentryid')] for slot in slots]
+
+    def cloze_source(question):
+        sequence = question.findtext('.//majpscript/sequence', '').split(',')
+        children = [by_id[child_id].findtext('questiontext', '') for child_id in sequence]
+        def restore(match):
+            index = int(match.group(1)) - 1
+            if index < 0 or index >= len(children):
+                raise ValueError(f'Invalid Cloze placeholder in question {question.get("id")}')
+            return children[index]
+        return re.sub(r'\{#(\d+)\}', restore, question.findtext('questiontext', ''))
+
+    contexts = {}
+    for question in quiz_questions:
+        context = json.loads(question.findtext('.//majpscript/jpscontext/contextjson'))
+        contexts.setdefault(context['uuid'], context)
+
+    prefix = '../' if spanish else ''
+    parts = [
+        '<h3>' + ('Copia de seguridad de Moodle' if spanish else 'Moodle backup') + '</h3>',
+        f'<div class="actions"><a class="button primary" href="{prefix}assets/backup-telematics.mbz" download>'
+        + ('Descargar copia Moodle (.mbz)' if spanish else 'Download Moodle backup (.mbz)') + '</a></div>',
+        '<p>' + ('Restaura la copia como actividad en un curso de Moodle con numericaljps y majpscript instalados. '
+                'La copia procede de Moodle 5.3 y no contiene datos de usuario; comprueba la compatibilidad de restauración con tu instalación.'
+                if spanish else 'Restore the backup as an activity in a Moodle course with numericaljps and majpscript installed. '
+                'The backup comes from Moodle 5.3 and contains no user data; check restore compatibility with your installation.') + '</p>',
+        '<h3>' + ('Scripts de los contextos' if spanish else 'Context scripts') + '</h3>',
+    ]
+    for context in contexts.values():
+        parts.append(f'<details><summary>{escape(context["name"])} · JPScript</summary>'
+                     f'<pre><code class="jps-code">{highlight_jps(context["script"])}</code></pre></details>')
+    parts.append('<h3>' + ('Enunciados Cloze del backup' if spanish else 'Cloze question sources from the backup') + '</h3>')
+    parts.append('<p>' + ('Los enunciados originales están en inglés. Los marcadores internos de Moodle se han sustituido por sus campos Cloze originales para poder copiar cada enunciado.'
+                         if spanish else 'Moodle’s internal placeholders have been replaced with their original Cloze fields so each source can be copied.') + '</p>')
+    for index, question in enumerate(quiz_questions, 1):
+        parts.append(f'<details class="coordinated-question"><summary>{index}. {escape(question.findtext("name", ""))} · Quiz</summary>'
+                     f'<pre><code>{escape(cloze_source(question))}</code></pre></details>')
+    return ''.join(parts)
 
 
 def examples_page(root, lang):
@@ -525,18 +551,24 @@ def examples_page(root, lang):
     with zipfile.ZipFile(root / SOURCE) as bundle:
         for number, item in enumerate(EXAMPLES, 1):
             if item.get("coordinated"):
-                parts.append(coordinated_quiz_section(lang))
+                parts.append(coordinated_quiz_section(root, lang))
                 continue
             title, subject, explanation = item[lang]
             source = read_example(bundle, item)
             previews = demo_plots(item, source, lang)
             title_label = f'{number:02d} · {title}'
+            backup = f'{number:02d}_{item["folder"].split("_", 1)[1]}.mbz'
+            backup_url = ('../' if spanish else '') + 'assets/backups/' + backup
+            if not (root / 'assets/backups' / backup).is_file():
+                raise FileNotFoundError(f'Missing Moodle backup: {backup}')
             step_heading = "Qué hace el script" if spanish else "How the script works"
             step_list = SCRIPT_STEPS[item["folder"]][lang]
             steps = "".join(f"<li>{step}</li>" for step in step_list)
             parts.append(f'<section class="example-tutorial" id="example-{item["folder"]}">'
                          f'<div class="example-heading"><span class="tag">{escape(subject)}</span>'
                          f'<h2>{escape(title_label)}</h2></div><p>{escape(explanation)}</p>'
+                         f'<div class="actions"><a class="button primary" href="{backup_url}" download>'
+                         f'{"Descargar quiz Moodle (.mbz)" if spanish else "Download Moodle quiz (.mbz)"}</a></div>'
                          f'<h3>{step_heading}</h3><ol class="example-steps">{steps}</ol>')
             if item["folder"] == "07_numericaljps_demo":
                 parts.append('<div class="example-plot-gallery">')
@@ -588,16 +620,18 @@ def examples_page(root, lang):
                          f'<pre><code>{escape(source["question"])}</code></pre></details>')
             if item["folder"] == "07_numericaljps_demo":
                 parts.append('<p class="example-demo-note">' +
-                             ('Este es un ejemplo de <strong>numericaljps</strong>; al importarlo, configure la respuesta correcta como <code>[test_var]</code>. '
+                             ('Este es un ejemplo de <strong>numericaljps</strong>; el quiz descargable incluye la respuesta correcta <code>[test_var]</code>. '
                               'El enunciado descargable corrige el marcador del plot 3D a <code>[plot-trace3D]</code>.'
-                              if spanish else 'This is a <strong>numericaljps</strong> example; after import, set the correct answer to <code>[test_var]</code>. '
+                              if spanish else 'This is a <strong>numericaljps</strong> example; the downloadable quiz includes the correct answer <code>[test_var]</code>. '
                               'The downloadable question corrects the 3D plot placeholder to <code>[plot-trace3D]</code>.') + '</p>')
             parts.append('</div></section>')
     parts.append('<p class="note">' + (
-        'Para reutilizar un ejemplo, importa el <code>contexto_importable.json</code> del ZIP ampliado en el gestor de contextos, '
+        'Para reutilizar un ejemplo, restaura su archivo MBZ como actividad en Moodle con numericaljps y majpscript instalados. Las copias se crearon en Moodle 5.3; comprueba la compatibilidad con tu instalación. '
+        'También puedes importar el <code>contexto_importable.json</code> del ZIP ampliado en el gestor de contextos, '
         'crea una pregunta MAJPScript y pega <code>enunciado_con_plot.html</code> en el editor del enunciado. '
         'Los CSV, cuando se usan, y el plot están incluidos en el contexto importable. El ejemplo 7 usa una pregunta numericaljps y respuesta [test_var].' if spanish else
-        'To reuse an example, import its <code>contexto_importable.json</code> from the enhanced ZIP in the context manager, '
+        'To reuse an example, restore its MBZ file as an activity in Moodle with numericaljps and majpscript installed. The backups were created with Moodle 5.3; check compatibility with your installation. '
+        'Alternatively, import its <code>contexto_importable.json</code> from the enhanced ZIP in the context manager, '
         'create a MAJPScript question and paste <code>enunciado_con_plot.html</code> into the question editor. '
         'The CSV files, when used, and plot are included in the importable context. Example 7 uses a numericaljps question and answer [test_var].') + '</p>')
     return '\n'.join(parts)

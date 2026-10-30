@@ -37,8 +37,18 @@ with three analytical MathPlot functions bound to attempt scalars; exercises
 four live plots (grafff, Funciones, Areas and iFrameSimuladores), a fifth 3D
 Plotly definition in its importable context, and a numerical answer. Example 8
 includes the shared JPScript source, four Cloze question texts and an importable
-context. The Examples navigation menu links to each example. The tutorial shows
+context. The same example also reads `assets/backup-telematics.mbz`, which contains
+the quiz and its shared context. The build reconstructs the original Cloze fields
+from the backed-up subquestions and displays the shared script. The MBZ is offered
+separately for Moodle restore. The Examples navigation menu links to each example. The tutorial shows
 each script, plot definition, attachment when present, and question.
+
+Each example has a downloadable Moodle activity backup (`.mbz`): examples 1–7
+are in `assets/backups/`, and example 8 uses `assets/backup-telematics.mbz`.
+Restore the activity into a course with numericaljps and majpscript installed.
+The backups were created using Moodle 5.3 without user data; restore compatibility
+depends on the destination Moodle version. The numericaljps example limits its
+console pattern to 20 columns so its script runs within the default step limit.
 
 The screenshots in `assets/images/screenshots/` were captured from the local
 Moodle installation using the actual context manager, JPScript IDE, MathPlot
