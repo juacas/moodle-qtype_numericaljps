@@ -262,6 +262,48 @@ test('MathPlot legend includes labeled series and functions only', () => {
   expect(plot._getLegendEntries()[2]).toMatchObject({type: 'function', color: 'green'});
 });
 
+test('dragging the legend keeps it inside the plot and survives redraws', () => {
+  const handlers = {};
+  const drag = {container: jest.fn().mockReturnThis(), subject: jest.fn().mockReturnThis(),
+    on: jest.fn(function(name, callback) { handlers[name] = callback; return this; })};
+  const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotWidgetLegacy.js');
+  let Widget;
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { Widget = factory({drag: () => drag}, {}); }, Object, Math
+  }, {filename: file});
+  const boxes = [];
+  function selection() {
+    return {
+      attrs: {},
+      append: jest.fn(function() { const child = selection(); boxes.push(child); return child; }),
+      attr: jest.fn(function(name, value) { this.attrs[name] = value; return this; }),
+      style: jest.fn().mockReturnThis(),
+      call: jest.fn().mockReturnThis(),
+      selectAll: jest.fn(() => ({remove: jest.fn()}))
+    };
+  }
+  const plot = Object.create(Widget.prototype);
+  plot.opts = {legendPosition: 'top-right'};
+  plot.originalInnerWidth = 300;
+  plot.originalInnerHeight = 200;
+  plot.gPlot = {node: () => ({})};
+  plot.gLegend = selection();
+  plot._getLegendEntries = () => [{label: 'Signal', type: 'function', color: 'blue', width: 2}];
+  plot._setPlotText = jest.fn();
+  plot._drawLegend();
+  const first = boxes[0];
+  const stopPropagation = jest.fn();
+  handlers.start({sourceEvent: {stopPropagation}});
+  handlers.drag({x: 40, y: 50});
+  expect(stopPropagation).toHaveBeenCalled();
+  expect(first.attrs.transform).toBe('translate(40,50)');
+  plot._drawLegend();
+  expect(boxes[5].attrs.transform).toBe('translate(40,50)');
+  handlers.drag({x: -100, y: 500});
+  expect(plot._legendPosition.x).toBe(0);
+  expect(plot._legendPosition.y).toBe(165);
+});
+
 test.each([
   ['solid', undefined],
   ['dashed', '5,5'],

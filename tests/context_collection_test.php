@@ -126,6 +126,43 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame(['amplitude' => 3, 'frequency' => 20], $result['functionvars']['signal']);
     }
 
+    public function test_plot_service_initializes_unexecuted_context_without_saving_it(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        global $USER;
+        $course = $this->getDataGenerator()->create_course();
+        $context = new jpscontext();
+        $context->name = 'Unexecuted plot';
+        $context->script = 'amplitude = 4; xs = [1, 2];';
+        $context->plots = ['signal' => ['engine' => 'mathplot', 'definition' => [
+            'samples' => [['x_data' => ['ref' => 'xs'], 'y_data' => [1, 2]]],
+            'piecewiseFunctions' => [['expr' => 'amplitude * x']],
+        ]]];
+        $saved = jpscontextmanager::store_as_new_version($context, $USER, (int)$course->id);
+        $before = jpscontextmanager::get_context_by_id((int)$saved->id)->to_json();
+
+        $result = json_decode(\qtype_numericaljps\external\controller_jps::get_jpscontext_plots(
+            (int)$saved->id, (int)$course->id), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame([1, 2], $result['plots']['signal']['samples'][0]['x_data']);
+        $this->assertSame(['amplitude' => 4], $result['functionvars']['signal']);
+        $this->assertSame($before, jpscontextmanager::get_context_by_id((int)$saved->id)->to_json());
+    }
+
+    public function test_plot_service_reports_initialization_errors(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        global $USER;
+        $course = $this->getDataGenerator()->create_course();
+        $context = new jpscontext();
+        $context->script = 'visible = 1; global nombre;';
+        $saved = jpscontextmanager::store_as_new_version($context, $USER, (int)$course->id);
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('contextui_scriptneedsreview', 'qtype_numericaljps', ''));
+        \qtype_numericaljps\external\controller_jps::get_jpscontext_plots((int)$saved->id, (int)$course->id);
+    }
+
     public function test_variable_service_reports_script_error_instead_of_partial_variables(): void {
         $this->resetAfterTest();
         $this->setAdminUser();

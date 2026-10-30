@@ -334,8 +334,19 @@ class controller_jps extends external_api {
     }
 
     public static function get_jpscontext_plots(int $id, int $courseid): string {
+        global $USER;
         self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = self::owned_context($id, $courseid);
+        if (empty($context->lastrun) && trim($context->script ?? '') !== '') {
+            // Initialize a transient preview, using the same inputs and limits as the IDE runner.
+            require_capability('qtype/numericaljps:execjpscripts', system::instance());
+            jps_context_service::add_attempt_defaults($context, null, null, $USER);
+            $context = self::run_engine($context);
+            if (!empty($context->runtimeinfo->error)) {
+                throw new \moodle_exception('contextui_scriptneedsreview', 'qtype_numericaljps', '',
+                    $context->runtimeinfo->error);
+            }
+        }
         $plotdata = $context->get_plot_render_data();
         return json_encode([
             'plots' => $plotdata['plots'],

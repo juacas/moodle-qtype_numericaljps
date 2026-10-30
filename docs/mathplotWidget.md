@@ -153,7 +153,7 @@ Cuando `forceAspectRatio: true`, el widget ajusta automáticamente las dimension
 }
 ```
 
-La posición puede cambiarse en **Estilo y ejes → Leyenda**. La caja permanece anclada al área de visualización al hacer zoom o desplazar el gráfico.
+La posición inicial puede cambiarse en **Estilo y ejes → Leyenda**. Durante la visualización se puede arrastrar la caja con el ratón o con un dedo; permanece en su posición al hacer zoom o desplazar el gráfico y dentro del área de dibujo al cambiar su tamaño. Esta posición manual dura mientras el gráfico está abierto y no modifica su definición guardada.
 
 ### Zoom y Pan
 

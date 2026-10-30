@@ -70,12 +70,12 @@ test('renaming, editing and saving plots keeps one card per definition', async (
   });
 
   const runner = jest.fn(async () => ({output_vars: {}, input_vars: [], files: [], plots: [], runtimeinfo: {}}));
-  IDE.init({script: '', plots: {
+  IDE.init({uuid: 'test-uuid', context_version: 1, script: '', plots: {
     first: {engine: 'mathplot', definition: {}},
     second: {engine: 'mathplot', definition: {}}
   }, files: {'one.csv': {format: 'csv', content: 'x,y\n1,2'},
     'two.csv': {format: 'csv', content: 'x,y\n3,4'}}, output_vars: {}, runtimeinfo: {}}, runner,
-  async (ctx, action) => action === 'save' ? ctx : null);
+  async (ctx, action) => action === 'save' ? {...ctx.toObject(), context_version: ctx.context_version + 1} : null);
   await new Promise(resolve => setTimeout(resolve, 10));
 
   const ids = () => Array.from(document.querySelectorAll('.plot-widget-box'), box => box.dataset.plotId);
@@ -101,6 +101,7 @@ test('renaming, editing and saving plots keeps one card per definition', async (
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(ids()).toEqual(['second', 'renamed']);
   expect(IDE.getContext().plots.renamed.definition.title).toBe('Edited');
+  expect(document.getElementById('jpscontext_uuid_badge').textContent).toBe('UUID: test-uuid · v2');
   document.getElementById('attachmentsTab').click();
   expect(document.querySelectorAll('.jps-attachment-card')).toHaveLength(2);
   expect(document.getElementById('jps-attachment-format-0').textContent).toBe('CSV');
@@ -141,4 +142,5 @@ test('renaming, editing and saving plots keeps one card per definition', async (
   document.getElementById('saveBtn').click();
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(IDE.isDirty()).toBe(false);
+  expect(document.getElementById('jpscontext_uuid_badge').textContent).toBe('UUID: test-uuid · v3');
 });

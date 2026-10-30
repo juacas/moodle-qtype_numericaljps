@@ -1220,7 +1220,7 @@ define('jpscriptIDE', [
       // Render uuid if present.
       const uuidSpan = el('jpscontext_uuid_badge');
       if (uuidSpan && typeof activejpscontext.uuid === 'string') {
-        uuidSpan.textContent = 'UUID: ' + activejpscontext.uuid;
+        uuidSpan.textContent = 'UUID: ' + activejpscontext.uuid + ' · v' + activejpscontext.context_version;
       } else if (uuidSpan) {
         uuidSpan.textContent = ideString('uuidpending');
       }

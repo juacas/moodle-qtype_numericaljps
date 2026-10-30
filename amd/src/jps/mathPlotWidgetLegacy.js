@@ -136,8 +136,7 @@ define(['d3', 'math', 'filter_mathjaxloader/loader'], function (d3, math, MathJa
         // The legend is anchored to the plot viewport, so it must not be clipped
         // or move when the data is zoomed and panned.
         this.gLegend = this.gPlot.append('g')
-            .attr('class', 'mathplot-legend')
-            .attr('pointer-events', 'none');
+            .attr('class', 'mathplot-legend');
     };
 
     MathPlotWidget.prototype._updateDimensions = function () {
@@ -1306,9 +1305,38 @@ define(['d3', 'math', 'filter_mathjaxloader/loader'], function (d3, math, MathJa
             y = Math.max(4, this.originalInnerHeight - boxHeight - 8);
         }
 
+        var self = this;
+        /**
+         * Keep the legend inside the drawing area.
+         * @param {{x: number, y: number}} point Desired position.
+         * @returns {{x: number, y: number}} Constrained position.
+         */
+        function constrain(point) {
+            return {
+                x: Math.max(0, Math.min(Math.max(0, self.originalInnerWidth - boxWidth), point.x)),
+                y: Math.max(0, Math.min(Math.max(0, self.originalInnerHeight - boxHeight), point.y))
+            };
+        }
+        var initial = constrain(this._legendPosition || {x: x, y: y});
+        if (this._legendPosition) { this._legendPosition = initial; }
+
         var legend = this.gLegend.append('g')
             .attr('class', 'mathplot-legend-box')
-            .attr('transform', 'translate(' + x + ',' + y + ')');
+            .attr('transform', 'translate(' + initial.x + ',' + initial.y + ')')
+            .style('cursor', 'grab')
+            .style('touch-action', 'none');
+        legend.call(d3.drag()
+            .container(this.gPlot.node())
+            .subject(function () { return self._legendPosition || initial; })
+            .on('start', function (event) {
+                if (event.sourceEvent) { event.sourceEvent.stopPropagation(); }
+                legend.style('cursor', 'grabbing');
+            })
+            .on('drag', function (event) {
+                self._legendPosition = constrain({x: event.x, y: event.y});
+                legend.attr('transform', 'translate(' + self._legendPosition.x + ',' + self._legendPosition.y + ')');
+            })
+            .on('end', function () { legend.style('cursor', 'grab'); }));
         legend.append('rect')
             .attr('width', boxWidth)
             .attr('height', boxHeight)
@@ -1318,7 +1346,6 @@ define(['d3', 'math', 'filter_mathjaxloader/loader'], function (d3, math, MathJa
             .attr('stroke', '#777')
             .attr('stroke-width', 0.75);
 
-        var self = this;
         entries.forEach(function (entry, index) {
             var centerY = padding + index * rowHeight + rowHeight / 2;
             var symbol = legend.append('g').attr('class', 'mathplot-legend-symbol');
@@ -2013,6 +2040,10 @@ define(['d3', 'math', 'filter_mathjaxloader/loader'], function (d3, math, MathJa
 
     MathPlotWidget.prototype.update = function (newOpts) {
         var hadZoom = !!this.opts.enableZoomPan;
+        if (Object.prototype.hasOwnProperty.call(newOpts, 'legendPosition') &&
+                newOpts.legendPosition !== this.opts.legendPosition) {
+            this._legendPosition = null;
+        }
         Object.assign(this.opts, newOpts);
         if (this.opts.enableZoomPan && !hadZoom) {
             this._setupZoom();

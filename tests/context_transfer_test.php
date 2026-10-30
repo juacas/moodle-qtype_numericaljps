@@ -103,6 +103,37 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame($context->plots, $reloaded->plots);
     }
 
+    public function test_each_saved_context_content_change_increments_version(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $service = \qtype_numericaljps\external\controller_jps::class;
+        $context = new jpscontext();
+        $context->name = 'Versioned context';
+        $context->script = 'answer = 42;';
+        $saved = json_decode($service::save_jpscontext(SITEID, $context->to_json()), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(1, $saved['context_version']);
+        $id = (int)$saved['ctx_id'];
+
+        $changes = [
+            'files' => ['data.csv' => ['format' => 'csv', 'content' => "x,y\n1,2\n"]],
+            'plots' => ['chart' => ['engine' => 'mathplot', 'definition' => ['samples' => []]]],
+            'input_vars' => ['input' => 3],
+            'script' => 'answer = 43;',
+            'description' => 'Updated description',
+        ];
+        $version = 1;
+        foreach ($changes as $field => $value) {
+            $saved[$field] = $value;
+            $saved = json_decode($service::save_jpscontext(SITEID, json_encode($saved, JSON_THROW_ON_ERROR)),
+                true, 512, JSON_THROW_ON_ERROR);
+            $version++;
+            $this->assertSame($version, $saved['context_version'], $field);
+            $reloaded = json_decode($service::load_jpscontext((string)$id, SITEID), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame($version, $reloaded['context_version'], $field);
+            $this->assertSame($value, $reloaded[$field], $field);
+        }
+    }
+
     public function test_save_and_run_keep_empty_named_collections_as_json_objects(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
