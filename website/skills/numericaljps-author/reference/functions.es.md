@@ -298,6 +298,18 @@ dimensiones = vec.size([[1, 2], [3, 4]]);
 
 **Resultado:** `dimensiones = [2,2]`
 
+### `vec.det`
+
+**vec.det(matriz)**
+
+Determinante de una matriz cuadrada no vacía de números reales o complejos finitos. Un vector plano es una fila; solo es cuadrado si tiene un elemento.
+
+```jps
+d = vec.det([[1, 2], [3, 4]]);
+```
+
+**Resultado:** `d = -2`
+
 ### `vec.dot`
 
 **vec.dot(a, b)**
@@ -309,6 +321,18 @@ p = vec.dot([[1, 2]], [[3], [4]]);
 ```
 
 **Resultado:** `p = 11`
+
+### `vec.cross`
+
+**vec.cross(x, y)**
+
+Producto vectorial de dos vectores de tres componentes reales o complejas finitas. Acepta vectores planos, matrices de una fila o de una columna; devuelve un vector fila plano.
+
+```jps
+v = vec.cross([1, 0, 0], [0, 1, 0]);
+```
+
+**Resultado:** `v = [0, 0, 1]`
 
 ### `vec.flip`
 

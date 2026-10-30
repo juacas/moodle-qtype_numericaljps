@@ -171,7 +171,7 @@ Los nombres de esta tabla proceden del registro de funciones de [`JPScript/JPScr
 | Conversión y arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)`, `range(inicio, fin, paso)`, `sample(array, nombreFuncion)`. |
 | Matemáticas | `min(...)`, `max(...)`, `round(x, decimales)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)`, `seedRandom(semilla)`. |
 | Lógica de bits | `bit.and(a,b)`, `bit.or(a,b)`, `bit.xor(a,b)`, `bit.not(valor)`. |
-| Vectores y matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, muestra)`, `vec.stddev(v, muestra)`, `vec.min(v)`, `vec.max(v)`, `vec.size(datos)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(datos,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
+| Vectores y matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, muestra)`, `vec.stddev(v, muestra)`, `vec.min(v)`, `vec.max(v)`, `vec.size(datos)`, `vec.det(matriz)`, `vec.dot(a,b)`, `vec.cross(x,y)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(datos,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(puntos)`. |
 | Adjuntos (`data.`) | `load(nombre, omitirCabecera)`, `column(matriz, índice)` (**Caducada**), `attribute(array, ruta)`, `loadNumber(nombre, columna, omitirCabecera)`, `loadTimes(nombreCsv, columna, formato, omitirCabecera)`, `loadAttribute(nombre, ruta)`, `parseTimes(textos, formato, zonaHoraria)`. |
 | Cadenas (`str.`) | `len`, `strpos`, `stripos`, `strrpos`, `substr`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `explode`, `implode`, `join`, `replace`, `repeat`, `split`, `strcmp`, `strncmp`, `strcasecmp`, `substr_count`, `chunk_split`, `printf`, `intval`, `floatval`, `val`, `is_numeric`, `number_format`. |
 | Fechas (`date.`) | `date`, `time`, `getdate`, `strtotime`, `timestamp`. |
@@ -366,7 +366,9 @@ Este catálogo corresponde a los nombres devueltos por `info("functions")` en es
 | `fromPoints` | `(puntos)`: extrae `x_data` e `y_data` de un array de objetos con `x` e `y`. | `s = fromPoints([{x: 1, y: 3}]);` |
 | `vec.sum` | `(vectorOMatriz)`: suma todos los elementos numéricos, incluidas las filas de una matriz. | `s = vec.sum([[1, 2], [3, 4]]);` |
 | `vec.size` | `(datos)`: devuelve `[filas, columnas]` de un vector fila o una matriz rectangular. `[]` devuelve `[0, 0]`. | `dimensiones = vec.size([[1, 2], [3, 4]]);` |
+| `vec.det` | `(matriz)`: determinante de una matriz cuadrada no vacía de números reales o complejos finitos. Un vector plano es una fila. | `d = vec.det([[1, 2], [3, 4]]);` → `-2` |
 | `vec.dot` | `(a, b)`: producto matricial; los vectores se tratan como matrices de una fila. Exige dimensiones compatibles y devuelve un escalar para resultado 1×1. | `p = vec.dot([[1, 2]], [[3], [4]]);` |
+| `vec.cross` | `(x, y)`: producto vectorial de vectores de tres componentes reales o complejas finitas. Acepta vectores planos, matrices de una fila o de una columna; devuelve un vector fila plano. | `v = vec.cross([1, 0, 0], [0, 1, 0]);` → `[0, 0, 1]` |
 | `vec.flip` / `vec.transpose` | `(vectorOMatriz)`: transpone filas y columnas; un vector se trata como una fila. | `t = vec.transpose([[1, 2], [3, 4]]);` |
 | `vec.select` | `(datos, rows?, cols?)`: selecciona filas `rows` y columnas `cols`; `"*"` u omitir un eje selecciona todos sus índices. Un vector plano es una fila. Conserva orden y duplicados. Una sola fila se devuelve como vector; varias filas, incluso con una sola columna, se devuelven como matriz. | `s = vec.select([[1, 2], [3, 4]], "*", [1]);` |
 

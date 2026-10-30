@@ -171,7 +171,7 @@ The function names below come from the registry in [`JPScript/JPScripter.php`](J
 | Conversion and arrays | `str(x)`, `toString(x)`, `toNumber(x)`, `array(...)`, `len(array)`, `range(start, end, step)`, `sample(array, functionName)`. |
 | Mathematics | `min(...)`, `max(...)`, `round(x, decimals)`, `intdiv(a,b)`, `floor(x)`, `ceil(x)`, `abs(x)`, `abs2(x)`, `arg(x)`, `real(x)`, `imag(x)`, `conj(x)`, `sin(x)`, `cos(x)`, `tan(x)`, `asin(x)`, `acos(x)`, `atan(x)`, `sqrt(x)`, `sinh(x)`, `cosh(x)`, `tanh(x)`, `pow(a,b)`, `log(x)`, `ln(x)`, `logbase(x,base)`, `exp(x)`, `random(...)`, `seedRandom(seed)`. |
 | Bitwise logic | `bit.and(a,b)`, `bit.or(a,b)`, `bit.xor(a,b)`, `bit.not(value)`. |
-| Vectors and matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, sample)`, `vec.stddev(v, sample)`, `vec.min(v)`, `vec.max(v)`, `vec.size(data)`, `vec.dot(a,b)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(data,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(points)`. |
+| Vectors and matrices | `vec.sum(v)`, `vec.mean(v)`, `vec.median(v)`, `vec.variance(v, sample)`, `vec.stddev(v, sample)`, `vec.min(v)`, `vec.max(v)`, `vec.size(data)`, `vec.det(matrix)`, `vec.dot(a,b)`, `vec.cross(x,y)`, `vec.flip(v)`, `vec.transpose(v)`, `vec.select(data,rows,cols)`, `toPoints(xs,ys)`, `fromPoints(points)`. |
 | Attachments (`data.`) | `load(name, skipHeader)`, `column(matrix, index)` (**Deprecated**), `attribute(array, path)`, `loadNumber(name, column, skipHeader)`, `loadTimes(csvName, column, format, skipHeader)`, `loadAttribute(name, path)`, `parseTimes(texts, format, timezone)`. |
 | Strings (`str.`) | `len`, `strpos`, `stripos`, `strrpos`, `substr`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `explode`, `implode`, `join`, `replace`, `repeat`, `split`, `strcmp`, `strncmp`, `strcasecmp`, `substr_count`, `chunk_split`, `printf`, `intval`, `floatval`, `val`, `is_numeric`, `number_format`. |
 | Dates (`date.`) | `date`, `time`, `getdate`, `strtotime`, `timestamp`. |
@@ -634,6 +634,16 @@ dimensiones = vec.size([[1, 2], [3, 4]]);
 
 **Output:** `dimensiones = [2,2]`
 
+#### `vec.det`
+
+**vec.det(matrix)**
+
+Returns the determinant of a nonempty square matrix of finite real or complex numbers. A flat vector is a row, so only a one-element vector is square.
+
+```jps
+d = vec.det([[1, 2], [3, 4]]); // -2
+```
+
 #### `vec.dot`
 
 **vec.dot(a, b)**
@@ -645,6 +655,16 @@ p = vec.dot([[1, 2]], [[3], [4]]);
 ```
 
 **Output:** `p = 11`
+
+#### `vec.cross`
+
+**vec.cross(x, y)**
+
+Returns the cross product of two three-component vectors as a flat row vector. Inputs may be flat vectors, one-row matrices or one-column matrices, containing finite real or complex numbers.
+
+```jps
+v = vec.cross([1, 0, 0], [0, 1, 0]); // [0, 0, 1]
+```
 
 #### `vec.flip`
 

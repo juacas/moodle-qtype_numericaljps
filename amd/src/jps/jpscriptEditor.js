@@ -535,6 +535,18 @@ define('jpscriptEditor', ['qtype_numericaljps/jps/jpscriptFormatter'], function(
         }
       }
       if (quote || lineComment || blockComment) { return null; }
+      // A cursor inside a nested function name precedes its opening parenthesis.
+      // Prefer that call over the enclosing function's argument list.
+      let start = offset;
+      let end = offset;
+      while (start > 0 && /[A-Za-z0-9_.]/.test(source[start - 1])) { start--; }
+      while (end < source.length && /[A-Za-z0-9_.]/.test(source[end])) { end++; }
+      const name = source.slice(start, end);
+      if (/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(name) &&
+          /^\s*\(/.test(source.slice(end)) &&
+          (functionHelp[name] || userFunctionHelp(source, name))) {
+        return {name, argument: 0};
+      }
       for (let i = delimiters.length - 1; i >= 0; i--) {
         const delimiter = delimiters[i];
         if (delimiter.type !== '(') { continue; }

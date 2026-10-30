@@ -47,11 +47,23 @@
     "example": "dimensiones = vec.size([[1, 2], [3, 4]]);",
     "output": "dimensiones = [2,2]"
   },
+  "vec.det": {
+    "signature": "vec.det(matriz)",
+    "description": "Determinante de una matriz cuadrada no vacía de números reales o complejos finitos. Un vector plano es una fila; solo es cuadrado si tiene un elemento.",
+    "example": "d = vec.det([[1, 2], [3, 4]]);",
+    "output": "d = -2"
+  },
   "vec.dot": {
     "signature": "vec.dot(a, b)",
     "description": "producto matricial; los vectores se tratan como matrices de una fila. Exige dimensiones compatibles y devuelve un escalar para resultado 1×1.",
     "example": "p = vec.dot([[1, 2]], [[3], [4]]);",
     "output": "p = 11"
+  },
+  "vec.cross": {
+    "signature": "vec.cross(x, y)",
+    "description": "Producto vectorial de dos vectores de tres componentes reales o complejas finitas. Acepta vectores planos, matrices de una fila o de una columna; devuelve un vector fila plano.",
+    "example": "v = vec.cross([1, 0, 0], [0, 1, 0]);",
+    "output": "v = [0, 0, 1]"
   },
   "vec.flip": {
     "signature": "vec.flip(vectorOMatriz)",

@@ -36,9 +36,12 @@ function setup() {
     define: (name, deps, factory) => { api = factory(formatApi); }, monaco, document, window, localStorage, setTimeout
   });
   document.body.innerHTML = '<div id="editor"></div>';
-  api.createEditor('editor', '', null, ['vec.select'], {'vec.select': {
-    signature: 'vec.select(matrix, rows, cols)', description: 'Select cells', example: 'vec.select(a, "*", [1])'
-  }});
+  api.createEditor('editor', '', null, ['vec.select', 'vec.cross', 'print'], {
+    'vec.select': {signature: 'vec.select(matrix, rows, cols)', description: 'Select cells',
+      example: 'vec.select(a, "*", [1])'},
+    'vec.cross': {signature: 'vec.cross(x, y)', description: 'Cross product'},
+    'print': {signature: 'print(value)', description: 'Print a value'}
+  });
   return {configuration, signature, completions, editor, cursorChange, monaco, formatter};
 }
 
@@ -96,4 +99,17 @@ test('refreshes signature help after the cursor enters arguments', () => {
   jest.advanceTimersByTime(120);
   expect(editor.trigger).toHaveBeenCalledWith('jpscript', 'editor.action.triggerParameterHints', {});
   jest.useRealTimers();
+});
+
+test('shows the nested function help when the cursor is on its name or arguments', () => {
+  const {signature} = setup();
+  const source = 'print("7 vec.cross(" + v1 + ", " + v2 + ") = " + vec.cross(v1, v2));';
+  const callStart = source.lastIndexOf('vec.cross');
+  const getHelp = offset => signature.provideSignatureHelp({...model(source), getOffsetAt: () => offset}, {})
+    ?.value.signatures[0].label;
+  expect(getHelp(callStart + 5)).toBe('vec.cross(x, y)');
+  expect(getHelp(callStart + 'vec.cross'.length)).toBe('vec.cross(x, y)');
+  expect(getHelp(source.lastIndexOf('v2') + 1)).toBe('vec.cross(x, y)');
+  expect(getHelp(source.length - 2)).toBe('print(value)');
+  expect(getHelp(source.indexOf('vec.cross') + 3)).toBeUndefined();
 });

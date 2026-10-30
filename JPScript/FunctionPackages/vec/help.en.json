@@ -47,11 +47,23 @@
     "example": "dimensiones = vec.size([[1, 2], [3, 4]]);",
     "output": "dimensiones = [2,2]"
   },
+  "vec.det": {
+    "signature": "vec.det(matrix)",
+    "description": "Determinant of a nonempty square matrix of finite real or complex numbers. A flat vector is a row; only a single-element vector is square.",
+    "example": "d = vec.det([[1, 2], [3, 4]]);",
+    "output": "d = -2"
+  },
   "vec.dot": {
     "signature": "vec.dot(a, b)",
     "description": "Matrix product; vectors are treated as single-row matrices. Requires compatible dimensions.",
     "example": "p = vec.dot([[1, 2]], [[3], [4]]);",
     "output": "p = 11"
+  },
+  "vec.cross": {
+    "signature": "vec.cross(x, y)",
+    "description": "Cross product of two three-component vectors of finite real or complex numbers. Accepts flat vectors, one-row matrices and one-column matrices; returns a flat row vector.",
+    "example": "v = vec.cross([1, 0, 0], [0, 1, 0]);",
+    "output": "v = [0, 0, 1]"
   },
   "vec.flip": {
     "signature": "vec.flip(vectorOrMatrix)",

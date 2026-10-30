@@ -298,6 +298,18 @@ dimensiones = vec.size([[1, 2], [3, 4]]);
 
 **Output:** `dimensiones = [2,2]`
 
+### `vec.det`
+
+**vec.det(matrix)**
+
+Determinant of a nonempty square matrix of finite real or complex numbers. A flat vector is a row; only a single-element vector is square.
+
+```jps
+d = vec.det([[1, 2], [3, 4]]);
+```
+
+**Output:** `d = -2`
+
 ### `vec.dot`
 
 **vec.dot(a, b)**
@@ -309,6 +321,18 @@ p = vec.dot([[1, 2]], [[3], [4]]);
 ```
 
 **Output:** `p = 11`
+
+### `vec.cross`
+
+**vec.cross(x, y)**
+
+Cross product of two three-component vectors of finite real or complex numbers. Accepts flat vectors, one-row matrices and one-column matrices; returns a flat row vector.
+
+```jps
+v = vec.cross([1, 0, 0], [0, 1, 0]);
+```
+
+**Output:** `v = [0, 0, 1]`
 
 ### `vec.flip`
 

@@ -2,6 +2,7 @@
 charteditor/node_modules/
 
 # Test coverage and caches
+website/__pycache__/
 charteditor/coverage/
 charteditor/.cache/
 charteditor/.jest-cache/

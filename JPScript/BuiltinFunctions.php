@@ -221,6 +221,121 @@ class BuiltinFunctions {
         }
         return [count($data), $width];
     }
+
+    /**
+     * Compute the determinant of a nonempty square matrix using partial pivoting.
+     * A flat vector is a single row, as in the other vec functions.
+     * @param mixed $data Matrix of finite real or complex numbers.
+     * @return Complex Determinant.
+     */
+    public static function vec_det($data): Complex {
+        if (!is_array($data) || !array_is_list($data) || !$data) {
+            throw new InvalidArgumentException('vec.det requires a nonempty square matrix.');
+        }
+        if (!is_array($data[0])) {
+            $data = [$data];
+        }
+        $size = count($data);
+        $matrix = [];
+        foreach ($data as $row) {
+            if (!is_array($row) || !array_is_list($row) || count($row) !== $size) {
+                throw new InvalidArgumentException('vec.det requires a nonempty square matrix.');
+            }
+            $converted = [];
+            foreach ($row as $value) {
+                if (is_int($value) || is_float($value)) {
+                    $value = Complex::create($value, 0);
+                }
+                if (!($value instanceof Complex) || !is_finite($value->getReal()) || !is_finite($value->getIm())) {
+                    throw new InvalidArgumentException('vec.det requires finite real or complex matrix elements.');
+                }
+                $converted[] = $value;
+            }
+            $matrix[] = $converted;
+        }
+
+        if ($size === 1) {
+            return $matrix[0][0];
+        }
+        if ($size === 2) {
+            return Complex::sub(Complex::mult($matrix[0][0], $matrix[1][1]),
+                Complex::mult($matrix[0][1], $matrix[1][0]));
+        }
+
+        $determinant = Complex::create(1, 0);
+        for ($column = 0; $column < $size; $column++) {
+            $pivotrow = $column;
+            $pivotmagnitude = hypot($matrix[$column][$column]->getReal(), $matrix[$column][$column]->getIm());
+            for ($row = $column + 1; $row < $size; $row++) {
+                $magnitude = hypot($matrix[$row][$column]->getReal(), $matrix[$row][$column]->getIm());
+                if ($magnitude > $pivotmagnitude) {
+                    $pivotrow = $row;
+                    $pivotmagnitude = $magnitude;
+                }
+            }
+            if ($pivotmagnitude == 0.0) {
+                return Complex::create(0, 0);
+            }
+            if ($pivotrow !== $column) {
+                [$matrix[$column], $matrix[$pivotrow]] = [$matrix[$pivotrow], $matrix[$column]];
+                $determinant = Complex::negative($determinant);
+            }
+            $pivot = $matrix[$column][$column];
+            $determinant = Complex::mult($determinant, $pivot);
+            for ($row = $column + 1; $row < $size; $row++) {
+                $factor = Complex::div($matrix[$row][$column], $pivot);
+                for ($j = $column + 1; $j < $size; $j++) {
+                    $matrix[$row][$j] = Complex::sub($matrix[$row][$j], Complex::mult($factor, $matrix[$column][$j]));
+                }
+            }
+        }
+        return $determinant;
+    }
+    /**
+     * Compute the cross product of two three-dimensional vectors.
+     * @param mixed $x Row vector, one-row matrix or one-column matrix.
+     * @param mixed $y Row vector, one-row matrix or one-column matrix.
+     * @return Complex[] The result as a flat row vector.
+     */
+    public static function vec_cross($x, $y): array {
+        $vectors = [];
+        foreach ([$x, $y] as $value) {
+            if (!is_array($value) || !array_is_list($value)) {
+                throw new InvalidArgumentException('vec.cross requires two vectors with three elements.');
+            }
+            if (count($value) === 1 && is_array($value[0]) && array_is_list($value[0])) {
+                $value = $value[0];
+            } else if (count($value) === 3 && is_array($value[0])) {
+                foreach ($value as $row) {
+                    if (!is_array($row) || !array_is_list($row) || count($row) !== 1) {
+                        throw new InvalidArgumentException('vec.cross requires two vectors with three elements.');
+                    }
+                }
+                $value = array_column($value, 0);
+            }
+            if (count($value) !== 3) {
+                throw new InvalidArgumentException('vec.cross requires two vectors with three elements.');
+            }
+            $vector = [];
+            foreach ($value as $cell) {
+                if (is_int($cell) || is_float($cell)) {
+                    $cell = Complex::create($cell, 0);
+                }
+                if (!($cell instanceof Complex) || !is_finite($cell->getReal()) || !is_finite($cell->getIm())) {
+                    throw new InvalidArgumentException('vec.cross requires finite real or complex vector elements.');
+                }
+                $vector[] = $cell;
+            }
+            $vectors[] = $vector;
+        }
+        [$a, $b] = $vectors;
+        return [
+            Complex::sub(Complex::mult($a[1], $b[2]), Complex::mult($a[2], $b[1])),
+            Complex::sub(Complex::mult($a[2], $b[0]), Complex::mult($a[0], $b[2])),
+            Complex::sub(Complex::mult($a[0], $b[1]), Complex::mult($a[1], $b[0])),
+        ];
+    }
+
     /**
      * Vector dot product: vec.dot(a, b) returns the dot product of two vectors a and b. If a and b are matrices, it returns the sum of element-wise products.
      * Inner product of a vector or a matrix with itself or another one.
