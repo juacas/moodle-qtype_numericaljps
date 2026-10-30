@@ -449,9 +449,10 @@ test('IDE save callback updates the edited context in cards and list without ano
   const child = {};
   const open = jest.spyOn(window, 'open').mockReturnValue(child);
   const onSaved = jest.fn();
+  const onIDESave = jest.fn();
   const {manager, ajax} = loadManager({collection: contexts});
   manager.open({courseid: 3, selected: '1', editorUrl: 'https://example.test/jpseditor.php',
-    onSelect: jest.fn(), onSaved, onDeleted: jest.fn()});
+    onSelect: jest.fn(), onSaved, onIDESave, onDeleted: jest.fn()});
   await flush();
 
   const original = Array.from(document.querySelectorAll('.jps-context-card'))
@@ -459,6 +460,7 @@ test('IDE save callback updates the edited context in cards and list without ano
   original.querySelector('.jps-context-actions').children[1].click();
   await child.applyContextResult({ctx_id: 1, uuid: 'uuid-a', name: 'Alfa IDE', description: 'Código nuevo',
     context_version: 2, script: 'x = 12;', output_vars: {x: 12, y: 4}, plots: {nuevo: {}}});
+  expect(onIDESave).toHaveBeenCalledWith(expect.objectContaining({ctx_id: 1, context_version: 2}));
 
   const updated = Array.from(document.querySelectorAll('.jps-context-card'))
     .find(card => card.textContent.includes('Alfa IDE'));

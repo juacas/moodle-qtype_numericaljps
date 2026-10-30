@@ -117,3 +117,43 @@ test('an unselected context never requests variables for ID zero', () => {
   expect(managerOptions.selected).toBeNull();
 });
 
+test('returning from a saved IDE edit warns only for the original selected context', () => {
+  document.body.innerHTML = '<input id="id_jpscontextid" value="7">'
+    + '<article id="jps-selected-context-card" data-context-meta=\'{"id":7}\'></article>'
+    + '<button id="manage" data-editor-url="https://example.test/jpseditor.php"></button>';
+  const alert = jest.fn();
+  const child = {};
+  const open = jest.spyOn(window, 'open').mockReturnValue(child);
+  let selector;
+  let managerOptions;
+  const card = {render: (node, ctx) => {
+    node.innerHTML = ctx ? '<button data-jps-action="edit">Edit</button>' : '';
+  }, mergeMetadata: (previous, current) => ({...previous, ...current})};
+  const file = path.resolve(__dirname, '../../amd/src/contextselector.js');
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    define: (deps, factory) => { selector = factory(() => ({}), {alert},
+      {call: jest.fn(() => [Promise.resolve({vars: [], plotdefs: []})])}, card); },
+    document, window, Event, URL, M: {util: {get_string: key => key}},
+    require: (names, callback) => callback({open: options => { managerOptions = options; }})
+  }, {filename: file});
+  selector.init('id_jpscontextid', 'manage', 3);
+  document.querySelector('[data-jps-action="edit"]').click();
+  window.dispatchEvent(new Event('focus'));
+  expect(alert).not.toHaveBeenCalled();
+  child.applyContextResult({ctx_id: 7, uuid: 'uuid-7'});
+  expect(alert).not.toHaveBeenCalled();
+  window.dispatchEvent(new Event('focus'));
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(alert).toHaveBeenCalledWith('contextui_idesavedtitle', 'contextui_idesavedmessage', 'contextui_close');
+  window.dispatchEvent(new Event('focus'));
+  expect(alert).toHaveBeenCalledTimes(1);
+  document.getElementById('manage').click();
+  managerOptions.onIDESave({ctx_id: 8});
+  window.dispatchEvent(new Event('focus'));
+  expect(alert).toHaveBeenCalledTimes(1);
+  managerOptions.onIDESave({ctx_id: 7});
+  window.dispatchEvent(new Event('focus'));
+  expect(alert).toHaveBeenCalledTimes(2);
+  open.mockRestore();
+});
+

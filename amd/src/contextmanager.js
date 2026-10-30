@@ -555,6 +555,7 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             child.applyContextResult = async saved => {
                 const updated = await applyIDESave(saved, ctx.id, true);
                 options.onSaved(updated);
+                if (options.onIDESave) { options.onIDESave(updated); }
             };
         }
 

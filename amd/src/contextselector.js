@@ -824,6 +824,26 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         const editorUrl = manageBtn ? manageBtn.getAttribute('data-editor-url') : null;
         let selectedMeta = card && card.dataset.contextMeta ? JSON.parse(card.dataset.contextMeta) : {};
         if (!selectEl) { throw new Error(t('missingfield')); }
+        const originalContextId = String(selectEl.value || '');
+        let savedContextNotice = false;
+        window.addEventListener('focus', () => {
+            if (!savedContextNotice) { return; }
+            savedContextNotice = false;
+            if (String(selectEl.value) === originalContextId) {
+                notification.alert(t('idesavedtitle'), t('idesavedmessage'), t('close'));
+            }
+        });
+
+        /**
+         * Remember a saved edit until the user returns to the question form.
+         * @param {object} ctx Saved context.
+         */
+        function noticeIDESave(ctx) {
+            const id = String(ctx && (ctx.ctx_id || ctx.id) || '');
+            if (hasContextId(originalContextId) && id === originalContextId && String(selectEl.value) === id) {
+                savedContextNotice = true;
+            }
+        }
 
         renderCard(selectedMeta && selectedMeta.id ? selectedMeta : null);
 
@@ -886,6 +906,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                             applyResult(ctx);
                         }
                     },
+                    onIDESave: noticeIDESave,
                     onDeleted: id => {
                         invalidateCache(id);
                         if (selectEl.value === String(id)) {
@@ -909,7 +930,10 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                     event.preventDefault();
                     const url = new URL(editorUrl, window.location.origin);
                     url.searchParams.set('jpscontextid', selectEl.value);
-                    openEditor(url.toString(), applyResult);
+                    openEditor(url.toString(), ctx => {
+                        applyResult(ctx);
+                        noticeIDESave(ctx);
+                    });
                     return;
                 }
                 const detail = event.target.closest('[data-jps-detail]');

@@ -187,6 +187,8 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'contextui_name',
             'contextui_description',
             'contextui_save',
+            'contextui_idesavedtitle',
+            'contextui_idesavedmessage',
             'contextui_namerequired',
             'contextui_usagesfor',
             'contextui_activityusagesfor',
