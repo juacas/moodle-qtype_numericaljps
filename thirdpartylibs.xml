@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<libraries>
+    <library>
+        <location>javascript/monaco</location>
+        <name>Monaco Editor</name>
+        <!-- The bundled loader and worker report different versions; the editor build has no version metadata. -->
+        <version>n/a</version>
+        <license>MIT</license>
+        <repository>https://github.com/microsoft/monaco-editor</repository>
+    </library>
+    <library>
+        <location>javascript/plotly-chart-editor.bundle.js</location>
+        <name>React Chart Editor</name>
+        <version>0.46.1</version>
+        <license>MIT</license>
+        <repository>https://github.com/plotly/react-chart-editor</repository>
+    </library>
+    <library>
+        <location>javascript/d3.min.js</location>
+        <name>D3.js</name>
+        <version>7.9.0</version>
+        <license>ISC</license>
+        <repository>https://github.com/d3/d3</repository>
+    </library>
+    <library>
+        <location>javascript/math.min.js</location>
+        <name>Math.js</name>
+        <version>15.1.0</version>
+        <license>Apache</license>
+        <licenseversion>2.0</licenseversion>
+        <repository>https://github.com/josdejong/mathjs</repository>
+    </library>
+    <library>
+        <location>javascript/plotly-2.27.0.min.js</location>
+        <name>Plotly.js</name>
+        <version>2.27.0</version>
+        <license>MIT</license>
+        <repository>https://github.com/plotly/plotly.js</repository>
+    </library>
+</libraries>
