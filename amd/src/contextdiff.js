@@ -1,6 +1,7 @@
 /** Shared JPScript context comparison and review dialog. */
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
-define(['qtype_numericaljps/jps/attachmentCollection'], function(Attachments) {
+define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/monacoLoader'],
+        function(Attachments, MonacoLoader) {
     'use strict';
 
     const node = (tag, className, text) => {
@@ -117,29 +118,13 @@ define(['qtype_numericaljps/jps/attachmentCollection'], function(Attachments) {
         return {body, dismiss};
     }
 
-    let monacoPromise;
     function loadMonaco() {
-        if (window.monaco && window.monaco.editor && window.monaco.editor.createDiffEditor) {
-            return Promise.resolve(window.monaco);
-        }
-        if (!monacoPromise) {
-            const base = M.cfg.wwwroot + '/question/type/numericaljps/javascript/monaco/vs';
-            window.requirejs.config({paths: {vs: base}});
-            if (!window.MonacoEnvironment) {
-                window.MonacoEnvironment = {getWorkerUrl: () => base + '/base/worker/workerMain.js'};
+        return MonacoLoader.load().then(monaco => {
+            if (!monaco.editor.createDiffEditor) {
+                throw new Error('Monaco diff editor unavailable');
             }
-            monacoPromise = new Promise((resolve, reject) => {
-                window.requirejs(['vs/editor/editor.main'], () => {
-                    if (window.monaco && window.monaco.editor && window.monaco.editor.createDiffEditor) {
-                        resolve(window.monaco);
-                    } else { reject(new Error('Monaco diff editor unavailable')); }
-                }, reject);
-            }).catch(error => {
-                monacoPromise = null;
-                throw error;
-            });
-        }
-        return monacoPromise;
+            return monaco;
+        });
     }
 
     function registerLanguage(monaco) {

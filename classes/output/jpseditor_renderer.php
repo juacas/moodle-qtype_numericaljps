@@ -242,51 +242,17 @@ class jpseditor_renderer extends plugin_renderer_base {
             'jpside_console_on',
             'jpside_console_off'
         ], 'qtype_numericaljps');
-        // Require Monaco editor .
-        // IMPORTANT: Do NOT load Monaco's vs/loader.js to avoid overriding Moodle's RequireJS.
-        // $this->page->requies->js(new \moodle_url('/question/type/numericaljps/amd/build/lib/monaco/vs/loader.js'), true);.
-
-        // Configure paths for Monaco using Moodle's RequireJS, then require the editor main.
+        // Configure the other third-party modules. Monaco is loaded once by the shared AMD loader module.
         $this->page->requires->js_init_code("
             (function() {
-                if (typeof requirejs !== 'function' || !requirejs.config) {
-                    console.error('RequireJS not available on this page.');
-                    return;
+                if (typeof requirejs === 'function' && requirejs.config) {
+                    requirejs.config({
+                        paths: {
+                            d3: '{$CFG->wwwroot}/question/type/numericaljps/javascript/d3.min',
+                            math: '{$CFG->wwwroot}/question/type/numericaljps/javascript/math.min'
+                        }
+                    });
                 }
-                // Point 'vs' to the Monaco distribution under your plugin.
-                requirejs.config({
-                    paths: {
-                        vs: '{$CFG->wwwroot}/question/type/numericaljps/javascript/monaco/vs',
-                        d3: '{$CFG->wwwroot}/question/type/numericaljps/javascript/d3.min',
-                        math: '{$CFG->wwwroot}/question/type/numericaljps/javascript/math.min'
-                    }
-                });
-                 // Force workers to load locally.
-                // Adjust worker filenames if your build uses different names.
-                // This avoids any default CDN resolution.
-                window.MonacoEnvironment = {
-                    getWorkerUrl: function(moduleId, label) {
-                        var base = '{$CFG->wwwroot}/question/type/numericaljps/javascript/monaco/vs';
-                        if (label === 'json') {
-                            return base + '/base/worker/workerMain.js';
-                        }
-                        if (label === 'css') {
-                            return base + '/base/worker/workerMain.js';
-                        }
-                        if (label === 'html') {
-                            return base + '/base/worker/workerMain.js';
-                        }
-                        if (label === 'typescript' || label === 'javascript') {
-                            return base + '/base/worker/workerMain.js';
-                        }
-                        // Default editor worker.
-                        return base + '/base/worker/workerMain.js';
-                    }
-                };
-                // Load Monaco editor (populates window.monaco).
-                requirejs(['vs/editor/editor.main'], function() {
-                    window.__monaco_ready__ = true;
-                });
             })();
         ");
         // URL for the controller AJAX calls.

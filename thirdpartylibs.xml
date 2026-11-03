@@ -3,8 +3,8 @@
     <library>
         <location>javascript/monaco</location>
         <name>Monaco Editor</name>
-        <!-- The bundled loader and worker report different versions; the editor build has no version metadata. -->
-        <version>n/a</version>
+        <!-- Temporary: upstream 0.57.0 bundles DOMPurify 3.4.15; replace with a release bundling 3.4.17 or later. -->
+        <version>0.57.0</version>
         <license>MIT</license>
         <repository>https://github.com/microsoft/monaco-editor</repository>
     </library>
