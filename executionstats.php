@@ -29,7 +29,7 @@ $PAGE->requires->strings_for_js([
     'contextui_created', 'contextui_modified', 'contextui_script',
     'contextui_outputvars', 'contextui_definitions', 'contextui_activityuses',
     'contextui_plots', 'contextui_viewvariables', 'contextui_viewdefinitions',
-    'contextui_viewactivityuses', 'contextui_viewplots',
+    'contextui_viewactivityuses', 'contextui_viewplots', 'executionstats_owner',
 ], 'qtype_numericaljps');
 
 echo $OUTPUT->header();
@@ -56,10 +56,27 @@ if ($overview && $overview->runs) {
     $table->out(25, false);
     $tablehtml = ob_get_clean();
     $cards = [];
-    foreach ($table->context_ids() as $id) {
+    $contextids = $table->context_ids();
+    $owners = [];
+    if ($contextids) {
+        [$insql, $params] = $DB->get_in_or_equal($contextids, SQL_PARAMS_NAMED, 'contextid');
+        $ownerrecords = $DB->get_records_sql(
+            "SELECT c.id AS contextid, u.id AS userid, u.firstname, u.lastname, u.username
+               FROM {qtype_numericaljps_context} c
+               JOIN {user} u ON u.id = c.userid
+              WHERE c.id $insql",
+            $params
+        );
+        foreach ($ownerrecords as $ownerrecord) {
+            $owners[(int)$ownerrecord->contextid] = fullname($ownerrecord);
+        }
+    }
+    foreach ($contextids as $id) {
         $ctx = \qtype_numericaljps\jpscontextmanager::get_context_by_id($id, true);
         if ($ctx) {
-            $cards[] = \qtype_numericaljps\jpscontextmanager::context_metadata($ctx);
+            $metadata = \qtype_numericaljps\jpscontextmanager::context_metadata($ctx);
+            $metadata['owner'] = $owners[(int)$id] ?? get_string('unknownuser');
+            $cards[] = $metadata;
         }
     }
     $chartdata = \qtype_numericaljps\execution_statistics::execution_points_for_contexts($table->context_ids());
