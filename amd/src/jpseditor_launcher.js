@@ -34,7 +34,8 @@
  * - Updates the context selector in the parent (opener) and closes the popup.
  * @module qtype_numericaljps/jpseditor_launcher
  */
-define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 'jquery'], (Ajax, Notification, IDE) => {
+define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 'jquery',
+    'qtype_numericaljps/jps/monacoLoader'], (Ajax, Notification, IDE, $, MonacoLoader) => {
     'use strict';
     /* eslint-disable no-unused-vars */
     const el = (id) => document.getElementById(id);
@@ -193,11 +194,12 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             }
         };
 
-        try {
+        MonacoLoader.load().then(() => {
             IDE.init(jpscontext, runJPScript, IDEcallback);
-        } catch (e) {
-            Notification.alert('Error', 'No se pudo iniciar el editor JPScript: ' + (e && e.message ? e.message : e), '');
-        }
+        }).catch(e => {
+            Notification.alert('Error', 'No se pudo iniciar el editor JPScript: ' +
+                (e && e.message ? e.message : e), '');
+        });
     };
 
     return { init };

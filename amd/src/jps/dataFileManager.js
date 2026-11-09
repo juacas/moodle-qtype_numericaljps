@@ -412,8 +412,10 @@ define([], () => {
         }
         const host = element('div', 'jps-files-monaco');
         formatted.appendChild(host);
-        if (window.monaco.languages.json && window.monaco.languages.json.jsonDefaults) {
-          window.monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
+        const jsonDefaults = (window.monaco.json && window.monaco.json.jsonDefaults) ||
+          (window.monaco.languages.json && window.monaco.languages.json.jsonDefaults);
+        if (jsonDefaults) {
+          jsonDefaults.setDiagnosticsOptions({
             validate: true, allowComments: false, trailingCommas: 'error'
           });
         }

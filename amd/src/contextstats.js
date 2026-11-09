@@ -37,6 +37,13 @@ define(['qtype_numericaljps/contextcard'], function(ContextCard) {
             const card = document.createElement('article');
             card.className = 'jps-context-card';
             ContextCard.render(card, context, {readOnly: true});
+            if (context.owner) {
+                const owner = document.createElement('div');
+                owner.className = 'jps-context-owner';
+                owner.textContent = M.util.get_string('executionstats_owner', 'qtype_numericaljps') + ': ' +
+                    context.owner;
+                card.appendChild(owner);
+            }
             body.appendChild(card);
             dialog.append(header, body);
             overlay.appendChild(dialog);
