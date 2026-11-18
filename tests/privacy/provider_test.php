@@ -24,6 +24,8 @@
 namespace qtype_numericaljps\privacy;
 
 use core_privacy\local\metadata\collection;
+use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\userlist;
 use core_privacy\local\request\user_preference_provider;
 use qtype_numericaljps\privacy\provider;
 use core_privacy\local\request\writer;
@@ -44,12 +46,71 @@ require_once($CFG->dirroot . '/question/type/numericaljps/questiontype.php');
 final class provider_test extends \core_privacy\tests\provider_testcase {
     // Include the privacy helper which has assertions on it.
 
+    /**
+     * Verify that the Privacy API declares every stored context and execution field.
+     *
+     * This test exercises the plugin behaviour represented by this fixture using the concrete fixture values below.
+     * Its assertions protect against the documented behaviour changing without a failing test.
+     */
     public function test_get_metadata(): void {
         $collection = new \core_privacy\local\metadata\collection('qtype_numericaljps');
         $actual = provider::get_metadata($collection);
         $this->assertEquals($collection, $actual);
     }
 
+    /**
+     * Verify the complete privacy lifecycle for an owned JPScript context.
+     *
+     * The provider must discover the owner in the correct Moodle context, include the
+     * user in context-level queries, export the context and execution measurements,
+     * and erase both records when Moodle approves the deletion request.
+     */
+    public function test_owned_context_lifecycle(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $context = new \qtype_numericaljps\jpscontext();
+        $context->name = 'Personal model';
+        $context->description = 'Contains user-authored data';
+        $context->script = 'answer = 42;';
+        $stored = \qtype_numericaljps\jpscontextmanager::store_as_new_version(
+            $context,
+            $user,
+            (int)$course->id
+        );
+        $DB->insert_record('qtype_numericaljps_run', (object)[
+            'contextid' => $stored->id,
+            'contextversion' => 1,
+            'durationus' => 100,
+            'steps' => 2,
+            'failed' => 0,
+            'timecreated' => time(),
+        ]);
+
+        $coursecontext = \context_course::instance($course->id);
+        $contextlist = provider::get_contexts_for_userid($user->id);
+        $this->assertContains((string)$coursecontext->id, $contextlist->get_contextids());
+
+        $userlist = new userlist($coursecontext, 'qtype_numericaljps');
+        provider::get_users_in_context($userlist);
+        $this->assertSame([(int)$user->id], array_map('intval', $userlist->get_userids()));
+
+        $approved = new approved_contextlist($user, 'qtype_numericaljps', [$coursecontext->id]);
+        provider::export_user_data($approved);
+        $this->assertTrue(writer::with_context($coursecontext)->has_any_data());
+
+        provider::delete_data_for_user($approved);
+        $this->assertFalse($DB->record_exists('qtype_numericaljps_context', ['id' => $stored->id]));
+        $this->assertFalse($DB->record_exists('qtype_numericaljps_run', ['contextid' => $stored->id]));
+    }
+
+    /**
+     * Verify that absent user preferences produce no privacy export.
+     *
+     * This test exercises the plugin behaviour represented by this fixture using the concrete fixture values below.
+     * Its assertions protect against the documented behaviour changing without a failing test.
+     */
     public function test_export_user_preferences_no_pref(): void {
         $this->resetAfterTest();
 
@@ -60,13 +121,16 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
-     * Test the export_user_preferences given different inputs
-     * @dataProvider user_preference_provider
-
-     * @param string $name The name of the user preference to get/set
-     * @param string $value The value stored in the database
-     * @param string $expected The expected transformed value
+     * Verify export and transformation of each Numerical JPScript preference.
+     *
+     * The data provider covers raw values whose privacy export is literal as well as
+     * percentages and enumerations that must be converted into human-readable values.
+     *
+     * @param string $name User-preference key to store and export.
+     * @param string $value Raw value stored in the database.
+     * @param string $expected Human-readable value expected in the privacy export.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('user_preference_provider')]
     public function test_export_user_preferences($name, $value, $expected): void {
         $this->resetAfterTest();
         $user = $this->getDataGenerator()->create_user();

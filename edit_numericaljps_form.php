@@ -39,9 +39,17 @@ use qtype_numericaljps\local\jps_context_service;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_numericaljps_edit_form extends question_edit_form {
-    /** @var int we always show at least this many sets of unit fields. */
+    /**
+     * Defines the units_min_repeats value.
+     *
+     * @var int we always show at least this many sets of unit fields.
+     */
     const UNITS_MIN_REPEATS = 1;
-    /** @var int how many extra unit fields to add each time the user clicks 'add more'. */
+    /**
+     * Defines the units_to_add value.
+     *
+     * @var int how many extra unit fields to add each time the user clicks 'add more'.
+     */
     const UNITS_TO_ADD = 2;
     /** @var mixed ap */
     protected $ap = null;
@@ -129,9 +137,6 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             null,
             false
         );
-
-        // self::add_variable_inspector($mform, 'id_questiontext', 'status');
-        // self::add_variable_inspector($mform, 'id_generalfeedback', null);
 
         $mform->registerNoSubmitButton('managejpscontexts');
         $mform->registerNoSubmitButton('getvarsfromjpscontext');
@@ -249,9 +254,9 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             'inlineplot_keepratio',
             'inlineplot_cancel',
             'inlineplot_save',
-            'inlineplot_invalidsize'
+            'inlineplot_invalidsize',
         ], 'qtype_numericaljps');
-        $cmid = (int)($PAGE->url->get_param('cmid') ?? 0);
+        $cmid = $PAGE->has_set_url() ? (int)($PAGE->url->get_param('cmid') ?? 0) : 0;
         $PAGE->requires->js_call_amd('qtype_numericaljps/contextselector', 'init', [
             'selectid' => 'id_jpscontextid',
             'managebtnid' => 'id_managejpscontexts',
@@ -307,6 +312,9 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         return $repeated;
     }
 
+    /**
+     * Gets more choices string.
+     */
     protected function get_more_choices_string() {
         return get_string('addmoreanswerblanks', 'qtype_numericaljps');
     }

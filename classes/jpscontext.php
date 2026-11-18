@@ -137,7 +137,7 @@ class jpscontext {
         $this->uuid = isset($data['uuid']) ? $data['uuid'] : null;
         $this->name = $data['name'] ?? '';
         $this->description = $data['description'] ?? '';
-        $this->version = $data['context_version'] ?? 0;
+        $this->version = (int)($data['context_version'] ?? 0);
         $this->lastrun = $data['last_run'] ?? 0;
         $this->timecreated = $data['timecreated'] ?? 0;
         $this->timemodified = $data['timemodified'] ?? 0;
@@ -159,7 +159,7 @@ class jpscontext {
         $this->uuid = isset($data['uuid']) ? $data['uuid'] : self::uuidv4();
         $this->name = $data['name'] ?? '';
         $this->description = $data['description'] ?? '';
-        $this->version = $data['context_version'] ?? 0;
+        $this->version = (int)($data['context_version'] ?? 0);
         $this->lastrun = $data['last_run'] ?? 0;
         $this->timecreated = $data['timecreated'] ?? 0;
         $this->timemodified = $data['timemodified'] ?? 0;
@@ -288,7 +288,9 @@ class jpscontext {
                 // Skip plot definitions.
                 continue;
             }
-            if (!$value instanceof Complex && (is_array($value) || is_object($value))) {
+            // Complex is a global interpreter class. Keep it atomic when this namespaced class flattens output vars.
+            // Casting it to an array exposes PHP's private-property keys (containing NUL bytes) as fake variable names.
+            if (!$value instanceof \Complex && (is_array($value) || is_object($value))) {
                 $plained = self::plain_vars($basename ? $basename . '.' . $key : $key, (array)$value);
                 $plain = array_merge($plain, $plained);
             }
@@ -352,7 +354,11 @@ class jpscontext {
         return $this->outputvars;
     }
 
-    /** Return all data required by renderers for the current plots. */
+    /**
+     * Handles get plot render data.
+     *
+     * Return all data required by renderers for the current plots.
+     */
     public function get_plot_render_data(): array {
         require_once(__DIR__ . '/jpscript_mathjs_compiler.php');
         $compiler = new jpscript_mathjs_compiler($this->script ?? '');
@@ -369,12 +375,20 @@ class jpscontext {
         return ['plots' => $plots, 'functiondefinitions' => $definitions, 'functionvars' => $scopes];
     }
 
-    /** Return a plot-keyed map of the real scalar variables used by each definition. */
+    /**
+     * Handles get plot scope.
+     *
+     * Return a plot-keyed map of the real scalar variables used by each definition.
+     */
     public function get_plot_scope(): array {
         return $this->get_plot_render_data()['functionvars'];
     }
 
-    /** Return translated JPScript function definitions required by each Mathplot. */
+    /**
+     * Handles definitions.
+     *
+     * Return translated JPScript function definitions required by each Mathplot.
+     */
     public function get_plot_function_definitions(): array {
         return $this->get_plot_render_data()['functiondefinitions'];
     }
@@ -405,7 +419,9 @@ class jpscontext {
         $scope = [];
         foreach (array_keys($used) as $path) {
             $parts = explode('.', (string)$path);
-            if (!$parts || count($parts) > 9) { continue; }
+            if (!$parts || count($parts) > 9) {
+                continue;
+            }
             foreach ($parts as $part) {
                 if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $part) ||
                         in_array($part, ['__proto__', 'prototype', 'constructor'], true)) {
@@ -424,7 +440,7 @@ class jpscontext {
             }
             if ($value instanceof \Complex) {
                 try {
-                    $value = \JPScripter::toNumber($value);
+                    $value = \JPScripter::tonumber($value);
                 } catch (\Throwable $exception) {
                     continue;
                 }
@@ -444,9 +460,13 @@ class jpscontext {
         return $scope;
     }
 
-    /** Collect top-level scalar names used by Math.js expressions in numeric plot fields. */
+    /**
+     * Handles collect plot numeric expression variables.
+     *
+     * Collect top-level scalar names used by Math.js expressions in numeric plot fields.
+     */
     private static function collect_plot_numeric_expression_variables($value, string $key, array &$used): void {
-        $numeric_keys = ['x', 'y', 'x_data', 'y_data', 'width', 'height', 'step', 'samples', 'size',
+        $numerickeys = ['x', 'y', 'x_data', 'y_data', 'width', 'height', 'step', 'samples', 'size',
             'gridTickSize', 'xDomain', 'yDomain', 'domain', 'zoomScaleExtent', 'forceAspectRatio',
             'top', 'right', 'bottom', 'left', 'highlightAxesWidth', 'highlightAxesOpacity', 'opacity'];
         if (is_array($value)) {
@@ -455,22 +475,26 @@ class jpscontext {
                     self::collect_plot_numeric_expression_variables($child, $key, $used);
                 }
             } else {
-                foreach ($value as $child_key => $child) {
-                    self::collect_plot_numeric_expression_variables($child, (string)$child_key, $used);
+                foreach ($value as $childkey => $child) {
+                    self::collect_plot_numeric_expression_variables($child, (string)$childkey, $used);
                 }
             }
             return;
         }
         if (is_string($value) && $value !== 'auto' &&
                 !preg_match('/^\d{4}-\d\d-\d\d(?:T|$)/D', $value) &&
-                in_array($key, $numeric_keys, true)) {
+                in_array($key, $numerickeys, true)) {
             foreach (self::expression_variables($value) as $name) {
                 $used[$name] = true;
             }
         }
     }
 
-    /** Find variable symbols in a Math.js expression without including string literals or function names. */
+    /**
+     * Handles names.
+     *
+     * Find variable symbols in a Math.js expression without including string literals or function names.
+     */
     private static function expression_variables(string $expression): array {
         $reserved = ['x', 'pi', 'e', 'i', 'tau', 'phi', 'sqrt2', 'inf', 'Infinity', 'NaN',
             'true', 'false', 'null'];

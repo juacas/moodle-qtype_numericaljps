@@ -238,7 +238,16 @@ define('jpscriptIDE', [
       container.innerHTML = '';
       const table = document.createElement('table');
       table.id = 'outputVarsTable';
-      table.innerHTML = '<thead><tr><th style="width:30%">Name</th><th style="width:15%">Type</th><th>Value</th></tr></thead>';
+      const thead = document.createElement('thead');
+      const heading = document.createElement('tr');
+      [[ideString('name'), '30%'], [ideString('type'), '15%'], [ideString('value'), '']].forEach(([label, width]) => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        if (width) { th.style.width = width; }
+        heading.appendChild(th);
+      });
+      thead.appendChild(heading);
+      table.appendChild(thead);
       const tbody = document.createElement('tbody');
 
       /**
@@ -1523,7 +1532,7 @@ define('jpscriptIDE', [
      * @param {number} [durationMs=2500]
      */
     function showToast(message, type = 'info', durationMs = 2500) {
-      const host = document.body; // expects id="jpsEditorBody"
+      const host = document.body; // The standalone editor adds the jps-editor-page body class.
       let container = document.getElementById('jpsToastContainer');
       if (!container) {
         container = document.createElement('div');

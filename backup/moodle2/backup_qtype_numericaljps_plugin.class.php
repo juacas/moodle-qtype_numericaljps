@@ -15,13 +15,14 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
+ * Backup support for Numerical JPScript questions.
+ *
  * @package    qtype_numericaljps
  * @subpackage backup-moodle2
  * @copyright  2010 onwards Eloy Lafuente (stronk7) {@link http://stronk7.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Provides the information to backup numericaljps questions
@@ -51,13 +52,12 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
         $this->add_question_numericaljps_options($pluginwrapper);
 
         // Now create the qtype own structures.
-        // $numericaljpsrecords = new backup_nested_element('numericaljps_records');
+        // $Numericaljpsrecords = new backup_nested_element('numericaljps_records');.
         $numericaljpsrecord = new backup_nested_element('numericaljps_record', ['id'], [
             'answer', 'tolerance']);
 
         // Now the own qtype tree.
         $pluginwrapper->add_child($numericaljpsrecord);
-        // $numericaljpsrecords->add_child($numericaljpsrecord);
 
         // Set source to populate the data.
         $numericaljpsrecord->set_source_table(
@@ -77,12 +77,12 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
      * Used both by calculated and numerical qtypes
      */
     protected function add_question_numericaljps_options($element) {
-        // Check $element is one nested_backup_element
+        // Check $element is one nested_backup_element.
         if (! $element instanceof backup_nested_element) {
             throw new backup_step_exception('question_numericaljps_options_bad_parent_element', $element);
         }
 
-        // Define the elements
+        // Define the elements.
         $numericaljpsoption = new backup_nested_element(
             'numericaljps_option',
             ['id'],
@@ -96,9 +96,9 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
             ]
         );
 
-        // Build the tree
+        // Build the tree.
         $element->add_child($numericaljpsoption);
-        // Set the sources
+        // Set the sources.
         $numericaljpsoption->set_source_table(
             'question_numericaljps_options',
             ['questionid' => backup::VAR_PARENTID]
@@ -112,7 +112,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
      * @param backup_nested_element $questionelement The question options element to add the jpscontext to
      */
     public static function add_jpscontext_element(backup_nested_element $questionelement) {
-        // jpscontext con todos sus campos
+        // Jpscontext con todos sus campos.
         $jpscontext = new backup_nested_element(
             'jpscontext',
             ['id'],
@@ -128,7 +128,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
             ]
         );
         $questionelement->add_child($jpscontext);
-        // jpscontext se obtiene de qtype_numericaljps_context
+        // Jpscontext se obtiene de qtype_numericaljps_context.
         $jpscontext->set_source_table(
             'qtype_numericaljps_context',
             ['id' => '../jpscontextid']

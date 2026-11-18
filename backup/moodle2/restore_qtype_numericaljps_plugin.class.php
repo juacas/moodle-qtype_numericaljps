@@ -195,7 +195,7 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         $userid = !empty($data->userid) ? $this->get_mappingid('user', $data->userid) : false;
         $user = $userid ? core_user::get_user($userid) : $USER;
 
-        // contextjson is the canonical representation. Some older backups
+        // Contextjson is the canonical representation. Some older backups.
         // did not include uuid as a separate field, so never overwrite a
         // valid UUID from the JSON with an empty XML field.
         $contextjson = trim((string)($data->contextjson ?? ''));

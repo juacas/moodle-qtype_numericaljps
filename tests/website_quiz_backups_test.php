@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
@@ -14,7 +22,21 @@ defined('MOODLE_INTERNAL') || die();
  * @package qtype_numericaljps
  */
 #[\PHPUnit\Framework\Attributes\CoversNothing]
+/**
+ * Website quiz backups test.
+ *
+ * @copyright 2026 Juan Pablo de Castro
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @package qtype_numericaljps
+ */
 final class website_quiz_backups_test extends \advanced_testcase {
+    /**
+     * Verify backups restore and start attempts.
+     *
+     * This test exercises the downloadable example quiz backups shipped by the website using the concrete fixture
+     * values below.
+     * Its assertions protect against published tutorial backups failing to restore or start an attempt.
+     */
     public function test_backups_restore_and_start_attempts(): void {
         global $CFG, $USER, $DB;
         require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');

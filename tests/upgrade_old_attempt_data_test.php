@@ -23,20 +23,33 @@ require_once($CFG->dirroot . '/question/engine/upgrade/tests/helper.php');
 
 
 /**
+ *
  * Testing the upgrade of numericaljps question attempts.
  *
  * @package    qtype_numericaljps
  * @copyright  2009 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
  */
 final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_test_base {
 
+    /**
+     * Verify numericaljps deferredfeedback history620.
+     *
+     * This test exercises upgrade of historical question-attempt step data using the concrete fixture values below.
+     * Its assertions protect against existing attempts becoming unreadable after a plugin upgrade.
+     */
     public function test_numericaljps_deferredfeedback_history620(): void {
-        $quiz = (object) array(
+        $quiz = (object) [
             'id' => '221',
             'course' => '187',
             'name' => 'Practice CTMA04',
-            'intro' => 'This is the Practice CTMA04. Your mark for this CTMA <span style="font-style: italic">does not </span>contribute to your continuous assessment mark for B680.<br /><br />This CTMA covers material primarily in Books 10 and 11, however some of the questions may return to material you covered in Books 0 to 9. There are 100 questions in total.<br /><br />It is a function of this testing software that it cannot provide for every possible spelling error that you make. The onus is therefore on you, the student, to ensure that your spelling is correct. ',
+            'intro' => 'This is the Practice CTMA04. Your mark for this CTMA <span style="font-style: italic">does not '
+                . '</span>contribute to your continuous assessment mark for B680.<br /><br />This CTMA covers material '
+                . 'primarily in Books 10 and 11, however some of the questions may return to material you covered in Books '
+                . '0 to 9. There are 100 questions in total.<br /><br />It is a function of this testing software that it '
+                . 'cannot provide for every possible spelling error that you make. The onus is therefore on you, the '
+                . 'student, to ensure that your spelling is correct. ',
             'introformat' => FORMAT_HTML,
             'questiondecimalpoints' => '-1',
             'showuserpicture' => '1',
@@ -62,8 +75,8 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'delay1' => '0',
             'delay2' => '0',
             'timelimit' => '0',
-        );
-        $attempt = (object) array(
+        ];
+        $attempt = (object) [
             'id' => '4034',
             'uniqueid' => '4034',
             'quiz' => '221',
@@ -73,10 +86,16 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'timestart' => '1178564323',
             'timefinish' => '1178575685',
             'timemodified' => '1178571037',
-            'layout' => '4184,0,4185,0,4154,0,4186,0,4187,0,4188,0,4189,0,4190,0,4162,0,4191,0,4192,0,4193,0,4254,0,4195,0,4196,0,4163,0,4197,0,4198,0,4199,0,4164,0,4200,0,4165,0,4201,0,4202,0,4166,0,4203,0,4204,0,4205,0,4167,0,4155,0,4168,0,4206,0,4207,0,4208,0,4209,0,4210,0,4211,0,4212,0,4213,0,4214,0,4156,0,4215,0,4216,0,4217,0,4169,0,4170,0,4157,0,4218,0,4219,0,4220,0,4171,0,4221,0,4172,0,4222,0,4223,0,4224,0,4225,0,4226,0,4227,0,4228,0,4173,0,4229,0,4230,0,4231,0,4232,0,4174,0,4233,0,4234,0,4235,0,4236,0,4237,0,4238,0,4239,0,4240,0,4241,0,4242,0,4158,0,4243,0,4244,0,4245,0,4246,0,4159,0,4175,0,4247,0,4176,0,4248,0,4177,0,4160,0,4249,0,4178,0,4250,0,4161,0,4251,0,4179,0,4252,0,4180,0,4181,0,4182,0,4253,0,4183,0',
+            'layout' => '4184,0,4185,0,4154,0,4186,0,4187,0,4188,0,4189,0,4190,0,4162,0,4191,0,4192,0,4193,0,4254,0,4195,0,4196,0,'
+                . '4163,0,4197,0,4198,0,4199,0,4164,0,4200,0,4165,0,4201,0,4202,0,4166,0,4203,0,4204,0,4205,0,4167,0,4155,0,'
+                . '4168,0,4206,0,4207,0,4208,0,4209,0,4210,0,4211,0,4212,0,4213,0,4214,0,4156,0,4215,0,4216,0,4217,0,4169,0,'
+                . '4170,0,4157,0,4218,0,4219,0,4220,0,4171,0,4221,0,4172,0,4222,0,4223,0,4224,0,4225,0,4226,0,4227,0,4228,0,'
+                . '4173,0,4229,0,4230,0,4231,0,4232,0,4174,0,4233,0,4234,0,4235,0,4236,0,4237,0,4238,0,4239,0,4240,0,4241,0,'
+                . '4242,0,4158,0,4243,0,4244,0,4245,0,4246,0,4159,0,4175,0,4247,0,4176,0,4248,0,4177,0,4160,0,4249,0,4178,0,'
+                . '4250,0,4161,0,4251,0,4179,0,4252,0,4180,0,4181,0,4182,0,4253,0,4183,0',
             'preview' => '0',
-        );
-        $question = (object) array(
+        ];
+        $question = (object) [
             'id' => '4165',
             'category' => '204',
             'parent' => '0',
@@ -130,35 +149,39 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'modifiedby' => null,
             'unlimited' => null,
             'maxmark' => '1',
-            'options' => (object) array(
-                'answers' => array(
-                    12729 => (object) array(
+            'options' => (object) [
+                'answers' => [
+                    12729 => (object) [
                         'question' => '4165',
                         'answer' => '1586',
                         'fraction' => '1',
-                        'feedback' => 'Yes, the correct answer is £1,586. Well done!
-        <p>Note to the answer:<br />£(18,000 x 0.9091) + (£16,000 x 0.8264) - £28,000 = £1,586.2 (the factors are found in the Table 1 of the Appendix to Book 11) </p>
-        <p>Book 11 Electronic Activity 6.3 Screen F2 </p>',
+                        'feedback' => 'Yes, the correct answer is £1,586. Well done!'
+                            . "\n        <p>Note to the answer:<br />£(18,000 x 0.9091) + (£16,000 x "
+                            . "0.8264) - £28,000 = £1,586.2 (the factors are found in the Table 1 "
+                            . "of the Appendix to Book 11) </p>"
+                            . "\n        <p>Book 11 Electronic Activity 6.3 Screen F2 </p>",
                         'tolerance' => '0',
                         'id' => 12729,
-                    ),
-                    12730 => (object) array(
+                    ],
+                    12730 => (object) [
                         'question' => '4165',
                         'answer' => '*',
                         'fraction' => '0',
-                        'feedback' => 'The correct answer is £1,586.
-        <p>Note to the answer:<br />£(18,000 x 0.9091) + (£16,000 x 0.8264) - £28,000 = £1,586.2 (the factors are found in the Table 1 of the Appendix to Book 11) </p>
-        <p>Book 11 Electronic Activity 6.3 Screen F2 </p>',
+                        'feedback' => 'The correct answer is £1,586.'
+                            . "\n        <p>Note to the answer:<br />£(18,000 x 0.9091) + (£16,000 x "
+                            . "0.8264) - £28,000 = £1,586.2 (the factors are found in the Table 1 "
+                            . "of the Appendix to Book 11) </p>"
+                            . "\n        <p>Book 11 Electronic Activity 6.3 Screen F2 </p>",
                         'tolerance' => '0',
                         'id' => 12730,
-                    ),
-                ),
-                'units' => array(
-                ),
-            ),
+                    ],
+                ],
+                'units' => [
+                ],
+            ],
             'hints' => false,
-        );
-        $qsession = (object) array(
+        ];
+        $qsession = (object) [
             'id' => '39882',
             'attemptid' => '4034',
             'questionid' => '4165',
@@ -168,9 +191,9 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'manualcomment' => '',
             'manualcommentformat' => '1',
             'flagged' => '1',
-        );
-        $qstates = array(
-            92694 => (object) array(
+        ];
+        $qstates = [
+            92694 => (object) [
                 'attempt' => '4034',
                 'question' => '4165',
                 'originalquestion' => '0',
@@ -182,8 +205,8 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
                 'raw_grade' => '0',
                 'penalty' => '0',
                 'id' => 92694,
-            ),
-            92764 => (object) array(
+            ],
+            92764 => (object) [
                 'attempt' => '4034',
                 'question' => '4165',
                 'originalquestion' => '0',
@@ -195,8 +218,8 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
                 'raw_grade' => '0',
                 'penalty' => '1',
                 'id' => 92764,
-            ),
-            92971 => (object) array(
+            ],
+            92971 => (object) [
                 'attempt' => '4034',
                 'question' => '4165',
                 'originalquestion' => '0',
@@ -208,12 +231,12 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
                 'raw_grade' => '0',
                 'penalty' => '1',
                 'id' => 92971,
-            ),
-        );
+            ],
+        ];
 
         $qa = $this->updater->convert_question_attempt($quiz, $attempt, $question, $qsession, $qstates);
 
-        $expectedqa = (object) array(
+        $expectedqa = (object) [
             'behaviour' => 'deferredfeedback',
             'questionid' => 4165,
             'variant' => 1,
@@ -221,43 +244,54 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'minfraction' => 0,
             'maxfraction' => 1,
             'flagged' => 0,
-            'questionsummary' => "Calculate your answer to the nearest WHOLE £ and enter it in the blank space provided. \n\n[Note: Please _DO NOT_ enter commas, spaces or £ signs within the number you enter.]  \n\nThe cash flows of a project are set out below: \n\n \t\tYEAR \n \t\t£ \n\n \t\tYear 0 \n \t\t(28,000) \n\n \t\tYear 1 \n \t\t18,000 \n\n \t\tYear 2 \n \t\t16,000 \n\nUsing the Table in Book 11, what is the project's net present value using a discount rate of 10%?  \n\nIf it is negative, put a minus sign before the number you enter.  \n\n£",
+            'questionsummary' => "Calculate your answer to the nearest WHOLE £ and enter it in the blank space provided. \n\n"
+                . "[Note: Please _DO NOT_ enter commas, spaces or £ signs within the number you enter.]  \n\n"
+                . "The cash flows of a project are set out below: \n\n \t\tYEAR \n \t\t£ \n\n \t\tYear 0 \n \t\t(28,000) \n\n"
+                . " \t\tYear 1 \n \t\t18,000 \n\n \t\tYear 2 \n \t\t16,000 \n\n"
+                . "Using the Table in Book 11, what is the project's net present value using a discount rate of 10%?  \n\n"
+                . "If it is negative, put a minus sign before the number you enter.  \n\n£",
             'rightanswer' => '1586',
             'responsesummary' => '17520',
             'timemodified' => 1178567143,
-            'steps' => array(
-                0 => (object) array(
+            'steps' => [
+                0 => (object) [
                     'sequencenumber' => 0,
                     'state' => 'todo',
                     'fraction' => null,
                     'timecreated' => 1178564323,
                     'userid' => 405,
-                    'data' => array('_separators' => '.$,'),
-                ),
-                1 => (object) array(
+                    'data' => ['_separators' => '.$,'],
+                ],
+                1 => (object) [
                     'sequencenumber' => 1,
                     'state' => 'complete',
                     'fraction' => null,
                     'timecreated' => 1178567143,
                     'userid' => 405,
-                    'data' => array('answer' => 17520),
-                ),
-                2 => (object) array(
+                    'data' => ['answer' => 17520],
+                ],
+                2 => (object) [
                     'sequencenumber' => 2,
                     'state' => 'gradedwrong',
                     'fraction' => 0,
                     'timecreated' => 1178567143,
                     'userid' => 405,
-                    'data' => array('answer' => 17520, '-finish' => 1),
-                ),
-            ),
-        );
+                    'data' => ['answer' => 17520, '-finish' => 1],
+                ],
+            ],
+        ];
 
         $this->compare_qas($expectedqa, $qa);
     }
 
+    /**
+     * Verify numericaljps deferredfeedback required units.
+     *
+     * This test exercises upgrade of historical question-attempt step data using the concrete fixture values below.
+     * Its assertions protect against existing attempts becoming unreadable after a plugin upgrade.
+     */
     public function test_numericaljps_deferredfeedback_required_units(): void {
-        $quiz = (object) array(
+        $quiz = (object) [
             'id' => '2',
             'course' => '2',
             'name' => 'numericaljps quiz',
@@ -287,8 +321,8 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'showuserpicture' => '0',
             'showblocks' => '0',
             'preferredbehaviour' => 'deferredfeedback',
-        );
-        $attempt = (object) array(
+        ];
+        $attempt = (object) [
             'id' => '6',
             'uniqueid' => '6',
             'quiz' => '2',
@@ -300,8 +334,8 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'timemodified' => '1305273600',
             'layout' => '6,12,13,15,14,0',
             'preview' => '1',
-        );
-        $question = (object) array(
+        ];
+        $question = (object) [
             'id' => '15',
             'category' => '2',
             'parent' => '0',
@@ -321,9 +355,9 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'createdby' => '2',
             'modifiedby' => '2',
             'maxmark' => '1.0000000',
-            'options' => (object) array(
-                'answers' => array(
-                    22 => (object) array(
+            'options' => (object) [
+                'answers' => [
+                    22 => (object) [
                         'id' => '22',
                         'question' => '15',
                         'answer' => '3',
@@ -332,32 +366,32 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
                         'feedback' => '',
                         'feedbackformat' => '1',
                         'tolerance' => '',
-                    ),
-                ),
-                'units' => array(
-                    0 => (object) array(
+                    ],
+                ],
+                'units' => [
+                    0 => (object) [
                         'id' => '7',
                         'question' => '15',
                         'multiplier' => 1,
                         'unit' => 'm',
-                    ),
-                    1 => (object) array(
+                    ],
+                    1 => (object) [
                         'id' => '8',
                         'question' => '15',
                         'multiplier' => 100,
                         'unit' => 'cm',
-                    ),
-                ),
+                    ],
+                ],
                 'unitgradingtype' => '2',
                 'unitpenalty' => '0.5000000',
                 'showunits' => '0',
                 'unitsleft' => '0',
                 'instructions' => '<p>Write an answer like 3 m.</p>',
                 'instructionsformat' => '1',
-            ),
+            ],
             'defaultmark' => '1.0000000',
-        );
-        $qsession = (object) array(
+        ];
+        $qsession = (object) [
             'id' => '49',
             'attemptid' => '6',
             'questionid' => '15',
@@ -367,9 +401,9 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'manualcomment' => '',
             'manualcommentformat' => '1',
             'flagged' => '0',
-        );
-        $qstates = array(
-            129 => (object) array(
+        ];
+        $qstates = [
+            129 => (object) [
                 'id' => '129',
                 'attempt' => '6',
                 'question' => '15',
@@ -380,8 +414,8 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
                 'grade' => '0.0000000',
                 'raw_grade' => '0.0000000',
                 'penalty' => '0.0000000',
-            ),
-            134 => (object) array(
+            ],
+            134 => (object) [
                 'id' => '134',
                 'attempt' => '6',
                 'question' => '15',
@@ -392,8 +426,8 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
                 'grade' => '0.0000000',
                 'raw_grade' => '1.0000000',
                 'penalty' => '0.1000000',
-            ),
-            139 => (object) array(
+            ],
+            139 => (object) [
                 'id' => '139',
                 'attempt' => '6',
                 'question' => '15',
@@ -404,12 +438,12 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
                 'grade' => '1.0000000',
                 'raw_grade' => '1.0000000',
                 'penalty' => '0.1000000',
-            ),
-        );
+            ],
+        ];
 
         $qa = $this->updater->convert_question_attempt($quiz, $attempt, $question, $qsession, $qstates);
 
-        $expectedqa = (object) array(
+        $expectedqa = (object) [
             'behaviour' => 'deferredfeedback',
             'questionid' => 15,
             'variant' => 1,
@@ -421,33 +455,33 @@ final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_tes
             'rightanswer' => '3 m',
             'responsesummary' => '3 m',
             'timemodified' => 1305273595,
-            'steps' => array(
-                0 => (object) array(
+            'steps' => [
+                0 => (object) [
                     'sequencenumber' => 0,
                     'state' => 'todo',
                     'fraction' => null,
                     'timecreated' => 1305273566,
                     'userid' => 2,
-                    'data' => array('_separators' => '.$,'),
-                ),
-                1 => (object) array(
+                    'data' => ['_separators' => '.$,'],
+                ],
+                1 => (object) [
                     'sequencenumber' => 1,
                     'state' => 'complete',
                     'fraction' => null,
                     'timecreated' => 1305273595,
                     'userid' => 2,
-                    'data' => array('answer' => '3 m'),
-                ),
-                2 => (object) array(
+                    'data' => ['answer' => '3 m'],
+                ],
+                2 => (object) [
                     'sequencenumber' => 2,
                     'state' => 'gradedright',
                     'fraction' => 1,
                     'timecreated' => 1305273595,
                     'userid' => 2,
-                    'data' => array('answer' => '3 m', '-finish' => '1'),
-                ),
-            ),
-        );
+                    'data' => ['answer' => '3 m', '-finish' => '1'],
+                ],
+            ],
+        ];
 
         $this->compare_qas($expectedqa, $qa);
     }

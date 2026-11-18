@@ -9,6 +9,18 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 function loadManager(responses, renderer, cardBlob = Blob) {
   const file = path.resolve(__dirname, '../../amd/src/contextmanager.js');
   delete window.monaco;
+  window.monaco = {
+    languages: {getLanguages: () => [], register: jest.fn(), setMonarchTokensProvider: jest.fn()},
+    editor: {
+      defineTheme: jest.fn(), setTheme: jest.fn(), setModelLanguage: jest.fn(),
+      createModel: jest.fn((value, language) => ({value, language, setValue(next) { this.value = next; },
+        dispose: jest.fn()})),
+      createDiffEditor: jest.fn(() => ({setModel: jest.fn(), updateOptions: jest.fn(), layout: jest.fn(),
+        dispose: jest.fn(), getLineChanges: () => [],
+        getOriginalEditor: () => ({revealLineInCenter: jest.fn()}),
+        getModifiedEditor: () => ({revealLineInCenter: jest.fn()})}))
+    }
+  };
   let manager;
   const actions = {
     get_jpscontext_collection: 'collection',
@@ -77,7 +89,9 @@ function loadManager(responses, renderer, cardBlob = Blob) {
   let contextDiff;
   const diffFile = path.resolve(__dirname, '../../amd/src/contextdiff.js');
   vm.runInNewContext(fs.readFileSync(diffFile, 'utf8'), {
-    define: (deps, factory) => { contextDiff = factory(loadAttachments()); },
+    define: (deps, factory) => {
+      contextDiff = factory(loadAttachments(), {load: () => Promise.resolve(window.monaco)});
+    },
     document, window, M
   }, {filename: diffFile});
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
@@ -710,7 +724,7 @@ test('plot count opens a modal and renders the resolved definitions', async () =
   expect(document.querySelector('.jps-context-plot h3').textContent).toBe('curve');
   expect(renderer.render).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({
     engine: 'mathplot', width: 'auto', height: 300
-  }), {Ac: 5, fc: 10});
+  }), {Ac: 5, fc: 10}, []);
   document.body.lastElementChild.querySelector('.jps-context-header button').click();
   await flush();
   expect(renderer.destroy).toHaveBeenCalled();

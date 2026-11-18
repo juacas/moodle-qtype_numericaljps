@@ -1,10 +1,43 @@
 <?php
-/** Namespaced wrappers for PHP real-number mathematics. */
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/**
+ * Describes the jpscript php math package.
+ *
+ * Namespaced wrappers for PHP real-number mathematics.
+ */
 final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
+    /**
+     * Handles id.
+     */
     public function id(): string {
         return 'math';
     }
 
+    /**
+     * Handles definitions.
+     */
     public function definitions(): array {
         return [
             'math.intdiv' => ['function' => 'intdiv', 'extension' => 'standard'],
@@ -21,14 +54,28 @@ final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
             'math.abs' => ['function' => 'abs', 'extension' => 'standard'],
             'math.toBaseString' => ['method' => 'JPScriptPhpMathPackage::toBaseString'],
             'math.parseBaseInt' => ['method' => 'JPScriptPhpMathPackage::parseBaseInt'],
-            'math.random' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'rand', 'extension' => 'random'],
-            'math.seedRandom' => ['allowedinanswerexpression' => false, 'answerexpressionreason' => 'Produces nondeterministic answers.', 'function' => 'srand', 'extension' => 'random'],
+            'math.random' => [
+                'allowedinanswerexpression' => false,
+                'answerexpressionreason' => 'Produces nondeterministic answers.',
+                'function' => 'rand',
+                'extension' => 'random',
+            ],
+            'math.seedRandom' => [
+                'allowedinanswerexpression' => false,
+                'answerexpressionreason' => 'Produces nondeterministic answers.',
+                'function' => 'srand',
+                'extension' => 'random',
+            ],
         ];
     }
 
-    /** Compute a real power with the same zero and integer-power rules as JPScript. */
-    public static function realPow(float $base, float $exponent): float {
-        return Complex::pow(Complex::create($base, 0), Complex::create($exponent, 0))->toNumber();
+    /**
+     * Handles real pow.
+     *
+     * Compute a real power with the same zero and integer-power rules as JPScript.
+     */
+    public static function realpow(float $base, float $exponent): float {
+        return Complex::pow(Complex::create($base, 0), Complex::create($exponent, 0))->tonumber();
     }
 
     /**
@@ -36,8 +83,8 @@ final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
      *
      * @throws InvalidArgumentException When the base or requested width is invalid.
      */
-    public static function toBaseString(int $value, int $base, int $width = 0): string {
-        self::validateBase($base);
+    public static function tobasestring(int $value, int $base, int $width = 0): string {
+        self::validatebase($base);
         if ($width < 0) {
             throw new InvalidArgumentException('El ancho de relleno debe ser un entero no negativo.');
         }
@@ -62,8 +109,8 @@ final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
      *
      * @throws InvalidArgumentException When the input is malformed, out of range, or overflows PHP int.
      */
-    public static function parseBaseInt(string $value, int $base): int {
-        self::validateBase($base);
+    public static function parsebaseint(string $value, int $base): int {
+        self::validatebase($base);
         $value = trim($value);
         if (!preg_match('/^([+-]?)([0-9a-z]+)$/iD', $value, $matches)) {
             throw new InvalidArgumentException('La representación debe contener un entero válido en la base indicada.');
@@ -94,8 +141,12 @@ final class JPScriptPhpMathPackage extends JPScriptAbstractFunctionPackage {
         return $negative ? $result : -$result;
     }
 
-    /** Validate the base supported by these conversion functions. */
-    private static function validateBase(int $base): void {
+    /**
+     * Handles validate base.
+     *
+     * Validate the base supported by these conversion functions.
+     */
+    private static function validatebase(int $base): void {
         if ($base < 2 || $base > 36) {
             throw new InvalidArgumentException('La base debe estar entre 2 y 36.');
         }

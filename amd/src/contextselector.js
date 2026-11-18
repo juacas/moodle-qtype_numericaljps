@@ -259,6 +259,25 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
     }
 
     /**
+     * Escape untrusted text before inserting it into an HTML template.
+     *
+     * Object property names and plot identifiers are author-controlled and may
+     * originate in attached JSON, so they must never be interpolated raw.
+     *
+     * @param {*} value Value to escape.
+     * @returns {string} HTML-safe text.
+     */
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>'"]/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            "'": '&#39;',
+            '"': '&quot;',
+        })[character]);
+    }
+
+    /**
      * Invalidate cache for a specific context (call after edit/delete).
      * @param {string} ctxid
      */
@@ -287,12 +306,15 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         if (!targetEditorId) {
             return '';
         }
+        const safeName = escapeHtml(varname);
+        const safeTarget = escapeHtml(targetEditorId);
+        const safeTitle = escapeHtml(t('insertvariable', '{' + varname + '}'));
         return `<button type="button"
-            aria-controls="insert-[${varname}]"
+            aria-controls="insert-[${safeName}]"
             class="badge-insert-btn"
-            data-target-editor="${targetEditorId}"
-            data-varname="${varname}"
-            title="${t('insertvariable', '{' + varname + '}')}">+</button>`;
+            data-target-editor="${safeTarget}"
+            data-varname="${safeName}"
+            title="${safeTitle}">+</button>`;
     }
 
     /**
@@ -364,17 +386,19 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                         typeIcon = '<i class="fa fa-question" aria-hidden="true"></i> ';
                 }
                 const insertBtn = generateInsertButton(key, targetEditorId);
+                const safeKey = escapeHtml(key);
+                const safeClassNames = escapeHtml(classnames);
 
                 if (Object.keys(node[key]).length > 1) {
                     // Has children, create collapsible badge.
                     const collapseId = 'jps-variable-collapse-' + badgeCollapseId++;
 
                     result += `
-                        <div class="badge badge-collapsible ${classnames}"
+                        <div class="badge badge-collapsible ${safeClassNames}"
                                 style="margin-right: 12px; display: inline-flex; align-items: center;">
                             <button type="button" class="badge-collapse-toggle"
                                     aria-expanded="false" aria-controls="${collapseId}">
-                                ${typeIcon} ${key} <span class="badge-collapse-arrow" aria-hidden="true">&#x25BC;</span>
+                                ${typeIcon} ${safeKey} <span class="badge-collapse-arrow" aria-hidden="true">&#x25BC;</span>
                             </button>
                             ${insertBtn}
                             <div class="collapse" id="${collapseId}" style="margin-top: 12px; width: 100%;">
@@ -384,9 +408,9 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                     `;
                 } else {
                     // Leaf node, create simple badge with insert button.
-                    result += `<span class="badge ${classnames}"
+                    result += `<span class="badge ${safeClassNames}"
                         style="margin-right: 12px; display: inline-flex; align-items: center;">
-                        ${typeIcon} ${key}${insertBtn}</span>`;
+                        ${typeIcon} ${safeKey}${insertBtn}</span>`;
                 }
             }
             return result;
@@ -409,11 +433,12 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         return Object.values(plotdefs).map((v) => {
             const varname = `plot-${v}`;
             const insertBtn = generateInsertButton(varname, targetEditorId);
+            const safeName = escapeHtml(varname);
             const graphIcon = `<i class="fa fa-chart-line" aria-hidden="true"></i>`;
             // Function badge with insert button and graph icon.
             return `<span class="badge badgejpsfunction"
                 style="margin-right: 12px; display: inline-flex; align-items: center;">
-                ${graphIcon} ${varname}${insertBtn}</span>`;
+                ${graphIcon} ${safeName}${insertBtn}</span>`;
         }).join(' ');
     }
 
@@ -867,6 +892,9 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
             card.dataset.contextMeta = JSON.stringify(selectedMeta);
             ContextCard.render(card, selectedMeta, {
                 selected: true,
+                // Clicks are handled by the delegated listener below. Supplying
+                // this callback makes detail metrics accessible buttons.
+                onDetail: () => {},
                 onEditDetails: anchor => require(['qtype_numericaljps/contextmanager'], Manager => {
                     Manager.editContextDetails(courseid, selectedMeta, anchor, applyResult);
                 })

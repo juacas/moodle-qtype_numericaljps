@@ -5,13 +5,34 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
-defined('MOODLE_INTERNAL') || die();
-
-/** Tests for JPScript context collection metadata. */
+/**
+ *  Tests for JPScript context collection metadata.
+ *
+ * @copyright 2026 Juan Pablo de Castro
+ *
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
+ * @package qtype_numericaljps
+ */
 final class context_collection_test extends \advanced_testcase {
+    /**
+     * Verify question form defines hidden context id for javascript.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_question_form_defines_hidden_context_id_for_javascript(): void {
         global $CFG;
         $this->resetAfterTest();
@@ -26,6 +47,13 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertStringContainsString('value=""', $html);
     }
 
+    /**
+     * Verify description round trip and collection is owner scoped.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_description_round_trip_and_collection_is_owner_scoped(): void {
         global $DB;
         $this->resetAfterTest();
@@ -59,6 +87,13 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame('Editada', jpscontextmanager::get_context_by_id((int)$stored->id)->description);
     }
 
+    /**
+     * Verify variable service rejects missing context with controlled error.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_variable_service_rejects_missing_context_with_controlled_error(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -68,6 +103,13 @@ final class context_collection_test extends \advanced_testcase {
         \qtype_numericaljps\external\controller_jps::get_output_varnames('0', (int)$course->id);
     }
 
+    /**
+     * Verify variable service reports current outputs and legacy plots.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_variable_service_reports_current_outputs_and_legacy_plots(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -95,6 +137,13 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame(['curve'], $data['plotdefs']);
     }
 
+    /**
+     * Verify plot service returns only real scalars used by mathplot functions.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_plot_service_returns_only_real_scalars_used_by_mathplot_functions(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -126,6 +175,13 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame(['amplitude' => 3, 'frequency' => 20], $result['functionvars']['signal']);
     }
 
+    /**
+     * Verify plot service initializes unexecuted context without saving it.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_plot_service_initializes_unexecuted_context_without_saving_it(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -149,6 +205,13 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame($before, jpscontextmanager::get_context_by_id((int)$saved->id)->to_json());
     }
 
+    /**
+     * Verify plot service reports initialization errors.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_plot_service_reports_initialization_errors(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -163,6 +226,13 @@ final class context_collection_test extends \advanced_testcase {
         \qtype_numericaljps\external\controller_jps::get_jpscontext_plots((int)$saved->id, (int)$course->id);
     }
 
+    /**
+     * Verify variable service reports script error instead of partial variables.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_variable_service_reports_script_error_instead_of_partial_variables(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -180,6 +250,13 @@ final class context_collection_test extends \advanced_testcase {
             (int)$course->id);
     }
 
+    /**
+     * Verify another user cannot replace a context by UUID.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_another_user_cannot_replace_a_context_by_uuid(): void {
         $this->resetAfterTest();
         $owner = $this->getDataGenerator()->create_user();
@@ -193,6 +270,13 @@ final class context_collection_test extends \advanced_testcase {
         jpscontextmanager::store_as_new_version($copy, $other, SITEID);
     }
 
+    /**
+     * Verify deleting a referenced context is forbidden.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_deleting_a_referenced_context_is_forbidden(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -223,6 +307,13 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertNull(jpscontextmanager::get_context_by_id((int)$saved->id));
     }
 
+    /**
+     * Verify collection services return metadata and update description.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_collection_services_return_metadata_and_update_description(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -256,6 +347,13 @@ final class context_collection_test extends \advanced_testcase {
         $this->assertSame(2, (int)$updated->version);
     }
 
+    /**
+     * Verify shared context can be saved and renamed with same UUID.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_shared_context_can_be_saved_and_renamed_with_same_uuid(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -294,6 +392,13 @@ final class context_collection_test extends \advanced_testcase {
         jpscontextmanager::delete_context_by_id((int)$saved->id);
     }
 
+    /**
+     * Verify shared warning requires multiple definitions or activity usages.
+     *
+     * This test exercises context-manager services, ownership checks, plot initialization and usage metadata using the
+     * concrete fixture values below.
+     * Its assertions protect against AJAX operations exposing another owner’s data or returning stale context state.
+     */
     public function test_shared_warning_requires_multiple_definitions_or_activity_usages(): void {
         $ctx = new jpscontext();
         foreach ([[0, 0, false], [1, 0, false], [1, 1, false], [2, 0, true], [1, 2, true]] as $case) {

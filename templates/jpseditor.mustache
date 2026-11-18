@@ -1,11 +1,4 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>{{#str}} jpscontext_editor_title, qtype_numericaljps {{/str}}</title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-</head>
-<body id="jpsEditorBody">
+<div id="jpsEditorRoot">
   <div id="toolbar">
     <div class="jps-toolbar-fields">
       <button id="contextSharedWarningIcon" type="button" class="jps-context-shared-warning-icon"
@@ -76,7 +69,7 @@
                 </div>
             </div>
 
-            <div id="outputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
+            <div id="outputVarsPanelContainer" class="panel" style="flex:1; display:flex; flex-direction:column;">
                 <h2 class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                     <span>{{#str}} jpside_outputvars, qtype_numericaljps {{/str}}</span>
                 </h2>
@@ -134,9 +127,4 @@
     </div>
 </div>
 
-<script>
-    // Optional: fail-safe hide spinner after long delay.
-    setTimeout(function(){ var el = document.getElementById('jpsLoading'); if (el) { el.classList.add('hide'); } }, 20000);
-</script>
-</body>
-</html>
+</div>

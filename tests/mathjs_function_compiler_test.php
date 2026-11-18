@@ -1,5 +1,18 @@
 <?php
 // This file is part of Moodle - https://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
@@ -7,8 +20,23 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../classes/jpscript_mathjs_compiler.php');
 
-/** Tests conversion of the expression-only JPScript function subset to Math.js. */
+/**
+ *  Tests conversion of the expression-only JPScript function subset to Math.js.
+ *
+ * @copyright 2026 Juan Pablo de Castro
+ *
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
+ * @package qtype_numericaljps
+ */
 final class mathjs_function_compiler_test extends \basic_testcase {
+    /**
+     * Verify converts return expressions and conditional return chains.
+     *
+     * This test exercises conversion of supported JPScript function AST nodes into plot definitions using the concrete
+     * fixture values below.
+     * Its assertions protect against MathPlot accepting unsupported functions or losing convertible definitions.
+     */
     public function test_converts_return_expressions_and_conditional_return_chains(): void {
         $script = 'func pulse(t) { if (t < 0) { return 0; } else if (t < Ts) { return Ao*t/Ts; } return 0; }'
             . 'func signal(t) { return gain*pulse(t); }';
@@ -24,6 +52,13 @@ final class mathjs_function_compiler_test extends \basic_testcase {
         ]));
     }
 
+    /**
+     * Verify marks unsupported function with a compile error comment.
+     *
+     * This test exercises conversion of supported JPScript function AST nodes into plot definitions using the concrete
+     * fixture values below.
+     * Its assertions protect against MathPlot accepting unsupported functions or losing convertible definitions.
+     */
     public function test_marks_unsupported_function_with_a_compile_error_comment(): void {
         $compiler = new jpscript_mathjs_compiler('func iterative(x) { var temp = x; return temp; }');
         $compiled = $compiler->compile_for_plot(['piecewiseFunctions' => [['expr' => 'iterative(x)']]]);
@@ -32,6 +67,13 @@ final class mathjs_function_compiler_test extends \basic_testcase {
         $this->assertStringStartsWith('// Error de compilación en iterative:', array_values($compiled)[0]);
     }
 
+    /**
+     * Verify lists all supported functions for the initial editor panel.
+     *
+     * This test exercises conversion of supported JPScript function AST nodes into plot definitions using the concrete
+     * fixture values below.
+     * Its assertions protect against MathPlot accepting unsupported functions or losing convertible definitions.
+     */
     public function test_lists_all_supported_functions_for_the_initial_editor_panel(): void {
         $script = <<<'JPS'
 func Q(x) {

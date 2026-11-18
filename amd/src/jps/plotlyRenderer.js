@@ -46,7 +46,7 @@ define([
     };
 
     const isJpsEditor = function() {
-        return document.body && document.body.id === 'jpsEditorBody';
+        return document.body && document.body.classList.contains('jps-editor-page');
     };
 
     const render = async function(container, definition, index) {

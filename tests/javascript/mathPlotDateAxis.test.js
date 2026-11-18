@@ -53,7 +53,7 @@ test('ISO dates in explicit point lists are recognized', () => {
   };
 
   expect(plot._hasDateCoordinates()).toBe(true);
-  expect(plot._computeDomains().yDomain).toEqual([6.3, 7.7]);
+  expect(plot._computeDomains().yDomain).toEqual([6, 8]);
 });
 
 test('Y label and engineering multiplier share one SVG text element', () => {

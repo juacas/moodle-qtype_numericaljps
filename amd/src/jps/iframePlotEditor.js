@@ -2,8 +2,9 @@
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
 define([
     'qtype_numericaljps/jps/iframePlotRenderer',
-    'qtype_numericaljps/jps/plotBindings'
-], function(IframePlotRenderer, PlotBindings) {
+    'qtype_numericaljps/jps/plotBindings',
+    'qtype_numericaljps/jps/editorStrings'
+], function(IframePlotRenderer, PlotBindings, EditorStrings) {
     'use strict';
 
     const clone = value => JSON.parse(JSON.stringify(value));
@@ -13,7 +14,7 @@ define([
     function element(tag, className, content) {
         const node = document.createElement(tag);
         if (className) { node.className = className; }
-        if (content !== undefined) { node.textContent = content; }
+        if (content !== undefined) { node.textContent = EditorStrings.text(content); }
         return node;
     }
 
@@ -50,14 +51,14 @@ define([
             if (kind === 'number') { control.step = 'any'; }
         }
         control.value = value === undefined || value === null ? '' : String(value);
-        control.setAttribute('aria-label', label);
+        control.setAttribute('aria-label', EditorStrings.text(label));
         control.addEventListener(kind === 'select' ? 'change' : 'input', () => changed(control.value));
         row.appendChild(control);
         if (help) {
             const info = element('span', 'jps-math-help', '?');
-            info.title = help;
+            info.title = EditorStrings.text(help);
             info.setAttribute('role', 'img');
-            info.setAttribute('aria-label', help);
+            info.setAttribute('aria-label', EditorStrings.text(help));
             row.appendChild(info);
         }
         parent.appendChild(row);
@@ -172,9 +173,9 @@ define([
         const dialog = element('div', 'jps-math-editor-dialog');
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
-        dialog.setAttribute('aria-label', 'Editor de URL externo');
+            dialog.setAttribute('aria-label', EditorStrings.text('Editor de URL externo'));
         const toolbar = element('div', 'jps-math-toolbar');
-        toolbar.appendChild(element('strong', '', 'URL externo — ' + (draft.name || 'Plot')));
+        toolbar.appendChild(element('strong', '', EditorStrings.text('URL externo') + ' — ' + (draft.name || 'Plot')));
         const actions = element('div', 'jps-math-actions');
         const error = element('div', 'jps-math-error');
         error.setAttribute('role', 'alert');

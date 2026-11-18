@@ -1,24 +1,61 @@
 <?php
-require_once 'Lexer.php';
-require_once 'Token.php';
-require_once 'Complex.php';
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+// Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
+// phpcs:disable moodle.Files.MoodleInternal
+
+require_once('Lexer.php');
+require_once('Token.php');
+require_once('Complex.php');
 /* =======================
  *  PARSER
  * ======================= */
 
+/**
+ * Provides the handles parser implementation.
+ */
 class Parser {
+    /** @var Lexer Token source. */
     private Lexer $lexer;
+    /** @var Token Current token. */
     private Token $current;
 
+    /**
+     * Handles construct.
+     */
     public function __construct(Lexer $lexer) {
         $this->lexer   = $lexer;
-        $this->current = $this->lexer->nextToken();
+        $this->current = $this->lexer->nexttoken();
     }
 
-    public function parseProgram(): array {
+    /**
+     * Parses program.
+     */
+    public function parseprogram(): array {
         $statements = [];
         while ($this->current->type !== 'EOF') {
-            $statements[] = $this->parseStatement();
+            $statements[] = $this->parsestatement();
         }
         return $statements;
     }
@@ -26,35 +63,48 @@ class Parser {
     /**
      * Return current token, useful for error reporting.
      */
-    public function getCurrentToken(): Token {
+    public function getcurrenttoken(): Token {
         return $this->current;
     }
 
-    private function parseStatement(): array {
+    /**
+     * Parses statement.
+     */
+    private function parsestatement(): array {
         switch ($this->current->type) {
-            case 'IF':     return $this->parseIf();
-            case 'WHILE':  return $this->parseWhile();
-            case 'FOR':    return $this->parseFor();
-            case 'FOREACH':return $this->parseForeach();
-            case 'LBRACE': return ['type' => 'block', 'body' => $this->parseBlock()];
-            case 'FUNC':   return $this->parseFunction();
-            case 'RETURN': return $this->parseReturn();
-            case 'GLOBAL': return $this->parseGlobalStmt();
-            case 'VAR':    return $this->parseVarDecl();
-            case 'UNSET':  return $this->parseUnset();
+            case 'IF':
+return $this->parseif();
+            case 'WHILE':
+return $this->parsewhile();
+            case 'FOR':
+return $this->parsefor();
+            case 'FOREACH':
+return $this->parseforeach();
+            case 'LBRACE':
+return ['type' => 'block', 'body' => $this->parseblock()];
+            case 'FUNC':
+return $this->parsefunction();
+            case 'RETURN':
+return $this->parsereturn();
+            case 'GLOBAL':
+return $this->parseglobalstmt();
+            case 'VAR':
+return $this->parsevardecl();
+            case 'UNSET':
+return $this->parseunset();
             default:
-                $expr = $this->parseExpression();
+                $expr = $this->parseexpression();
                 $this->consume('SEMI');
                 $tok = $this->current;
 
-                // NEW: Handle compound assignment statements
+                // NEW: Handle compound assignment statements.
                 if (in_array($expr['type'], ['plusAssign', 'minusAssign', 'increment', 'decrement'], true)) {
                     return [
                         'type' => $expr['type'],
                         'target' => $expr['target'],
                         'expr' => $expr['expr'] ?? null,
                         'line' => $tok->line,
-                        'col' => $tok->col
+                        'col' => $tok->col,
                     ];
                 }
 
@@ -64,40 +114,46 @@ class Parser {
                         'target' => $expr['target'],
                         'expr'   => $expr['expr'],
                         'line' => $tok->line,
-                        'col'  => $tok->col
+                        'col'  => $tok->col,
                     ];
                 }
                 return [
                     'type' => 'exprStmt',
                     'expr' => $expr,
                     'line' => $tok->line,
-                    'col'  => $tok->col
+                    'col'  => $tok->col,
                 ];
         }
     }
 
-    private function parseBlock(): array {
+    /**
+     * Parses block.
+     */
+    private function parseblock(): array {
         $this->consume('LBRACE');
         $stmts = [];
         while ($this->current->type !== 'RBRACE' && $this->current->type !== 'EOF') {
-            $stmts[] = $this->parseStatement();
+            $stmts[] = $this->parsestatement();
         }
         $this->consume('RBRACE');
         return $stmts;
     }
 
-    private function parseIf(): array {
-        $tokIf = $this->current;
+    /**
+     * Parses if.
+     */
+    private function parseif(): array {
+        $tokif = $this->current;
         $this->consume('IF');
         $this->consume('LPAREN');
-        $cond = $this->parseExpression();
+        $cond = $this->parseexpression();
         $this->consume('RPAREN');
 
-        $then = $this->parseStatement();
+        $then = $this->parsestatement();
         $else = null;
         if ($this->current->type === 'ELSE') {
             $this->consume('ELSE');
-            $else = $this->parseStatement();
+            $else = $this->parsestatement();
         }
 
         return [
@@ -105,56 +161,62 @@ class Parser {
             'cond'  => $cond,
             'then'  => $then,
             'else'  => $else,
-            'line'  => $tokIf->line,
-            'col'   => $tokIf->col
+            'line'  => $tokif->line,
+            'col'   => $tokif->col,
         ];
     }
 
-    private function parseWhile(): array {
+    /**
+     * Parses while.
+     */
+    private function parsewhile(): array {
         $tok = $this->current;
         $this->consume('WHILE');
         $this->consume('LPAREN');
-        $cond = $this->parseExpression();
+        $cond = $this->parseexpression();
         $this->consume('RPAREN');
-        $body = $this->parseStatement();
+        $body = $this->parsestatement();
 
         return [
             'type' => 'while',
             'cond' => $cond,
             'body' => $body,
             'line' => $tok->line,
-            'col'  => $tok->col
+            'col'  => $tok->col,
         ];
     }
 
-    private function parseFor(): array {
+    /**
+     * Parses for.
+     */
+    private function parsefor(): array {
         $tok = $this->current;
         $this->consume('FOR');
         $this->consume('LPAREN');
 
         $init = null;
         if ($this->current->type === 'VAR') {
-            $init = $this->parseVarDecl();
+            $init = $this->parsevardecl();
         } else {
             if ($this->current->type !== 'SEMI') {
-                $init = $this->parseExpression();
+                $init = $this->parseexpression();
             }
             $this->consume('SEMI');
         }
 
         $cond = null;
         if ($this->current->type !== 'SEMI') {
-            $cond = $this->parseExpression();
+            $cond = $this->parseexpression();
         }
         $this->consume('SEMI');
 
         $post = null;
         if ($this->current->type !== 'RPAREN') {
-            $post = $this->parseExpression();
+            $post = $this->parseexpression();
         }
         $this->consume('RPAREN');
 
-        $body = $this->parseStatement();
+        $body = $this->parsestatement();
 
         return [
             'type' => 'for',
@@ -163,35 +225,44 @@ class Parser {
             'post' => $post,
             'body' => $body,
             'line' => $tok->line,
-            'col'  => $tok->col
+            'col'  => $tok->col,
         ];
     }
 
-    private function parseForeach(): array {
+    /**
+     * Parses foreach.
+     */
+    private function parseforeach(): array {
         $tok = $this->current;
         $this->consume('FOREACH');
         $this->consume('LPAREN');
-        $listExpr = $this->parseExpression();
+        $listexpr = $this->parseexpression();
         $this->consume('AS');
         if ($this->current->type !== 'IDENT') {
-            throw new RuntimeException("Se esperaba identificador después de 'as' en línea {$this->current->line}, columna {$this->current->col}");
+            throw new RuntimeException(
+                "Se esperaba identificador después de 'as' en línea {$this->current->line}, " .
+                "columna {$this->current->col}"
+            );
         }
-        $varName = $this->current->value;
+        $varname = $this->current->value;
         $this->advance();
         $this->consume('RPAREN');
-        $body = $this->parseStatement();
+        $body = $this->parsestatement();
         return [
             'type' => 'foreach',
-            'list' => $listExpr,
-            'var'  => $varName,
+            'list' => $listexpr,
+            'var'  => $varname,
             'body' => $body,
             'line' => $tok->line,
-            'col'  => $tok->col
+            'col'  => $tok->col,
         ];
     }
 
-    private function parseFunction(): array {
-        $tokFunc = $this->current;
+    /**
+     * Parses function.
+     */
+    private function parsefunction(): array {
+        $tokfunc = $this->current;
         $this->consume('FUNC');
         if ($this->current->type !== 'IDENT') {
             throw new RuntimeException(
@@ -223,7 +294,7 @@ class Parser {
 
         $body = [
             'type' => 'block',
-            'body' => $this->parseBlock()
+            'body' => $this->parseblock(),
         ];
 
         return [
@@ -231,34 +302,40 @@ class Parser {
             'name'   => $name,
             'params' => $params,
             'body'   => $body,
-            'line'   => $tokFunc->line,
-            'col'    => $tokFunc->col
+            'line'   => $tokfunc->line,
+            'col'    => $tokfunc->col,
         ];
     }
 
-    private function parseReturn(): array {
+    /**
+     * Parses return.
+     */
+    private function parsereturn(): array {
         $tok = $this->current;
         $this->consume('RETURN');
         if ($this->current->type === 'SEMI') {
             $expr = ['type' => 'literal', 'value' => null];
         } else {
-            $expr = $this->parseExpression();
+            $expr = $this->parseexpression();
         }
         $this->consume('SEMI');
         return [
             'type' => 'return',
             'expr' => $expr,
             'line' => $tok->line,
-            'col'  => $tok->col
+            'col'  => $tok->col,
         ];
     }
 
-    private function parseGlobalStmt(): array {
-        $tokGlobal = $this->current;
+    /**
+     * Parses global stmt.
+     */
+    private function parseglobalstmt(): array {
+        $tokglobal = $this->current;
         $this->consume('GLOBAL');
         if ($this->current->type !== 'IDENT') {
             throw new RuntimeException(
-                "Se esperaba nombre de variable después de 'global' en línea {$tokGlobal->line}, columna {$tokGlobal->col}"
+                "Se esperaba nombre de variable después de 'global' en línea {$tokglobal->line}, columna {$tokglobal->col}"
             );
         }
         $name = $this->current->value;
@@ -270,16 +347,19 @@ class Parser {
             'type' => 'globalDecl',
             'name' => $name,
             'line' => $line,
-            'col'  => $col
+            'col'  => $col,
         ];
     }
 
-    private function parseUnset(): array {
-        $tokUnset = $this->current;
+    /**
+     * Parses unset.
+     */
+    private function parseunset(): array {
+        $tokunset = $this->current;
         $this->consume('UNSET');
         if ($this->current->type !== 'IDENT') {
             throw new RuntimeException(
-                "Se esperaba nombre de variable después de 'unset' en línea {$tokUnset->line}, columna {$tokUnset->col}"
+                "Se esperaba nombre de variable después de 'unset' en línea {$tokunset->line}, columna {$tokunset->col}"
             );
         }
         $name = $this->current->value;
@@ -291,11 +371,14 @@ class Parser {
             'type' => 'unset',
             'name' => $name,
             'line' => $line,
-            'col'  => $col
+            'col'  => $col,
         ];
     }
 
-    private function parseVarDecl(): array {
+    /**
+     * Parses var decl.
+     */
+    private function parsevardecl(): array {
         $tok = $this->current;
         $this->consume('VAR');
         if ($this->current->type !== 'IDENT') {
@@ -308,7 +391,7 @@ class Parser {
         $expr = null;
         if ($this->current->type === 'ASSIGN') {
             $this->advance();
-            $expr = $this->parseExpression();
+            $expr = $this->parseexpression();
         }
         $this->consume('SEMI');
         return [
@@ -333,114 +416,132 @@ class Parser {
        primary   : NUMBER | STRING | IDENT | arrayLiteral | '(' expr ')'
     */
 
-    private function parseExpression(): array {
-        return $this->parseAssignment();
+    /**
+     * Parses expression.
+     */
+    private function parseexpression(): array {
+        return $this->parseassignment();
     }
 
-    private function parseAssignment(): array {
-        $left = $this->parseOr();
+    /**
+     * Parses assignment.
+     */
+    private function parseassignment(): array {
+        $left = $this->parseor();
 
-        // Handle +=, -=
+        // Handle +=, -=.
         if ($this->current->type === 'PLUS_EQ') {
-            if (!in_array($left['type'], ['var','index','prop'], true)) {
+            if (!in_array($left['type'], ['var', 'index', 'prop'], true)) {
                 throw new RuntimeException(
                     "Lado izquierdo de asignación inválido en línea {$this->current->line}, columna {$this->current->col}"
                 );
             }
             $this->advance();
-            $right = $this->parseAssignment();
+            $right = $this->parseassignment();
             return [
                 'type'   => 'plusAssign',
                 'target' => $left,
-                'expr'   => $right
+                'expr'   => $right,
             ];
         }
 
         if ($this->current->type === 'MINUS_EQ') {
-            if (!in_array($left['type'], ['var','index','prop'], true)) {
+            if (!in_array($left['type'], ['var', 'index', 'prop'], true)) {
                 throw new RuntimeException(
                     "Lado izquierdo de asignación inválido en línea {$this->current->line}, columna {$this->current->col}"
                 );
             }
             $this->advance();
-            $right = $this->parseAssignment();
+            $right = $this->parseassignment();
             return [
                 'type'   => 'minusAssign',
                 'target' => $left,
-                'expr'   => $right
+                'expr'   => $right,
             ];
         }
 
         if ($this->current->type === 'ASSIGN') {
-            if (!in_array($left['type'], ['var','index','prop'], true)) {
+            if (!in_array($left['type'], ['var', 'index', 'prop'], true)) {
                 throw new RuntimeException(
                     "Lado izquierdo de asignación inválido en línea {$this->current->line}, columna {$this->current->col}"
                 );
             }
             $this->advance();
-            $right = $this->parseAssignment();
+            $right = $this->parseassignment();
             return [
                 'type'   => 'assignExpr',
                 'target' => $left,
-                'expr'   => $right
+                'expr'   => $right,
             ];
         }
         return $left;
     }
 
-    private function parseOr(): array {
-        $node = $this->parseAnd();
+    /**
+     * Parses or.
+     */
+    private function parseor(): array {
+        $node = $this->parseand();
         while ($this->current->type === 'OR') {
             $this->advance();
-            $right = $this->parseAnd();
+            $right = $this->parseand();
             $node = [
                 'type'  => 'binary',
                 'op'    => '||',
                 'left'  => $node,
-                'right' => $right
+                'right' => $right,
             ];
         }
         return $node;
     }
 
-    private function parseAnd(): array {
-        $node = $this->parseEquality();
+    /**
+     * Parses and.
+     */
+    private function parseand(): array {
+        $node = $this->parseequality();
         while ($this->current->type === 'AND') {
             $this->advance();
-            $right = $this->parseEquality();
+            $right = $this->parseequality();
             $node = [
                 'type'  => 'binary',
                 'op'    => '&&',
                 'left'  => $node,
-                'right' => $right
+                'right' => $right,
             ];
         }
         return $node;
     }
 
-    private function parseEquality(): array {
-        $node = $this->parseComparison();
-        while (in_array($this->current->type, ['EQ','NEQ'], true)) {
+    /**
+     * Parses equality.
+     */
+    private function parseequality(): array {
+        $node = $this->parsecomparison();
+        while (in_array($this->current->type, ['EQ', 'NEQ'], true)) {
             $type = $this->current->type;
             $this->advance();
-            $right = $this->parseComparison();
+            $right = $this->parsecomparison();
             $op = $type === 'EQ' ? '==' : '!=';
             $node = [
                 'type'  => 'binary',
                 'op'    => $op,
                 'left'  => $node,
-                'right' => $right
+                'right' => $right,
             ];
         }
         return $node;
     }
 
-    private function parseComparison(): array {
-        $node = $this->parseTerm();
-        while (in_array($this->current->type, ['LT','LE','GT','GE'], true)) {
+    /**
+     * Parses comparison.
+     */
+    private function parsecomparison(): array {
+        $node = $this->parseterm();
+        while (in_array($this->current->type, ['LT', 'LE', 'GT', 'GE'], true)) {
             $type = $this->current->type;
             $this->advance();
-            $right = $this->parseTerm();
+            $right = $this->parseterm();
             $op = match ($type) {
                 'LT' => '<',
                 'LE' => '<=',
@@ -451,132 +552,151 @@ class Parser {
                 'type'  => 'binary',
                 'op'    => $op,
                 'left'  => $node,
-                'right' => $right
+                'right' => $right,
             ];
         }
         return $node;
     }
 
-    private function parseTerm(): array {
-        $node = $this->parseFactor();
-        while (in_array($this->current->type, ['PLUS','MINUS'], true)) {
+    /**
+     * Parses term.
+     */
+    private function parseterm(): array {
+        $node = $this->parsefactor();
+        while (in_array($this->current->type, ['PLUS', 'MINUS'], true)) {
             $type = $this->current->type;
             $this->advance();
-            $right = $this->parseFactor();
+            $right = $this->parsefactor();
             $op = $type === 'PLUS' ? '+' : '-';
             $node = [
                 'type'  => 'binary',
                 'op'    => $op,
                 'left'  => $node,
-                'right' => $right
+                'right' => $right,
             ];
         }
         return $node;
     }
 
-    private function parseFactor(): array {
-        $node = $this->parseUnary();
-        while (in_array($this->current->type, ['STAR','SLASH'], true)) {
+    /**
+     * Parses factor.
+     */
+    private function parsefactor(): array {
+        $node = $this->parseunary();
+        while (in_array($this->current->type, ['STAR', 'SLASH'], true)) {
             $type = $this->current->type;
             $this->advance();
-            $right = $this->parseUnary();
+            $right = $this->parseunary();
             $op = $type === 'STAR' ? '*' : '/';
             $node = [
                 'type'  => 'binary',
                 'op'    => $op,
                 'left'  => $node,
-                'right' => $right
+                'right' => $right,
             ];
         }
         return $node;
     }
 
-    private function parseUnary(): array {
+    /**
+     * Parses unary.
+     */
+    private function parseunary(): array {
         if ($this->current->type === 'NOT') {
             $this->advance();
-            $expr = $this->parseUnary();
+            $expr = $this->parseunary();
             return [
                 'type' => 'unary',
                 'op'   => '!',
-                'expr' => $expr
+                'expr' => $expr,
             ];
         }
         if ($this->current->type === 'MINUS') {
             $this->advance();
-            $expr = $this->parseUnary();
+            $expr = $this->parseunary();
             return [
                 'type' => 'unary',
                 'op'   => '-',
-                'expr' => $expr
+                'expr' => $expr,
             ];
         }
 
-        // NEW: Prefix increment/decrement
+        // NEW: Prefix increment/decrement.
         if ($this->current->type === 'INCR') {
             $this->advance();
-            $target = $this->parsePostfix();
-            if (!in_array($target['type'], ['var','index','prop'], true)) {
+            $target = $this->parsepostfix();
+            if (!in_array($target['type'], ['var', 'index', 'prop'], true)) {
                 throw new RuntimeException(
-                    "Operador ++ requiere una variable, propiedad o índice en línea {$this->current->line}, columna {$this->current->col}"
+                    "Operador ++ requiere una variable, propiedad o índice en línea {$this->current->line}, " .
+                    "columna {$this->current->col}"
                 );
             }
             return [
                 'type' => 'increment',
                 'target' => $target,
-                'prefix' => true
+                'prefix' => true,
             ];
         }
 
         if ($this->current->type === 'DECR') {
             $this->advance();
-            $target = $this->parsePostfix();
-            if (!in_array($target['type'], ['var','index','prop'], true)) {
+            $target = $this->parsepostfix();
+            if (!in_array($target['type'], ['var', 'index', 'prop'], true)) {
                 throw new RuntimeException(
-                    "Operador -- requiere una variable, propiedad o índice en línea {$this->current->line}, columna {$this->current->col}"
+                    "Operador -- requiere una variable, propiedad o índice en línea {$this->current->line}, " .
+                    "columna {$this->current->col}"
                 );
             }
             return [
                 'type' => 'decrement',
                 'target' => $target,
-                'prefix' => true
+                'prefix' => true,
             ];
         }
 
-        return $this->parsePower();
+        return $this->parsepower();
     }
 
-    /** Parse exponentiation as right-associative and tighter than unary signs. */
-    private function parsePower(): array {
-        $node = $this->parsePostfix();
+    /**
+     * Handles parse power.
+     *
+     * Parse exponentiation as right-associative and tighter than unary signs.
+     */
+    private function parsepower(): array {
+        $node = $this->parsepostfix();
         if ($this->current->type === 'POWER') {
             $this->advance();
             // Parse the right operand as unary so both 2^3^2 and 2^-2 work.
-            $right = $this->parseUnary();
+            $right = $this->parseunary();
             return [
                 'type' => 'binary',
                 'op' => '^',
                 'left' => $node,
-                'right' => $right
+                'right' => $right,
             ];
         }
         return $node;
     }
 
-    private function parsePostfix(): array {
-        $node = $this->parsePrimary();
+    /**
+     * Parses postfix.
+     */
+    private function parsepostfix(): array {
+        $node = $this->parseprimary();
         while (true) {
             if ($this->current->type === 'LPAREN') {
                 if ($node['type'] !== 'var') {
                     throw new RuntimeException(
-                        "Sólo se pueden llamar funciones por nombre simple en línea {$this->current->line}, columna {$this->current->col}"
+                        "Sólo se pueden llamar funciones por nombre simple en línea {$this->current->line}, " .
+                        "columna {$this->current->col}"
                     );
                 }
-                $fnName = $node['name'];
+                $fnname = $node['name'];
                 $this->advance();
                 $args = [];
                 if ($this->current->type !== 'RPAREN') {
                     while (true) {
-                        $args[] = $this->parseExpression();
+                        $args[] = $this->parseexpression();
                         if ($this->current->type === 'COMMA') {
                             $this->advance();
                             continue;
@@ -587,7 +707,7 @@ class Parser {
                 $this->consume('RPAREN');
                 $node = [
                     'type' => 'call',
-                    'name' => $fnName,
+                    'name' => $fnname,
                     'args' => $args,
                 ];
                 continue;
@@ -595,7 +715,7 @@ class Parser {
 
             if ($this->current->type === 'LBRACKET') {
                 $this->advance();
-                $idx = $this->parseExpression();
+                $idx = $this->parseexpression();
                 $this->consume('RBRACKET');
                 $node = [
                     'type'  => 'index',
@@ -610,19 +730,19 @@ class Parser {
                 if ($this->current->type !== 'IDENT') {
                     throw new RuntimeException("Se esperaba nombre de propiedad tras '.'");
                 }
-                $propName = $this->current->value;
+                $propname = $this->current->value;
                 $this->advance();
                 $node = [
                     'type' => 'prop',
                     'object' => $node,
-                    'name' => $propName,
+                    'name' => $propname,
                 ];
                 continue;
             }
 
-            // NEW: Postfix increment/decrement
+            // NEW: Postfix increment/decrement.
             if ($this->current->type === 'INCR') {
-                if (!in_array($node['type'], ['var','index','prop'], true)) {
+                if (!in_array($node['type'], ['var', 'index', 'prop'], true)) {
                     throw new RuntimeException(
                         "Operador ++ requiere una variable, propiedad o índice"
                     );
@@ -631,12 +751,12 @@ class Parser {
                 return [
                     'type' => 'increment',
                     'target' => $node,
-                    'prefix' => false
+                    'prefix' => false,
                 ];
             }
 
             if ($this->current->type === 'DECR') {
-                if (!in_array($node['type'], ['var','index','prop'], true)) {
+                if (!in_array($node['type'], ['var', 'index', 'prop'], true)) {
                     throw new RuntimeException(
                         "Operador -- requiere una variable, propiedad o índice"
                     );
@@ -645,7 +765,7 @@ class Parser {
                 return [
                     'type' => 'decrement',
                     'target' => $node,
-                    'prefix' => false
+                    'prefix' => false,
                 ];
             }
 
@@ -656,7 +776,10 @@ class Parser {
         return $node;
     }
 
-    private function parseQualifiedIdentifier(): array {
+    /**
+     * Parses qualified identifier.
+     */
+    private function parsequalifiedidentifier(): array {
         $token = $this->expect('IDENT', "Se esperaba un identificador");
         $segments = [$token['value']];
         $line = $token['line'] ?? null;
@@ -674,77 +797,80 @@ class Parser {
         ];
     }
 
-    private function parsePrimary() {
+    /**
+     * Parses primary.
+     */
+    private function parseprimary() {
         $token = $this->current;
         switch ($token->type) {
             case 'IDENT':
                 $segments = [];
-                $currentToken = $this->current;
+                $currenttoken = $this->current;
 
                 $this->advance();
                 $node = [
                     'type' => 'var',
-                    'name' => $currentToken->value,
-                    'line' => $currentToken->line,
-                    'col'  => $currentToken->col
+                    'name' => $currenttoken->value,
+                    'line' => $currenttoken->line,
+                    'col'  => $currenttoken->col,
                 ];
-                $segments[] = $currentToken->value;
+                $segments[] = $currenttoken->value;
 
                 while ($this->current->type === 'DOT') {
                     $this->advance();
                     if ($this->current->type !== 'IDENT') {
                         throw new RuntimeException("Se esperaba identificador tras '.'");
                     }
-                    $propToken = $this->current;
+                    $proptoken = $this->current;
                     $this->advance();
 
-                    $segments[] = $propToken->value;
+                    $segments[] = $proptoken->value;
                     $node = [
                         'type' => 'prop',
                         'object' => $node,
-                        'name' => $propToken->value,
-                        'line' => $propToken->line,
-                        'col'  => $propToken->col
+                        'name' => $proptoken->value,
+                        'line' => $proptoken->line,
+                        'col'  => $proptoken->col,
                     ];
                 }
 
                 if ($this->current->type === 'LPAREN') {
                     $this->advance();
-                    $args = $this->parseArgumentList();
+                    $args = $this->parseargumentlist();
                     $this->consume('RPAREN');
                     return [
                         'type' => 'call',
                         'name' => implode('.', $segments),
                         'args' => $args,
                         'line' => $node['line'],
-                        'col'  => $node['col']
+                        'col'  => $node['col'],
                     ];
                 }
 
-                return $this->continuePostfixFrom($node);
+                return $this->continuepostfixfrom($node);
 
             case 'NUMBER':
                 $this->advance();
-                // Espera array [a,b] del Lexer y construye Complex desde array
+                // Espera array [a,b] del Lexer y construye Complex desde array.
                 return [
                     'type' => 'literal',
-                    'value' => Complex::createFromArray(is_array($token->value) ? $token->value : [ (float)$token->value, 0.0 ])
+                    'value' => Complex::createfromarray(is_array($token->value) ? $token->value : [ (float)$token->value, 0.0 ]),
                 ];
             case 'STRING':
                 $this->advance();
-                return ['type'=>'literal', 'value'=>$token->value];
+                return ['type' => 'literal', 'value' => $token->value];
             case 'TRUE':
                 $this->advance();
-                return ['type'=>'literal', 'value'=>true];
+                return ['type' => 'literal', 'value' => true];
             case 'FALSE':
                 $this->advance();
-                return ['type'=>'literal', 'value'=>false];
+                return ['type' => 'literal', 'value' => false];
             case 'IDENT':
                 $this->advance();
-                return ['type'=>'var', 'name'=>$token->value];
+                return ['type' => 'var', 'name' => $token->value];
             case 'LPAREN':
                 $this->advance();
-                $expr = $this->parseExpression();
+                $expr = $this->parseexpression();
                 $this->consume('RPAREN');
                 return $expr;
             case 'LBRACE':
@@ -752,16 +878,19 @@ class Parser {
                 $members = [];
                 if ($this->current->type !== 'RBRACE') {
                     while (true) {
-                        if (!in_array($this->current->type,['IDENT','STRING'],true)) {
-                            throw new RuntimeException("Se esperaba clave de objeto en línea {$this->current->line}, col {$this->current->col}");
+                        if (!in_array($this->current->type, ['IDENT', 'STRING'], true)) {
+                            throw new RuntimeException(
+                                "Se esperaba clave de objeto en línea {$this->current->line}, " .
+                                "col {$this->current->col}"
+                            );
                         }
-                        $keyTok = $this->current;
+                        $keytok = $this->current;
                         $this->advance();
                         $this->consume('COLON');
-                        $valueNode = $this->parseExpression();
+                        $valuenode = $this->parseexpression();
                         $members[] = [
-                            'key' => $keyTok->value,
-                            'value' => $valueNode
+                            'key' => $keytok->value,
+                            'value' => $valuenode,
                         ];
                         if ($this->current->type === 'COMMA') {
                             $this->advance();
@@ -772,10 +901,10 @@ class Parser {
                 }
                 $this->consume('RBRACE');
                 return [
-                    'type'=>'objectLiteral',
-                    'members'=>$members,
+                    'type' => 'objectLiteral',
+                    'members' => $members,
                     'line' => $token->line,
-                    'col'  => $token->col
+                    'col'  => $token->col,
                 ];
 
             case 'LBRACKET':
@@ -783,7 +912,7 @@ class Parser {
                 $elements = [];
                 if ($this->current->type !== 'RBRACKET') {
                     while (true) {
-                        $elements[] = $this->parseExpression();
+                        $elements[] = $this->parseexpression();
                         if ($this->current->type === 'COMMA') {
                             $this->advance();
                             continue;
@@ -793,36 +922,42 @@ class Parser {
                 }
                 $this->consume('RBRACKET');
                 return [
-                    'type'=>'arrayLiteral',
-                    'elements'=>$elements,
+                    'type' => 'arrayLiteral',
+                    'elements' => $elements,
                     'line' => $token->line,
-                    'col'  => $token->col
+                    'col'  => $token->col,
                 ];
         }
         throw new RuntimeException("Token inesperado en expresión: {$token->type} (línea {$token->line}, col {$token->col})");
     }
 
-    private function literalKey(Token $tok): array {
+    /**
+     * Handles literal key.
+     */
+    private function literalkey(Token $tok): array {
         return match ($tok->type) {
-            'IDENT'  => ['type'=>'literal','value'=>$tok->value, 'line'=>$tok->line, 'col'=>$tok->col],
-            'STRING' => ['type'=>'literal','value'=>$tok->value, 'line'=>$tok->line, 'col'=>$tok->col],
-            'NUMBER' => ['type'=>'literal','value'=>$tok->value, 'line'=>$tok->line, 'col'=>$tok->col],
+            'IDENT'  => ['type' => 'literal', 'value' => $tok->value, 'line' => $tok->line, 'col' => $tok->col],
+            'STRING' => ['type' => 'literal', 'value' => $tok->value, 'line' => $tok->line, 'col' => $tok->col],
+            'NUMBER' => ['type' => 'literal', 'value' => $tok->value, 'line' => $tok->line, 'col' => $tok->col],
             default  => throw new RuntimeException("Tipo de token no válido como clave: {$tok->type}")
         };
     }
 
-    private function continuePostfixFrom(array $node): array {
+    /**
+     * Handles continue postfix from.
+     */
+    private function continuepostfixfrom(array $node): array {
         while (true) {
             if ($this->current->type === 'LPAREN') {
                 if ($node['type'] !== 'var') {
                     throw new RuntimeException("Sólo se pueden llamar funciones por nombre simple");
                 }
-                $fnName = $node['name'];
+                $fnname = $node['name'];
                 $this->advance();
                 $args = [];
                 if ($this->current->type !== 'RPAREN') {
                     while (true) {
-                        $args[] = $this->parseExpression();
+                        $args[] = $this->parseexpression();
                         if ($this->current->type === 'COMMA') {
                             $this->advance();
                             continue;
@@ -832,24 +967,24 @@ class Parser {
                 }
                 $this->consume('RPAREN');
                 $node = [
-                    'type'=>'call',
-                    'name'=>$fnName,
-                    'args'=>$args,
+                    'type' => 'call',
+                    'name' => $fnname,
+                    'args' => $args,
                     'line' => $this->current->line,
-                    'col'  => $this->current->col
+                    'col'  => $this->current->col,
                 ];
                 continue;
             }
             if ($this->current->type === 'LBRACKET') {
                 $this->advance();
-                $idx = $this->parseExpression();
+                $idx = $this->parseexpression();
                 $this->consume('RBRACKET');
                 $node = [
-                    'type'=>'index',
-                    'array'=>$node,
-                    'index'=>$idx,
+                    'type' => 'index',
+                    'array' => $node,
+                    'index' => $idx,
                     'line' => $this->current->line,
-                    'col'  => $this->current->col
+                    'col'  => $this->current->col,
                 ];
                 continue;
             }
@@ -858,14 +993,14 @@ class Parser {
                 if ($this->current->type !== 'IDENT') {
                     throw new RuntimeException("Se esperaba nombre de propiedad tras '.'");
                 }
-                $propName = $this->current->value;
+                $propname = $this->current->value;
                 $this->advance();
                 $node = [
-                    'type'=>'prop',
-                    'object'=>$node,
-                    'name'=>$propName,
+                    'type' => 'prop',
+                    'object' => $node,
+                    'name' => $propname,
                     'line' => $this->current->line,
-                    'col'  => $this->current->col
+                    'col'  => $this->current->col,
                 ];
                 continue;
             }
@@ -874,19 +1009,29 @@ class Parser {
         return $node;
     }
 
+    /**
+     * Handles consume.
+     */
     private function consume(string $type): void {
         if ($this->current->type !== $type) {
             throw new RuntimeException(
-                "Esperaba token {$type} en línea {$this->current->line}, columna {$this->current->col}, encontrado {$this->current->type}"
+                "Esperaba token {$type} en línea {$this->current->line}, columna {$this->current->col}, " .
+                "encontrado {$this->current->type}"
             );
         }
         $this->advance();
     }
 
+    /**
+     * Handles advance.
+     */
     private function advance(): void {
-        $this->current = $this->lexer->nextToken();
+        $this->current = $this->lexer->nexttoken();
     }
 
+    /**
+     * Handles expect.
+     */
     private function expect(string $type, string $message): Token {
         if ($this->current->type !== $type) {
             throw new RuntimeException(sprintf(
@@ -902,6 +1047,9 @@ class Parser {
         return $token;
     }
 
+    /**
+     * Handles match.
+     */
     private function match(string $type): bool {
         if ($this->current->type === $type) {
             $this->advance();
@@ -910,14 +1058,17 @@ class Parser {
         return false;
     }
 
-    private function parseArgumentList(): array {
+    /**
+     * Parses argument list.
+     */
+    private function parseargumentlist(): array {
         $args = [];
         if ($this->current->type === 'RPAREN') {
             return $args;
         }
 
         while (true) {
-            $args[] = $this->parseExpression();
+            $args[] = $this->parseexpression();
             if ($this->current->type !== 'COMMA') {
                 break;
             }

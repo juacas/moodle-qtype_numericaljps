@@ -2,8 +2,9 @@ define([
     'qtype_numericaljps/jps/mathPlotWidgetSafe',
     'qtype_numericaljps/jps/plotFullscreen',
     'qtype_numericaljps/jps/plotFunctionScope',
+    'qtype_numericaljps/jps/editorStrings',
     'math'
-], function(MathPlotWidget, PlotFullscreen, PlotFunctionScope, math) {
+], function(MathPlotWidget, PlotFullscreen, PlotFunctionScope, EditorStrings, math) {
     'use strict';
 
     const shapes = ['circle', 'square', 'triangle', 'cross', 'x', 'sample', 'segment'];
@@ -133,70 +134,39 @@ define([
     }
 
     const help = {
-        'Etiqueta': 'Nombre de la serie o función que aparece en la leyenda. Admite LaTeX entre \\( y \\). ' +
-            'Las etiquetas individuales de puntos se muestran junto al punto.',
-        'Valores X': 'Vector de coordenadas horizontales. Elige un array de output_vars o conserva la serie inline.',
-        'Valores Y': 'Vector de coordenadas verticales. Elige un array de output_vars o conserva la serie inline.',
-        'Formato de datos': 'Edita pares X/Y como puntos con atributos o como dos vectores. Solo se dibuja el formato activo.',
-        'Forma': 'Símbolo o forma con la que se dibuja esta serie.',
-        'Color': 'Color del trazo. El deslizador Alfa ajusta su transparencia; también acepta valores CSS.',
-        'Relleno': 'Color interior de los puntos o del área cerrada. El deslizador Alfa ajusta su transparencia.',
-        'Tamaño': 'Tamaño de los puntos en píxeles.',
-        'Grosor': 'Grosor del trazo en píxeles.',
-        'Línea': 'Patrón de línea: continua, discontinua, punteada o punto y raya.',
-        'Curva': 'Interpolación usada para unir los puntos de una serie de segmentos.',
-        'Expresión': 'Expresión matemática en x evaluada por Math.js, por ejemplo sin(x).',
-        'Muestras': 'Sin Paso, es el número de puntos. Con Paso, limita el máximo de puntos ' +
-            'calculados. El máximo de seguridad es 20000.',
-        'Paso': 'Separación exacta entre puntos. Si se define, tiene prioridad sobre Muestras; ' +
-            'Muestras solo limita el máximo de puntos.',
-        'Ancho': 'Ancho del plot en píxeles o auto para adaptarse al contenedor.',
-        'Alto': 'Alto del plot en píxeles o auto para adaptarse al contenedor.',
-        'Fondo': 'Color de fondo de la gráfica.',
-        'Cuadrícula': 'Muestra u oculta las líneas de la cuadrícula.',
-        'Leyenda': 'Muestra las etiquetas de las series y funciones en una caja situada en la posición elegida.',
-        'Escala automática X': 'Calcula el encuadre horizontal inicial desde los datos. Desactívala para fijar ' +
-            'el encuadre inicial X; los límites siguen restringiendo el zoom y el desplazamiento.',
-        'Escala automática Y': 'Calcula el encuadre vertical inicial desde los datos. Desactívala para fijar ' +
-            'el encuadre inicial Y; los límites siguen restringiendo el zoom y el desplazamiento.',
-        'Proporción 1:1': 'Usa la misma escala visual por unidad en ambos ejes.',
-        'Etiquetas de puntos': 'Muestra las etiquetas de los puntos cuando están definidas.',
-        'Coordenadas del cursor': 'Muestra las coordenadas bajo el puntero.',
-        'Zoom y desplazamiento': 'Rueda: escala Y; Shift+rueda: escala X. Pellizco horizontal: escala X; ' +
-            'pellizco vertical: escala Y. Arrastra para desplazar la vista.',
-        'Resaltar ejes': 'Destaca las líneas X=0 e Y=0.',
-        'Estilo': 'Ejes en el marco o ejes con flechas que cruzan el origen.',
-        'Etiqueta X': 'Texto del eje horizontal. Admite LaTeX entre \\( y \\), por ejemplo ' +
-            '\\(t\\;(\\mathrm{ms})\\).',
-        'Etiqueta Y': 'Texto del eje vertical. Admite LaTeX entre \\( y \\), por ejemplo \\(s(t)/A_0\\).',
-        'Fuente': 'Fuente CSS para etiquetas y valores de los ejes.',
-        'Color etiquetas': 'Color del texto de etiquetas y valores de los ejes.',
-        'Opacidad': 'Opacidad de los ejes resaltados entre 0 y 1.',
-        'top': 'Margen superior del área de dibujo en píxeles.',
-        'right': 'Margen derecho del área de dibujo en píxeles.',
-        'bottom': 'Margen inferior del área de dibujo en píxeles.',
-        'left': 'Margen izquierdo del área de dibujo en píxeles.'
+        'Etiqueta': 'help_label', 'Valores X': 'help_xvalues', 'Valores Y': 'help_yvalues',
+        'Formato de datos': 'help_dataformat', 'Forma': 'help_shape', 'Color': 'help_color',
+        'Relleno': 'help_fill', 'Tamaño': 'help_size', 'Grosor': 'help_width', 'Línea': 'help_line',
+        'Curva': 'help_curve', 'Expresión': 'help_expression', 'Muestras': 'help_samples',
+        'Paso': 'help_step', 'Ancho': 'help_widthplot', 'Alto': 'help_heightplot',
+        'Fondo': 'help_background', 'Cuadrícula': 'help_grid', 'Leyenda': 'help_legend',
+        'Escala automática X': 'help_autoscalex', 'Escala automática Y': 'help_autoscaley',
+        'Proporción 1:1': 'help_aspectratio', 'Etiquetas de puntos': 'help_pointlabels',
+        'Coordenadas del cursor': 'help_cursorreadout', 'Zoom y desplazamiento': 'help_zoompan',
+        'Resaltar ejes': 'help_highlightaxes', 'Estilo': 'help_axisstyle', 'Etiqueta X': 'help_xlabel',
+        'Etiqueta Y': 'help_ylabel', 'Fuente': 'help_font', 'Color etiquetas': 'help_labelcolor',
+        'Opacidad': 'help_opacity', 'top': 'help_margintop', 'right': 'help_marginright',
+        'bottom': 'help_marginbottom', 'left': 'help_marginleft'
     };
 
     /**
      * @param {string} label Field label.
      */
     function helpMessage(label) {
-        if (help[label]) { return help[label]; }
+        if (help[label]) { return EditorStrings.get(help[label]); }
         if (label.startsWith('Límites X') || label.startsWith('Encuadre inicial X')) {
-            return 'Límite del eje X; acepta un número o una fecha ISO 8601, por ejemplo 2026-10-19.';
+            return EditorStrings.get('help_limitsx');
         }
         if (label.startsWith('Límites Y') || label.startsWith('Encuadre inicial Y')) {
-            return 'Límite del eje Y. El encuadre inicial fija la vista al abrir; los límites restringen el zoom y desplazamiento.';
+            return EditorStrings.get('help_limitsy');
         }
         if (label.startsWith('Dominio X')) {
-            return 'Intervalo de X donde se evalúa la función; admite valores negativos. ' +
-                'Deja ambos extremos vacíos para usar todos los valores visibles.';
+            return EditorStrings.get('help_domainx');
         }
-        if (label.startsWith('Dominio')) { return 'Intervalo de valores del elemento indicado.'; }
-        if (label.startsWith('Paso cuadrícula')) { return 'Separación entre líneas de la cuadrícula en unidades de datos.'; }
-        if (label.startsWith('Límites zoom')) { return 'Escala mínima o máxima permitida durante el zoom.'; }
-        return 'Configura esta propiedad de MathPlotWidget.';
+        if (label.startsWith('Dominio')) { return EditorStrings.get('help_domain'); }
+        if (label.startsWith('Paso cuadrícula')) { return EditorStrings.get('help_gridstep'); }
+        if (label.startsWith('Límites zoom')) { return EditorStrings.get('help_zoomlimits'); }
+        return EditorStrings.get('help_generic');
     }
 
     /** @returns {void} No parameters. */
@@ -234,8 +204,8 @@ define([
     function helpButton(row, label, message) {
         const button = element('button', 'jps-math-help', '?');
         button.type = 'button';
-        button.title = message || helpMessage(label);
-        button.setAttribute('aria-label', 'Ayuda: ' + label);
+        button.title = message ? EditorStrings.text(message) : helpMessage(label);
+        button.setAttribute('aria-label', EditorStrings.text('Ayuda') + ': ' + EditorStrings.text(label));
         button.addEventListener('click', event => {
             event.stopPropagation();
             if (activeHelp && activeHelp.button === button) { closeHelp(); return; }
@@ -264,7 +234,7 @@ define([
     function element(tag, className, text) {
         const node = document.createElement(tag);
         if (className) { node.className = className; }
-        if (text !== undefined) { node.textContent = text; }
+        if (text !== undefined) { node.textContent = EditorStrings.text(text); }
         return node;
     }
 
@@ -295,7 +265,7 @@ define([
         else { control.value = value === null || value === undefined ? '' : String(value); }
             if (kind === 'number') { control.step = 'any'; }
         }
-        control.setAttribute('aria-label', label);
+        control.setAttribute('aria-label', EditorStrings.text(label));
         const eventName = kind === 'boolean' || kind === 'select' || kind === 'datetime-local' ? 'change' : 'input';
         control.addEventListener(eventName, () => {
             const next = kind === 'boolean' ? control.checked :
@@ -324,7 +294,7 @@ define([
         const input = element('input');
         input.type = 'text';
         input.value = value === null || value === undefined ? '' : String(value);
-        input.setAttribute('aria-label', label);
+        input.setAttribute('aria-label', EditorStrings.text(label));
         const list = element('datalist');
         list.id = 'jps-math-expression-vars-' + Math.random().toString(36).slice(2);
         names.forEach(name => {
@@ -335,8 +305,7 @@ define([
         input.setAttribute('list', list.id);
         input.addEventListener('input', () => changed(input.value));
         row.append(input, list);
-        row.appendChild(element('small', 'jps-math-expression-help',
-            'Variables escalares del contexto; x es la variable independiente y pi, e son constantes.'));
+        row.appendChild(element('small', 'jps-math-expression-help', EditorStrings.get('help_mathvariables')));
         helpButton(row, label);
         parent.appendChild(row);
         return input;
@@ -398,11 +367,11 @@ define([
         const text = element('input');
         text.type = 'text';
         text.value = value || '';
-        text.setAttribute('aria-label', label);
+        text.setAttribute('aria-label', EditorStrings.text(label));
         const picker = element('input');
         picker.type = 'color';
         picker.value = pickerValue(value);
-        picker.setAttribute('aria-label', 'Elegir ' + label.toLowerCase());
+        picker.setAttribute('aria-label', EditorStrings.get('choosecolor', EditorStrings.text(label)));
         const alphaRow = element('div', 'jps-math-alpha-controls');
         const alphaLabel = element('label', '', 'Alfa');
         const alpha = element('input');
@@ -411,7 +380,7 @@ define([
         alpha.max = '100';
         alpha.step = '1';
         alpha.value = String(alphaValue(value));
-        alpha.setAttribute('aria-label', 'Alfa de ' + label.toLowerCase());
+        alpha.setAttribute('aria-label', EditorStrings.get('alphafor', EditorStrings.text(label)));
         const alphaOutput = element('output', '', alpha.value + '%');
         alphaRow.append(alphaLabel, alpha, alphaOutput);
         /** Apply the RGB picker and alpha slider as a single CSS color. */
@@ -460,7 +429,7 @@ define([
         const wrapper = element('section', 'jps-math-card');
         const heading = element('div', 'jps-math-card-heading');
         heading.appendChild(element('strong', '', title));
-        if (onRemove) { button(heading, '×', onRemove, 'jps-math-remove').title = 'Eliminar'; }
+        if (onRemove) { button(heading, '×', onRemove, 'jps-math-remove').title = EditorStrings.text('Eliminar'); }
         wrapper.appendChild(heading);
         parent.appendChild(wrapper);
         return wrapper;
@@ -612,8 +581,7 @@ define([
                 refreshPreview();
             });
             row.append(selector, input);
-            helpButton(row, label, 'El valor literal acepta expresiones Math.js y variables escalares del contexto, ' +
-                'por ejemplo Ac / 2. El selector permite usar una referencia directa.');
+            helpButton(row, label, EditorStrings.get('help_literalexpression'));
             parent.appendChild(row);
             return {
                 input: input,
@@ -814,7 +782,7 @@ define([
             const inline = element('input', 'jps-math-inline');
             inline.type = 'text';
             inline.placeholder = '[0, 1, 2]';
-            inline.title = 'Array JSON de valores';
+            inline.title = EditorStrings.get('inlinejsonvalues');
             inline.value = JSON.stringify(Array.isArray(sample[key]) ? sample[key] : []);
             inline.addEventListener('change', () => {
                 try {
@@ -832,7 +800,7 @@ define([
             const inlineRow = element('div', 'jps-math-inline-row');
             inlineRow.style.display = current ? 'none' : '';
             inlineRow.appendChild(inline);
-            helpButton(inlineRow, key, 'Array JSON de valores inline. Se conserva al cambiar temporalmente a una variable.');
+            helpButton(inlineRow, key, EditorStrings.get('help_inlinevalues'));
             holder.appendChild(inlineRow);
             parent.appendChild(holder);
         }
@@ -874,9 +842,9 @@ define([
             ['X', 'Y', 'Etiqueta', 'Atributos', ''].forEach(text => {
                 const cell = element('th', '', text);
                 if (text) {
-                    const message = text === 'Etiqueta' ? 'Nombre opcional del punto.' :
-                        text === 'Atributos' ? 'Objeto JSON con atributos adicionales del punto.' :
-                            'Coordenada ' + text + ' del punto.';
+                    const message = text === 'Etiqueta' ? EditorStrings.get('help_pointlabel') :
+                        text === 'Atributos' ? EditorStrings.get('help_pointattributes') :
+                            EditorStrings.get('help_pointcoordinate', text);
                     helpButton(cell, text, message);
                 }
                 head.appendChild(cell);
@@ -903,7 +871,7 @@ define([
                 const attributesCell = element('td');
                 const attributes = element('input', 'jps-math-point-attributes');
                 attributes.type = 'text';
-                attributes.setAttribute('aria-label', 'Atributos del punto ' + (index + 1));
+                attributes.setAttribute('aria-label', EditorStrings.get('pointattributesnumber', index + 1));
                 attributes.placeholder = '{"color":"red"}';
                 attributes.value = JSON.stringify(Object.fromEntries(Object.entries(point).filter(([key]) =>
                     !['x', 'y', 'label'].includes(key))));
@@ -913,7 +881,7 @@ define([
                         if (!next || Array.isArray(next) || typeof next !== 'object' ||
                                 ['x', 'y', 'label', '__proto__', 'constructor', 'prototype'].some(key =>
                                     Object.prototype.hasOwnProperty.call(next, key))) {
-                            throw new Error('Se esperaba un objeto JSON sin x, y ni label');
+                            throw new Error(EditorStrings.get('pointattributesinvalid'));
                         }
                         Object.keys(point).filter(key => !['x', 'y', 'label'].includes(key)).forEach(key => delete point[key]);
                         Object.assign(point, next);
@@ -1106,7 +1074,7 @@ define([
                         'jps-math-series-tab' + (sampleModes[index] === mode ? ' active' : ''));
                     tabButton.setAttribute('role', 'tab');
                     tabButton.setAttribute('aria-selected', sampleModes[index] === mode ? 'true' : 'false');
-                    tabButton.title = help['Formato de datos'];
+                    tabButton.title = helpMessage('Formato de datos');
                 });
                 helpButton(tabs, 'Formato de datos');
                 dataControls.appendChild(tabs);
@@ -1192,7 +1160,7 @@ define([
             const source = element('textarea', 'form-control');
             source.readOnly = true;
             source.rows = Math.min(18, Math.max(5, functionDefinitions.length * 2));
-            source.setAttribute('aria-label', 'Definiciones Math.js');
+            source.setAttribute('aria-label', EditorStrings.text('Definiciones Math.js'));
             source.value = functionDefinitions.length ? functionDefinitions.join('\n') : '';
             const close = button(panel, 'Cerrar', () => {
                 document.removeEventListener('keydown', onKeydown);

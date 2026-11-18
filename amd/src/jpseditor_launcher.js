@@ -194,11 +194,12 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             }
         };
 
-        MonacoLoader.load().then(() => {
+        return MonacoLoader.load().then(() => {
             IDE.init(jpscontext, runJPScript, IDEcallback);
         }).catch(e => {
             Notification.alert('Error', 'No se pudo iniciar el editor JPScript: ' +
                 (e && e.message ? e.message : e), '');
+            throw e;
         });
     };
 

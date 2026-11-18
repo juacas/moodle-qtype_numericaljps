@@ -1,13 +1,41 @@
 <?php
 // This file is part of Moodle - http://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
 namespace qtype_numericaljps;
 
-defined('MOODLE_INTERNAL') || die();
 
-/** Measurements and site-wide rankings for saved JPScript contexts. */
+/**
+ * Describes the execution statistics.
+ *
+ * Measurements and site-wide rankings for saved JPScript contexts.
+ */
 final class execution_statistics {
-    /** Save one completed interpreter invocation, including controlled failures. */
+    /**
+     * Handles record.
+     *
+     * Save one completed interpreter invocation, including controlled failures.
+     */
     public static function record(int $contextid, ?string $uuid, int $version,
             float $seconds, int $steps, bool $failed, ?string $errormessage = null): void {
         global $DB;
@@ -78,7 +106,11 @@ final class execution_statistics {
         return $count;
     }
 
-    /** Return the contexts with the highest mean or single-run execution time. */
+    /**
+     * Handles slowest.
+     *
+     * Return the contexts with the highest mean or single-run execution time.
+     */
     public static function slowest(string $order, int $limit = 20): array {
         global $DB;
         $orderfield = $order === 'max' ? 'maxdurationus' : 'avgdurationus';
@@ -96,7 +128,11 @@ final class execution_statistics {
         return array_values($DB->get_records_sql($sql, [], 0, $limit));
     }
 
-    /** Site-wide measurement summary. */
+    /**
+     * Handles overview.
+     *
+     * Site-wide measurement summary.
+     */
     public static function overview(): ?\stdClass {
         global $DB;
         $sql = "SELECT COUNT(r.id) AS runs, COUNT(DISTINCT r.contextid) AS contexts,

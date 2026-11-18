@@ -25,14 +25,23 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
 
 /**
+ *
  * Unit tests for the numericaljps question definition class.
  *
  * @package   qtype_numericaljps
  * @category  test
  * @copyright 2008 The Open University
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
  */
 final class answer_test extends \advanced_testcase {
+    /**
+     * Verify within tolerance nominal.
+     *
+     * This test exercises the answer tolerance matcher for nominal, relative and geometric tolerances using the
+     * concrete fixture values below.
+     * Its assertions protect against boundary values being accepted or rejected inconsistently.
+     */
     public function test_within_tolerance_nominal(): void {
         $answer = new qtype_numericaljps_answer(13, 7.0, 1.0, '', FORMAT_MOODLE, 1.0);
 
@@ -43,6 +52,13 @@ final class answer_test extends \advanced_testcase {
         $this->assertFalse($answer->within_tolerance(8.01));
     }
 
+    /**
+     * Verify within tolerance nominal zero.
+     *
+     * This test exercises the answer tolerance matcher for nominal, relative and geometric tolerances using the
+     * concrete fixture values below.
+     * Its assertions protect against boundary values being accepted or rejected inconsistently.
+     */
     public function test_within_tolerance_nominal_zero(): void {
         // Either an answer or tolerance of 0 requires special care. We still
         // don't want to end up comparing two floats for absolute equality.
@@ -78,6 +94,13 @@ final class answer_test extends \advanced_testcase {
         $this->assertFalse($answer->within_tolerance(1.0002e-20));
     }
 
+    /**
+     * Verify within tolerance blank.
+     *
+     * This test exercises the answer tolerance matcher for nominal, relative and geometric tolerances using the
+     * concrete fixture values below.
+     * Its assertions protect against boundary values being accepted or rejected inconsistently.
+     */
     public function test_within_tolerance_blank(): void {
         $answer = new qtype_numericaljps_answer(13, 1234, 1.0, '', FORMAT_MOODLE, '');
         $this->assertTrue($answer->within_tolerance(1234));
@@ -85,6 +108,13 @@ final class answer_test extends \advanced_testcase {
         $this->assertFalse($answer->within_tolerance(0));
     }
 
+    /**
+     * Verify within tolerance relative.
+     *
+     * This test exercises the answer tolerance matcher for nominal, relative and geometric tolerances using the
+     * concrete fixture values below.
+     * Its assertions protect against boundary values being accepted or rejected inconsistently.
+     */
     public function test_within_tolerance_relative(): void {
         $answer = new qtype_numericaljps_answer(13, 7.0, 1.0, '', FORMAT_MOODLE, 0.1);
         $answer->tolerancetype = 1;
@@ -96,6 +126,13 @@ final class answer_test extends \advanced_testcase {
         $this->assertFalse($answer->within_tolerance(7.71));
     }
 
+    /**
+     * Verify within tolerance geometric.
+     *
+     * This test exercises the answer tolerance matcher for nominal, relative and geometric tolerances using the
+     * concrete fixture values below.
+     * Its assertions protect against boundary values being accepted or rejected inconsistently.
+     */
     public function test_within_tolerance_geometric(): void {
         $answer = new qtype_numericaljps_answer(13, 7.0, 1.0, '', FORMAT_MOODLE, 1.0);
         $answer->tolerancetype = 3;

@@ -1,4 +1,29 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+// Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
+// phpcs:disable moodle.Files.MoodleInternal
 
 require_once('Environment.php');
 require_once('ReturnException.php');
@@ -11,26 +36,35 @@ require_once('DataFiles.php');
 require_once('ExecutionControl.php');
 require_once('DefaultFunctionPackages.php');
 
+/**
+ * Defines the jpscripter_version value.
+ */
 const JPSCRIPTER_VERSION = '1.0.0';
+/**
+ * Defines the jpscripter_build_date value.
+ */
 const JPSCRIPTER_BUILD_DATE = '2025-12-10';
 /* =======================
 *  JPScripter
 * ======================= */
+/**
+ * Provides the handles jpscripter implementation.
+ */
 class JPScripter implements JPScriptFunctionContext {
-    /* @var Environment Execution environment */
+    /** @var Environment Execution environment. */
     private Environment $env;
     /** @var array printed lines */
     private array $output;
     /** @var JPScriptExecutionControl Execution limit and step counter. */
-    private JPScriptExecutionControl $executionControl;
-    /* @var int Current Token line number */
-    private int $currentLine = 0;
-    /* @var int Current Token column number */
-    private int $currentCol = 0;
+    private JPScriptExecutionControl $executioncontrol;
+    /** @var int Current token line number. */
+    private int $currentline = 0;
+    /** @var int Current token column number. */
+    private int $currentcol = 0;
     /** @var mixed Last evaluated result to use in console CLI. */
-    private $lastEvalResult = null;
+    private $lastevalresult = null;
     /** @var array<string,array{format:string,content:string}> */
-    private array $dataFiles;
+    private array $datafiles;
 
     /** @var array<string,array> */
     private array $functions = [];
@@ -38,15 +72,17 @@ class JPScripter implements JPScriptFunctionContext {
     /**
      * Pila de contextos de función:
      * cada elemento: ['locals' => [name=>true], 'globals' => [name=>true]]
+     *
+     * @var array<int, array{locals: array<string, bool>, globals: array<string, bool>}>
      */
-    private array $funcContextStack = [];
+    private array $funccontextstack = [];
     /** @var array<string,bool> Global variables declared with var, removed after execution. */
-    private array $temporaryGlobals = [];
+    private array $temporaryglobals = [];
 
-    /** Registry of installed packages and their explicitly declared names. */
-    private JPScriptFunctionRegistry $functionRegistry;
-    /** Language used for built-in function help. */
-    private string $functionLanguage;
+    /** @var JPScriptFunctionRegistry Registry of installed packages and their explicitly declared names. */
+    private JPScriptFunctionRegistry $functionregistry;
+    /** @var string Language used for built-in function help. */
+    private string $functionlanguage;
 
     /**
      * Initialize the runtime and normalize PHP numbers supplied as input variables.
@@ -61,181 +97,210 @@ class JPScripter implements JPScriptFunctionContext {
      * @param JPScriptFunctionRegistry|null $functionRegistry Optional package installation.
      * @param string|null $language Help language; defaults to Moodle language or English.
      */
-    public function __construct(Environment $env, array &$output, ?JPScriptExecutionControl $executionControl = null,
-            array $dataFiles = [], ?JPScriptFunctionRegistry $functionRegistry = null, ?string $language = null) {
+    public function __construct(Environment $env, array &$output, ?JPScriptExecutionControl $executioncontrol = null,
+            array $datafiles = [], ?JPScriptFunctionRegistry $functionregistry = null, ?string $language = null) {
         $this->env      = $env;
-        foreach ($env->allGlobals() as $name => $value) {
-            $env->setGlobal($name, self::normalizeNumbers($value));
+        foreach ($env->allglobals() as $name => $value) {
+            $env->setglobal($name, self::normalizenumbers($value));
         }
         $this->output   =& $output;
-        JPScriptDataFiles::validate($dataFiles);
-        $this->dataFiles = $dataFiles;
-        $this->executionControl = $executionControl ?? JPScriptExecutionControl::fromSetting('10000');
-        $this->functionRegistry = $functionRegistry ?? JPScriptDefaultFunctionPackages::registry();
-        $this->functionLanguage = $language ?? (function_exists('current_language') ? current_language() : 'en');
+        JPScriptDataFiles::validate($datafiles);
+        $this->datafiles = $datafiles;
+        $this->executioncontrol = $executioncontrol ?? JPScriptExecutionControl::fromsetting('10000');
+        $this->functionregistry = $functionregistry ?? JPScriptDefaultFunctionPackages::registry();
+        $this->functionlanguage = $language ?? (function_exists('current_language') ? current_language() : 'en');
     }
-    public function getLastEvalResult() {
-        return $this->lastEvalResult;
+    /**
+     * Gets last eval result.
+     */
+    public function getlastevalresult() {
+        return $this->lastevalresult;
     }
-    public function getStepCount(): int {
-        return $this->executionControl->getStepCount();
+    /**
+     * Gets step count.
+     */
+    public function getstepcount(): int {
+        return $this->executioncontrol->getstepcount();
     }
-    public function getLastLine(): int {
-        return $this->currentLine;
+    /**
+     * Gets last line.
+     */
+    public function getlastline(): int {
+        return $this->currentline;
     }
-    public function getLastCol(): int {
-        return $this->currentCol;
+    /**
+     * Gets last col.
+     */
+    public function getlastcol(): int {
+        return $this->currentcol;
     }
 
+    /**
+     * Handles step.
+     */
     private function step(): void {
-        $this->executionControl->step();
+        $this->executioncontrol->step();
     }
 
-    private function inFunction(): bool {
-        return !empty($this->funcContextStack);
+    /**
+     * Handles in function.
+     */
+    private function infunction(): bool {
+        return !empty($this->funccontextstack);
     }
 
-    private function &currentFuncContext(): array {
-        $i = count($this->funcContextStack) - 1;
-        return $this->funcContextStack[$i];
+    /**
+     * Handles current func context.
+     */
+    private function &currentfunccontext(): array {
+        $i = count($this->funccontextstack) - 1;
+        return $this->funccontextstack[$i];
     }
 
-    public function execProgram(array $stmts): void {
+    /**
+     * Handles exec program.
+     */
+    public function execprogram(array $stmts): void {
         try {
             foreach ($stmts as $stmt) {
-                $this->execStmt($stmt);
+                $this->execstmt($stmt);
             }
         } finally {
-            foreach (array_keys($this->temporaryGlobals) as $name) {
-                $this->env->unsetGlobal($name);
+            foreach (array_keys($this->temporaryglobals) as $name) {
+                $this->env->unsetglobal($name);
             }
-            $this->temporaryGlobals = [];
+            $this->temporaryglobals = [];
         }
     }
 
-    private function execStmt(array $node) {
+    /**
+     * Handles exec stmt.
+     */
+    private function execstmt(array $node) {
         $this->step();
         if (isset($node['line'])) {
-            $this->currentLine = $node['line'];
+            $this->currentline = $node['line'];
         }
         if (isset($node['col'])) {
-            $this->currentCol = $node['col'];
+            $this->currentcol = $node['col'];
         }
 
         switch ($node['type']) {
             case 'varDecl':
                 $name = $node['name'];
-                if ($this->inFunction()) {
-                    $ctx =& $this->currentFuncContext();
+                if ($this->infunction()) {
+                    $ctx =& $this->currentfunccontext();
                     if (isset($ctx['globals'][$name])) {
                         throw new RuntimeException("'var {$name}' entra en conflicto con 'global {$name}'");
                     }
                 } else {
-                    $this->temporaryGlobals[$name] = true;
+                    $this->temporaryglobals[$name] = true;
                 }
-                $value = $node['expr'] === null ? null : $this->evalExpr($node['expr']);
-                $this->assignTarget(['type' => 'var', 'name' => $name], $value);
+                $value = $node['expr'] === null ? null : $this->evalexpr($node['expr']);
+                $this->assigntarget(['type' => 'var', 'name' => $name], $value);
                 break;
 
             case 'assign':
-                $value = $this->evalExpr($node['expr']);
-                $this->assignTarget($node['target'], $value);
+                $value = $this->evalexpr($node['expr']);
+                $this->assigntarget($node['target'], $value);
                 break;
 
-            // Compound assignments
+            // Compound assignments.
             case 'plusAssign':
-                $current = $this->evalExpr($node['target']);
-                $addValue = $this->evalExpr($node['expr']);
-                $newValue = $this->evalBinary('+', $current, $addValue);
-                $this->assignTarget($node['target'], $newValue);
+                $current = $this->evalexpr($node['target']);
+                $addvalue = $this->evalexpr($node['expr']);
+                $newvalue = $this->evalbinary('+', $current, $addvalue);
+                $this->assigntarget($node['target'], $newvalue);
                 break;
 
             case 'minusAssign':
-                $current = $this->evalExpr($node['target']);
-                $subValue = $this->evalExpr($node['expr']);
-                $newValue = $this->evalBinary('-', $current, $subValue);
-                $this->assignTarget($node['target'], $newValue);
+                $current = $this->evalexpr($node['target']);
+                $subvalue = $this->evalexpr($node['expr']);
+                $newvalue = $this->evalbinary('-', $current, $subvalue);
+                $this->assigntarget($node['target'], $newvalue);
                 break;
 
-            // Increment/Decrement as statements
+            // Increment/Decrement as statements.
             case 'increment':
-                $current = $this->evalExpr($node['target']);
-                $newValue = Complex::create(self::toNumber($current) + 1, 0);
-                $this->assignTarget($node['target'], $newValue);
+                $current = $this->evalexpr($node['target']);
+                $newvalue = Complex::create(self::tonumber($current) + 1, 0);
+                $this->assigntarget($node['target'], $newvalue);
                 break;
 
             case 'decrement':
-                $current = $this->evalExpr($node['target']);
-                $newValue = Complex::create(self::toNumber($current) - 1, 0);
-                $this->assignTarget($node['target'], $newValue);
+                $current = $this->evalexpr($node['target']);
+                $newvalue = Complex::create(self::tonumber($current) - 1, 0);
+                $this->assigntarget($node['target'], $newvalue);
                 break;
 
             case 'exprStmt':
-                $this->lastEvalResult = $this->evalExpr($node['expr']);
+                $this->lastevalresult = $this->evalexpr($node['expr']);
                 break;
 
             case 'block':
                 foreach ($node['body'] as $stmt) {
-                    $this->execStmt($stmt);
+                    $this->execstmt($stmt);
                 }
                 break;
 
             case 'if':
-                $cond = $this->evalExpr($node['cond']);
-                if (self::isTruthy($cond)) {
-                    $this->execStmt($node['then']);
-                } elseif ($node['else'] !== null) {
-                    $this->execStmt($node['else']);
+                $cond = $this->evalexpr($node['cond']);
+                if (self::istruthy($cond)) {
+                    $this->execstmt($node['then']);
+                } else if ($node['else'] !== null) {
+                    $this->execstmt($node['else']);
                 }
                 break;
 
             case 'while':
-                while (self::isTruthy($this->evalExpr($node['cond']))) {
+                while (self::istruthy($this->evalexpr($node['cond']))) {
                     $this->step();
-                    $this->execStmt($node['body']);
+                    $this->execstmt($node['body']);
                 }
                 break;
 
             case 'for':
-                // existing for
+                // Existing for.
                 if ($node['init'] !== null) {
                     if ($node['init']['type'] === 'varDecl') {
-                        $this->execStmt($node['init']);
+                        $this->execstmt($node['init']);
                     } else {
-                        $this->evalExpr($node['init']);
+                        $this->evalexpr($node['init']);
                     }
                 }
                 while (true) {
                     if ($node['cond'] !== null) {
-                        $cond = $this->evalExpr($node['cond']);
-                        if (!self::isTruthy($cond)) break;
+                        $cond = $this->evalexpr($node['cond']);
+                        if (!self::istruthy($cond)) {
+                            break;
+                        }
                     }
                     $this->step();
-                    $this->execStmt($node['body']);
+                    $this->execstmt($node['body']);
                     if ($node['post'] !== null) {
-                        $this->evalExpr($node['post']);
+                        $this->evalexpr($node['post']);
                     }
                 }
                 return;
 
-            case 'foreach': // NEW
-                $iterable = $this->evalExpr($node['list']);
-                // Normalizar iterable
+            case 'foreach': // NEW.
+                $iterable = $this->evalexpr($node['list']);
+                // Normalizar iterable.
                 if (is_string($iterable)) {
                     $sequence = str_split($iterable);
-                } elseif (is_array($iterable)) {
+                } else if (is_array($iterable)) {
                     $sequence = $iterable;
-                } elseif (is_null($iterable)) {
+                } else if (is_null($iterable)) {
                     $sequence = [];
                 } else {
-                    // cualquier otro tipo: iterar como array de un elemento
+                    // Cualquier otro tipo: iterar como array de un elemento.
                     $sequence = [$iterable];
                 }
                 foreach ($sequence as $v) {
                     $this->step();
-                    // asignar variable de iteración (respeta scoping)
-                    $this->assignTarget(['type'=>'var','name'=>$node['var']], $v);
-                    $this->execStmt($node['body']);
+                    // Asignar variable de iteración (respeta scoping).
+                    $this->assigntarget(['type' => 'var', 'name' => $node['var']], $v);
+                    $this->execstmt($node['body']);
                 }
                 return;
 
@@ -244,15 +309,15 @@ class JPScripter implements JPScriptFunctionContext {
                 break;
 
             case 'return':
-                $val = $this->evalExpr($node['expr']);
+                $val = $this->evalexpr($node['expr']);
                 throw new ReturnException($val);
 
             case 'globalDecl':
-                $this->handleGlobalDecl($node);
+                $this->handleglobaldecl($node);
                 break;
 
             case 'unset':
-                $this->env->unsetGlobal($node['name']);
+                $this->env->unsetglobal($node['name']);
                 break;
 
             default:
@@ -260,102 +325,112 @@ class JPScripter implements JPScriptFunctionContext {
         }
     }
 
-    private function handleGlobalDecl(array $node): void {
+    /**
+     * Handles handle global decl.
+     */
+    private function handleglobaldecl(array $node): void {
         $name = $node['name'];
         $line = $node['line'];
         $col  = $node['col'];
 
-        if (!$this->inFunction()) {
+        if (!$this->infunction()) {
             throw new RuntimeException("global '{$name}' no permitido fuera de funciones (línea {$line}, columna {$col})");
         }
 
-        // Comprueba que la variable global existe
-        $globals = $this->env->allGlobals();
+        // Comprueba que la variable global existe.
+        $globals = $this->env->allglobals();
         if (!array_key_exists($name, $globals)) {
             throw new RuntimeException("Variable global '{$name}' no existe (línea {$line}, columna {$col})");
         }
 
-        $ctx =& $this->currentFuncContext();
+        $ctx =& $this->currentfunccontext();
 
-        // Conflicto con local
+        // Conflicto con local.
         if (isset($ctx['locals'][$name])) {
             throw new RuntimeException(
                 "Conflicto: '{$name}' ya es local; no puede declararse global (línea {$line}, columna {$col})"
             );
         }
 
-        // Añadir al conjunto de globales (repetido es benigno)
+        // Añadir al conjunto de globales (repetido es benigno).
         $ctx['globals'][$name] = true;
     }
 
-    private function assignTarget(array $target, $value, bool $preserveMatrix = false): void {
+    /**
+     * Handles assign target.
+     */
+    private function assigntarget(array $target, $value, bool $preservematrix = false): void {
         if ($target['type'] === 'var') {
             $name = $target['name'];
 
-            if ($this->inFunction()) {
-                $ctx =& $this->currentFuncContext();
+            if ($this->infunction()) {
+                $ctx =& $this->currentfunccontext();
                 if (isset($ctx['globals'][$name])) {
-                    // asignación al global
-                    $this->env->setGlobal($name, $value);
+                    // Asignación al global.
+                    $this->env->setglobal($name, $value);
                     return;
                 }
-                // asignación local (y registrar como local)
-                $this->env->setLocal($name, $value);
+                // Asignación local (y registrar como local).
+                $this->env->setlocal($name, $value);
                 $ctx['locals'][$name] = true;
                 return;
             }
 
-            // Fuera de función: sólo scope global
-            $this->env->setLocal($name, $value);
+            // Fuera de función: sólo scope global.
+            $this->env->setlocal($name, $value);
             return;
         }
 
         if ($target['type'] === 'index') {
-            $arrVal = $target['array']['type'] === 'index'
-                ? $this->evalIndex($target['array'], true) : $this->evalExpr($target['array']);
-            $idx = self::arrayIndex($this->evalExpr($target['index']));
-            if (!is_array($arrVal)) {
-                $arrVal = [];
+            $arrval = $target['array']['type'] === 'index'
+                ? $this->evalindex($target['array'], true) : $this->evalexpr($target['array']);
+            $idx = self::arrayindex($this->evalexpr($target['index']));
+            if (!is_array($arrval)) {
+                $arrval = [];
             }
-            if (!$preserveMatrix && self::isSingleRowMatrix($arrVal)) {
-                $arrVal[0][$idx] = $value;
-            } else if (!$preserveMatrix && self::isSingleColumnMatrix($arrVal)) {
-                $arrVal[$idx] = [$value];
+            if (!$preservematrix && self::issinglerowmatrix($arrval)) {
+                $arrval[0][$idx] = $value;
+            } else if (!$preservematrix && self::issinglecolumnmatrix($arrval)) {
+                $arrval[$idx] = [$value];
             } else {
-                $arrVal[$idx] = $value;
+                $arrval[$idx] = $value;
             }
-            // reasignar array completo al target base
-            $this->assignTarget($target['array'], $arrVal, true);
+            // Reasignar array completo al target base.
+            $this->assigntarget($target['array'], $arrval, true);
             return;
         }
 
-        // NEW: asignación a propiedad en cadena
+        // NEW: asignación a propiedad en cadena.
         if ($target['type'] === 'prop') {
-            $baseVal = $this->evalExpr($target['object']);
-            if (!is_array($baseVal)) {
-                $baseVal = [];
+            $baseval = $this->evalexpr($target['object']);
+            if (!is_array($baseval)) {
+                $baseval = [];
             }
-            $baseVal[$target['name']] = $value;
-            // Reasignar recursivamente la base si no es variable simple
+            $baseval[$target['name']] = $value;
+            // Reasignar recursivamente la base si no es variable simple.
             if ($target['object']['type'] === 'var') {
-                $this->assignTarget($target['object'], $baseVal);
+                $this->assigntarget($target['object'], $baseval);
             } else {
-                // Para casos nested prop/index
-                $this->assignTarget($target['object'], $baseVal);
+                // Para casos nested prop/index.
+                $this->assigntarget($target['object'], $baseval);
             }
             return;
         }
         throw new RuntimeException("Lado izquierdo de asignación no soportado");
     }
 
-    /** Convert an array index to a nonnegative integer without truncating fractions. */
-    private static function arrayIndex($value): int {
+    /**
+     * Handles array index.
+     *
+     * Convert an array index to a nonnegative integer without truncating fractions.
+     */
+    private static function arrayindex($value): int {
         if (!($value instanceof Complex) && !is_int($value) && !is_float($value) &&
                 !(is_string($value) && is_numeric($value))) {
             throw new InvalidArgumentException('El índice del array debe ser un entero.');
         }
         try {
-            $number = self::toNumber($value);
+            $number = self::tonumber($value);
         } catch (Complex_Exception $e) {
             throw new InvalidArgumentException('El índice del array debe ser real.', 0, $e);
         }
@@ -366,13 +441,21 @@ class JPScripter implements JPScriptFunctionContext {
         return (int)$number;
     }
 
-    /** A matrix with exactly one row can be indexed as a flat vector. */
-    private static function isSingleRowMatrix(array $array): bool {
+    /**
+     * Handles is single row matrix.
+     *
+     * A matrix with exactly one row can be indexed as a flat vector.
+     */
+    private static function issinglerowmatrix(array $array): bool {
         return array_is_list($array) && count($array) === 1 && is_array($array[0]) && array_is_list($array[0]);
     }
 
-    /** A matrix with exactly one cell in each row can be indexed as a flat vector. */
-    private static function isSingleColumnMatrix(array $array): bool {
+    /**
+     * Handles is single column matrix.
+     *
+     * A matrix with exactly one cell in each row can be indexed as a flat vector.
+     */
+    private static function issinglecolumnmatrix(array $array): bool {
         if (!array_is_list($array) || $array === []) {
             return false;
         }
@@ -384,17 +467,21 @@ class JPScripter implements JPScriptFunctionContext {
         return true;
     }
 
-    /** Evaluate an index, retaining a matrix row for a following [index]. */
-    private function evalIndex(array $node, bool $preserveMatrix = false) {
+    /**
+     * Handles eval index.
+     *
+     * Evaluate an index, retaining a matrix row for a following [index].
+     */
+    private function evalindex(array $node, bool $preservematrix = false) {
         $array = $node['array']['type'] === 'index'
-            ? $this->evalIndex($node['array'], true) : $this->evalExpr($node['array']);
-        $index = self::arrayIndex($this->evalExpr($node['index']));
+            ? $this->evalindex($node['array'], true) : $this->evalexpr($node['array']);
+        $index = self::arrayindex($this->evalexpr($node['index']));
         if (!is_array($array)) {
             throw new InvalidArgumentException('Solo se pueden indexar arrays.');
         }
-        if (!$preserveMatrix && self::isSingleRowMatrix($array)) {
+        if (!$preservematrix && self::issinglerowmatrix($array)) {
             $array = $array[0];
-        } else if (!$preserveMatrix && self::isSingleColumnMatrix($array)) {
+        } else if (!$preservematrix && self::issinglecolumnmatrix($array)) {
             if (!array_key_exists($index, $array)) {
                 throw new OutOfRangeException("Índice $index fuera de rango.");
             }
@@ -406,69 +493,72 @@ class JPScripter implements JPScriptFunctionContext {
         return $array[$index];
     }
 
-    private function evalExpr(array $node) {
+    /**
+     * Handles eval expr.
+     */
+    private function evalexpr(array $node) {
         $this->step();
         if (isset($node['line'])) {
-            $this->currentLine = $node['line'];
+            $this->currentline = $node['line'];
         }
         if (isset($node['col'])) {
-            $this->currentCol = $node['col'];
+            $this->currentcol = $node['col'];
         }
         switch ($node['type']) {
             case 'literal':
-                $this->executionControl->assertValueWithinLimits($node['value']);
+                $this->executioncontrol->assertvaluewithinlimits($node['value']);
                 return $node['value'];
 
             case 'var':
                 $name = $node['name'];
-                if ($this->inFunction()) {
-                    $ctx =& $this->currentFuncContext();
+                if ($this->infunction()) {
+                    $ctx =& $this->currentfunccontext();
                     if (isset($ctx['globals'][$name])) {
-                        return $this->env->getGlobal($name);
+                        return $this->env->getglobal($name);
                     }
                 }
                 return $this->env->get($name);
 
-            // NEW: Increment/Decrement as expressions
+            // NEW: Increment/Decrement as expressions.
             case 'increment':
-                $current = $this->evalExpr($node['target']);
-                $newValue = Complex::create(self::toNumber($current) + 1, 0);
-                $this->assignTarget($node['target'], $newValue);
-                // Prefix returns new value, postfix returns old
-                return $node['prefix'] ? $newValue : $current;
+                $current = $this->evalexpr($node['target']);
+                $newvalue = Complex::create(self::tonumber($current) + 1, 0);
+                $this->assigntarget($node['target'], $newvalue);
+                // Prefix returns new value, postfix returns old.
+                return $node['prefix'] ? $newvalue : $current;
 
             case 'decrement':
-                $current = $this->evalExpr($node['target']);
-                $newValue = Complex::create(self::toNumber($current) - 1, 0);
-                $this->assignTarget($node['target'], $newValue);
-                // Prefix returns new value, postfix returns old
-                return $node['prefix'] ? $newValue : $current;
+                $current = $this->evalexpr($node['target']);
+                $newvalue = Complex::create(self::tonumber($current) - 1, 0);
+                $this->assigntarget($node['target'], $newvalue);
+                // Prefix returns new value, postfix returns old.
+                return $node['prefix'] ? $newvalue : $current;
 
-            // Compound assignments as expressions
+            // Compound assignments as expressions.
             case 'plusAssign':
-                $current = $this->evalExpr($node['target']);
-                $addValue = $this->evalExpr($node['expr']);
-                $newValue = $this->evalBinary('+', $current, $addValue);
-                $this->assignTarget($node['target'], $newValue);
-                return $newValue;
+                $current = $this->evalexpr($node['target']);
+                $addvalue = $this->evalexpr($node['expr']);
+                $newvalue = $this->evalbinary('+', $current, $addvalue);
+                $this->assigntarget($node['target'], $newvalue);
+                return $newvalue;
 
             case 'minusAssign':
-                $current = $this->evalExpr($node['target']);
-                $subValue = $this->evalExpr($node['expr']);
-                $newValue = $this->evalBinary('-', $current, $subValue);
-                $this->assignTarget($node['target'], $newValue);
-                return $newValue;
+                $current = $this->evalexpr($node['target']);
+                $subvalue = $this->evalexpr($node['expr']);
+                $newvalue = $this->evalbinary('-', $current, $subvalue);
+                $this->assigntarget($node['target'], $newvalue);
+                return $newvalue;
 
             case 'unary':
-                $val = $this->evalExpr($node['expr']);
+                $val = $this->evalexpr($node['expr']);
                 if ($node['op'] === '!') {
-                    return !self::isTruthy($val);
+                    return !self::istruthy($val);
                 }
                 if ($node['op'] === '-') {
                     if (is_array($val)) {
                         $result = [];
                         foreach ($val as $k => $elem) {
-                            $result[$k] = $this->evalBinary('*', Complex::create(-1,0), $elem);
+                            $result[$k] = $this->evalbinary('*', Complex::create(-1, 0), $elem);
                         }
                         return $result;
                     }
@@ -479,58 +569,60 @@ class JPScripter implements JPScriptFunctionContext {
             case 'binary':
                 $op = $node['op'];
                 if ($op === '&&') {
-                    $left = $this->evalExpr($node['left']);
-                    if (!self::isTruthy($left)) {
+                    $left = $this->evalexpr($node['left']);
+                    if (!self::istruthy($left)) {
                         return false;
                     }
-                    $right = $this->evalExpr($node['right']);
-                    return self::isTruthy($right);
+                    $right = $this->evalexpr($node['right']);
+                    return self::istruthy($right);
                 }
                 if ($op === '||') {
-                    $left = $this->evalExpr($node['left']);
-                    if (self::isTruthy($left)) {
+                    $left = $this->evalexpr($node['left']);
+                    if (self::istruthy($left)) {
                         return true;
                     }
-                    $right = $this->evalExpr($node['right']);
-                    return self::isTruthy($right);
+                    $right = $this->evalexpr($node['right']);
+                    return self::istruthy($right);
                 }
-                $left  = $this->evalExpr($node['left']);
-                $right = $this->evalExpr($node['right']);
-                return $this->evalBinary($op, $left, $right);
+                $left  = $this->evalexpr($node['left']);
+                $right = $this->evalexpr($node['right']);
+                return $this->evalbinary($op, $left, $right);
 
             case 'arrayLiteral':
-                $array = $this->buildArrayLiteral($node['elements']); // CHANGED
-                $this->executionControl->assertValueWithinLimits($array);
+                $array = $this->buildarrayliteral($node['elements']); // CHANGED.
+                $this->executioncontrol->assertvaluewithinlimits($array);
                 return $array;
-            case 'objectLiteral': // NEW: soporte de { key: expr, ... }
+            case 'objectLiteral': // NEW: soporte de { key: expr, ... }.
                 $obj = [];
                 foreach ($node['members'] as $m) {
-                    $obj[$m['key']] = $this->evalExpr($m['value']);
-                    $this->executionControl->assertValueWithinLimits($obj);
+                    $obj[$m['key']] = $this->evalexpr($m['value']);
+                    $this->executioncontrol->assertvaluewithinlimits($obj);
                 }
                 return $obj;
             case 'prop':
-                $obj = $this->evalExpr($node['object']);
+                $obj = $this->evalexpr($node['object']);
                 $name = $node['name'];
-                if (is_array($obj) && array_key_exists($name, $obj)) return $obj[$name];
+                if (is_array($obj) && array_key_exists($name, $obj)) {
+                    return $obj[$name];
+                }
                 return null;
             case 'index':
-                return $this->evalIndex($node);
+                return $this->evalindex($node);
 
             case 'call':
                 $args = [];
                 foreach ($node['args'] as $a) {
-                    $args[] = $this->evalExpr($a);
+                    $args[] = $this->evalexpr($a);
                 }
                 $name = $node['name'];
                 if (array_key_exists($name, $this->functions)) {
-                    return $this->callUserFunction($name, $args);
+                    return $this->calluserfunction($name, $args);
                 }
-                return self::normalizeNumbers($this->callBuiltin($name, $args));
+                return self::normalizenumbers($this->callbuiltin($name, $args));
 
             case 'assignExpr':
-                $value = $this->evalExpr($node['expr']);
-                $this->assignTarget($node['target'], $value);
+                $value = $this->evalexpr($node['expr']);
+                $this->assigntarget($node['target'], $value);
                 return $value;
 
             default:
@@ -539,36 +631,42 @@ class JPScripter implements JPScriptFunctionContext {
         }
     }
 
-    private function buildArrayLiteral(array $elements) {
+    /**
+     * Builds array literal.
+     */
+    private function buildarrayliteral(array $elements) {
         $result = [];
         foreach ($elements as $e) {
-            if (is_array($e) && array_key_exists('__key',$e)) {
-                $k = $this->evalExpr($e['__key']);
-                $v = $this->evalExpr($e['__value']);
+            if (is_array($e) && array_key_exists('__key', $e)) {
+                $k = $this->evalexpr($e['__key']);
+                $v = $this->evalexpr($e['__value']);
                 $result[(string)$k] = $v;
             } else {
-                $result[] = $this->evalExpr($e);
+                $result[] = $this->evalexpr($e);
             }
         }
         return $result;
     }
 
-    private function evalBinary(string $op, $left, $right) {
+    /**
+     * Handles eval binary.
+     */
+    private function evalbinary(string $op, $left, $right) {
         switch ($op) {
             case '+':
                 if (is_string($left) || is_string($right)) {
-                    $lefttext = self::toString($left);
-                    $righttext = self::toString($right);
+                    $lefttext = self::tostring($left);
+                    $righttext = self::tostring($right);
                     $strlen = static fn(string $value): int => function_exists('mb_strlen')
                         ? mb_strlen($value, 'UTF-8') : strlen($value);
-                    $this->executionControl->assertGeneratedSize($strlen($lefttext) + $strlen($righttext));
+                    $this->executioncontrol->assertgeneratedsize($strlen($lefttext) + $strlen($righttext));
                     return $lefttext . $righttext;
                 }
                 if (is_array($left) && is_array($right) && count($left) === count($right)) {
                     $result = [];
                     $keys = array_keys($left);
                     foreach ($keys as $k) {
-                        $result[$k] = $this->evalBinary('+', $left[$k], $right[$k]);
+                        $result[$k] = $this->evalbinary('+', $left[$k], $right[$k]);
                     }
                     return $result;
                 }
@@ -578,7 +676,7 @@ class JPScripter implements JPScriptFunctionContext {
                     $result = [];
                     $keys = array_keys($left);
                     foreach ($keys as $k) {
-                        $result[$k] = $this->evalBinary('-', $left[$k], $right[$k]);
+                        $result[$k] = $this->evalbinary('-', $left[$k], $right[$k]);
                     }
                     return $result;
                 }
@@ -589,12 +687,18 @@ class JPScripter implements JPScriptFunctionContext {
                 return Complex::div($left, $right);
             case '^':
                 return Complex::pow($left, $right);
-            case '==': return Complex::areEqual($left, $right);
-            case '!=': return !Complex::areEqual($left, $right);
-            case '<':  return self::toNumber($left) <  self::toNumber($right);
-            case '<=': return self::toNumber($left) <= self::toNumber($right);
-            case '>':  return self::toNumber($left) >  self::toNumber($right);
-            case '>=': return self::toNumber($left) >= self::toNumber($right);
+            case '==':
+return Complex::areequal($left, $right);
+            case '!=':
+return !Complex::areequal($left, $right);
+            case '<':
+return self::tonumber($left) < self::tonumber($right);
+            case '<=':
+return self::tonumber($left) <= self::tonumber($right);
+            case '>':
+return self::tonumber($left) > self::tonumber($right);
+            case '>=':
+return self::tonumber($left) >= self::tonumber($right);
         }
         throw new RuntimeException("Operador binario no soportado: $op");
     }
@@ -610,13 +714,13 @@ class JPScripter implements JPScriptFunctionContext {
      * @param mixed $value A PHP input or the result of a built-in function.
      * @return mixed The value with every int/float leaf converted to Complex.
      */
-    public static function normalizeNumbers(mixed $value): mixed {
+    public static function normalizenumbers(mixed $value): mixed {
         if (is_int($value) || is_float($value)) {
             return Complex::create($value, 0);
         }
         if (is_array($value)) {
             foreach ($value as $key => $element) {
-                $value[$key] = self::normalizeNumbers($element);
+                $value[$key] = self::normalizenumbers($element);
             }
         }
         return $value;
@@ -628,14 +732,26 @@ class JPScripter implements JPScriptFunctionContext {
      * @param mixed $v Script value used in a condition or a logical expression.
      * @return bool Whether the value is truthy.
      */
-    public static function isTruthy($v): bool {
-        // FIX: asegurar evaluación booleana consistente
-        if ($v === null) return false;
-        if (is_bool($v)) return $v;
-        if ($v instanceof Complex) return $v->getReal() != 0 || $v->getIm() != 0;
-        if (is_numeric($v)) return $v != 0;
-        if (is_string($v)) return $v !== '';
-        if (is_array($v)) return count($v) > 0;
+    public static function istruthy($v): bool {
+        // FIX: asegurar evaluación booleana consistente.
+        if ($v === null) {
+            return false;
+        }
+        if (is_bool($v)) {
+            return $v;
+        }
+        if ($v instanceof Complex) {
+            return $v->getreal() != 0 || $v->getim() != 0;
+        }
+        if (is_numeric($v)) {
+            return $v != 0;
+        }
+        if (is_string($v)) {
+            return $v !== '';
+        }
+        if (is_array($v)) {
+            return count($v) > 0;
+        }
         return (bool)$v;
     }
 
@@ -650,34 +766,46 @@ class JPScripter implements JPScriptFunctionContext {
      * @return float|array A native real number or an array of native numbers.
      * @throws Complex_Exception If a Complex value has a nonzero imaginary component.
      */
-    public static function toNumber($v): float|array {
+    public static function tonumber($v): float|array {
         if (is_array($v)) {
             $result = [];
             foreach ($v as $key => $elem) {
-                $result[$key] = self::toNumber($elem);
+                $result[$key] = self::tonumber($elem);
             }
             return $result;
         }
         if ($v instanceof Complex) {
-            return $v->toNumber();
+            return $v->tonumber();
         }
-        if (is_int($v) || is_float($v)) return $v;
-        if (is_bool($v)) return $v ? 1 : 0;
-        if (is_string($v) && is_numeric($v)) return 0 + $v;
+        if (is_int($v) || is_float($v)) {
+            return $v;
+        }
+        if (is_bool($v)) {
+            return $v ? 1 : 0;
+        }
+        if (is_string($v) && is_numeric($v)) {
+            return 0 + $v;
+        }
         return 0.0;
     }
 
-    /** Convert a real integral argument to a PHP integer without truncation. */
-    public static function toInteger($value, string $argument): int {
+    /**
+     * Handles to integer.
+     *
+     * Convert a real integral argument to a PHP integer without truncation.
+     */
+    public static function tointeger($value, string $argument): int {
         if ($value instanceof Complex) {
-            if ($value->getIm() != 0.0) {
+            if ($value->getim() != 0.0) {
                 throw new InvalidArgumentException("{$argument} debe ser un entero real.");
             }
-            $value = $value->getReal();
+            $value = $value->getreal();
         } else if (is_string($value) && is_numeric($value)) {
             $value = 0 + $value;
         }
-        if (is_int($value)) { return $value; }
+        if (is_int($value)) {
+            return $value;
+        }
         if (!is_float($value) || !is_finite($value) || floor($value) != $value ||
                 $value < (float)PHP_INT_MIN || $value >= (float)PHP_INT_MAX) {
             throw new InvalidArgumentException("{$argument} debe ser un entero real finito dentro del rango admitido.");
@@ -689,10 +817,16 @@ class JPScripter implements JPScriptFunctionContext {
      * @param mixed $v
      * @return bool|string
      */
-    public static function toString($v): string {
-        if (is_bool($v)) return $v ? 'true' : 'false';
-        if ($v === null) return 'null';
-        if (is_array($v)) return json_encode($v);
+    public static function tostring($v): string {
+        if (is_bool($v)) {
+            return $v ? 'true' : 'false';
+        }
+        if ($v === null) {
+            return 'null';
+        }
+        if (is_array($v)) {
+            return json_encode($v);
+        }
         return (string)$v;
     }
     /**
@@ -700,72 +834,80 @@ class JPScripter implements JPScriptFunctionContext {
      * @param string $name
      * @param array $args
      */
-    private function callUserFunction(string $name, array $args) {
+    private function calluserfunction(string $name, array $args) {
         $fn      = $this->functions[$name];
         $params  = $fn['params'];
 
-        // Nuevo scope local
-        $this->env->pushScope();
+        // Nuevo scope local.
+        $this->env->pushscope();
         $locals = [];
         foreach ($params as $i => $pname) {
-            $this->env->setInCurrent($pname, $args[$i] ?? null);
+            $this->env->setincurrent($pname, $args[$i] ?? null);
             $locals[$pname] = true;
         }
 
-        // Contexto de función
-        $this->funcContextStack[] = [
+        // Contexto de función.
+        $this->funccontextstack[] = [
             'locals'  => $locals,
-            'globals' => []
+            'globals' => [],
         ];
 
         $result = null;
         try {
             try {
-                $this->execStmt($fn['body']); // bloque
+                $this->execstmt($fn['body']); // Bloque.
                 $result = null;
             } catch (ReturnException $e) {
-                $this->lastEvalResult = $e->value;
+                $this->lastevalresult = $e->value;
                 $result = $e->value;
             }
         } finally {
-            array_pop($this->funcContextStack);
-            $this->env->popScope();
+            array_pop($this->funccontextstack);
+            $this->env->popscope();
         }
 
         return $result;
     }
-    /** Call a function through the installed package registry. */
-    private function callBuiltin(string $name, array $args) {
+    /**
+     * Handles through.
+     *
+     * Call a function through the installed package registry.
+     */
+    private function callbuiltin(string $name, array $args) {
         if (array_key_exists($name, $this->functions)) {
-            return $this->callUserFunction($name, $args);
+            return $this->calluserfunction($name, $args);
         }
-        $definition = $this->functionRegistry->get($name);
+        $definition = $this->functionregistry->get($name);
         if ($definition === null) {
             throw new RuntimeException("Función '{$name}' no disponible.");
         }
-        $this->validateExpandingFunction($name, $args);
+        $this->validateexpandingfunction($name, $args);
         if ($definition['special']) {
-            $result = $definition['package']->invokeSpecial($name, $args, $this);
+            $result = $definition['package']->invokespecial($name, $args, $this);
         } else {
-            $result = $this->invokeInstalledFunction($definition['reflection'], $args, $name);
+            $result = $this->invokeinstalledfunction($definition['reflection'], $args, $name);
         }
-        $this->executionControl->assertValueWithinLimits($result);
+        $this->executioncontrol->assertvaluewithinlimits($result);
         return $result;
     }
 
-    /** Preflight functions whose output allocation is controlled by arguments. */
-    private function validateExpandingFunction(string $name, array $args): void {
+    /**
+     * Handles validate expanding function.
+     *
+     * Preflight functions whose output allocation is controlled by arguments.
+     */
+    private function validateexpandingfunction(string $name, array $args): void {
         if ($name === 'str.repeat') {
-            $text = self::toString($args[0] ?? '');
-            $times = self::toInteger($args[1] ?? 0, 'str.repeat: número de repeticiones');
+            $text = self::tostring($args[0] ?? '');
+            $times = self::tointeger($args[1] ?? 0, 'str.repeat: número de repeticiones');
             if ($times < 0) {
                 throw new InvalidArgumentException('str.repeat espera un número de repeticiones no negativo.');
             }
             $length = function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text);
-            if ($length > 0 && $times > intdiv($this->executionControl->getMaxGeneratedSize(), $length)) {
-                $this->executionControl->assertGeneratedSize($this->executionControl->getMaxGeneratedSize() + 1);
+            if ($length > 0 && $times > intdiv($this->executioncontrol->getmaxgeneratedsize(), $length)) {
+                $this->executioncontrol->assertgeneratedsize($this->executioncontrol->getmaxgeneratedsize() + 1);
             }
-            $this->executionControl->assertGeneratedSize($length * $times);
+            $this->executioncontrol->assertgeneratedsize($length * $times);
         } else if ($name === 'range') {
             foreach (['inicio' => $args[0] ?? 0, 'fin' => $args[1] ?? null,
                     'paso' => $args[2] ?? null] as $argumentname => $argument) {
@@ -774,86 +916,105 @@ class JPScripter implements JPScriptFunctionContext {
                         get_debug_type($argument) . '.');
                 }
             }
-            $start = self::toNumber($args[0] ?? 0);
-            $end = array_key_exists(1, $args) ? self::toNumber($args[1]) : $start;
-            $step = array_key_exists(2, $args) ? self::toNumber($args[2]) : 0;
+            $start = self::tonumber($args[0] ?? 0);
+            $end = array_key_exists(1, $args) ? self::tonumber($args[1]) : $start;
+            $step = array_key_exists(2, $args) ? self::tonumber($args[2]) : 0;
             if ($step == 0) {
                 $step = $start > $end ? -1 : 1;
             }
             $reachable = ($step > 0 && $start <= $end) || ($step < 0 && $start >= $end);
             $size = $reachable ? (int)floor(abs(($end - $start) / $step)) + 1 : 0;
-            $this->executionControl->assertGeneratedSize($size);
+            $this->executioncontrol->assertgeneratedsize($size);
         } else if ($name === 'math.toBaseString') {
-            $width = isset($args[2]) ? self::toInteger($args[2], 'math.toBaseString: ancho') : 0;
-            $value = self::toInteger($args[0] ?? 0, 'math.toBaseString: valor');
-            $base = self::toInteger($args[1] ?? 10, 'math.toBaseString: base');
+            $width = isset($args[2]) ? self::tointeger($args[2], 'math.toBaseString: ancho') : 0;
+            $value = self::tointeger($args[0] ?? 0, 'math.toBaseString: valor');
+            $base = self::tointeger($args[1] ?? 10, 'math.toBaseString: base');
             if ($base < 2 || $base > 36 || $width < 0) {
                 throw new InvalidArgumentException('math.toBaseString espera base 2..36 y ancho no negativo.');
             }
             $digits = $value === 0 ? 1 : (int)floor(log(abs((float)$value), $base)) + 1;
-            $this->executionControl->assertGeneratedSize(max($digits, $width) + ($value < 0 ? 1 : 0));
+            $this->executioncontrol->assertgeneratedsize(max($digits, $width) + ($value < 0 ? 1 : 0));
         } else if ($name === 'str.number_format') {
-            $decimals = isset($args[1]) ? self::toInteger($args[1], 'str.number_format: decimales') : 0;
+            $decimals = isset($args[1]) ? self::tointeger($args[1], 'str.number_format: decimales') : 0;
             if ($decimals < 0) {
                 throw new InvalidArgumentException('str.number_format espera un número de decimales no negativo.');
             }
-            $this->executionControl->assertGeneratedSize($decimals + 32);
+            $this->executioncontrol->assertgeneratedsize($decimals + 32);
         } else if ($name === 'str.chunk_split') {
-            $text = self::toString($args[0] ?? '');
-            $chunk = isset($args[1]) ? self::toInteger($args[1], 'str.chunk_split: tamaño') : 76;
-            $ending = self::toString($args[2] ?? "\r\n");
+            $text = self::tostring($args[0] ?? '');
+            $chunk = isset($args[1]) ? self::tointeger($args[1], 'str.chunk_split: tamaño') : 76;
+            $ending = self::tostring($args[2] ?? "\r\n");
             if ($chunk < 1) {
                 throw new InvalidArgumentException('str.chunk_split espera un tamaño de fragmento positivo.');
             }
             $length = strlen($text);
             $size = $length + (int)ceil($length / $chunk) * strlen($ending);
-            $this->executionControl->assertGeneratedSize($size);
+            $this->executioncontrol->assertgeneratedsize($size);
         } else if ($name === 'str.replace' && isset($args[0], $args[1], $args[2]) &&
                 is_string($args[0]) && is_string($args[1]) && is_string($args[2])) {
             $occurrences = $args[0] === '' ? 0 : substr_count($args[2], $args[0]);
             $size = strlen($args[2]) + $occurrences * (strlen($args[1]) - strlen($args[0]));
-            $this->executionControl->assertGeneratedSize(max(0, $size));
+            $this->executioncontrol->assertgeneratedsize(max(0, $size));
         }
     }
 
-    /** Let a package call another named function without exposing interpreter internals. */
-    public function callFunction(string $name, array $args) {
-        return $this->callBuiltin($name, $args);
+    /**
+     * Handles without.
+     *
+     * Let a package call another named function without exposing interpreter internals.
+     */
+    public function callfunction(string $name, array $args) {
+        return $this->callbuiltin($name, $args);
     }
 
-    /** @return array<string, array{format:string,content:string}> */
-    public function getFunctionDataFiles(): array {
-        return $this->dataFiles;
+    /**
+     * Gets function data files.
+     *
+     * @return array<string, array{format:string,content:string}>
+     */
+    public function getfunctiondatafiles(): array {
+        return $this->datafiles;
     }
 
-    public function appendFunctionOutput(string $value): void {
+    /**
+     * Handles append function output.
+     */
+    public function appendfunctionoutput(string $value): void {
         $this->output[] = $value;
     }
 
-    /** Return metadata from the same registry used to dispatch calls. */
-    public function getMetadata(string $section = ''): array|string|null {
+    /**
+     * Handles get metadata.
+     *
+     * Return metadata from the same registry used to dispatch calls.
+     */
+    public function getmetadata(string $section = ''): array|string|null {
         switch ($section) {
             case 'functions':
-                return $this->functionRegistry->names();
+                return $this->functionregistry->names();
             case 'functionHelp':
-                return $this->functionRegistry->help($this->functionLanguage);
+                return $this->functionregistry->help($this->functionlanguage);
             case 'extensions':
-                return $this->functionRegistry->packages();
+                return $this->functionregistry->packages();
             case '':
                 return [
                     'version' => JPSCRIPTER_VERSION,
                     'built_at' => JPSCRIPTER_BUILD_DATE,
-                    'extensions' => count($this->functionRegistry->packages()),
-                    'functions' => count($this->functionRegistry->names()),
+                    'extensions' => count($this->functionregistry->packages()),
+                    'functions' => count($this->functionregistry->names()),
                 ];
             default:
                 return null;
         }
     }
 
-    /** @return string[] */
-    public function getAvailableFunctionNames(): array {
-        return $this->functionRegistry->names();
+    /**
+     * Gets available function names.
+     *
+     * @return string[]
+     */
+    public function getavailablefunctionnames(): array {
+        return $this->functionregistry->names();
     }
 
     /**
@@ -872,7 +1033,7 @@ class JPScripter implements JPScriptFunctionContext {
      * @return mixed Raw PHP result; the expression call boundary normalizes it.
      * @throws Complex_Exception If a non-real number is required to be real.
      */
-    private function invokeInstalledFunction(ReflectionFunctionAbstract $method, array $args, string $name) {
+    private function invokeinstalledfunction(ReflectionFunctionAbstract $method, array $args, string $name) {
         $params = $method->getParameters();
         // Convert Complex arguments to php types if needed.
         foreach ($params as $i => $param) {
@@ -880,7 +1041,9 @@ class JPScripter implements JPScriptFunctionContext {
                 continue;
             }
             $type = $param->getType();
-            if ($args[$i] === null && $type && $type->allowsNull()) { continue; }
+            if ($args[$i] === null && $type && $type->allowsNull()) {
+                continue;
+            }
             $numericdetected = false;
             $integerrequired = false;
             // If type is reflectionUnionType, find named type inside and detect numerics.
@@ -900,7 +1063,7 @@ class JPScripter implements JPScriptFunctionContext {
                 $typename = $type->getName();
                 // If the parameter type is Complex, convert the argument to Complex.
                 if ($typename === 'Complex') {
-                    $args[$i] = $this->toComplexValue($args[$i]);
+                    $args[$i] = $this->tocomplexvalue($args[$i]);
                 }
                 // If the parameter type is number and the argument is Complex, convert to number.
                 if ($typename === 'float' || $typename === 'int') {
@@ -908,23 +1071,26 @@ class JPScripter implements JPScriptFunctionContext {
                     $integerrequired = $typename === 'int';
                 }
                 if ($typename === 'mixed' && $method->isInternal() && $args[$i] instanceof Complex &&
-                        $args[$i]->getIm() == 0) {
+                        $args[$i]->getim() == 0) {
                     $numericdetected = true;
                 }
             }
             // Convert Complex to number.
             if ($integerrequired) {
-                $args[$i] = self::toInteger($args[$i], "{$name}: argumento " . ($i + 1) . " ({$param->getName()})");
+                $args[$i] = self::tointeger($args[$i], "{$name}: argumento " . ($i + 1) . " ({$param->getName()})");
             } else if ($numericdetected) {
                 if ($args[$i] instanceof \Complex) {
-                    $args[$i] = self::toNumber($args[$i]);
+                    $args[$i] = self::tonumber($args[$i]);
                 }
             }
         }
         $callable = $method->getClosure();
         return $callable(...$args);
     }
-    private function ensureComplexLibrary(): void {
+    /**
+     * Ensures complex library.
+     */
+    private function ensurecomplexlibrary(): void {
         if (!class_exists('\Complex') || !class_exists('\Complex')) {
             throw new RuntimeException('Math-Complex no está disponible en este entorno PHP.');
         }
@@ -940,16 +1106,16 @@ class JPScripter implements JPScriptFunctionContext {
      * @param mixed $value Argument for a Complex parameter.
      * @return Complex The argument in the method's required representation.
      */
-    private function toComplexValue($value): \Complex {
-        $this->ensureComplexLibrary();
+    private function tocomplexvalue($value): \Complex {
+        $this->ensurecomplexlibrary();
 
         if ($value instanceof \Complex) {
             return $value;
         }
 
         if (is_array($value)) {
-            $real = self::toNumber($value['real'] ?? $value[0] ?? 0);
-            $imag = self::toNumber($value['imag'] ?? $value[1] ?? 0);
+            $real = self::tonumber($value['real'] ?? $value[0] ?? 0);
+            $imag = self::tonumber($value['imag'] ?? $value[1] ?? 0);
             return new \Complex($real, $imag);
         }
 
@@ -959,6 +1125,6 @@ class JPScripter implements JPScriptFunctionContext {
                 return $parsed;
             }
         }
-        return new \Complex(self::toNumber($value), 0.0);
+        return new \Complex(self::tonumber($value), 0.0);
     }
 }

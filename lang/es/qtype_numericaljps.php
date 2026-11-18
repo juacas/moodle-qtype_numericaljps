@@ -1,4 +1,27 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 $string['pluginname'] = 'Numérico JP Script';
 $string['attemptscriptfailed'] = 'No se pudo iniciar este intento porque JPScript no terminó correctamente: {$a}. No se ha guardado ningún intento. Puedes volver a intentarlo cuando se haya resuelto el problema del script o del tiempo límite.';
 $string['executionlimit'] = 'Límite de ejecución de JPScript';
@@ -71,6 +94,21 @@ $string['event_context_executed_description'] = 'El contexto JPScript {$a->conte
 $string['event_context_error'] = 'Contexto JPScript con error';
 $string['event_context_error_description'] = 'El contexto JPScript {$a->contextid} (versión {$a->version}) se detuvo con error en {$a->milliseconds} ms tras {$a->steps} pasos. Error: {$a->error}';
 $string['privacy:metadata'] = 'Este plugin almacena contextos y ejecuciones de JP Script definidos por el usuario.';
+$string['privacy:metadata:context'] = 'Contextos JPScript creados y propiedad de usuarios.';
+$string['privacy:metadata:context:userid'] = 'El usuario propietario del contexto.';
+$string['privacy:metadata:context:courseid'] = 'El curso en el que se creó el contexto.';
+$string['privacy:metadata:context:name'] = 'El nombre del contexto definido por el usuario.';
+$string['privacy:metadata:context:contextjson'] = 'El script, descripción, adjuntos, variables y definiciones de plots.';
+$string['privacy:metadata:context:timecreated'] = 'Cuándo se creó el contexto.';
+$string['privacy:metadata:context:timemodified'] = 'Cuándo se modificó por última vez el contexto.';
+$string['privacy:metadata:run'] = 'Mediciones de recursos y errores controlados de ejecuciones JPScript.';
+$string['privacy:metadata:run:contextid'] = 'El contexto que se ejecutó.';
+$string['privacy:metadata:run:durationus'] = 'La duración de la ejecución en microsegundos.';
+$string['privacy:metadata:run:steps'] = 'Los pasos de intérprete utilizados.';
+$string['privacy:metadata:run:failed'] = 'Si la ejecución terminó con error.';
+$string['privacy:metadata:run:errormessage'] = 'La descripción controlada del error de ejecución.';
+$string['privacy:metadata:run:timecreated'] = 'Cuándo se registró la ejecución.';
+$string['privacy:pathcontexts'] = 'Contextos JPScript';
 $string['qtype_numericaljps:execjpscripts'] = 'Ejecutar JP Scripts vía servicio web';
 $string['qtype_numericaljps:managecontexts'] = 'Gestionar contextos JP Script';
 $string['jpscontextid'] = 'ID de contexto JP Script';
@@ -380,3 +418,174 @@ $string['jpside_migratenoname'] = 'El plot #{$a} no tiene un atributo name liter
 $string['jpside_migrateinvalidid'] = 'El identificador "{$a->name}" del plot #{$a->index} no es válido. Evite corchetes y caracteres de control.';
 $string['jpside_migrateduplicate'] = 'El identificador "{$a}" está duplicado. Cambie uno de los atributos name.';
 $string['jpside_migrateerror'] = 'No se puede migrar el plot "{$a->name}". {$a->error}';
+$string['jpside_editor_series'] = 'Series';
+$string['jpside_editor_functions'] = 'Funciones';
+$string['jpside_editor_styleaxes'] = 'Estilo y ejes';
+$string['jpside_editor_label'] = 'Etiqueta';
+$string['jpside_editor_xvalues'] = 'Valores X';
+$string['jpside_editor_yvalues'] = 'Valores Y';
+$string['jpside_editor_dataformat'] = 'Formato de datos';
+$string['jpside_editor_shape'] = 'Forma';
+$string['jpside_editor_color'] = 'Color';
+$string['jpside_editor_fill'] = 'Relleno';
+$string['jpside_editor_size'] = 'Tamaño';
+$string['jpside_editor_width'] = 'Grosor';
+$string['jpside_editor_line'] = 'Línea';
+$string['jpside_editor_curve'] = 'Curva';
+$string['jpside_editor_expression'] = 'Expresión';
+$string['jpside_editor_samples'] = 'Muestras';
+$string['jpside_editor_step'] = 'Paso';
+$string['jpside_editor_widthplot'] = 'Ancho';
+$string['jpside_editor_heightplot'] = 'Alto';
+$string['jpside_editor_background'] = 'Fondo';
+$string['jpside_editor_grid'] = 'Cuadrícula';
+$string['jpside_editor_legend'] = 'Leyenda';
+$string['jpside_editor_none'] = 'Ninguna';
+$string['jpside_editor_footer'] = 'Pie';
+$string['jpside_editor_header'] = 'Cabecera';
+$string['jpside_editor_topright'] = 'Arriba a la derecha';
+$string['jpside_editor_aspectratio'] = 'Proporción 1:1';
+$string['jpside_editor_pointlabels'] = 'Etiquetas de puntos';
+$string['jpside_editor_cursorreadout'] = 'Coordenadas del cursor';
+$string['jpside_editor_zoompan'] = 'Zoom y desplazamiento';
+$string['jpside_editor_highlightaxes'] = 'Resaltar ejes';
+$string['jpside_editor_xlabel'] = 'Etiqueta X';
+$string['jpside_editor_ylabel'] = 'Etiqueta Y';
+$string['jpside_editor_font'] = 'Fuente';
+$string['jpside_editor_labelcolor'] = 'Color etiquetas';
+$string['jpside_editor_opacity'] = 'Opacidad';
+$string['jpside_editor_view'] = 'Vista';
+$string['jpside_editor_scaleview'] = 'Escala y encuadre';
+$string['jpside_editor_gridzoom'] = 'Cuadrícula y zoom';
+$string['jpside_editor_axes'] = 'Ejes';
+$string['jpside_editor_highlightedaxes'] = 'Ejes resaltados';
+$string['jpside_editor_margins'] = 'Márgenes';
+$string['jpside_editor_inlineseries'] = 'Serie inline';
+$string['jpside_editor_pointseries'] = 'Serie de puntos';
+$string['jpside_editor_xypoints'] = 'Puntos XY';
+$string['jpside_editor_xyarrays'] = 'Arrays X/Y';
+$string['jpside_editor_point'] = 'Punto';
+$string['jpside_editor_attributes'] = 'Atributos';
+$string['jpside_editor_definitions'] = 'Definiciones';
+$string['jpside_editor_availabledefinitions'] = 'Definiciones disponibles';
+$string['jpside_editor_close'] = 'Cerrar';
+$string['jpside_editor_cancel'] = 'Cancelar';
+$string['jpside_editor_apply'] = 'Aplicar';
+$string['jpside_editor_from'] = 'Desde';
+$string['jpside_editor_to'] = 'Hasta';
+$string['jpside_editor_externalurl'] = 'URL externo';
+$string['jpside_editor_externalpage'] = 'Página externa';
+$string['jpside_editor_urlparams'] = 'Parámetros de URL';
+$string['jpside_editor_keyvalue'] = 'Clave / valor';
+$string['jpside_editor_object'] = 'Objeto';
+$string['jpside_editor_title'] = 'Título';
+$string['jpside_editor_ratio'] = 'Proporción';
+$string['jpside_editor_url'] = 'URL';
+$string['jpside_editor_literalvalue'] = 'Valor literal';
+$string['jpside_editor_literalurl'] = 'URL literal';
+$string['jpside_editor_objectsource'] = 'Origen del objeto';
+$string['jpside_editor_inlineobject'] = 'Objeto inline';
+$string['jpside_editor_currentobject'] = 'Objeto actual';
+$string['jpside_editor_currentvalue'] = 'Valor actual';
+$string['jpside_editor_unavailablevariable'] = 'Variable no disponible';
+$string['jpside_editor_parameter'] = 'Parámetro';
+$string['jpside_editor_queryparameter'] = 'Parámetro de consulta';
+$string['jpside_editor_edit'] = 'Editar';
+$string['jpside_editor_delete'] = 'Eliminar';
+$string['jpside_editor_alpha'] = 'Alfa';
+$string['jpside_editor_selectvariable'] = 'Selecciona una variable';
+$string['jpside_editor_function'] = 'Función';
+$string['jpside_editor_help'] = 'Ayuda';
+$string['jpside_editor_seriesnumber'] = 'Serie {$a}';
+$string['jpside_editor_functionnumber'] = 'Función {$a}';
+$string['jpside_editor_urleditortitle'] = 'Editor de URL externo';
+$string['jpside_editor_deleteparameter'] = 'Eliminar parámetro';
+$string['jpside_editor_functiondefinitionshint'] = 'Puedes llamar estas funciones desde la expresión de cada plot.';
+$string['jpside_editor_nofunctiondefinitions'] = 'No hay funciones JPScript convertibles disponibles para este plot.';
+$string['jpside_editor_mathjsdefinitions'] = 'Definiciones Math.js';
+$string['jpside_editor_help_label'] = 'Nombre que aparece en la leyenda. Admite LaTeX entre \\( y \\). Las etiquetas de puntos se mantienen junto a cada punto.';
+$string['jpside_editor_help_xvalues'] = 'Vector de coordenadas horizontales. Elige un array de output_vars o conserva la serie inline.';
+$string['jpside_editor_help_yvalues'] = 'Vector de coordenadas verticales. Elige un array de output_vars o conserva la serie inline.';
+$string['jpside_editor_help_dataformat'] = 'Edita pares X/Y como puntos con atributos o como dos vectores. Solo se dibuja el formato activo.';
+$string['jpside_editor_help_shape'] = 'Símbolo o forma con la que se dibuja esta serie.';
+$string['jpside_editor_help_color'] = 'Color del trazo. El control Alfa ajusta la transparencia; también acepta valores CSS.';
+$string['jpside_editor_help_fill'] = 'Color interior de los puntos o del área cerrada. El control Alfa ajusta la transparencia.';
+$string['jpside_editor_help_size'] = 'Tamaño de los puntos en píxeles.';
+$string['jpside_editor_help_width'] = 'Grosor del trazo en píxeles.';
+$string['jpside_editor_help_line'] = 'Patrón de línea: continua, discontinua, punteada o punto y raya.';
+$string['jpside_editor_help_curve'] = 'Interpolación usada para unir los puntos de una serie de segmentos.';
+$string['jpside_editor_help_expression'] = 'Expresión matemática en x, por ejemplo sin(x).';
+$string['jpside_editor_help_samples'] = 'Sin Paso, es el número de puntos. Con Paso, limita el máximo de puntos calculados. El máximo de seguridad es 20000.';
+$string['jpside_editor_help_step'] = 'Separación exacta entre puntos. Si se define, tiene prioridad sobre Muestras; Muestras solo limita el máximo de puntos.';
+$string['jpside_editor_help_widthplot'] = 'Ancho del plot en píxeles o auto para adaptarse al contenedor.';
+$string['jpside_editor_help_heightplot'] = 'Alto del plot en píxeles o auto para adaptarse al contenedor.';
+$string['jpside_editor_help_background'] = 'Color de fondo de la gráfica.';
+$string['jpside_editor_help_grid'] = 'Muestra u oculta las líneas de la cuadrícula.';
+$string['jpside_editor_help_legend'] = 'Muestra las etiquetas de las series y funciones en una caja situada en la posición elegida.';
+$string['jpside_editor_help_autoscalex'] = 'Calcula el encuadre horizontal inicial desde los datos. Desactívala para fijar el encuadre inicial X; los límites siguen restringiendo el zoom y el desplazamiento.';
+$string['jpside_editor_help_autoscaley'] = 'Calcula el encuadre vertical inicial desde los datos. Desactívala para fijar el encuadre inicial Y; los límites siguen restringiendo el zoom y el desplazamiento.';
+$string['jpside_editor_help_aspectratio'] = 'Usa la misma escala visual por unidad en ambos ejes.';
+$string['jpside_editor_help_pointlabels'] = 'Muestra las etiquetas de los puntos cuando están definidas.';
+$string['jpside_editor_help_cursorreadout'] = 'Muestra las coordenadas bajo el puntero.';
+$string['jpside_editor_help_zoompan'] = 'Rueda: escala Y; Shift+rueda: escala X. Pellizco horizontal: escala X; pellizco vertical: escala Y. Arrastra para desplazar la vista.';
+$string['jpside_editor_help_highlightaxes'] = 'Destaca las líneas X=0 e Y=0.';
+$string['jpside_editor_help_axisstyle'] = 'Ejes en el marco o ejes con flechas que cruzan el origen.';
+$string['jpside_editor_help_xlabel'] = 'Texto del eje horizontal. Admite LaTeX entre \\( y \\), por ejemplo \\(t\\;(\\mathrm{ms})\\).';
+$string['jpside_editor_help_ylabel'] = 'Texto del eje vertical. Admite LaTeX entre \\( y \\), por ejemplo \\(s(t)/A_0\\).';
+$string['jpside_editor_help_font'] = 'Fuente CSS para etiquetas y valores de los ejes.';
+$string['jpside_editor_help_labelcolor'] = 'Color del texto de etiquetas y valores de los ejes.';
+$string['jpside_editor_help_opacity'] = 'Opacidad de los ejes resaltados entre 0 y 1.';
+$string['jpside_editor_help_margintop'] = 'Margen superior del área de dibujo en píxeles.';
+$string['jpside_editor_help_marginright'] = 'Margen derecho del área de dibujo en píxeles.';
+$string['jpside_editor_help_marginbottom'] = 'Margen inferior del área de dibujo en píxeles.';
+$string['jpside_editor_help_marginleft'] = 'Margen izquierdo del área de dibujo en píxeles.';
+$string['jpside_editor_help_limitsx'] = 'Límite del eje X; acepta un número o una fecha ISO 8601, por ejemplo 2026-10-19.';
+$string['jpside_editor_help_limitsy'] = 'Límite del eje Y. El encuadre inicial fija la vista al abrir; los límites restringen el zoom y desplazamiento.';
+$string['jpside_editor_help_domainx'] = 'Intervalo de X donde se evalúa la función; admite valores negativos. Deja ambos extremos vacíos para usar todos los valores visibles.';
+$string['jpside_editor_help_domain'] = 'Intervalo de valores del elemento indicado.';
+$string['jpside_editor_help_gridstep'] = 'Separación entre líneas de la cuadrícula en unidades de datos.';
+$string['jpside_editor_help_zoomlimits'] = 'Escala mínima o máxima permitida durante el zoom.';
+$string['jpside_editor_help_generic'] = 'Configura esta propiedad de MathPlotWidget.';
+$string['jpside_editor_autoscalex'] = 'Escala automática X';
+$string['jpside_editor_autoscaley'] = 'Escala automática Y';
+$string['jpside_editor_domainx'] = 'Dominio X';
+$string['jpside_editor_domainy'] = 'Dominio Y';
+$string['jpside_editor_limitsx'] = 'Límites X';
+$string['jpside_editor_limitsy'] = 'Límites Y';
+$string['jpside_editor_zoomlimits'] = 'Límites de zoom';
+$string['jpside_editor_gridstep'] = 'Paso cuadrícula';
+$string['jpside_editor_auto'] = 'Auto';
+$string['jpside_editor_frame'] = 'Marco';
+$string['jpside_editor_arrow'] = 'Flecha';
+$string['jpside_editor_solid'] = 'Continua';
+$string['jpside_editor_dashed'] = 'Discontinua';
+$string['jpside_editor_dotted'] = 'Punteada';
+$string['jpside_editor_linear'] = 'Lineal';
+$string['jpside_editor_basis'] = 'Base';
+$string['jpside_editor_cardinal'] = 'Cardinal';
+$string['jpside_editor_monotone'] = 'Monótona';
+$string['jpside_editor_natural'] = 'Natural';
+$string['jpside_editor_stepbefore'] = 'Escalón anterior';
+$string['jpside_editor_stepafter'] = 'Escalón posterior';
+$string['jpside_editor_circle'] = 'Círculo';
+$string['jpside_editor_square'] = 'Cuadrado';
+$string['jpside_editor_triangle'] = 'Triángulo';
+$string['jpside_editor_cross'] = 'Cruz';
+$string['jpside_editor_sample'] = 'Muestra';
+$string['jpside_editor_segment'] = 'Segmento';
+$string['jpside_editor_crossx'] = 'Marca X';
+$string['jpside_editor_margintop'] = 'Arriba';
+$string['jpside_editor_marginright'] = 'Derecha';
+$string['jpside_editor_marginbottom'] = 'Abajo';
+$string['jpside_editor_marginleft'] = 'Izquierda';
+$string['jpside_editor_help_mathvariables'] = 'Los valores literales admiten expresiones Math.js y variables escalares del contexto, por ejemplo 5*Ts. Usa x como variable independiente.';
+$string['jpside_editor_choosecolor'] = 'Elegir color de {$a}';
+$string['jpside_editor_alphafor'] = 'Alfa de {$a}';
+$string['jpside_editor_help_literalexpression'] = 'Los valores literales admiten expresiones Math.js y variables escalares del contexto, por ejemplo Ac / 2. El selector puede insertar una referencia directa a una variable.';
+$string['jpside_editor_inlinejsonvalues'] = 'Array JSON de valores';
+$string['jpside_editor_help_inlinevalues'] = 'Array JSON inline. Se conserva mientras seleccionas temporalmente una variable.';
+$string['jpside_editor_help_pointlabel'] = 'Etiqueta opcional del punto.';
+$string['jpside_editor_help_pointattributes'] = 'Objeto JSON con atributos adicionales del punto.';
+$string['jpside_editor_help_pointcoordinate'] = 'Coordenada {$a} de este punto.';
+$string['jpside_editor_pointattributesnumber'] = 'Atributos del punto {$a}';
+$string['jpside_editor_pointattributesinvalid'] = 'Se esperaba un objeto JSON sin las propiedades x, y ni label.';

@@ -1,4 +1,4 @@
-import {normalizeFigure} from './figure';
+import {normalizeFigure} from '../../charteditor/src/figure';
 
 describe('normalizeFigure', () => {
   test('creates a safe empty figure', () => {

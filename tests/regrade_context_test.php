@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
@@ -16,11 +24,20 @@ require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
 require_once($CFG->dirroot . '/question/type/majpscript/question.php');
 
 /**
+ *
  * Context edits must be applied when a quiz attempt is regraded.
  *
  * @package qtype_numericaljps
+ *
+ *
+ * @copyright 2026 Juan Pablo de Castro
+ *
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
+    /**
+     * Create and persist the JPScript context used by the fixture questions.
+     */
     private function make_context(): jpscontext {
         global $USER;
         $context = new jpscontext();
@@ -29,6 +46,9 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         return jpscontextmanager::store_as_new_version($context, $USER, SITEID);
     }
 
+    /**
+     * Create a numerical question bound to the supplied context.
+     */
     private function make_numerical_question(int $contextid): \qtype_numericaljps_question {
         $question = \test_question_maker::make_question('numericaljps', 'pi');
         $question->jpscontextid = $contextid;
@@ -37,6 +57,9 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         return $question;
     }
 
+    /**
+     * Create a MAJPScript question containing the supplied numerical question.
+     */
     private function make_embedded_question(int $contextid): \qtype_majpscript_question {
         $question = new \qtype_majpscript_question();
         \test_question_maker::initialise_a_question($question);
@@ -50,7 +73,13 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         return $question;
     }
 
-    /** Regrading the same Moodle question version uses the edited context for grading. */
+    /**
+     * Verify regrading after editing the context used by the same question version.
+     *
+     * The attempt first stores values from the original context. After the context
+     * changes, regrading must rebuild the snapshot and grade with the edited values
+     * while retaining the identity of the Moodle question version.
+     */
     public function test_numerical_context_edit_regrades_answer(): void {
         global $USER;
         $context = $this->make_context();
@@ -75,7 +104,13 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         $this->assertStringContainsString('2.5', $this->get_question_attempt()->get_question_summary());
     }
 
-    /** Embedded numerical questions receive the refreshed root snapshot too. */
+    /**
+     * Verify that embedded Numerical JPScript questions receive a refreshed snapshot.
+     *
+     * This covers the MAJPScript-style path where a root question owns the context
+     * and nested numerical subquestions consume its values. Regrading must propagate
+     * the new root snapshot to every embedded question instead of using stale data.
+     */
     public function test_embedded_context_edit_regrades_answer(): void {
         global $USER;
         $context = $this->make_context();
@@ -98,7 +133,13 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         $this->assertStringContainsString('2.5', $this->get_question_attempt()->get_question_summary());
     }
 
-    /** A newly selected context can start at version one and must still replace the old values. */
+    /**
+     * Verify regrading after selecting a different context with a lower version number.
+     *
+     * Snapshot replacement is determined by context identity as well as version. A
+     * newly selected UUID at version one must replace values from an older context
+     * even when that previous context had reached a higher version.
+     */
     public function test_context_id_change_regrades_answer(): void {
         global $USER;
         $oldcontext = $this->make_context();

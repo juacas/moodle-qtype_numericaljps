@@ -8,15 +8,14 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps\local;
 
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Finish JPScript initialisation after Moodle has persisted a question usage.
@@ -26,6 +25,8 @@ defined('MOODLE_INTERNAL') || die();
  * populated as built-in variable for the JPScript as "attemptid" and "attemptstepid".
  *
  * @package qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class attempt_initializer {
     /**

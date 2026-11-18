@@ -1,14 +1,56 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-require_once __DIR__ . '/JPScripter.php';
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-/** Evaluates the deliberately small, context-free JPScript answer-expression language. */
+// Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
+// phpcs:disable moodle.Files.MoodleInternal
+
+require_once(__DIR__ . '/JPScripter.php');
+
+/**
+ * Describes the jpscript answer expression.
+ *
+ * Evaluates the deliberately small, context-free JPScript answer-expression language.
+ */
 final class JPScriptAnswerExpression {
+    /**
+     * Defines the max_input_length value.
+     */
     public const MAX_INPUT_LENGTH = 250;
+    /**
+     * Defines the max_steps value.
+     */
     public const MAX_STEPS = 100;
+    /**
+     * Defines the max_generated_size value.
+     */
     public const MAX_GENERATED_SIZE = 250;
 
-    /** Evaluate text without the leading '=' and return a scalar runtime value. */
+    /**
+     * Handles evaluate.
+     *
+     * Evaluate text without the leading '=' and return a scalar runtime value.
+     */
     public static function evaluate(string $expression) {
         if (self::length($expression) > self::MAX_INPUT_LENGTH - 1) {
             throw new InvalidArgumentException('La expresión no puede superar 250 caracteres.');
@@ -23,7 +65,7 @@ final class JPScriptAnswerExpression {
 
         try {
             $parser = new Parser(new Lexer($expression));
-            $program = $parser->parseProgram();
+            $program = $parser->parseprogram();
         } catch (Throwable $error) {
             throw new InvalidArgumentException('Sintaxis de expresión no válida: ' . $error->getMessage(), 0, $error);
         }
@@ -33,32 +75,36 @@ final class JPScriptAnswerExpression {
 
         $registry = JPScriptDefaultFunctionPackages::registry();
         $nodes = 0;
-        self::validateNode($program[0]['expr'], $registry, $nodes);
-        // execStmt consumes one step in addition to the expression nodes.
+        self::validatenode($program[0]['expr'], $registry, $nodes);
+        // ExecStmt consumes one step in addition to the expression nodes.
         if ($nodes + 1 > self::MAX_STEPS) {
             throw new InvalidArgumentException('La expresión supera el límite de 100 pasos.');
         }
 
         $output = [];
         $environment = new Environment([]);
-        $control = JPScriptExecutionControl::fromLimits(
+        $control = JPScriptExecutionControl::fromlimits(
             self::MAX_STEPS,
             null,
             1.0,
             self::MAX_GENERATED_SIZE
         );
         $runtime = new JPScripter($environment, $output, $control, [], $registry);
-        $runtime->execProgram($program);
-        $result = $runtime->getLastEvalResult();
+        $runtime->execprogram($program);
+        $result = $runtime->getlastevalresult();
         if (is_array($result) || is_object($result) && !$result instanceof Complex || $result === null) {
             throw new InvalidArgumentException('La expresión debe producir un valor escalar.');
         }
-        $control->assertValueWithinLimits($result);
+        $control->assertvaluewithinlimits($result);
         return $result;
     }
 
-    /** Evaluate a complete response beginning with '='. */
-    public static function evaluateResponse(string $response) {
+    /**
+     * Handles evaluate response.
+     *
+     * Evaluate a complete response beginning with '='.
+     */
+    public static function evaluateresponse(string $response) {
         if (self::length($response) > self::MAX_INPUT_LENGTH) {
             throw new InvalidArgumentException('La respuesta no puede superar 250 caracteres.');
         }
@@ -69,14 +115,20 @@ final class JPScriptAnswerExpression {
         return self::evaluate(substr($trimmed, 1));
     }
 
-    public static function toText($value): string {
+    /**
+     * Handles to text.
+     */
+    public static function totext($value): string {
         if (is_bool($value)) {
             return $value ? 'true' : 'false';
         }
-        return JPScripter::toString($value);
+        return JPScripter::tostring($value);
     }
 
-    private static function validateNode(array $node, JPScriptFunctionRegistry $registry, int &$nodes): void {
+    /**
+     * Validates node.
+     */
+    private static function validatenode(array $node, JPScriptFunctionRegistry $registry, int &$nodes): void {
         $nodes++;
         $type = $node['type'] ?? '';
         switch ($type) {
@@ -87,22 +139,22 @@ final class JPScriptAnswerExpression {
                 }
                 return;
             case 'unary':
-                self::validateNode($node['expr'], $registry, $nodes);
+                self::validatenode($node['expr'], $registry, $nodes);
                 return;
             case 'binary':
-                self::validateNode($node['left'], $registry, $nodes);
-                self::validateNode($node['right'], $registry, $nodes);
+                self::validatenode($node['left'], $registry, $nodes);
+                self::validatenode($node['right'], $registry, $nodes);
                 return;
             case 'call':
                 $name = (string)($node['name'] ?? '');
-                if (!$registry->isAllowedInAnswerExpression($name)) {
-                    $reason = $registry->answerExpressionReason($name);
+                if (!$registry->isallowedinanswerexpression($name)) {
+                    $reason = $registry->answerexpressionreason($name);
                     throw new InvalidArgumentException($reason !== ''
                         ? "La función {$name} no se permite en respuestas: {$reason}"
                         : "La función {$name} no está disponible en respuestas.");
                 }
                 foreach ($node['args'] as $argument) {
-                    self::validateNode($argument, $registry, $nodes);
+                    self::validatenode($argument, $registry, $nodes);
                 }
                 return;
             case 'arrayLiteral':
@@ -117,6 +169,9 @@ final class JPScriptAnswerExpression {
         }
     }
 
+    /**
+     * Handles length.
+     */
     private static function length(string $value): int {
         return function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
     }

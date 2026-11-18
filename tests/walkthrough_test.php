@@ -27,21 +27,34 @@ require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
 
 
 /**
+ *
  * Unit tests for the numericaljps question type.
  *
  * @package    qtype_numericaljps
  * @copyright  2011 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
  */
 final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
+    /**
+     * Exercise a currency question through Moodle's interactive behaviour.
+     *
+     * The fixture treats the dollar sign as a unit with multiplier 1 and places
+     * it before the numeric value. The walkthrough verifies the complete state
+     * transition sequence: an empty submission is invalid, non-numeric text is
+     * rejected with the numerical validation message, and `$1332` is accepted
+     * as the fully correct response. It also checks that no hint or feedback is
+     * exposed before grading and that Moodle stores the currency response in
+     * the attempt summary without losing its prefix.
+     */
     public function test_interactive_currency(): void {
 
-        // Create a gapselect question.
+        // Create a Numerical JPScript question whose dollar sign is a left-side unit.
         $q = \test_question_maker::make_question('numericaljps', 'currency');
-        $q->hints = array(
+        $q->hints = [
             new question_hint(1, 'This is the first hint.', FORMAT_HTML),
             new question_hint(2, 'This is the second hint.', FORMAT_HTML),
-        );
+        ];
         $this->start_attempt_at_question($q, 'interactive', 3);
 
         // Check the initial state.
@@ -56,7 +69,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_no_hint_visible_expectation());
 
         // Submit blank.
-        $this->process_submission(array('-submit' => 1, 'answer' => ''));
+        $this->process_submission(['-submit' => 1, 'answer' => '']);
 
         // Verify.
         $this->check_current_state(question_state::$invalid);
@@ -69,8 +82,8 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_does_not_contain_try_again_button_expectation(),
                 $this->get_no_hint_visible_expectation());
 
-        // Sumit something that does not look liek a number.
-        $this->process_submission(array('-submit' => 1, 'answer' => 'newt'));
+        // Submit something that does not look like a number.
+        $this->process_submission(['-submit' => 1, 'answer' => 'newt']);
 
         // Verify.
         $this->check_current_state(question_state::$invalid);
@@ -86,7 +99,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_no_hint_visible_expectation());
 
         // Now get it right.
-        $this->process_submission(array('-submit' => 1, 'answer' => '$1332'));
+        $this->process_submission(['-submit' => 1, 'answer' => '$1332']);
 
         // Verify.
         $this->check_current_state(question_state::$gradedright);
@@ -101,9 +114,18 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->quba->get_response_summary($this->slot));
     }
 
+    /**
+     * Exercise a currency question through Moodle's deferred-feedback behaviour.
+     *
+     * Unlike interactive behaviour, an empty response remains in the todo state
+     * until the whole attempt is finished. The test then submits malformed
+     * currency text and checks numerical validation before supplying the valid
+     * dollar-prefixed result. It confirms that validation, grading and response
+     * summaries use the same currency-unit rules in deferred quiz attempts.
+     */
     public function test_deferredfeedback_currency(): void {
 
-        // Create a gapselect question.
+        // Create a Numerical JPScript question whose dollar sign is a left-side unit.
         $q = \test_question_maker::make_question('numericaljps', 'currency');
         $this->start_attempt_at_question($q, 'deferredfeedback', 3);
 
@@ -118,7 +140,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_no_hint_visible_expectation());
 
         // Submit blank.
-        $this->process_submission(array('answer' => ''));
+        $this->process_submission(['answer' => '']);
 
         // Verify.
         $this->check_current_state(question_state::$todo);
@@ -130,8 +152,8 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_does_not_contain_try_again_button_expectation(),
                 $this->get_no_hint_visible_expectation());
 
-        // Sumit something that does not look like a number.
-        $this->process_submission(array('answer' => '$newt'));
+        // Submit something that does not look like a number.
+        $this->process_submission(['answer' => '$newt']);
 
         // Verify.
         $this->check_current_state(question_state::$invalid);
@@ -146,7 +168,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_no_hint_visible_expectation());
 
         // Now put in the right answer but without a unit.
-        $this->process_submission(array('answer' => '1332'));
+        $this->process_submission(['answer' => '1332']);
 
         $this->check_current_state(question_state::$complete);
         $this->check_current_mark(null);
@@ -175,16 +197,23 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     // Todo. Test validation if you try to type a unit into a question that does
     // not expect one.
 
+    /**
+     * Verify a unit-bearing answer through deferred-feedback state transitions.
+     *
+     * This test exercises Moodle question-engine state transitions for a complete attempt using the concrete fixture
+     * values below.
+     * Its assertions protect against behaviour plugins changing validation, grading or feedback timing.
+     */
     public function test_deferredfeedback_unit(): void {
 
         // Create a gapselect question.
         $q = \test_question_maker::make_question('numericaljps', 'unit');
         $this->start_attempt_at_question($q, 'deferredfeedback', 1);
 
-        $unitchoices = array(
+        $unitchoices = [
             'm' => 'm',
             'cm' => 'cm',
-        );
+        ];
 
         // Check the initial state.
         $this->check_current_state(question_state::$todo);
@@ -199,7 +228,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_contains_select_expectation('unit', $unitchoices, null, true));
 
         // Submit blank.
-        $this->process_submission(array('answer' => ''));
+        $this->process_submission(['answer' => '']);
 
         // Verify.
         $this->check_current_state(question_state::$todo);
@@ -214,7 +243,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_contains_select_expectation('unit', $unitchoices, null, true));
 
         // Sumit something that does not look like a number, but with a unit.
-        $this->process_submission(array('answer' => 'newt', 'unit' => 'cm'));
+        $this->process_submission(['answer' => 'newt', 'unit' => 'cm']);
 
         // Verify.
         $this->check_current_state(question_state::$invalid);
@@ -231,7 +260,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_contains_select_expectation('unit', $unitchoices, 'cm', true));
 
         // Now put in the right answer but without a unit.
-        $this->process_submission(array('answer' => '1.25', 'unit' => ''));
+        $this->process_submission(['answer' => '1.25', 'unit' => '']);
 
         $this->check_current_state(question_state::$invalid);
         $this->check_current_mark(null);
@@ -247,7 +276,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
                 $this->get_contains_select_expectation('unit', $unitchoices, '', true));
 
         // Now put in the right answer with a unit.
-        $this->process_submission(array('answer' => '1.25', 'unit' => 'm'));
+        $this->process_submission(['answer' => '1.25', 'unit' => 'm']);
 
         $this->check_current_state(question_state::$complete);
         $this->check_current_mark(null);

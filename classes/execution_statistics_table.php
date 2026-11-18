@@ -1,17 +1,44 @@
 <?php
 // This file is part of Moodle - http://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
 namespace qtype_numericaljps;
 
-defined('MOODLE_INTERNAL') || die();
 
-/** One sortable, paginated Moodle table for saved JPScript execution metrics. */
+/**
+ * Describes the execution statistics table.
+ *
+ * One sortable, paginated Moodle table for saved JPScript execution metrics.
+ */
 final class execution_statistics_table extends \core_table\sql_table {
     /** @var array<int, array<int, string>> Courses for rows on the current page. */
     private array $courses = [];
     /** @var string Page from which execution statistics were opened. */
     private string $origin;
 
+    /**
+     * Handles construct.
+     */
     public function __construct(\moodle_url $url, string $origin = 'reports') {
         global $DB;
         $this->origin = $origin === 'settings' ? 'settings' : 'reports';
@@ -47,16 +74,26 @@ final class execution_statistics_table extends \core_table\sql_table {
     }
 
     #[\Override]
+    /**
+     * Handles query db.
+     */
     public function query_db($pagesize, $useinitialsbar = true) {
         parent::query_db($pagesize, false);
         $this->courses = execution_statistics::courses_for_contexts(array_keys($this->rawdata ?? []));
     }
 
-    /** IDs available for the standard context-card dialog. */
+    /**
+     * Handles context ids.
+     *
+     * IDs available for the standard context-card dialog.
+     */
     public function context_ids(): array {
         return array_map('intval', array_keys($this->rawdata ?? []));
     }
 
+    /**
+     * Handles col context.
+     */
     public function col_context(\stdClass $row): string {
         $button = \html_writer::tag('button', s($row->context), [
             'type' => 'button', 'class' => 'btn btn-link p-0',
@@ -68,11 +105,17 @@ final class execution_statistics_table extends \core_table\sql_table {
                 ['class' => 'text-muted']);
     }
 
+    /**
+     * Handles col owner.
+     */
     public function col_owner(\stdClass $row): string {
         return \html_writer::link(new \moodle_url('/user/profile.php', ['id' => (int)$row->userid]),
             s(fullname($row)));
     }
 
+    /**
+     * Handles col courses.
+     */
     public function col_courses(\stdClass $row): string {
         $links = [];
         foreach ($this->courses[(int)$row->id] ?? [] as $courseid => $name) {
@@ -81,6 +124,9 @@ final class execution_statistics_table extends \core_table\sql_table {
         return $links ? implode(\html_writer::empty_tag('br'), $links) : '—';
     }
 
+    /**
+     * Handles col runs.
+     */
     public function col_runs(\stdClass $row): string {
         $params = [
             'contextid' => (int)$row->id,
@@ -94,6 +140,9 @@ final class execution_statistics_table extends \core_table\sql_table {
         ]);
     }
 
+    /**
+     * Handles col failures.
+     */
     public function col_failures(\stdClass $row): string {
         $failures = (int)$row->failures;
         if ($failures === 0) {
@@ -113,22 +162,37 @@ final class execution_statistics_table extends \core_table\sql_table {
         ]);
     }
 
+    /**
+     * Handles milliseconds.
+     */
     private static function milliseconds($value): string {
         return format_float((float)$value / 1000, 3) . ' ms';
     }
 
+    /**
+     * Handles col mintime.
+     */
     public function col_mintime(\stdClass $row): string {
         return self::milliseconds($row->mintime);
     }
 
+    /**
+     * Handles col avgtime.
+     */
     public function col_avgtime(\stdClass $row): string {
         return self::milliseconds($row->avgtime);
     }
 
+    /**
+     * Handles col maxtime.
+     */
     public function col_maxtime(\stdClass $row): string {
         return self::milliseconds($row->maxtime);
     }
 
+    /**
+     * Handles col avgsteps.
+     */
     public function col_avgsteps(\stdClass $row): string {
         return format_float((float)$row->avgsteps, 1);
     }

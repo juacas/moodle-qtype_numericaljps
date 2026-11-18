@@ -1,12 +1,38 @@
 <?php
 // This file is part of Moodle - http://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
-defined('MOODLE_INTERNAL') || die();
-
-/** Statistics must reflect all saved-context executions and concurrent-safe event rows. */
+/**
+ *  Statistics must reflect all saved-context executions and concurrent-safe event rows.
+ *
+ * @copyright 2026 Juan Pablo de Castro
+ *
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
+ * @package qtype_numericaljps
+ */
 final class execution_statistics_test extends \advanced_testcase {
+    /**
+     * Verify runner records a saved context execution.
+     *
+     * This test exercises execution measurement storage, retention, ranking and course attribution using the concrete
+     * fixture values below.
+     * Its assertions protect against administrative reports omitting runs or retaining records beyond policy.
+     */
     public function test_runner_records_a_saved_context_execution(): void {
         global $DB;
         $this->resetAfterTest();
@@ -57,6 +83,13 @@ final class execution_statistics_test extends \advanced_testcase {
         $sink->close();
     }
 
+    /**
+     * Verify log can be disabled and expired measurements are purged.
+     *
+     * This test exercises execution measurement storage, retention, ranking and course attribution using the concrete
+     * fixture values below.
+     * Its assertions protect against administrative reports omitting runs or retaining records beyond policy.
+     */
     public function test_log_can_be_disabled_and_expired_measurements_are_purged(): void {
         global $DB;
         $this->resetAfterTest();
@@ -88,6 +121,13 @@ final class execution_statistics_test extends \advanced_testcase {
         $sink->close();
     }
 
+    /**
+     * Verify rankings and context deletion.
+     *
+     * This test exercises execution measurement storage, retention, ranking and course attribution using the concrete
+     * fixture values below.
+     * Its assertions protect against administrative reports omitting runs or retaining records beyond policy.
+     */
     public function test_rankings_and_context_deletion(): void {
         global $DB, $PAGE;
         $this->resetAfterTest();
@@ -137,6 +177,13 @@ final class execution_statistics_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists('qtype_numericaljps_run', ['contextid' => $first->id]));
     }
 
+    /**
+     * Verify courses come from linked questions.
+     *
+     * This test exercises execution measurement storage, retention, ranking and course attribution using the concrete
+     * fixture values below.
+     * Its assertions protect against administrative reports omitting runs or retaining records beyond policy.
+     */
     public function test_courses_come_from_linked_questions(): void {
         global $DB, $USER;
         $this->resetAfterTest();

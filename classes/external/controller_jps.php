@@ -115,8 +115,14 @@ class controller_jps extends external_api {
      */
     public static function get_jpscontexts_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'courseid' => new external_value(PARAM_INT, 'Course id', VALUE_OPTIONAL, null, NULL_ALLOWED),
-            'selected' => new external_value(PARAM_ALPHANUM, 'Selected context id to include in list', VALUE_OPTIONAL, null, NULL_ALLOWED),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
+            'selected' => new external_value(
+                PARAM_ALPHANUM,
+                'Selected context id to include in list',
+                VALUE_OPTIONAL,
+                null,
+                NULL_ALLOWED
+            ),
         ]);
     }
 
@@ -208,7 +214,11 @@ class controller_jps extends external_api {
         }
         return self::saved_context_json($jpscontext);
     }
-    /** Include current usage metadata and a non-blocking advisory after saving. */
+    /**
+     * Handles saved context json.
+     *
+     * Include current usage metadata and a non-blocking advisory after saving.
+     */
     private static function saved_context_json(jpscontext $ctx): string {
         $current = jps_context_service::load((int)$ctx->id, true);
         $data = json_decode($ctx->to_json(), false, 512, JSON_THROW_ON_ERROR);
@@ -260,7 +270,11 @@ class controller_jps extends external_api {
         ]);
     }
 
-    /** Parameters shared by collection detail calls. */
+    /**
+     * Handles collection item parameters.
+     *
+     * Parameters shared by collection detail calls.
+     */
     public static function collection_item_parameters(): external_function_parameters {
         return new external_function_parameters([
             'id' => new external_value(PARAM_INT, 'Context id'),
@@ -268,7 +282,11 @@ class controller_jps extends external_api {
         ]);
     }
 
-    /** Validate capability and ownership before returning collection details. */
+    /**
+     * Handles owned context.
+     *
+     * Validate capability and ownership before returning collection details.
+     */
     private static function owned_context(int $id, int $courseid): jpscontext {
         global $USER;
         $coursecontext = $courseid ? context_course::instance($courseid) : system::instance();
@@ -281,13 +299,20 @@ class controller_jps extends external_api {
         return $ctx;
     }
 
-    /** List the current user's contexts with sortable metadata. */
+    /**
+     * Handles get jpscontext collection parameters.
+     *
+     * List the current user's contexts with sortable metadata.
+     */
     public static function get_jpscontext_collection_parameters(): external_function_parameters {
         return new external_function_parameters([
             'courseid' => new external_value(PARAM_INT, 'Course id'),
         ]);
     }
 
+    /**
+     * Gets jpscontext collection.
+     */
     public static function get_jpscontext_collection(int $courseid): string {
         global $USER;
         self::validate_parameters(self::get_jpscontext_collection_parameters(), ['courseid' => $courseid]);
@@ -297,49 +322,77 @@ class controller_jps extends external_api {
         return json_encode(jps_context_service::collection((int)$USER->id), JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * Gets jpscontext collection returns.
+     */
     public static function get_jpscontext_collection_returns(): external_description {
         return new external_value(PARAM_RAW, 'Collection metadata as JSON');
     }
 
+    /**
+     * Gets jpscontext usages parameters.
+     */
     public static function get_jpscontext_usages_parameters(): external_function_parameters {
         return self::collection_item_parameters();
     }
 
+    /**
+     * Gets jpscontext usages.
+     */
     public static function get_jpscontext_usages(int $id, int $courseid): string {
         self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
         self::owned_context($id, $courseid);
         return json_encode(jps_context_service::usages($id), JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * Gets jpscontext usages returns.
+     */
     public static function get_jpscontext_usages_returns(): external_description {
         return new external_value(PARAM_RAW, 'Question usages as JSON');
     }
 
+    /**
+     * Gets jpscontext definitions parameters.
+     */
     public static function get_jpscontext_definitions_parameters(): external_function_parameters {
         return self::collection_item_parameters();
     }
 
+    /**
+     * Gets jpscontext definitions.
+     */
     public static function get_jpscontext_definitions(int $id, int $courseid): string {
         self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
         self::owned_context($id, $courseid);
         return json_encode(jps_context_service::definitions($id), JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * Gets jpscontext definitions returns.
+     */
     public static function get_jpscontext_definitions_returns(): external_description {
         return new external_value(PARAM_RAW, 'Question definitions referencing a JPScript context as JSON');
     }
 
+    /**
+     * Gets jpscontext plots parameters.
+     */
     public static function get_jpscontext_plots_parameters(): external_function_parameters {
         return self::collection_item_parameters();
     }
 
+    /**
+     * Gets jpscontext plots.
+     */
     public static function get_jpscontext_plots(int $id, int $courseid): string {
         global $USER;
         self::validate_parameters(self::collection_item_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = self::owned_context($id, $courseid);
         if (empty($context->lastrun) && trim($context->script ?? '') !== '') {
             // Initialize a transient preview, using the same inputs and limits as the IDE runner.
-            require_capability('qtype/numericaljps:execjpscripts', system::instance());
+            $coursecontext = $courseid ? context_course::instance($courseid) : system::instance();
+            require_capability('qtype/numericaljps:execjpscripts', $coursecontext);
             jps_context_service::add_attempt_defaults($context, null, null, $USER);
             $context = self::run_engine($context);
             if (!empty($context->runtimeinfo->error)) {
@@ -356,10 +409,16 @@ class controller_jps extends external_api {
         ], JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * Gets jpscontext plots returns.
+     */
     public static function get_jpscontext_plots_returns(): external_description {
         return new external_value(PARAM_RAW, 'Resolved plots and real scalar function variables as JSON');
     }
 
+    /**
+     * Updates jpscontext description parameters.
+     */
     public static function update_jpscontext_description_parameters(): external_function_parameters {
         return new external_function_parameters([
             'id' => new external_value(PARAM_INT, 'Context id'),
@@ -369,6 +428,9 @@ class controller_jps extends external_api {
         ]);
     }
 
+    /**
+     * Updates jpscontext description.
+     */
     public static function update_jpscontext_description(int $id, int $courseid, string $description,
             ?string $name = null): string {
         global $USER;
@@ -386,6 +448,9 @@ class controller_jps extends external_api {
         return self::saved_context_json(jps_context_service::store($ctx, $USER, $courseid));
     }
 
+    /**
+     * Updates jpscontext description returns.
+     */
     public static function update_jpscontext_description_returns(): external_description {
         return new external_value(PARAM_RAW, 'Updated context as JSON');
     }
@@ -397,7 +462,7 @@ class controller_jps extends external_api {
         return new external_function_parameters(
             [
             'context' => new external_value(PARAM_RAW, 'jpscontext as string'),
-            'courseid' => new external_value(PARAM_INT, 'Course id', VALUE_OPTIONAL, null, NULL_ALLOWED),
+            'courseid' => new external_value(PARAM_INT, 'Course id'),
             ]
         );
     }
@@ -412,7 +477,7 @@ class controller_jps extends external_api {
         self::validate_parameters(self::run_jpscontext_parameters(), ['context' => $jpscontext, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
-        require_capability('qtype/numericaljps:execjpscripts', system::instance());
+        require_capability('qtype/numericaljps:execjpscripts', $context);
 
         $ctx = jps_context_service::from_json($jpscontext);
         // The editor runs unsaved contexts directly, so initialize the same built-in
@@ -456,7 +521,7 @@ class controller_jps extends external_api {
         self::validate_parameters(self::run_jpscontextid_parameters(), ['id' => $id, 'courseid' => $courseid]);
         $context = context_course::instance($courseid);
         self::validate_context($context);
-        require_capability('qtype/numericaljps:execjpscripts', system::instance());
+        require_capability('qtype/numericaljps:execjpscripts', $context);
         // Restrict to current user.
         global $USER;
         $ctx = jps_context_service::load((int)$id, false, (int)$USER->id);
@@ -479,7 +544,11 @@ class controller_jps extends external_api {
         return self::context_run_json($ctx);
     }
 
-    /** Add derived Math.js function definitions to a run response without persisting them. */
+    /**
+     * Handles definitions.
+     *
+     * Add derived Math.js function definitions to a run response without persisting them.
+     */
     private static function context_run_json(jpscontext $context): string {
         $data = json_decode($context->to_json(), false, 512, JSON_THROW_ON_ERROR);
         $plotdata = $context->get_plot_render_data();
@@ -503,7 +572,7 @@ class controller_jps extends external_api {
         return new external_function_parameters(
             [
                 'context' => new external_value(PARAM_RAW, 'jpscontext as JSON string or context id'),
-                'courseid' => new external_value(PARAM_INT, 'Course id', VALUE_OPTIONAL, null, NULL_ALLOWED),
+                'courseid' => new external_value(PARAM_INT, 'Course id'),
             ]
         );
     }
@@ -521,7 +590,7 @@ class controller_jps extends external_api {
         );
         $context = context_course::instance($courseid);
         self::validate_context($context);
-        require_capability('qtype/numericaljps:execjpscripts', system::instance());
+        require_capability('qtype/numericaljps:execjpscripts', $context);
 
         if (is_numeric($jpscontext)) {
             $ctx = jps_context_service::load((int)$jpscontext, false, (int)$USER->id);
@@ -583,7 +652,7 @@ class controller_jps extends external_api {
      * @return external_description
      */
     public static function get_output_varnames_returns(): external_description {
-        // name=>type array of variable names with types.
+        // Name=>type array of variable names with types.
         $arrayvars = new external_multiple_structure(
             new external_single_structure(
                 [

@@ -3,10 +3,17 @@
     <library>
         <location>javascript/monaco</location>
         <name>Monaco Editor</name>
-        <!-- Temporary: upstream 0.57.0 bundles DOMPurify 3.4.15; replace with a release bundling 3.4.17 or later. -->
         <version>0.57.0</version>
         <license>MIT</license>
         <repository>https://github.com/microsoft/monaco-editor</repository>
+    </library>
+    <library>
+        <location>javascript/dompurify</location>
+        <name>DOMPurify</name>
+        <version>3.4.18</version>
+        <license>Apache</license>
+        <licenseversion>2.0</licenseversion>
+        <repository>https://github.com/cure53/DOMPurify</repository>
     </library>
     <library>
         <location>javascript/plotly-chart-editor.bundle.js</location>

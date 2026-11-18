@@ -1,4 +1,27 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 /**
  * Contract for a separately installable group of JPScript functions.
  *
@@ -6,49 +29,77 @@
  * become implicit aliases. A declaration contains either a PHP function name,
  * a static method, or `special` for a function needing execution context.
  */
+// Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
+// phpcs:disable moodle.Files.MoodleInternal
+
+/**
+ * Contract for a separately installable group of JPScript functions.
+ */
 interface JPScriptFunctionPackage {
+    /**
+     * Handles id.
+     */
     public function id(): string;
 
-    /** @return array<string, array{function?:string, method?:string, extension?:string, special?:bool}> */
+    /**
+     * Handles definitions.
+     *
+     * @return array<string, array{function?:string, method?:string, extension?:string, special?:bool}>
+     */
     public function definitions(): array;
 
-    /** @return array<string, array<string, mixed>> */
+    /**
+     * Handles help.
+     *
+     * @return array<string, array<string, mixed>>
+     */
     public function help(string $language): array;
 
-    /** @param mixed[] $args @return mixed */
-    public function invokeSpecial(string $name, array $args, JPScriptFunctionContext $context);
+    /**
+     * Handles invoke special.
+     *
+     * @param mixed[] $args @return mixed
+     */
+    public function invokespecial(string $name, array $args, JPScriptFunctionContext $context);
 }
 
-/** Shared loader for the documentation owned by each package. */
+/**
+ * Describes the jpscript abstract function package.
+ *
+ * Shared loader for the documentation owned by each package.
+ */
 abstract class JPScriptAbstractFunctionPackage implements JPScriptFunctionPackage {
     /** @var array<string, array<string, array<string, mixed>>> */
-    private array $helpCache = [];
+    private array $helpcache = [];
     /** @var array<string, array<string, array<string, mixed>>> */
-    private array $localizedHelpCache = [];
+    private array $localizedhelpcache = [];
 
+    /**
+     * Handles help.
+     */
     public function help(string $language): array {
         $language = strtolower(str_replace('-', '_', $language));
         if (!preg_match('/^[a-z]{2,3}(?:_[a-z0-9]+)*$/D', $language)) {
             $language = 'en';
         }
-        if (isset($this->localizedHelpCache[$language])) {
-            return $this->localizedHelpCache[$language];
+        if (isset($this->localizedhelpcache[$language])) {
+            return $this->localizedhelpcache[$language];
         }
-        if (!isset($this->helpCache[$language])) {
+        if (!isset($this->helpcache[$language])) {
             $directory = dirname((new ReflectionClass($this))->getFileName()) . '/' . $this->id();
             $candidates = array_unique([$language, explode('_', $language, 2)[0], 'en']);
             foreach ($candidates as $candidate) {
                 $path = $directory . '/help.' . $candidate . '.json';
                 if (is_file($path)) {
-                    $this->helpCache[$language] = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+                    $this->helpcache[$language] = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
                     break;
                 }
             }
-            if (!isset($this->helpCache[$language])) {
+            if (!isset($this->helpcache[$language])) {
                 throw new LogicException("Falta un catálogo de ayuda en {$directory}.");
             }
         }
-        $help = $this->helpCache[$language];
+        $help = $this->helpcache[$language];
         if (function_exists('get_string_manager')) {
             $manager = get_string_manager();
             // PHPUnit and some sites install only English; retain the package
@@ -68,26 +119,51 @@ abstract class JPScriptAbstractFunctionPackage implements JPScriptFunctionPackag
                 unset($entry);
             }
         }
-        return $this->localizedHelpCache[$language] = $help;
+        return $this->localizedhelpcache[$language] = $help;
     }
 
-    public function invokeSpecial(string $name, array $args, JPScriptFunctionContext $context) {
+    /**
+     * Handles invoke special.
+     */
+    public function invokespecial(string $name, array $args, JPScriptFunctionContext $context) {
         throw new LogicException("El paquete {$this->id()} no implementa {$name}.");
     }
 }
 
-/** Capabilities available to functions that need interpreter state. */
+/**
+ * Describes the jpscript function context.
+ *
+ * Capabilities available to functions that need interpreter state.
+ */
 interface JPScriptFunctionContext {
-    /** @return array<string, array{format:string,content:string}> */
-    public function getFunctionDataFiles(): array;
+    /**
+     * Gets function data files.
+     *
+     * @return array<string, array{format:string,content:string}>
+     */
+    public function getfunctiondatafiles(): array;
 
-    public function appendFunctionOutput(string $value): void;
+    /**
+     * Handles append function output.
+     */
+    public function appendfunctionoutput(string $value): void;
 
-    /** @return array<string,mixed>|string|null */
-    public function getMetadata(string $section = ''): array|string|null;
+    /**
+     * Gets metadata.
+     *
+     * @return array<string,mixed>|string|null
+     */
+    public function getmetadata(string $section = ''): array|string|null;
 
-    /** @param mixed[] $args @return mixed */
-    public function callFunction(string $name, array $args);
+    /**
+     * Handles call function.
+     *
+     * @param mixed[] $args @return mixed
+     */
+    public function callfunction(string $name, array $args);
 
-    public function getStepCount(): int;
+    /**
+     * Gets step count.
+     */
+    public function getstepcount(): int;
 }
