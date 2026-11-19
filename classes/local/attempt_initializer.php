@@ -68,18 +68,27 @@ class attempt_initializer {
             if (!$stepid) {
                 throw new \coding_exception('Cannot initialise JPScript before the question attempt step is saved.');
             }
-            if ((int)$step->get_qt_var('_jps_attemptid') === $usageid &&
-                    (int)$step->get_qt_var('_jps_attemptstepid') === $stepid) {
+            if (
+                (int)$step->get_qt_var('_jps_attemptid') === $usageid &&
+                    (int)$step->get_qt_var('_jps_attemptstepid') === $stepid
+            ) {
                 continue;
             }
 
             // Loaded steps are read-only. Keep the saved step ID in a mutable
             // copy while running the script, then persist its output below.
             $workingstep = new \question_attempt_step(
-                $step->get_all_data(), $step->get_timecreated(), $step->get_user_id(), $stepid
+                $step->get_all_data(),
+                $step->get_timecreated(),
+                $step->get_user_id(),
+                $stepid
             );
             $context = jps_context_service::run_for_attempt(
-                $question, $workingstep, $qa->get_variant(), 0, $usageid
+                $question,
+                $workingstep,
+                $qa->get_variant(),
+                0,
+                $usageid
             );
             if ($context === null) {
                 continue;
@@ -129,8 +138,10 @@ class attempt_initializer {
     public static function quiz_attempt_started(\mod_quiz\hook\attempt_state_changed $hook): void {
         $attempt = $hook->get_updated_attempt();
         $previous = $hook->get_original_attempt();
-        if (!$attempt || $attempt->state !== \mod_quiz\quiz_attempt::IN_PROGRESS ||
-                ($previous && $previous->state === \mod_quiz\quiz_attempt::IN_PROGRESS)) {
+        if (
+            !$attempt || $attempt->state !== \mod_quiz\quiz_attempt::IN_PROGRESS ||
+                ($previous && $previous->state === \mod_quiz\quiz_attempt::IN_PROGRESS)
+        ) {
             return;
         }
         self::initialise_usage((int)$attempt->uniqueid);

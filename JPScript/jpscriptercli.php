@@ -90,7 +90,6 @@ try {
     ];
 
     echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
-
 } catch (HaltExecution $e) {
     // Terminación explícita por halt().
     $result = [
@@ -102,7 +101,6 @@ try {
     ];
     echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
     exit(0);
-
 } catch (Throwable $e) {
     $err = [
         'error' => $e->getMessage(),

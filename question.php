@@ -78,8 +78,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
      *
      * Parse an ordinary response or evaluate its explicitly prefixed expression first.
      */
-    public function process_response_value(?string $response, ?string $separateunit = null,
-            bool $throw = false): array {
+    public function process_response_value(
+        ?string $response,
+        ?string $separateunit = null,
+        bool $throw = false
+    ): array {
         if (!$this->allowanswerexpressions || $response === null || !str_starts_with(ltrim($response), '=')) {
             return $this->ap->apply_units($response, $separateunit);
         }
@@ -118,8 +121,13 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param int|null $questionusageid Persisted usage ID, when available.
      * @return jpscontext|null the executed jpscontext or null if not ran due to version.
      */
-    public static function compute_attempt_variables($question, question_attempt_step $step, $variant,
-            $minversion = 0, ?int $questionusageid = null): jpscontext|null {
+    public static function compute_attempt_variables(
+        $question,
+        question_attempt_step $step,
+        $variant,
+        $minversion = 0,
+        ?int $questionusageid = null
+    ): jpscontext|null {
 
         // Load context.
         $jpscontext = jpscontextmanager::get_context_by_id((int)$question->jpscontextid);
@@ -211,8 +219,11 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param question_attempt_step|null $step Attempt step.
      * @return array{plots: array, functiondefinitions: array, functionvars: array}
      */
-    public static function get_step_plot_render_data_for_context(?question_attempt_step $step,
-            int $contextid, array $outputvars): array {
+    public static function get_step_plot_render_data_for_context(
+        ?question_attempt_step $step,
+        int $contextid,
+        array $outputvars
+    ): array {
         $plots = self::get_step_plots($step);
         [$definitions, $scopes] = self::get_step_plot_functions($step);
         $rendercontext = new jpscontext();
@@ -227,8 +238,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
             // contain valid keys with empty metadata. Treat those as incomplete
             // too; otherwise an old empty list permanently masks the functions
             // that the current script can compile (for example s(x)).
-            if (!array_key_exists($name, $definitions) || !array_key_exists($name, $scopes) ||
-                    (empty($definitions[$name]) && $hasfunctionexpressions)) {
+            if (
+                !array_key_exists($name, $definitions) || !array_key_exists($name, $scopes) ||
+                    (empty($definitions[$name]) && $hasfunctionexpressions)
+            ) {
                 $missing[] = $name;
             }
         }
@@ -281,7 +294,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
             jps_context_service::write_attempt_snapshot($step, $snapshot);
         } else {
             $snapshot = jps_context_service::snapshot_from_attempt(
-                $step, (int)$this->jpscontextid);
+                $step,
+                (int)$this->jpscontextid
+            );
         }
         $this->vars = $snapshot->outputvars();
         $this->plots = $snapshot->plots();
@@ -298,7 +313,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $separator = $separators[1] ?? $this->ap->get_separator();
         $this->ap->set_characters($point, $separator);
         $snapshot = jps_context_service::snapshot_from_attempt(
-            $step, (int)$this->jpscontextid);
+            $step,
+            (int)$this->jpscontextid
+        );
         $this->vars = $snapshot->outputvars();
         $this->plots = $snapshot->plots();
         $this->runversion = $snapshot->version();
@@ -313,15 +330,19 @@ class qtype_numericaljps_question extends question_graded_automatically {
     ) {
         $result = parent::update_attempt_state_data_for_new_version($oldstep, $oldquestion);
         $snapshot = jps_context_service::snapshot_from_attempt(
-            $oldstep, (int)($this->jpscontextid ?? 0));
+            $oldstep,
+            (int)($this->jpscontextid ?? 0)
+        );
         return jps_context_service::merge_attempt_state($result, $snapshot);
     }
 
     /**
      * Updates attempt state data for regrade.
      */
-    public function update_attempt_state_data_for_regrade(array $data,
-            question_attempt_step $oldstep): array {
+    public function update_attempt_state_data_for_regrade(
+        array $data,
+        question_attempt_step $oldstep
+    ): array {
         return jps_context_service::refresh_attempt_state_for_regrade($this, $oldstep, $data);
     }
 
@@ -332,24 +353,54 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array|null $plotrecords Shared plot records, or the question's own plots by default.
      * @return void
      */
-    public static function apply_placeholders_to_question($question, array $vars, ?array $plotrecords = null,
-            array $functiondefinitions = [], array $plotfunctionvars = []) {
+    public static function apply_placeholders_to_question(
+        $question,
+        array $vars,
+        ?array $plotrecords = null,
+        array $functiondefinitions = [],
+        array $plotfunctionvars = []
+    ) {
         // Subtitute placeholders in texts and answers.
         $plots = $plotrecords ?? $question->plots ?? [];
-        $question->questiontext = self::apply_placeholders_to_text($question->questiontext, $vars, $plots,
-            $functiondefinitions, $plotfunctionvars);
-        $question->generalfeedback = self::apply_placeholders_to_text($question->generalfeedback, $vars, $plots,
-            $functiondefinitions, $plotfunctionvars);
+        $question->questiontext = self::apply_placeholders_to_text(
+            $question->questiontext,
+            $vars,
+            $plots,
+            $functiondefinitions,
+            $plotfunctionvars
+        );
+        $question->generalfeedback = self::apply_placeholders_to_text(
+            $question->generalfeedback,
+            $vars,
+            $plots,
+            $functiondefinitions,
+            $plotfunctionvars
+        );
         foreach ($question->answers ?? [] as $answer) {
-            $answer->answer = self::apply_placeholders_to_text($answer->answer, $vars, $plots,
-                $functiondefinitions, $plotfunctionvars);
-            $answer->feedback = self::apply_placeholders_to_text($answer->feedback, $vars, $plots,
-                $functiondefinitions, $plotfunctionvars);
+            $answer->answer = self::apply_placeholders_to_text(
+                $answer->answer,
+                $vars,
+                $plots,
+                $functiondefinitions,
+                $plotfunctionvars
+            );
+            $answer->feedback = self::apply_placeholders_to_text(
+                $answer->feedback,
+                $vars,
+                $plots,
+                $functiondefinitions,
+                $plotfunctionvars
+            );
         }
         // Question hints.
         foreach ($question->hints as $hint) {
-            $hint->hint = self::apply_placeholders_to_text($hint->hint, $vars, $plots,
-                $functiondefinitions, $plotfunctionvars);
+            $hint->hint = self::apply_placeholders_to_text(
+                $hint->hint,
+                $vars,
+                $plots,
+                $functiondefinitions,
+                $plotfunctionvars
+            );
         }
     }
     /**
@@ -361,8 +412,13 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array<mixed> $plots
      * @return string
      */
-    public static function apply_mathplot_widgets($text, $plots, array $functionvars = [],
-            array $functiondefinitions = [], array $plotfunctionvars = []): string {
+    public static function apply_mathplot_widgets(
+        $text,
+        $plots,
+        array $functionvars = [],
+        array $functiondefinitions = [],
+        array $plotfunctionvars = []
+    ): string {
         global $PAGE;
         if (isset($PAGE->requires)) {
             $PAGE->requires->strings_for_js([
@@ -391,15 +447,32 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param mixed $plotdef
      * @return array|string
      */
-    public static function insert_plot_in_text($text, $plotname, $plotdef, array $functionvars = [],
-            array $functiondefinitions = [], ?array $plotfunctionvars = null) {
+    public static function insert_plot_in_text(
+        $text,
+        $plotname,
+        $plotdef,
+        array $functionvars = [],
+        array $functiondefinitions = [],
+        ?array $plotfunctionvars = null
+    ) {
         $placeholder = '[plot-' . $plotname . ']';
-        $render = static function(?array $properties = null) use ($plotname, $plotdef, $functionvars,
-                $functiondefinitions, $plotfunctionvars): string {
+        $render = static function (?array $properties = null) use (
+            $plotname,
+            $plotdef,
+            $functionvars,
+            $functiondefinitions,
+            $plotfunctionvars
+): string {
             if (isset($plotdef['__error'])) {
-                return html_writer::tag('div', get_string('plotdefinitionerror', 'qtype_numericaljps',
-                        (object)['name' => $plotname, 'error' => $plotdef['__error']]),
-                    ['class' => 'alert alert-warning']);
+                return html_writer::tag(
+                    'div',
+                    get_string(
+                        'plotdefinitionerror',
+                        'qtype_numericaljps',
+                        (object)['name' => $plotname, 'error' => $plotdef['__error']]
+                    ),
+                    ['class' => 'alert alert-warning']
+                );
             }
             $definition = $plotdef;
             // Keep compiled functions in the definition used by every renderer.
@@ -452,8 +525,9 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
         // TinyMCE stores only this small editable wrapper, never the preview DOM.
         // Replace the whole wrapper before replacing legacy plain-text markers.
-        $text = preg_replace_callback('~<span\b[^>]*\bdata-jps-plot\s*=\s*(["\'])(.*?)\1[^>]*>.*?</span>~is',
-            static function(array $match) use ($plotname, $render): string {
+        $text = preg_replace_callback(
+            '~<span\b[^>]*\bdata-jps-plot\s*=\s*(["\'])(.*?)\1[^>]*>.*?</span>~is',
+            static function (array $match) use ($plotname, $render): string {
                 $name = html_entity_decode($match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 if ($name !== (string)$plotname || !preg_match('~\bjps-inline-plot\b~', $match[0])) {
                     return $match[0];
@@ -476,9 +550,14 @@ class qtype_numericaljps_question extends question_graded_automatically {
                     }
                 }
                 return $render($properties);
-            }, (string)$text);
-        return preg_replace_callback('~' . preg_quote($placeholder, '~') . '~',
-            static fn(): string => $render(), $text);
+            },
+            (string)$text
+        );
+        return preg_replace_callback(
+            '~' . preg_quote($placeholder, '~') . '~',
+            static fn(): string => $render(),
+            $text
+        );
     }
     /**
      * Source - https://stackoverflow.com/a
@@ -495,8 +574,13 @@ class qtype_numericaljps_question extends question_graded_automatically {
      * @param array $vars
      * @return string
      */
-    public static function apply_placeholders_to_text($text, $vars, $plotrecords = [],
-            array $functiondefinitions = [], array $plotfunctionvars = []) {
+    public static function apply_placeholders_to_text(
+        $text,
+        $vars,
+        $plotrecords = [],
+        array $functiondefinitions = [],
+        array $plotfunctionvars = []
+    ) {
         // Optional fields such as general feedback may be null on embedded questions.
         $text = (string)$text;
         // Create array of placeholders with dollar signs.
@@ -521,11 +605,21 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $ctx = new jpscontext();
             $ctx->plots = $plotrecords;
             $ctx->outputvars = $vars;
-            $text = self::apply_mathplot_widgets($text, $ctx->get_plots(), $vars,
-                $functiondefinitions, $plotfunctionvars);
+            $text = self::apply_mathplot_widgets(
+                $text,
+                $ctx->get_plots(),
+                $vars,
+                $functiondefinitions,
+                $plotfunctionvars
+            );
         } else {
-            $text = self::apply_mathplot_widgets($text, jpscontext::extract_plots($vars), $vars,
-                $functiondefinitions, $plotfunctionvars);
+            $text = self::apply_mathplot_widgets(
+                $text,
+                jpscontext::extract_plots($vars),
+                $vars,
+                $functiondefinitions,
+                $plotfunctionvars
+            );
         }
 
         return $text;
@@ -660,7 +754,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             fn($k) => $k !== 'plotdefs',
             ARRAY_FILTER_USE_KEY
         );
-        $formatvalue = static function($value): string {
+        $formatvalue = static function ($value): string {
             if (is_array($value)) {
                 return (string)json_encode($value);
             }
@@ -1038,6 +1132,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
 }
 
 
+// Moodle co-locates related API declarations for the question-type loader.
+// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 /**
  * Subclass of {@link question_answer} with the extra information required by
  * the numericaljps question type.
@@ -1046,6 +1142,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_numericaljps_answer extends question_answer {
+// phpcs:enable PSR1.Classes.ClassDeclaration.MultipleClasses
     /** @var float allowable margin of error. */
     public $tolerance;
     /** @var int|string see {@link get_tolerance_interval()} for the meaning of this value. */

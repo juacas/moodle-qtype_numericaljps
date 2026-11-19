@@ -33,7 +33,6 @@ use qtype_numericaljps\jpscontextmanager;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
-
     /**
      * Returns the paths to be handled by the plugin at question level.
      *
@@ -408,8 +407,10 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         if (!is_array($records) || $records === []) {
             return [];
         }
-        if (array_key_exists('id', $records) || array_key_exists('answer', $records)
-                || array_key_exists('questionid', $records)) {
+        if (
+            array_key_exists('id', $records) || array_key_exists('answer', $records)
+                || array_key_exists('questionid', $records)
+        ) {
             return [$records];
         }
         return array_values(array_filter($records, 'is_array'));

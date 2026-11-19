@@ -54,9 +54,11 @@ final class plotbindings {
         }
         $expression = null;
         foreach ($ast as $statement) {
-            if (($statement['type'] ?? '') === 'assign' &&
+            if (
+                ($statement['type'] ?? '') === 'assign' &&
                     ($statement['target']['type'] ?? '') === 'var' &&
-                    ($statement['target']['name'] ?? '') === 'plotdefs') {
+                    ($statement['target']['name'] ?? '') === 'plotdefs'
+            ) {
                 $expression = $statement['expr'];
             }
         }
@@ -146,8 +148,10 @@ final class plotbindings {
      * Resolve references immediately before a plot is embedded in a page.
      */
     public static function materialize($value, array $vars) {
-        if (is_array($value) && count($value) === 1 &&
-                (isset($value[self::REF]) || isset($value[self::LEGACYREF]))) {
+        if (
+            is_array($value) && count($value) === 1 &&
+                (isset($value[self::REF]) || isset($value[self::LEGACYREF]))
+        ) {
             $reference = $value[self::REF] ?? $value[self::LEGACYREF];
             if (!is_string($reference)) {
                 return $value;

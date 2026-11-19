@@ -43,6 +43,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/questiontype.php');
  * @copyright  2021 The Open university
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\privacy\provider::class)]
 final class provider_test extends \core_privacy\tests\provider_testcase {
     // Include the privacy helper which has assertions on it.
 

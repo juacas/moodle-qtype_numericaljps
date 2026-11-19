@@ -92,8 +92,10 @@ final class JPScriptDataPackage extends JPScriptAbstractFunctionPackage {
                 }
                 return JPScriptDataFiles::load($context->getfunctiondatafiles(), $args[0], $args[1] ?? false);
             case 'data.column':
-                return JPScriptDataFiles::column($args[0] ?? null,
-                    self::requirecolumnindex($args[1] ?? null, 'data.column'));
+                return JPScriptDataFiles::column(
+                    $args[0] ?? null,
+                    self::requirecolumnindex($args[1] ?? null, 'data.column')
+                );
             case 'data.attribute':
                 if (!isset($args[1]) || !is_string($args[1])) {
                     throw new InvalidArgumentException('data.attribute espera el nombre del atributo.');
@@ -106,8 +108,12 @@ final class JPScriptDataPackage extends JPScriptAbstractFunctionPackage {
                 if (isset($args[2]) && !is_bool($args[2])) {
                     throw new InvalidArgumentException('La opción de cabecera de data.loadNumber debe ser booleana.');
                 }
-                return JPScriptDataFiles::loadnumber($context->getfunctiondatafiles(), $args[0],
-                    self::requirecsvcolumnordinal($args[1] ?? null, 'data.loadNumber'), $args[2] ?? false);
+                return JPScriptDataFiles::loadnumber(
+                    $context->getfunctiondatafiles(),
+                    $args[0],
+                    self::requirecsvcolumnordinal($args[1] ?? null, 'data.loadNumber'),
+                    $args[2] ?? false
+                );
             case 'data.loadTimes':
                 if (!isset($args[0], $args[2]) || !is_string($args[0]) || !is_string($args[2])) {
                     throw new InvalidArgumentException(
@@ -117,8 +123,13 @@ final class JPScriptDataPackage extends JPScriptAbstractFunctionPackage {
                 if (isset($args[3]) && !is_bool($args[3])) {
                     throw new InvalidArgumentException('La opción de cabecera de data.loadTimes debe ser booleana.');
                 }
-                return JPScriptDataFiles::loadtimes($context->getfunctiondatafiles(), $args[0],
-                    self::requirecsvcolumnordinal($args[1] ?? null, 'data.loadTimes'), $args[2], $args[3] ?? false);
+                return JPScriptDataFiles::loadtimes(
+                    $context->getfunctiondatafiles(),
+                    $args[0],
+                    self::requirecsvcolumnordinal($args[1] ?? null, 'data.loadTimes'),
+                    $args[2],
+                    $args[3] ?? false
+                );
             case 'data.loadAttribute':
                 if (!isset($args[0], $args[1]) || !is_string($args[0]) || !is_string($args[1])) {
                     throw new InvalidArgumentException('data.loadAttribute espera un adjunto JSON y un atributo.');
@@ -146,8 +157,10 @@ final class JPScriptDataPackage extends JPScriptAbstractFunctionPackage {
             throw new InvalidArgumentException("$function espera un índice de columna.");
         }
         $number = JPScripter::tonumber($value);
-        if (!is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
-                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number) {
+        if (
+            !is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
+                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number
+        ) {
             throw new InvalidArgumentException("$function espera un índice de columna no negativo.");
         }
         return (int)$number;
@@ -163,8 +176,10 @@ final class JPScriptDataPackage extends JPScriptAbstractFunctionPackage {
             throw new InvalidArgumentException("$function espera un ordinal de columna CSV.");
         }
         $number = JPScripter::tonumber($value);
-        if (!is_numeric($number) || !is_finite((float)$number) || $number < 1 ||
-                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number) {
+        if (
+            !is_numeric($number) || !is_finite((float)$number) || $number < 1 ||
+                $number > PHP_INT_MAX || (float)$number !== (float)(int)$number
+        ) {
             throw new InvalidArgumentException("$function espera un ordinal de columna CSV entero desde 1.");
         }
         return (int)$number;

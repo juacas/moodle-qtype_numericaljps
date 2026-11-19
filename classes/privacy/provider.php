@@ -43,12 +43,10 @@ use core_privacy\local\request\writer;
 class provider implements
         // This component has data.
         // We need to return default options that have been set a user preferences.
-        \core_privacy\local\metadata\provider,
-        \core_privacy\local\request\user_preference_provider,
-        \core_privacy\local\request\plugin\provider,
-        \core_privacy\local\request\core_userlist_provider {
-
-
+    \core_privacy\local\metadata\provider,
+    \core_privacy\local\request\core_userlist_provider,
+    \core_privacy\local\request\plugin\provider,
+    \core_privacy\local\request\user_preference_provider {
     /**
      * Returns meta data about this system.
      *
@@ -189,12 +187,17 @@ class provider implements
     public static function get_users_in_context(userlist $userlist): void {
         $context = $userlist->get_context();
         if ($context instanceof \context_course) {
-            $userlist->add_from_sql('userid',
+            $userlist->add_from_sql(
+                'userid',
                 'SELECT userid FROM {qtype_numericaljps_context} WHERE courseid = :courseid',
-                ['courseid' => $context->instanceid]);
+                ['courseid' => $context->instanceid]
+            );
         } else if ($context instanceof \context_system) {
-            $userlist->add_from_sql('userid',
-                'SELECT userid FROM {qtype_numericaljps_context} WHERE courseid IS NULL', []);
+            $userlist->add_from_sql(
+                'userid',
+                'SELECT userid FROM {qtype_numericaljps_context} WHERE courseid IS NULL',
+                []
+            );
         }
     }
 
@@ -209,16 +212,22 @@ class provider implements
             return;
         }
         $approved = array_fill_keys($contextlist->get_contextids(), true);
-        $records = $DB->get_records('qtype_numericaljps_context',
-            ['userid' => $contextlist->get_user()->id], 'id ASC');
+        $records = $DB->get_records(
+            'qtype_numericaljps_context',
+            ['userid' => $contextlist->get_user()->id],
+            'id ASC'
+        );
         foreach ($records as $record) {
             $context = $record->courseid ? \context_course::instance($record->courseid, IGNORE_MISSING) :
                 \context_system::instance();
             if (!$context || !isset($approved[$context->id])) {
                 continue;
             }
-            $runs = array_values($DB->get_records('qtype_numericaljps_run',
-                ['contextid' => $record->id], 'timecreated ASC'));
+            $runs = array_values($DB->get_records(
+                'qtype_numericaljps_run',
+                ['contextid' => $record->id],
+                'timecreated ASC'
+            ));
             $data = (object)[
                 'uuid' => $record->uuid,
                 'name' => $record->name,
@@ -243,8 +252,12 @@ class provider implements
     public static function delete_data_for_all_users_in_context(\context $context): void {
         global $DB;
         if ($context instanceof \context_course) {
-            $ids = $DB->get_fieldset_select('qtype_numericaljps_context', 'id',
-                'courseid = :courseid', ['courseid' => $context->instanceid]);
+            $ids = $DB->get_fieldset_select(
+                'qtype_numericaljps_context',
+                'id',
+                'courseid = :courseid',
+                ['courseid' => $context->instanceid]
+            );
         } else if ($context instanceof \context_system) {
             $ids = $DB->get_fieldset_select('qtype_numericaljps_context', 'id', 'courseid IS NULL', []);
         } else {
@@ -265,8 +278,12 @@ class provider implements
         }
         $approved = array_fill_keys($contextlist->get_contextids(), true);
         $ids = [];
-        $records = $DB->get_records('qtype_numericaljps_context',
-            ['userid' => $contextlist->get_user()->id], '', 'id,courseid');
+        $records = $DB->get_records(
+            'qtype_numericaljps_context',
+            ['userid' => $contextlist->get_user()->id],
+            '',
+            'id,courseid'
+        );
         foreach ($records as $record) {
             $context = $record->courseid ? \context_course::instance($record->courseid, IGNORE_MISSING) :
                 \context_system::instance();
@@ -317,8 +334,12 @@ class provider implements
         }
         $transaction = $DB->start_delegated_transaction();
         foreach ($contextids as $contextid) {
-            $DB->set_field('question_numericaljps_options', 'jpscontextid', null,
-                ['jpscontextid' => $contextid]);
+            $DB->set_field(
+                'question_numericaljps_options',
+                'jpscontextid',
+                null,
+                ['jpscontextid' => $contextid]
+            );
             $DB->delete_records('qtype_numericaljps_context_map', ['contextid' => $contextid]);
             $DB->delete_records('qtype_numericaljps_run', ['contextid' => $contextid]);
             $DB->delete_records('qtype_numericaljps_context', ['id' => $contextid]);

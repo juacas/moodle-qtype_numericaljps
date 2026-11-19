@@ -35,8 +35,11 @@ if (!in_array($origin, ['reports', 'settings'], true)) {
 }
 $jpscontext = $DB->get_record('qtype_numericaljps_context', ['id' => $contextid], 'id,name,uuid', MUST_EXIST);
 $displayname = format_string($jpscontext->name);
-$title = get_string($onlyerrors ? 'executionerrors_title' : 'executionlogs_title',
-    'qtype_numericaljps', $displayname);
+$title = get_string(
+    $onlyerrors ? 'executionerrors_title' : 'executionlogs_title',
+    'qtype_numericaljps',
+    $displayname
+);
 $baseparams = ['contextid' => $contextid] + ($origin === 'settings' ? ['origin' => 'settings'] : []);
 $url = new moodle_url('/question/type/numericaljps/executionlogs.php', $baseparams +
     ($onlyerrors ? ['error' => 1] : []));
@@ -49,8 +52,10 @@ $statsparams = $origin === 'settings' ? ['origin' => 'settings'] : [];
 $statsurl = new moodle_url('/question/type/numericaljps/executionstats.php', $statsparams);
 $PAGE->navbar->ignore_active();
 if ($origin === 'settings') {
-    $PAGE->navbar->add(get_string('pluginname', 'qtype_numericaljps'),
-        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps']));
+    $PAGE->navbar->add(
+        get_string('pluginname', 'qtype_numericaljps'),
+        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps'])
+    );
 } else {
     $PAGE->navbar->add(get_string('reports'), new moodle_url('/admin/category.php', ['category' => 'reports']));
 }
@@ -59,8 +64,10 @@ $PAGE->navbar->add($title, $url);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading($title);
-echo html_writer::tag('p', get_string($onlyerrors ? 'executionerrors_intro' : 'executionlogs_intro',
-    'qtype_numericaljps'));
+echo html_writer::tag('p', get_string(
+    $onlyerrors ? 'executionerrors_intro' : 'executionlogs_intro',
+    'qtype_numericaljps'
+));
 echo html_writer::tag('p', s($jpscontext->uuid), ['class' => 'text-muted']);
 
 $allurl = new moodle_url('/question/type/numericaljps/executionlogs.php', $baseparams);

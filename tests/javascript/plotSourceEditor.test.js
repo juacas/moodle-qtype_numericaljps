@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('./ideStringsHelper');
 
 function loadSourceEditor() {
     const filename = path.resolve(__dirname, '../../amd/src/jps/plotSourceEditor.js');
@@ -8,7 +9,8 @@ function loadSourceEditor() {
     let api = null;
     const sandbox = {
         define: (deps, factory) => { api = factory(); },
-        console
+        console,
+        M
     };
     vm.runInNewContext(code, sandbox, {filename});
     if (!api) {
@@ -162,7 +164,7 @@ describe('plotSourceEditor', () => {
 
     test('does not use an index when the source object has a different literal name', () => {
         const source = 'plotdefs = [{name: "changed", engine: "plotly", figure: {data: []}}];';
-        expect(() => editor.locatePlot(source, 'scatter-3d', 0)).toThrow(/Unable to locate/);
+        expect(() => editor.locatePlot(source, 'scatter-3d', 0)).toThrow(/posición renderizada/);
     });
 
     test('rejects ambiguous duplicate plot names', () => {
@@ -170,7 +172,7 @@ describe('plotSourceEditor', () => {
             {name: "same", engine: "plotly", figure: {}},
             {name: "same", engine: "plotly", figure: {}}
         ];`;
-        expect(() => editor.locatePlot(source, 'same')).toThrow(/not unique/);
+        expect(() => editor.locatePlot(source, 'same')).toThrow(/no es único/);
         expect(editor.locatePlot(source, 'same', 0).start).toBe(editor.locateItems(source)[0].start);
         expect(editor.locatePlot(source, 'same', 1).start).toBe(editor.locateItems(source)[1].start);
     });

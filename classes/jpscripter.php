@@ -123,8 +123,15 @@ class jpscripter {
         ];
         if (!empty($ctx->id)) {
             // Record only executions tied to a persisted context. The row contains no variables or script text.
-            execution_statistics::record((int)$ctx->id, $ctx->uuid, (int)$ctx->version,
-                $endtime - $starttime, (int)$result->steps, !empty($result->error), $result->error ?? null);
+            execution_statistics::record(
+                (int)$ctx->id,
+                $ctx->uuid,
+                (int)$ctx->version,
+                $endtime - $starttime,
+                (int)$result->steps,
+                !empty($result->error),
+                $result->error ?? null
+            );
         }
         return $ctx;
     }

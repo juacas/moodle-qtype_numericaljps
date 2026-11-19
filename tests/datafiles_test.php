@@ -22,14 +22,14 @@ global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/DataFiles.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptDataFiles::class)]
 /**
- * Datafiles test.
+ * Data files tests.
  *
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptDataFiles::class)]
 final class datafiles_test extends \advanced_testcase {
     /**
      * Verify CSV and JSON data can be loaded and extracted.

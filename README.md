@@ -4,11 +4,17 @@
 
 **JPScript — JavaScript for Problem Scripting.** A JavaScript-like scripting language interpreted securely in PHP for generating parametric Moodle questions.
 
-Other Moodle components should integrate JPScript contexts through the [shared context API](docs/context-api.md), without accessing its tables or persistence classes directly. The [attempt snapshot architecture](docs/attempt-snapshot-architecture.md) explains the structural change in commit `e479200`, its majpscript integration, and the remaining dependencies.
 
 Numerical JPS is a Moodle numerical question type that runs a **JPScript** program when an attempt starts. The program receives input variables and produces values that can be inserted into the question text, answers, feedback, and hints. It can also define interactive plots. Grading follows Moodle's numerical question model: answer fractions, tolerances, and optional units.
 
+A pretty visual presentation of the project capabilities and examples is available on the project website.
+The project website is [https://juacas.github.io/moodle-qtype_numericaljps](https://juacas.github.io/moodle-qtype_numericaljps).
+
 This README describes the current plugin. The [older JPScripter README](https://github.com/juacas/JPScripter) belongs to the standalone interpreter and describes syntax and functions that have since changed.
+
+### Use for other modules
+
+Other Moodle components should integrate JPScript contexts through the [shared context API](docs/context-api.md), without accessing its tables or persistence classes directly. The [attempt snapshot architecture](docs/attempt-snapshot-architecture.md) explains the structural change in commit `e479200`, its majpscript integration, and the remaining dependencies.
 
 ## Installation and use in Moodle
 

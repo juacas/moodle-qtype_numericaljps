@@ -25,6 +25,7 @@ namespace qtype_numericaljps;
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class context_transfer_test extends \advanced_testcase {
     /**
      * Build a context with a script, attachment and plot for transfer checks.
@@ -121,7 +122,9 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame(1, $first['context_version']);
         $export = $service::load_jpscontext((string)$first['ctx_id'], SITEID);
         $this->assertSame($export, \core_external\external_api::clean_returnvalue(
-            $service::load_jpscontext_returns(), $export));
+            $service::load_jpscontext_returns(),
+            $export
+        ));
         $decoded = json_decode($export, true);
         $this->assertSame($ctx->files, $decoded['files']);
         $this->assertSame($ctx->plots, $decoded['plots']);
@@ -145,7 +148,9 @@ final class context_transfer_test extends \advanced_testcase {
         $this->setAdminUser();
         $context = $this->context();
         $saved = json_decode(\qtype_numericaljps\external\controller_jps::save_jpscontext(
-            SITEID, $context->to_json()), true, 512, JSON_THROW_ON_ERROR);
+            SITEID,
+            $context->to_json()
+        ), true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame(json_decode($context->to_json(), true)['plots'], $saved['plots']);
         $reloaded = jpscontextmanager::get_context_by_id((int)$saved['ctx_id']);
@@ -181,8 +186,12 @@ final class context_transfer_test extends \advanced_testcase {
         $version = 1;
         foreach ($changes as $field => $value) {
             $saved[$field] = $value;
-            $saved = json_decode($service::save_jpscontext(SITEID, json_encode($saved, JSON_THROW_ON_ERROR)),
-                true, 512, JSON_THROW_ON_ERROR);
+            $saved = json_decode(
+                $service::save_jpscontext(SITEID, json_encode($saved, JSON_THROW_ON_ERROR)),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
             $version++;
             $this->assertSame($version, $saved['context_version'], $field);
             $reloaded = json_decode($service::load_jpscontext((string)$id, SITEID), true, 512, JSON_THROW_ON_ERROR);
@@ -261,8 +270,10 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame($target->timecreated, $saved['timecreated']);
         $reloaded = json_decode($service::load_jpscontext((string)$target->id, SITEID), true);
         $expected = json_decode($sourcejson, true);
-        foreach (['name', 'description', 'script', 'input_vars', 'output_vars', 'files', 'plots',
-                'output_console', 'output_plots', 'runtimeinfo', 'last_run'] as $field) {
+        foreach (
+            ['name', 'description', 'script', 'input_vars', 'output_vars', 'files', 'plots',
+                'output_console', 'output_plots', 'runtimeinfo', 'last_run'] as $field
+        ) {
             $this->assertSame($expected[$field], $reloaded[$field], $field);
         }
         $this->assertSame($sourcejson, jpscontextmanager::get_context_by_id((int)$source->id)->to_json());
@@ -293,8 +304,11 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertNotSame($source->uuid, $copy['uuid']);
         $this->assertNotSame((int)$source->id, (int)$copy['ctx_id']);
         $this->assertSame(1, $copy['context_version']);
-        $this->assertSame((int)$USER->id, (int)$DB->get_field('qtype_numericaljps_context', 'userid',
-            ['id' => $copy['ctx_id']]));
+        $this->assertSame((int)$USER->id, (int)$DB->get_field(
+            'qtype_numericaljps_context',
+            'userid',
+            ['id' => $copy['ctx_id']]
+        ));
         $this->assertSame($source->files, $copy['files']);
         $this->assertSame($source->plots, $copy['plots']);
         $this->assertSame(1, jpscontextmanager::get_context_by_id((int)$source->id)->version);
@@ -314,8 +328,12 @@ final class context_transfer_test extends \advanced_testcase {
         $other = $this->getDataGenerator()->create_user();
         $target = jpscontextmanager::store_as_new_version($this->context(), $other, SITEID);
         $this->expectException(\moodle_exception::class);
-        \qtype_numericaljps\external\controller_jps::save_jpscontext(SITEID,
-            $this->context()->to_json(), true, (int)$target->id);
+        \qtype_numericaljps\external\controller_jps::save_jpscontext(
+            SITEID,
+            $this->context()->to_json(),
+            true,
+            (int)$target->id
+        );
     }
 
     /**

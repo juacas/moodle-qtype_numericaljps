@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 final class vector_statistics_test extends \basic_testcase {
     /**
      * Verify statistics return complex values and use population defaults.
@@ -67,12 +68,14 @@ final class vector_statistics_test extends \basic_testcase {
      * Its assertions protect against statistical defaults and input validation diverging between PHP and JPScript.
      */
     public function test_statistics_reject_empty_complex_and_nested_series(): void {
-        foreach ([
+        foreach (
+            [
             ['script' => 'v = vec.mean([]);', 'message' => 'serie no vacía'],
             ['script' => 'v = vec.median([[1, 2]]);', 'message' => 'elemento 0 no válido'],
             ['script' => 'v = vec.stddev([1+2i]);', 'message' => 'non-zero imaginary part'],
             ['script' => 'v = vec.variance([1], true);', 'message' => 'al menos dos valores'],
-        ] as $case) {
+            ] as $case
+        ) {
             $result = (new \JPScripterInterpreter($case['script']))->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $case['script']);
             $this->assertStringContainsString($case['message'], $result->error, $case['script']);

@@ -68,8 +68,10 @@ final class execution_limit_setting extends \admin_setting_configtext {
             [$component, $settingname] = explode('/', $this->pairedsetting, 2);
             $pairedvalue = get_config($component, $settingname);
         }
-        if ($pairedvalue !== null && preg_match('/^[0-9]+$/D', (string)$pairedvalue)
-                && (int)$pairedvalue > 0) {
+        if (
+            $pairedvalue !== null && preg_match('/^[0-9]+$/D', (string)$pairedvalue)
+                && (int)$pairedvalue > 0
+        ) {
             return true;
         }
         return get_string('executionlimitsrequired', 'qtype_numericaljps');

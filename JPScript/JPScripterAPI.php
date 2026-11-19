@@ -102,8 +102,10 @@ class JPScripterInterpreter {
             } else {
                 $maxsteps = $this->executionmaxsteps;
                 $maxseconds = $this->executionmaxseconds;
-                if ($maxsteps === null && $maxseconds === null && defined('MOODLE_INTERNAL')
-                        && function_exists('get_config')) {
+                if (
+                    $maxsteps === null && $maxseconds === null && defined('MOODLE_INTERNAL')
+                        && function_exists('get_config')
+                ) {
                     $configuredsteps = get_config('qtype_numericaljps', 'executionmaxsteps');
                     $configuredtimems = get_config('qtype_numericaljps', 'executionmaxtimems');
                     $maxsteps = $configuredsteps === false ? 10000 : (int)$configuredsteps;
@@ -133,7 +135,6 @@ class JPScripterInterpreter {
             ];
 
             return (object)$result;
-
         } catch (HaltExecution $e) {
             // Terminación explícita por halt().
             $result = [
@@ -146,7 +147,6 @@ class JPScripterInterpreter {
                 'col'        => $this->getcurrentcol(),
             ];
             return (object) $result;
-
         } catch (Throwable $e) {
             $result = [
                 'reason' => $e->getMessage(),

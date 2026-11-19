@@ -194,12 +194,20 @@ class controller_jps extends external_api {
      * @param bool $newuuid Import with a new UUID instead of the one in the file.
      * @return string jpscontext as JSON string
      */
-    public static function save_jpscontext(int $courseid, string $jpscontextjson, bool $import = false,
-            int $targetid = 0, bool $newuuid = false): string {
+    public static function save_jpscontext(
+        int $courseid,
+        string $jpscontextjson,
+        bool $import = false,
+        int $targetid = 0,
+        bool $newuuid = false
+    ): string {
         global $USER;
-        self::validate_parameters(self::save_jpscontext_parameters(),
+        self::validate_parameters(
+            self::save_jpscontext_parameters(),
             ['courseid' => $courseid, 'context' => $jpscontextjson, 'import' => $import,
-                'targetid' => $targetid, 'newuuid' => $newuuid]);
+            'targetid' => $targetid,
+            'newuuid' => $newuuid]
+        );
         $context = $courseid ? context_course::instance($courseid) : system::instance();
         self::validate_context($context);
         require_capability('qtype/numericaljps:managecontexts', $context);
@@ -210,7 +218,10 @@ class controller_jps extends external_api {
                 throw new \invalid_parameter_exception('Context import options require an imported context file.');
             }
             $jpscontext = jps_context_service::store(
-                context: jps_context_service::from_json($jpscontextjson), user: $USER, courseid: $courseid);
+                context: jps_context_service::from_json($jpscontextjson),
+                user: $USER,
+                courseid: $courseid
+            );
         }
         return self::saved_context_json($jpscontext);
     }
@@ -396,8 +407,12 @@ class controller_jps extends external_api {
             jps_context_service::add_attempt_defaults($context, null, null, $USER);
             $context = self::run_engine($context);
             if (!empty($context->runtimeinfo->error)) {
-                throw new \moodle_exception('contextui_scriptneedsreview', 'qtype_numericaljps', '',
-                    $context->runtimeinfo->error);
+                throw new \moodle_exception(
+                    'contextui_scriptneedsreview',
+                    'qtype_numericaljps',
+                    '',
+                    $context->runtimeinfo->error
+                );
             }
         }
         $plotdata = $context->get_plot_render_data();
@@ -431,11 +446,17 @@ class controller_jps extends external_api {
     /**
      * Updates jpscontext description.
      */
-    public static function update_jpscontext_description(int $id, int $courseid, string $description,
-            ?string $name = null): string {
+    public static function update_jpscontext_description(
+        int $id,
+        int $courseid,
+        string $description,
+        ?string $name = null
+    ): string {
         global $USER;
-        self::validate_parameters(self::update_jpscontext_description_parameters(),
-            ['id' => $id, 'courseid' => $courseid, 'description' => $description, 'name' => $name]);
+        self::validate_parameters(
+            self::update_jpscontext_description_parameters(),
+            ['id' => $id, 'courseid' => $courseid, 'description' => $description, 'name' => $name]
+        );
         $ctx = self::owned_context($id, $courseid);
         if ($name !== null) {
             $name = trim($name);
@@ -554,7 +575,8 @@ class controller_jps extends external_api {
         $plotdata = $context->get_plot_render_data();
         $data->plot_function_definitions = (object)$plotdata['functiondefinitions'];
         $data->available_plot_functions = (new \qtype_numericaljps\jpscript_mathjs_compiler(
-            $context->script ?? ''))->compile_all();
+            $context->script ?? ''
+        ))->compile_all();
         return json_encode($data, JSON_THROW_ON_ERROR);
     }
     /**
@@ -609,8 +631,12 @@ class controller_jps extends external_api {
         );
         $ctx = self::run_engine($ctx);
         if (!empty($ctx->runtimeinfo->error)) {
-            throw new \moodle_exception('contextui_scriptneedsreview', 'qtype_numericaljps', '',
-                $ctx->runtimeinfo->error);
+            throw new \moodle_exception(
+                'contextui_scriptneedsreview',
+                'qtype_numericaljps',
+                '',
+                $ctx->runtimeinfo->error
+            );
         }
         $vars = jpscontext::plain_vars('', $ctx->get_outputvars());
         if (array_key_exists('plotdefs', $ctx->get_outputvars())) {

@@ -58,7 +58,7 @@ class jpseditor_page implements renderable, templatable {
             $this->jpscontext->name = $newcontextname === '' ? "new jpscript 🫢" :
                 \core_text::substr($newcontextname, 0, 255);
             $this->jpscontext->script = "// Write your JPScript code here\n" .
-                "test_var = 42;\n".
+                "test_var = 42;\n" .
                 "print('Hello, JPScript! test_var=' + test_var);\n";
         } else {
             $this->jpscontext = jps_context_service::load((int)$jpscontextid, true, (int)$USER->id);
@@ -90,7 +90,8 @@ class jpseditor_page implements renderable, templatable {
         $contextdata = json_decode($this->jpscontext->to_json(), false, 512, JSON_THROW_ON_ERROR);
         $plotdata = $this->jpscontext->get_plot_render_data();
         $contextdata->available_plot_functions = (new \qtype_numericaljps\jpscript_mathjs_compiler(
-            $this->jpscontext->script ?? ''))->compile_all();
+            $this->jpscontext->script ?? ''
+        ))->compile_all();
         $contextdata->plot_function_definitions = (object)$plotdata['functiondefinitions'];
         return [
             'courseid' => $this->courseid,
@@ -109,5 +110,4 @@ class jpseditor_page implements renderable, templatable {
         $revert = ['%21' => '!', '%2A' => '*', '%27' => "'", '%28' => '(', '%29' => ')'];
         return strtr(rawurlencode($str), $revert);
     }
-
 }

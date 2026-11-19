@@ -30,12 +30,13 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
 final class function_registry_test extends \advanced_testcase {
     /**
      * Create a test package with one documented string function.
      */
     private function fakepackage(string $id, string $name): \JPScriptFunctionPackage {
-        return new class($id, $name) extends \JPScriptAbstractFunctionPackage {
+        return new class ($id, $name) extends \JPScriptAbstractFunctionPackage {
             /**
              * Package identifier used by the registry fixture.
              * @var string

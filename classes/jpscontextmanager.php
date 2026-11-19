@@ -38,8 +38,13 @@ class jpscontextmanager {
      * @param bool $newuuid Import a separate context with a freshly generated UUID.
      * @return jpscontext Saved context.
      */
-    public static function import_context(string $json, $user, ?int $courseid, int $targetid = 0,
-            bool $newuuid = false): jpscontext {
+    public static function import_context(
+        string $json,
+        $user,
+        ?int $courseid,
+        int $targetid = 0,
+        bool $newuuid = false
+    ): jpscontext {
         global $USER;
         if ($targetid < 0 || ($targetid && $newuuid)) {
             throw new \invalid_parameter_exception('Choose either a target context or a new UUID.');

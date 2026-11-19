@@ -40,7 +40,7 @@
  * @param array $options additional options affecting the file serving
  * @return bool
  */
-function qtype_numericaljps_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options=[]) {
+function qtype_numericaljps_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
     global $CFG;
     require_once($CFG->libdir . '/questionlib.php');
     question_pluginfile($course, $context, 'qtype_numericaljps', $filearea, $args, $forcedownload, $options);

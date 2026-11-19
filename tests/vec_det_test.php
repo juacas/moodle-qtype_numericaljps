@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 final class vec_det_test extends \basic_testcase {
     /**
      * Verify real determinants and pivoting.
@@ -39,14 +40,16 @@ final class vec_det_test extends \basic_testcase {
      * Its assertions protect against pivoting, determinant arithmetic or matrix validation regressions.
      */
     public function test_real_determinants_and_pivoting(): void {
-        foreach ([
+        foreach (
+            [
             [[5], 5],
             [[[7]], 7],
             [[[1, 2], [3, 4]], -2],
             [[[0, 2], [3, 4]], -6],
             [[[1, 2, 3], [0, 1, 4], [5, 6, 0]], 1],
             [[[1, 2], [2, 4]], 0],
-        ] as [$matrix, $expected]) {
+            ] as [$matrix, $expected]
+        ) {
             $result = \BuiltinFunctions::vec_det($matrix);
             $this->assertEqualsWithDelta($expected, $result->getreal(), 1e-10);
             $this->assertEqualsWithDelta(0, $result->getim(), 1e-10);
@@ -77,8 +80,10 @@ final class vec_det_test extends \basic_testcase {
      * Its assertions protect against pivoting, determinant arithmetic or matrix validation regressions.
      */
     public function test_invalid_arguments_are_rejected(): void {
-        foreach ([[], [[]], [1, 2], [[1, 2], [3]], [[1, 2, 3], [4, 5, 6]],
-                [[1, '2'], [3, 4]], [[INF]], [[null]]] as $matrix) {
+        foreach (
+            [[], [[]], [1, 2], [[1, 2], [3]], [[1, 2, 3], [4, 5, 6]],
+                [[1, '2'], [3, 4]], [[INF]], [[null]]] as $matrix
+        ) {
             try {
                 \BuiltinFunctions::vec_det($matrix);
                 $this->fail('Invalid matrix was accepted.');

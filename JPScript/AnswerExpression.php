@@ -133,8 +133,10 @@ final class JPScriptAnswerExpression {
         $type = $node['type'] ?? '';
         switch ($type) {
             case 'literal':
-                if (is_array($node['value'] ?? null) ||
-                        is_object($node['value'] ?? null) && !$node['value'] instanceof Complex) {
+                if (
+                    is_array($node['value'] ?? null) ||
+                        is_object($node['value'] ?? null) && !$node['value'] instanceof Complex
+                ) {
                     throw new InvalidArgumentException('No se permiten arrays ni objetos en respuestas.');
                 }
                 return;

@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 final class vec_size_test extends \advanced_testcase {
     /**
      * Verify vector and matrix dimensions.

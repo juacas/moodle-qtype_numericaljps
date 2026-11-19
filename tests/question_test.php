@@ -38,6 +38,7 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class question_test extends \advanced_testcase {
     /**
      * Verify the distinction between empty and complete responses.
@@ -81,10 +82,14 @@ final class question_test extends \advanced_testcase {
     public function test_grading(): void {
         $question = \test_question_maker::make_question('numericaljps');
 
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '1.0']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '3.14']));
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '1.0'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '3.14'])
+        );
     }
 
     /**
@@ -101,8 +106,10 @@ final class question_test extends \advanced_testcase {
         $question->allowanswerexpressions = true;
         $this->assertTrue($question->is_complete_response(['answer' => '=3 + 0.14']));
         $this->assertSame('', $question->get_validation_error(['answer' => '=3 + 0.14']));
-        $this->assertEquals([1, question_state::$gradedright],
-            $question->grade_response(['answer' => '=3 + 0.14']));
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '=3 + 0.14'])
+        );
         $this->assertNotSame('', $question->get_validation_error(['answer' => '=unknown + 1']));
     }
 
@@ -119,8 +126,10 @@ final class question_test extends \advanced_testcase {
         $question->unitgradingtype = qtype_numericaljps::UNITGRADED;
         $question->ap = new qtype_numericaljps_answer_processor(['m' => 1, 'cm' => 100], false, '.', ',');
 
-        $this->assertEquals([1, question_state::$gradedright],
-            $question->grade_response(['answer' => '=314 / 100 m']));
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '=314 / 100 m'])
+        );
     }
 
     /**
@@ -134,18 +143,32 @@ final class question_test extends \advanced_testcase {
         $question = \test_question_maker::make_question('numericaljps');
         $question->unitgradingtype = qtype_numericaljps::UNITOPTIONAL;
         $question->ap = new qtype_numericaljps_answer_processor(
-                ['m' => 1, 'cm' => 100], false, '.', ',');
+            ['m' => 1, 'cm' => 100],
+            false,
+            '.',
+            ','
+        );
 
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '3.14 frogs']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '3.14']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '3.14 m']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '314cm']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '314000000x10^-8m']));
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '3.14 frogs'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '3.14'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '3.14 m'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '314cm'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '314000000x10^-8m'])
+        );
     }
 
     /**
@@ -159,22 +182,40 @@ final class question_test extends \advanced_testcase {
         $question = \test_question_maker::make_question('numericaljps');
         $question->unitgradingtype = qtype_numericaljps::UNITGRADED;
         $question->ap = new qtype_numericaljps_answer_processor(
-                ['m' => 1, 'cm' => 100], false, '.', ',');
+            ['m' => 1, 'cm' => 100],
+            false,
+            '.',
+            ','
+        );
 
-        $this->assertEquals([0.8, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '3.14 frogs']));
-        $this->assertEquals([0.8, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '3.14']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '3.14 m']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '314cm']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '314000000x10^-8m']));
-        $this->assertEquals([0.8, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '3.14 cm']));
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '314 m']));
+        $this->assertEquals(
+            [0.8, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '3.14 frogs'])
+        );
+        $this->assertEquals(
+            [0.8, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '3.14'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '3.14 m'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '314cm'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '314000000x10^-8m'])
+        );
+        $this->assertEquals(
+            [0.8, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '3.14 cm'])
+        );
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '314 m'])
+        );
     }
 
     /**
@@ -187,26 +228,44 @@ final class question_test extends \advanced_testcase {
     public function test_grading_unit(): void {
         $question = \test_question_maker::make_question('numericaljps', 'unit');
 
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '2', 'unit' => 'm']));
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '2', 'unit' => 'cm']));
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '2', 'unit' => '']));
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '2', 'unit' => 'm'])
+        );
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '2', 'unit' => 'cm'])
+        );
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '2', 'unit' => ''])
+        );
 
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '1.25', 'unit' => 'm']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '125', 'unit' => 'cm']));
-        $this->assertEquals([0.5, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '1.25', 'unit' => '']));
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '1.25', 'unit' => 'm'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '125', 'unit' => 'cm'])
+        );
+        $this->assertEquals(
+            [0.5, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '1.25', 'unit' => ''])
+        );
 
-        $this->assertEquals([0.5, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '1.23', 'unit' => 'm']));
-        $this->assertEquals([0.5, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '123', 'unit' => 'cm']));
-        $this->assertEquals([0.25, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '1.23', 'unit' => '']));
+        $this->assertEquals(
+            [0.5, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '1.23', 'unit' => 'm'])
+        );
+        $this->assertEquals(
+            [0.5, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '123', 'unit' => 'cm'])
+        );
+        $this->assertEquals(
+            [0.25, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '1.23', 'unit' => ''])
+        );
     }
 
     /**
@@ -220,22 +279,38 @@ final class question_test extends \advanced_testcase {
     public function test_grading_currency(): void {
         $question = \test_question_maker::make_question('numericaljps', 'currency');
 
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '$1332']));
-        $this->assertEquals([1, question_state::$gradedright],
-                $question->grade_response(['answer' => '$ 1332']));
-        $this->assertEquals([0.8, question_state::$gradedpartial],
-                $question->grade_response(['answer' => 'frog 1332']));
-        $this->assertEquals([0.8, question_state::$gradedpartial],
-                $question->grade_response(['answer' => '1332']));
-        $this->assertEquals([0.8, question_state::$gradedpartial],
-                $question->grade_response(['answer' => ' 1332']));
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '1332 $']));
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '1332 frogs']));
-        $this->assertEquals([0, question_state::$gradedwrong],
-                $question->grade_response(['answer' => '$1']));
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '$1332'])
+        );
+        $this->assertEquals(
+            [1, question_state::$gradedright],
+            $question->grade_response(['answer' => '$ 1332'])
+        );
+        $this->assertEquals(
+            [0.8, question_state::$gradedpartial],
+            $question->grade_response(['answer' => 'frog 1332'])
+        );
+        $this->assertEquals(
+            [0.8, question_state::$gradedpartial],
+            $question->grade_response(['answer' => '1332'])
+        );
+        $this->assertEquals(
+            [0.8, question_state::$gradedpartial],
+            $question->grade_response(['answer' => ' 1332'])
+        );
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '1332 $'])
+        );
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '1332 frogs'])
+        );
+        $this->assertEquals(
+            [0, question_state::$gradedwrong],
+            $question->grade_response(['answer' => '$1'])
+        );
     }
 
     /**
@@ -248,8 +323,10 @@ final class question_test extends \advanced_testcase {
     public function test_get_correct_response(): void {
         $question = \test_question_maker::make_question('numericaljps');
 
-        $this->assertEquals(['answer' => '3.14'],
-                $question->get_correct_response());
+        $this->assertEquals(
+            ['answer' => '3.14'],
+            $question->get_correct_response()
+        );
     }
 
     /**
@@ -262,8 +339,10 @@ final class question_test extends \advanced_testcase {
     public function test_get_correct_response_units(): void {
         $question = \test_question_maker::make_question('numericaljps', 'unit');
 
-        $this->assertEquals(['answer' => '1.25', 'unit' => 'm'],
-                $question->get_correct_response());
+        $this->assertEquals(
+            ['answer' => '1.25', 'unit' => 'm'],
+            $question->get_correct_response()
+        );
     }
 
     /**
@@ -276,8 +355,10 @@ final class question_test extends \advanced_testcase {
     public function test_get_correct_response_currency(): void {
         $question = \test_question_maker::make_question('numericaljps', 'currency');
 
-        $this->assertEquals(['answer' => '$ 1332'],
-                $question->get_correct_response());
+        $this->assertEquals(
+            ['answer' => '$ 1332'],
+            $question->get_correct_response()
+        );
     }
 
     /**
@@ -357,19 +438,27 @@ final class question_test extends \advanced_testcase {
         $num = \test_question_maker::make_question('numericaljps');
         $num->start_attempt(new question_attempt_step(), 1);
 
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(15, '3.1', 0.0)],
-                $num->classify_response(['answer' => '3.1']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '3.1'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(17, '42', 0.0)],
-                $num->classify_response(['answer' => '42']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '42'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(13, '3.14', 1.0)],
-                $num->classify_response(['answer' => '3.14']));
+            $num->classify_response(['answer' => '3.14'])
+        );
         // Invalid response.
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(null, 'abc', 0.0)],
-                $num->classify_response(['answer' => 'abc']));
+            $num->classify_response(['answer' => 'abc'])
+        );
     }
 
     /**
@@ -384,16 +473,22 @@ final class question_test extends \advanced_testcase {
         unset($num->answers[17]);
         $num->start_attempt(new question_attempt_step(), 1);
 
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(15, '3.1', 0.0)],
-                $num->classify_response(['answer' => '3.1']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '3.1'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(0, '42', 0.0)],
-                $num->classify_response(['answer' => '42']));
+            $num->classify_response(['answer' => '42'])
+        );
         // Invalid response.
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(null, 'abc', 0.0)],
-                $num->classify_response(['answer' => 'abc']));
+            $num->classify_response(['answer' => 'abc'])
+        );
     }
 
     /**
@@ -407,31 +502,47 @@ final class question_test extends \advanced_testcase {
         $num = \test_question_maker::make_question('numericaljps', 'unit');
         $num->start_attempt(new question_attempt_step(), 1);
 
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(13, '1.25', 0.5)],
-                $num->classify_response(['answer' => '1.25', 'unit' => '']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '1.25', 'unit' => ''])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(13, '1.25 m', 1.0)],
-                $num->classify_response(['answer' => '1.25', 'unit' => 'm']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '1.25', 'unit' => 'm'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(13, '125 cm', 1.0)],
-                $num->classify_response(['answer' => '125', 'unit' => 'cm']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '125', 'unit' => 'cm'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(14, '123 cm', 0.5)],
-                $num->classify_response(['answer' => '123', 'unit' => 'cm']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '123', 'unit' => 'cm'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(14, '1.27 m', 0.5)],
-                $num->classify_response(['answer' => '1.27', 'unit' => 'm']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '1.27', 'unit' => 'm'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(17, '3.0 m', 0)],
-                $num->classify_response(['answer' => '3.0', 'unit' => 'm']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '3.0', 'unit' => 'm'])
+        );
+        $this->assertEquals(
+            [
                 question_classified_response::no_response()],
-                $num->classify_response(['answer' => '']));
+            $num->classify_response(['answer' => ''])
+        );
         // Invalid response.
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(null, 'abc m', 0.0)],
-                $num->classify_response(['answer' => 'abc', 'unit' => 'm']));
+            $num->classify_response(['answer' => 'abc', 'unit' => 'm'])
+        );
     }
 
     /**
@@ -446,22 +557,32 @@ final class question_test extends \advanced_testcase {
         unset($num->answers[17]);
         $num->start_attempt(new question_attempt_step(), 1);
 
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(0, '42 cm', 0)],
-                $num->classify_response(['answer' => '42', 'unit' => 'cm']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '42', 'unit' => 'cm'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(0, '3.0', 0)],
-                $num->classify_response(['answer' => '3.0', 'unit' => '']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '3.0', 'unit' => ''])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(0, '3.0 m', 0)],
-                $num->classify_response(['answer' => '3.0', 'unit' => 'm']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '3.0', 'unit' => 'm'])
+        );
+        $this->assertEquals(
+            [
                 question_classified_response::no_response()],
-                $num->classify_response(['answer' => '', 'unit' => '']));
+            $num->classify_response(['answer' => '', 'unit' => ''])
+        );
         // Invalid response.
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                             new question_classified_response(null, 'abc m', 0.0)],
-                            $num->classify_response(['answer' => 'abc', 'unit' => 'm']));
+            $num->classify_response(['answer' => 'abc', 'unit' => 'm'])
+        );
     }
 
     /**
@@ -476,16 +597,22 @@ final class question_test extends \advanced_testcase {
         $num = \test_question_maker::make_question('numericaljps', 'currency');
         $num->start_attempt(new question_attempt_step(), 1);
 
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(14, '$100', 0)],
-                $num->classify_response(['answer' => '$100']));
-        $this->assertEquals([
+            $num->classify_response(['answer' => '$100'])
+        );
+        $this->assertEquals(
+            [
                 new question_classified_response(13, '1 332', 0.8)],
-                $num->classify_response(['answer' => '1 332']));
+            $num->classify_response(['answer' => '1 332'])
+        );
         // Invalid response.
-        $this->assertEquals([
+        $this->assertEquals(
+            [
                 new question_classified_response(null, '$abc', 0.0)],
-                $num->classify_response(['answer' => '$abc']));
+            $num->classify_response(['answer' => '$abc'])
+        );
     }
 
     /**

@@ -1,3 +1,18 @@
+{{!
+    @template qtype_numericaljps/jpseditor
+
+    Main JPScript IDE interface.
+
+    Context variables required for this template:
+    * jpscontextjsonenc - JSON-encoded context data.
+    * sharedwarning - Optional warning shown for shared contexts.
+
+    Example context (json):
+    {
+        "jpscontextjsonenc": "%7B%22uuid%22%3A%22example-context%22%7D",
+        "sharedwarning": ""
+    }
+}}
 <div id="jpsEditorRoot">
   <div id="toolbar">
     <div class="jps-toolbar-fields">
@@ -7,9 +22,9 @@
             {{^sharedwarning}}hidden{{/sharedwarning}}>⚠️</button>
       <span id="jpscontext_uuid_badge" class="badge" title="{{#str}} jpside_uuidtitle, qtype_numericaljps {{/str}}">UUID:</span>
       <label class="badge" for="jpsContextName">{{#str}} contextui_name_label, qtype_numericaljps {{/str}}</label>
-      <input id="jpsContextName" type="text" placeholder="{{#str}} contextui_nameplaceholder, qtype_numericaljps {{/str}}" />
+      <input id="jpsContextName" type="text" placeholder="{{#str}} contextui_nameplaceholder, qtype_numericaljps {{/str}}">
       <label class="badge" for="jpsContextDescription">{{#str}} contextui_description_label, qtype_numericaljps {{/str}}</label>
-      <input id="jpsContextDescription" type="text" placeholder="{{#str}} contextui_descriptionplaceholder, qtype_numericaljps {{/str}}" />
+      <input id="jpsContextDescription" type="text" placeholder="{{#str}} contextui_descriptionplaceholder, qtype_numericaljps {{/str}}">
     </div>
     <div class="jps-toolbar-actions">
       <button id="saveBtn" class="jps-toolbar-button" title="{{#str}} jpside_save, qtype_numericaljps {{/str}}">{{#str}} jpside_save, qtype_numericaljps {{/str}}</button>
@@ -104,16 +119,16 @@
             <span class="console-actions">
                 <button id="consoleClearBtn" class="icon-btn" title="{{#str}} jpside_clearconsole, qtype_numericaljps {{/str}}">🗑</button>
                 <label>
-                    <input type="checkbox" id="preserveConsoleChk" />
+                    <input type="checkbox" id="preserveConsoleChk">
                     {{#str}} jpside_preserveconsole, qtype_numericaljps {{/str}}
                 </label>
             </span>
         </h2>
         <div id="consoleToolbar">
             <div class="console-command-wrapper">
-                <input id="consoleCmd" type="text" autocomplete="off" aria-autocomplete="list"
+                <input id="consoleCmd" type="text" role="combobox" autocomplete="off" aria-autocomplete="list"
                     aria-controls="consoleSuggestions" aria-expanded="false"
-                    placeholder="{{#str}} jpside_commandplaceholder, qtype_numericaljps {{/str}}" />
+                    placeholder="{{#str}} jpside_commandplaceholder, qtype_numericaljps {{/str}}">
                 <div id="consoleCompletion" hidden>
                     <div id="consoleSuggestions" role="listbox"></div>
                     <div id="consoleCompletionHelp" role="status" aria-live="polite" hidden></div>

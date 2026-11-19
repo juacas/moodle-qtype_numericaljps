@@ -38,13 +38,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/edit_numericaljps_form
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\question_type::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps::class)]
-/**
- * Question type test.
- *
- * @copyright 2026 Juan Pablo de Castro
- * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @package qtype_numericaljps
- */
 final class question_type_test extends \advanced_testcase {
     /**
      * Tolerance used by answer grading assertions.
@@ -72,7 +65,7 @@ final class question_type_test extends \advanced_testcase {
      * Build the standard question options fixture used by this test class.
      */
     protected function get_test_question_data(): \stdClass {
-        $q = new \stdClass;
+        $q = new \stdClass();
         $q->id = 1;
         $q->options = new \stdClass();
         $q->options->unitpenalty = 0;
@@ -174,7 +167,9 @@ final class question_type_test extends \advanced_testcase {
             $q->id => [
                 13 => new question_possible_response('42 m (41.5..42.5)', 1),
                 0 => new question_possible_response(
-                        get_string('didnotmatchanyanswer', 'question'), 0),
+                    get_string('didnotmatchanyanswer', 'question'),
+                    0
+                ),
                 null => question_possible_response::no_response(),
             ],
         ], $this->qtype->get_possible_responses($q));

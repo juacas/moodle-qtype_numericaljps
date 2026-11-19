@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/AnswerExpress
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptAnswerExpression::class)]
 final class answer_expression_test extends \advanced_testcase {
     /**
      * Verify scalar arithmetic and functions are evaluated.
@@ -39,10 +40,14 @@ final class answer_expression_test extends \advanced_testcase {
      * function limits.
      */
     public function test_scalar_arithmetic_and_functions_are_evaluated(): void {
-        $this->assertEqualsWithDelta(2 * M_PI,
-            \JPScripter::tonumber(\JPScriptAnswerExpression::evaluateresponse('=2*pi')), 1e-12);
+        $this->assertEqualsWithDelta(
+            2 * M_PI,
+            \JPScripter::tonumber(\JPScriptAnswerExpression::evaluateresponse('=2*pi')),
+            1e-12
+        );
         $this->assertSame('5', \JPScriptAnswerExpression::totext(
-            \JPScriptAnswerExpression::evaluateresponse('=sqrt(25)')));
+            \JPScriptAnswerExpression::evaluateresponse('=sqrt(25)')
+        ));
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('forbidden_expression_provider')]

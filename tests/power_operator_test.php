@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
 final class power_operator_test extends \basic_testcase {
     /**
      * Verify power precedence and associativity.
@@ -94,8 +95,10 @@ final class power_operator_test extends \basic_testcase {
      * Its assertions protect against operator precedence or Complex-number power semantics changing silently.
      */
     public function test_zero_power_indeterminacy_and_negative_exponents_report_errors(): void {
-        foreach (['0^0', 'pow(0,0)', 'math.pow(0,0)', '0^-1', 'pow(0,-1)', 'math.pow(0,-1)',
-                'pow(0,1i)'] as $expression) {
+        foreach (
+            ['0^0', 'pow(0,0)', 'math.pow(0,0)', '0^-1', 'pow(0,-1)', 'math.pow(0,-1)',
+                'pow(0,1i)'] as $expression
+        ) {
             $result = (new \JPScripterInterpreter('value = ' . $expression . ';'))
                 ->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $expression);

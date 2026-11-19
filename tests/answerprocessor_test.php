@@ -36,13 +36,6 @@ use qtype_numericaljps_answer_processor;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
-/**
- * Answerprocessor test.
- *
- * @copyright 2026 Juan Pablo de Castro
- * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @package qtype_numericaljps
- */
 final class answerprocessor_test extends \advanced_testcase {
     /**
      * Test setup.

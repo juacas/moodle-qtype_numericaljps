@@ -207,7 +207,7 @@ class jpscontext {
         } catch (\JsonException $e) {
             throw new \moodle_exception('contextui_invalidjson', 'qtype_numericaljps');
         }
-        $invalid = static function(string $field): void {
+        $invalid = static function (string $field): void {
             throw new \moodle_exception('contextui_invalidcontextfield', 'qtype_numericaljps', '', $field);
         };
         if (!($data instanceof \stdClass)) {
@@ -224,8 +224,10 @@ class jpscontext {
         if (isset($data->description) && !is_string($data->description)) {
             $invalid('description');
         }
-        if (isset($data->uuid) && (!is_string($data->uuid) ||
-                !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $data->uuid))) {
+        if (
+            isset($data->uuid) && (!is_string($data->uuid) ||
+                !preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $data->uuid))
+        ) {
             $invalid('uuid');
         }
         foreach (['context_version', 'last_run', 'timecreated', 'timemodified'] as $field) {
@@ -253,13 +255,15 @@ class jpscontext {
         foreach ($ctx->plots as $id => $record) {
             // PHP converts numeric object keys to integer array keys when decoding JSON.
             $id = (string)$id;
-            if ($id === '' || str_contains($id, '[') || str_contains($id, ']') ||
+            if (
+                $id === '' || str_contains($id, '[') || str_contains($id, ']') ||
                     preg_match('/[[:cntrl:]]/', $id) ||
                     in_array($id, ['__proto__', 'constructor', 'prototype'], true) ||
                     !is_array($record) || !isset($record['engine'], $record['definition']) ||
                     !in_array($record['engine'], ['mathplot', 'plotly', 'iframe'], true) ||
                     !is_array($record['definition']) ||
-                    ($record['definition'] && array_is_list($record['definition']))) {
+                    ($record['definition'] && array_is_list($record['definition']))
+            ) {
                 $invalid('plots.' . $id);
             }
         }
@@ -423,8 +427,10 @@ class jpscontext {
                 continue;
             }
             foreach ($parts as $part) {
-                if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $part) ||
-                        in_array($part, ['__proto__', 'prototype', 'constructor'], true)) {
+                if (
+                    !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $part) ||
+                        in_array($part, ['__proto__', 'prototype', 'constructor'], true)
+                ) {
                     continue 2;
                 }
             }
@@ -481,9 +487,11 @@ class jpscontext {
             }
             return;
         }
-        if (is_string($value) && $value !== 'auto' &&
+        if (
+            is_string($value) && $value !== 'auto' &&
                 !preg_match('/^\d{4}-\d\d-\d\d(?:T|$)/D', $value) &&
-                in_array($key, $numerickeys, true)) {
+                in_array($key, $numerickeys, true)
+        ) {
             foreach (self::expression_variables($value) as $name) {
                 $used[$name] = true;
             }
@@ -528,8 +536,10 @@ class jpscontext {
             while ($index < $length && preg_match('/[A-Za-z0-9_]/', $expression[$index])) {
                 $index++;
             }
-            while ($index + 1 < $length && $expression[$index] === '.' &&
-                    preg_match('/[A-Za-z_]/', $expression[$index + 1])) {
+            while (
+                $index + 1 < $length && $expression[$index] === '.' &&
+                    preg_match('/[A-Za-z_]/', $expression[$index + 1])
+            ) {
                 $index += 2;
                 while ($index < $length && preg_match('/[A-Za-z0-9_]/', $expression[$index])) {
                     $index++;

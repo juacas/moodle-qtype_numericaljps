@@ -29,6 +29,7 @@ require_once(__DIR__ . '/../classes/jpscript_mathjs_compiler.php');
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\jpscript_mathjs_compiler::class)]
 final class mathjs_function_compiler_test extends \basic_testcase {
     /**
      * Verify converts return expressions and conditional return chains.

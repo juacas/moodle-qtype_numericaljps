@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('./ideStringsHelper');
 
 function loadEditor(Widget) {
   const file = path.resolve(__dirname, '../../amd/src/jps/mathPlotEditor.js');
@@ -20,6 +21,7 @@ function loadEditor(Widget) {
     define: (deps, factory) => { api = factory(Widget, {attach: jest.fn(), destroy: jest.fn()}, plotFunctionScope, math); },
     document,
     window,
+    M,
     JSON,
     Array,
     Object
@@ -279,7 +281,7 @@ test('legend position selector updates the live preview and saved plot', () => {
 
   const legend = document.querySelector('select[aria-label="Leyenda"]');
   expect(Array.from(legend.options).map(option => option.textContent))
-    .toEqual(['Ninguna', 'Footer', 'Header', 'Arriba a la derecha']);
+    .toEqual(['Ninguna', 'Pie', 'Cabecera', 'Arriba a la derecha']);
   legend.value = 'top-right';
   legend.dispatchEvent(new Event('change'));
   expect(update.mock.calls[update.mock.calls.length - 1][0].legendPosition).toBe('top-right');

@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
 final class var_declaration_test extends \advanced_testcase {
     /**
      * Verify object values evaluate addition and subtraction.
@@ -134,5 +135,4 @@ final class var_declaration_test extends \advanced_testcase {
         $this->expectException(\RuntimeException::class);
         new \JPScripterInterpreter('var = 3;');
     }
-
 }

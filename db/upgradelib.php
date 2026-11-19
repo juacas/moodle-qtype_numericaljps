@@ -67,7 +67,7 @@ class qtype_numericaljps_qe2_attempt_updater extends question_qtype_attempt_upda
             $answer = $state->answer;
             $unit = '';
         } else {
-            list($answer, $unit) = explode('|||||', $state->answer, 2);
+            [$answer, $unit] = explode('|||||', $state->answer, 2);
         }
 
         if (empty($answer) && empty($unit)) {
@@ -118,9 +118,11 @@ class qtype_numericaljps_qe2_attempt_updater extends question_qtype_attempt_upda
         if (strpos($state->answer, '|||||') === false) {
             $data['answer'] = $state->answer;
         } else {
-            list($answer, $unit) = explode('|||||', $state->answer, 2);
-            if (!empty($this->question->options->showunits) &&
-                    $this->question->options->showunits == 1) {
+            [$answer, $unit] = explode('|||||', $state->answer, 2);
+            if (
+                !empty($this->question->options->showunits) &&
+                    $this->question->options->showunits == 1
+            ) {
                 // Multichoice units.
                 $data['answer'] = $answer;
                 $data['unit'] = $unit;

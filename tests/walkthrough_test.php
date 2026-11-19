@@ -35,6 +35,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     /**
      * Exercise a currency question through Moodle's interactive behaviour.
@@ -61,12 +62,13 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$todo);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_contains_submit_button_expectation(true),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_contains_submit_button_expectation(true),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
 
         // Submit blank.
         $this->process_submission(['-submit' => 1, 'answer' => '']);
@@ -75,12 +77,13 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$invalid);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_contains_submit_button_expectation(true),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_contains_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_contains_submit_button_expectation(true),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_contains_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
 
         // Submit something that does not look like a number.
         $this->process_submission(['-submit' => 1, 'answer' => 'newt']);
@@ -89,14 +92,15 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$invalid);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_contains_submit_button_expectation(true),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_contains_validation_error_expectation(),
-                new \question_pattern_expectation('/' .
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_contains_submit_button_expectation(true),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_contains_validation_error_expectation(),
+            new \question_pattern_expectation('/' .
                         preg_quote(get_string('invalidnumber', 'qtype_numericaljps'), '/') . '/'),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
 
         // Now get it right.
         $this->process_submission(['-submit' => 1, 'answer' => '$1332']);
@@ -105,13 +109,16 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$gradedright);
         $this->check_current_mark(3);
         $this->check_current_output(
-                $this->get_contains_mark_summary(3),
-                $this->get_does_not_contain_submit_button_expectation(),
-                $this->get_contains_correct_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_no_hint_visible_expectation());
-        $this->assertEquals('$1332',
-                $this->quba->get_response_summary($this->slot));
+            $this->get_contains_mark_summary(3),
+            $this->get_does_not_contain_submit_button_expectation(),
+            $this->get_contains_correct_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
+        $this->assertEquals(
+            '$1332',
+            $this->quba->get_response_summary($this->slot)
+        );
     }
 
     /**
@@ -133,11 +140,12 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$todo);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
 
         // Submit blank.
         $this->process_submission(['answer' => '']);
@@ -146,11 +154,12 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$todo);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
 
         // Submit something that does not look like a number.
         $this->process_submission(['answer' => '$newt']);
@@ -159,13 +168,14 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$invalid);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_contains_validation_error_expectation(),
-                new \question_pattern_expectation('/' .
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_contains_validation_error_expectation(),
+            new \question_pattern_expectation('/' .
                         preg_quote(get_string('invalidnumber', 'qtype_numericaljps'), '/') . '/'),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
 
         // Now put in the right answer but without a unit.
         $this->process_submission(['answer' => '1332']);
@@ -173,11 +183,12 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$complete);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
 
         // Submit all and finish.
         $this->finish();
@@ -186,12 +197,15 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$gradedpartial);
         $this->check_current_mark(2.4);
         $this->check_current_output(
-                $this->get_contains_mark_summary(2.4),
-                $this->get_contains_partcorrect_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_no_hint_visible_expectation());
-        $this->assertEquals('1332',
-                $this->quba->get_response_summary($this->slot));
+            $this->get_contains_mark_summary(2.4),
+            $this->get_contains_partcorrect_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
+        $this->assertEquals(
+            '1332',
+            $this->quba->get_response_summary($this->slot)
+        );
     }
 
     // Todo. Test validation if you try to type a unit into a question that does
@@ -219,13 +233,15 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$todo);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
         $this->check_output_contains_selectoptions(
-                $this->get_contains_select_expectation('unit', $unitchoices, null, true));
+            $this->get_contains_select_expectation('unit', $unitchoices, null, true)
+        );
 
         // Submit blank.
         $this->process_submission(['answer' => '']);
@@ -234,13 +250,15 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$todo);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
         $this->check_output_contains_selectoptions(
-                $this->get_contains_select_expectation('unit', $unitchoices, null, true));
+            $this->get_contains_select_expectation('unit', $unitchoices, null, true)
+        );
 
         // Sumit something that does not look like a number, but with a unit.
         $this->process_submission(['answer' => 'newt', 'unit' => 'cm']);
@@ -249,15 +267,17 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$invalid);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_contains_validation_error_expectation(),
-                new \question_pattern_expectation('/' .
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_contains_validation_error_expectation(),
+            new \question_pattern_expectation('/' .
                         preg_quote(get_string('invalidnumber', 'qtype_numericaljps'), '/') . '/'),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
         $this->check_output_contains_selectoptions(
-                $this->get_contains_select_expectation('unit', $unitchoices, 'cm', true));
+            $this->get_contains_select_expectation('unit', $unitchoices, 'cm', true)
+        );
 
         // Now put in the right answer but without a unit.
         $this->process_submission(['answer' => '1.25', 'unit' => '']);
@@ -265,15 +285,17 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$invalid);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_contains_validation_error_expectation(),
-                new \question_pattern_expectation('/' .
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_contains_validation_error_expectation(),
+            new \question_pattern_expectation('/' .
                         preg_quote(get_string('unitnotselected', 'qtype_numericaljps'), '/') . '/'),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
         $this->check_output_contains_selectoptions(
-                $this->get_contains_select_expectation('unit', $unitchoices, '', true));
+            $this->get_contains_select_expectation('unit', $unitchoices, '', true)
+        );
 
         // Now put in the right answer with a unit.
         $this->process_submission(['answer' => '1.25', 'unit' => 'm']);
@@ -281,13 +303,15 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$complete);
         $this->check_current_mark(null);
         $this->check_current_output(
-                $this->get_contains_marked_out_of_summary(),
-                $this->get_does_not_contain_feedback_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_does_not_contain_try_again_button_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_marked_out_of_summary(),
+            $this->get_does_not_contain_feedback_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_does_not_contain_try_again_button_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
         $this->check_output_contains_selectoptions(
-                $this->get_contains_select_expectation('unit', $unitchoices, 'm', true));
+            $this->get_contains_select_expectation('unit', $unitchoices, 'm', true)
+        );
 
         // Submit all and finish.
         $this->finish();
@@ -296,13 +320,17 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->check_current_state(question_state::$gradedright);
         $this->check_current_mark(1);
         $this->check_current_output(
-                $this->get_contains_mark_summary(1),
-                $this->get_contains_correct_expectation(),
-                $this->get_does_not_contain_validation_error_expectation(),
-                $this->get_no_hint_visible_expectation());
+            $this->get_contains_mark_summary(1),
+            $this->get_contains_correct_expectation(),
+            $this->get_does_not_contain_validation_error_expectation(),
+            $this->get_no_hint_visible_expectation()
+        );
         $this->check_output_contains_selectoptions(
-                $this->get_contains_select_expectation('unit', $unitchoices, 'm', false));
-        $this->assertEquals('1.25 m',
-                $this->quba->get_response_summary($this->slot));
+            $this->get_contains_select_expectation('unit', $unitchoices, 'm', false)
+        );
+        $this->assertEquals(
+            '1.25 m',
+            $this->quba->get_response_summary($this->slot)
+        );
     }
 }

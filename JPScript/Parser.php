@@ -73,25 +73,25 @@ class Parser {
     private function parsestatement(): array {
         switch ($this->current->type) {
             case 'IF':
-return $this->parseif();
+                return $this->parseif();
             case 'WHILE':
-return $this->parsewhile();
+                return $this->parsewhile();
             case 'FOR':
-return $this->parsefor();
+                return $this->parsefor();
             case 'FOREACH':
-return $this->parseforeach();
+                return $this->parseforeach();
             case 'LBRACE':
-return ['type' => 'block', 'body' => $this->parseblock()];
+                return ['type' => 'block', 'body' => $this->parseblock()];
             case 'FUNC':
-return $this->parsefunction();
+                return $this->parsefunction();
             case 'RETURN':
-return $this->parsereturn();
+                return $this->parsereturn();
             case 'GLOBAL':
-return $this->parseglobalstmt();
+                return $this->parseglobalstmt();
             case 'VAR':
-return $this->parsevardecl();
+                return $this->parsevardecl();
             case 'UNSET':
-return $this->parseunset();
+                return $this->parseunset();
             default:
                 $expr = $this->parseexpression();
                 $this->consume('SEMI');

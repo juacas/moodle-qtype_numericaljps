@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptExecutionControl::class)]
 final class execution_control_test extends \advanced_testcase {
     /**
      * Verify step limit is reported by API.
@@ -168,7 +169,12 @@ final class execution_control_test extends \advanced_testcase {
      */
     public function test_generated_data_admin_setting_requires_a_positive_integer(): void {
         $setting = new \qtype_numericaljps\admin\positive_integer_setting(
-            'qtype_numericaljps/executionmaxgeneratedsize', 'Size', '', '20000', PARAM_INT);
+            'qtype_numericaljps/executionmaxgeneratedsize',
+            'Size',
+            '',
+            '20000',
+            PARAM_INT
+        );
         $this->assertTrue($setting->validate('20000'));
         $this->assertIsString($setting->validate('0'));
         $this->assertIsString($setting->validate('-1'));

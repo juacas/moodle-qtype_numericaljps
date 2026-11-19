@@ -25,6 +25,7 @@ namespace qtype_numericaljps;
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\execution_statistics::class)]
 final class execution_statistics_test extends \advanced_testcase {
     /**
      * Verify runner records a saved context execution.
@@ -59,8 +60,10 @@ final class execution_statistics_test extends \advanced_testcase {
         $this->assertSame((int)$owner->id, (int)$events[0]->relateduserid);
         $this->assertSame((int)$row->steps, (int)$events[0]->other['steps']);
         $this->assertSame((int)$row->durationus, (int)$events[0]->other['durationus']);
-        $this->assertStringContainsString('/question/type/numericaljps/executionstats.php',
-            $events[0]->get_url()->out(false));
+        $this->assertStringContainsString(
+            '/question/type/numericaljps/executionstats.php',
+            $events[0]->get_url()->out(false)
+        );
 
         execution_statistics::record((int)$context->id, 'different-uuid', 1, 0.5, 100, false);
         $this->assertSame(1, $DB->count_records('qtype_numericaljps_run', ['contextid' => $context->id]));
@@ -68,16 +71,22 @@ final class execution_statistics_test extends \advanced_testcase {
 
         set_config('executionmaxsteps', '1', 'qtype_numericaljps');
         (new jpscripter($context))->run_script();
-        $this->assertSame(1, $DB->count_records('qtype_numericaljps_run',
-            ['contextid' => $context->id, 'failed' => 1]));
+        $this->assertSame(1, $DB->count_records(
+            'qtype_numericaljps_run',
+            ['contextid' => $context->id, 'failed' => 1]
+        ));
         $events = $sink->get_events();
         $this->assertCount(2, $events);
         $this->assertInstanceOf(\qtype_numericaljps\event\context_error::class, $events[1]);
         $this->assertSame(1, (int)$events[1]->other['failed']);
         $this->assertNotEmpty($events[1]->other['errormessage']);
         $this->assertSame('error', $events[1]->action);
-        $failedrow = $DB->get_record('qtype_numericaljps_run',
-            ['contextid' => $context->id, 'failed' => 1], '*', MUST_EXIST);
+        $failedrow = $DB->get_record(
+            'qtype_numericaljps_run',
+            ['contextid' => $context->id, 'failed' => 1],
+            '*',
+            MUST_EXIST
+        );
         $this->assertSame($events[1]->other['errormessage'], $failedrow->errormessage);
         $this->assertStringContainsString($failedrow->errormessage, $events[1]->get_description());
         $sink->close();
@@ -113,7 +122,12 @@ final class execution_statistics_test extends \advanced_testcase {
         set_config('executionlogretention', 100, 'qtype_numericaljps');
         $this->assertSame(1, execution_statistics::purge_expired(1000));
         $remaining = $DB->get_fieldset_select(
-            'qtype_numericaljps_run', 'timecreated', '1 = 1', [], 'timecreated');
+            'qtype_numericaljps_run',
+            'timecreated',
+            '1 = 1',
+            [],
+            'timecreated'
+        );
         $this->assertSame([900, 950], array_map('intval', $remaining));
         set_config('executionlogretention', 0, 'qtype_numericaljps');
         $this->assertSame(0, execution_statistics::purge_expired(2000));
@@ -200,10 +214,17 @@ final class execution_statistics_test extends \advanced_testcase {
             'contextid' => \context_module::instance($qbank->cmid)->id,
         ]);
         $question = $this->getDataGenerator()->get_plugin_generator('core_question')->create_question(
-            'numericaljps', 'pi', ['category' => $category->id]);
+            'numericaljps',
+            'pi',
+            ['category' => $category->id]
+        );
         jpscontextmanager::map_question_to_jpscontext((int)$question->id, (int)$ctx->id);
-        $DB->set_field('question_numericaljps_options', 'jpscontextid', $ctx->id,
-            ['questionid' => $question->id]);
+        $DB->set_field(
+            'question_numericaljps_options',
+            'jpscontextid',
+            $ctx->id,
+            ['questionid' => $question->id]
+        );
 
         $courses = execution_statistics::courses_for_contexts([(int)$ctx->id]);
         $this->assertSame([(int)$target->id => 'Using course'], $courses[(int)$ctx->id]);

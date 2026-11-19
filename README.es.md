@@ -4,11 +4,15 @@
 
 **JPScript — JavaScript for Problem Scripting.** Un lenguaje de scripting similar a JavaScript, interpretado de forma segura en PHP para generar preguntas paramétricas de Moodle.
 
-Los demás componentes Moodle deben integrar los contextos mediante la [API compartida de contextos JPScript](docs/context-api.md), sin acceder directamente a sus tablas ni a las clases internas de persistencia. La [arquitectura del snapshot de intento](docs/attempt-snapshot-architecture.md) explica el cambio estructural de `e479200`, su integración con majpscript y los acoplamientos que aún permanecen.
-
 Tipo de pregunta numérica para Moodle que ejecuta un programa **JPScript** al iniciar cada intento. El programa recibe variables de entrada y produce variables que se pueden insertar en el enunciado, las respuestas, la retroalimentación y las pistas. También puede definir gráficos interactivos. La calificación sigue el modelo de la pregunta numérica: respuestas con fracción, tolerancia y, opcionalmente, unidades.
 
+Hay una presentación mucho más visual del proyecto y con ejemplos de uso en el sitio web del proyecto. El sitio web del proyecto es [https://juacas.github.io/moodle-qtype_numericaljps](https://juacas.github.io/moodle-qtype_numericaljps).
+
 Esta documentación describe el código del plugin. El [README antiguo de JPScripter](https://github.com/juacas/JPScripter) corresponde al intérprete independiente y contiene sintaxis y funciones que han cambiado.
+
+### Uso para otros módulos
+
+Los demás componentes Moodle pueden integrar los contextos JPScript mediante la [API compartida de contextos JPScript](docs/context-api.md), sin acceder directamente a sus tablas ni a las clases internas de persistencia. La [arquitectura del snapshot de intento](docs/attempt-snapshot-architecture.md) explica el cambio estructural de `e479200`, su integración con majpscript y los acoplamientos que aún permanecen.
 
 ## Instalación y uso en Moodle
 

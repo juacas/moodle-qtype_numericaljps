@@ -34,6 +34,7 @@ require_once($CFG->dirroot . '/question/type/majpscript/question.php');
  *
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
     /**
      * Create and persist the JPScript context used by the fixture questions.
@@ -83,8 +84,11 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
     public function test_numerical_context_edit_regrades_answer(): void {
         global $USER;
         $context = $this->make_context();
-        $this->start_attempt_at_question($this->make_numerical_question((int)$context->id),
-            'deferredfeedback', 1);
+        $this->start_attempt_at_question(
+            $this->make_numerical_question((int)$context->id),
+            'deferredfeedback',
+            1
+        );
         $this->process_submission(['answer' => '3.14']);
         $this->finish();
         $this->check_current_mark(1);
@@ -93,8 +97,12 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
 
         $context->script = 'value = 2.5;';
         jpscontextmanager::store_as_new_version($context, $USER, SITEID);
-        $this->quba->regrade_question($this->slot, true, null,
-            $this->make_numerical_question((int)$context->id));
+        $this->quba->regrade_question(
+            $this->slot,
+            true,
+            null,
+            $this->make_numerical_question((int)$context->id)
+        );
 
         $step = $this->get_question_attempt()->get_step(0);
         $this->assertSame(2, (int)$step->get_qt_var('_jps_version'));
@@ -114,16 +122,23 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
     public function test_embedded_context_edit_regrades_answer(): void {
         global $USER;
         $context = $this->make_context();
-        $this->start_attempt_at_question($this->make_embedded_question((int)$context->id),
-            'deferredfeedback', 1);
+        $this->start_attempt_at_question(
+            $this->make_embedded_question((int)$context->id),
+            'deferredfeedback',
+            1
+        );
         $this->process_submission(['sub1_answer' => '3.14']);
         $this->finish();
         $this->check_current_mark(1);
 
         $context->script = 'value = 2.5;';
         jpscontextmanager::store_as_new_version($context, $USER, SITEID);
-        $this->quba->regrade_question($this->slot, true, null,
-            $this->make_embedded_question((int)$context->id));
+        $this->quba->regrade_question(
+            $this->slot,
+            true,
+            null,
+            $this->make_embedded_question((int)$context->id)
+        );
 
         $step = $this->get_question_attempt()->get_step(0);
         $this->assertSame(2, (int)$step->get_qt_var('_jps_version'));
@@ -143,8 +158,11 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
     public function test_context_id_change_regrades_answer(): void {
         global $USER;
         $oldcontext = $this->make_context();
-        $this->start_attempt_at_question($this->make_numerical_question((int)$oldcontext->id),
-            'deferredfeedback', 1);
+        $this->start_attempt_at_question(
+            $this->make_numerical_question((int)$oldcontext->id),
+            'deferredfeedback',
+            1
+        );
         $this->process_submission(['answer' => '3.14']);
         $this->finish();
         $this->check_current_mark(1);
@@ -153,8 +171,12 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         $newcontext->name = 'Replacement regrade context';
         $newcontext->script = 'value = 2.5;';
         $newcontext = jpscontextmanager::store_as_new_version($newcontext, $USER, SITEID);
-        $this->quba->regrade_question($this->slot, true, null,
-            $this->make_numerical_question((int)$newcontext->id));
+        $this->quba->regrade_question(
+            $this->slot,
+            true,
+            null,
+            $this->make_numerical_question((int)$newcontext->id)
+        );
 
         $step = $this->get_question_attempt()->get_step(0);
         $this->assertSame((int)$newcontext->id, (int)$step->get_qt_var('_jpscontextid'));

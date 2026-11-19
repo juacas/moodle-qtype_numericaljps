@@ -31,6 +31,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/FunctionPacka
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
 final class function_help_test extends \advanced_testcase {
     /**
      * Verify help covers available functions.
@@ -88,7 +89,11 @@ final class function_help_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('srand', $catalogs['en']);
         $this->assertArrayNotHasKey('rand', $catalogs['en']);
         $this->assertSame($catalogs['en']['vec.mean']['description'], get_string_manager()->get_string(
-            'jpshelp_vec_mean_description', 'qtype_numericaljps', null, 'en'));
+            'jpshelp_vec_mean_description',
+            'qtype_numericaljps',
+            null,
+            'en'
+        ));
     }
 
     /**
@@ -123,8 +128,11 @@ final class function_help_test extends \advanced_testcase {
             $html = file_get_contents($CFG->dirroot . '/question/type/numericaljps/' . $page);
             $this->assertStringNotContainsString('FUNCTION_CATALOG', $html);
             foreach ($registry->names() as $name) {
-                $this->assertStringContainsString('<code>' . $name . '</code></td>', $html,
-                    "{$name} no aparece en la referencia {$language}.");
+                $this->assertStringContainsString(
+                    '<code>' . $name . '</code></td>',
+                    $html,
+                    "{$name} no aparece en la referencia {$language}."
+                );
             }
         }
     }

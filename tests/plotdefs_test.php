@@ -25,6 +25,7 @@ namespace qtype_numericaljps;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\plotbindings::class)]
 final class plotdefs_test extends \advanced_testcase {
     /**
      * Verify persistent plots round trip and bind to final vars.
@@ -48,8 +49,12 @@ final class plotdefs_test extends \advanced_testcase {
         $series = $context->get_plots()['chart']['figure']['data'][0]['x'];
         $this->assertContainsOnlyInstancesOf(\Complex::class, $series);
         $this->assertSame([1.0, 2.0], array_map(static fn(\Complex $value): float => $value->tonumber(), $series));
-        $this->assertSame([1, 2], json_decode(json_encode($series, JSON_THROW_ON_ERROR), true,
-            512, JSON_THROW_ON_ERROR));
+        $this->assertSame([1, 2], json_decode(
+            json_encode($series, JSON_THROW_ON_ERROR),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        ));
         $copy = jpscontext::from_json($context->to_json());
         $this->assertSame($context->plots, $copy->plots);
         $copy->outputvars['xs'] = [8, 9];
@@ -165,8 +170,13 @@ final class plotdefs_test extends \advanced_testcase {
         $state = \qtype_numericaljps_question::context_attempt_state($context);
         $definitions = json_decode($state['_jps_plot_function_definitions'], true, 512, JSON_THROW_ON_ERROR);
         $scopes = json_decode($state['_jps_plot_function_vars'], true, 512, JSON_THROW_ON_ERROR);
-        $html = \qtype_numericaljps_question::apply_mathplot_widgets('[plot-signal]', $context->get_plots(),
-            $context->outputvars, $definitions, $scopes);
+        $html = \qtype_numericaljps_question::apply_mathplot_widgets(
+            '[plot-signal]',
+            $context->get_plots(),
+            $context->outputvars,
+            $definitions,
+            $scopes
+        );
 
         $this->assertSame(['s(t) = t'], $definitions['signal']);
         $this->assertSame([], $scopes['signal']);
@@ -210,7 +220,10 @@ final class plotdefs_test extends \advanced_testcase {
         $step->set_qt_var('_jps_plot_function_vars', json_encode(['signal' => ['Ts' => 0.25]]));
 
         $renderdata = \qtype_numericaljps_question::get_step_plot_render_data_for_context(
-            $step, (int)$saved->id, $context->outputvars);
+            $step,
+            (int)$saved->id,
+            $context->outputvars
+        );
 
         $this->assertSame(['s(t) = (amplitude * t)'], $renderdata['functiondefinitions']['signal']);
         $this->assertSame(['amplitude' => 4], $renderdata['functionvars']['signal']);
@@ -317,7 +330,8 @@ final class plotdefs_test extends \advanced_testcase {
 
         $this->assertSame(['ref' => 'xs'], $context->outputvars['plotdefs'][0]['figure']['data'][0]['x']);
         $this->assertSame([4, 5, 6], json_decode(json_encode(
-            $context->outputvars['plotdefs'][0]['figure']['data'][0]['y']), true));
+            $context->outputvars['plotdefs'][0]['figure']['data'][0]['y']
+        ), true));
         $plots = $context->get_plots();
         $this->assertSame([0, 1, 2], json_decode(json_encode($plots['dynamic']['figure']['data'][0]['x']), true));
 
@@ -339,9 +353,11 @@ final class plotdefs_test extends \advanced_testcase {
         (new jpscripter($context))->run_script();
 
         $this->assertSame([0, 1], json_decode(json_encode(
-            $context->outputvars['plotdefs'][0]['samples'][0]['x_data']), true));
+            $context->outputvars['plotdefs'][0]['samples'][0]['x_data']
+        ), true));
         $this->assertSame([0, 1], json_decode(json_encode(
-            $context->get_plots()['snapshot']['samples'][0]['x_data']), true));
+            $context->get_plots()['snapshot']['samples'][0]['x_data']
+        ), true));
     }
 
     /**
@@ -411,8 +427,10 @@ final class plotdefs_test extends \advanced_testcase {
             'piecewiseFunctions' => [['expr' => 'Ac * cos(2 * fc * pi * x)']],
         ], ['Ac' => 5, 'fc' => 100, 'secret' => 999]);
         preg_match('/data-jpsplotvars="([^"]+)"/', $scopehtml, $scopematches);
-        $this->assertSame(['Ac' => 5, 'fc' => 100],
-            json_decode(rawurldecode($scopematches[1]), true, 512, JSON_THROW_ON_ERROR));
+        $this->assertSame(
+            ['Ac' => 5, 'fc' => 100],
+            json_decode(rawurldecode($scopematches[1]), true, 512, JSON_THROW_ON_ERROR)
+        );
     }
 
     /**

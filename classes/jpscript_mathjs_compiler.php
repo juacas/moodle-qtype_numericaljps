@@ -121,9 +121,11 @@ class jpscript_mathjs_compiler {
         if (!is_array($node)) {
             return;
         }
-        if (($node['type'] ?? '') === 'var' && !isset($excluded[$node['name']]) &&
+        if (
+            ($node['type'] ?? '') === 'var' && !isset($excluded[$node['name']]) &&
                 !isset($this->functions[$node['name']]) &&
-                !in_array($node['name'], ['Pi_', 'E_', 'pi', 'e', 'i', 'tau', 'phi', 'sqrt2'], true)) {
+                !in_array($node['name'], ['Pi_', 'E_', 'pi', 'e', 'i', 'tau', 'phi', 'sqrt2'], true)
+        ) {
             $variables[$node['name']] = true;
         }
         foreach ($node as $key => $value) {
@@ -168,8 +170,10 @@ class jpscript_mathjs_compiler {
         $statements = $body['body'] ?? [];
         if (count($statements) !== 1) {
             // JPScript's common if/else-return form is represented as one if statement.
-            if (count($statements) === 2 && ($statements[0]['type'] ?? '') === 'if' &&
-                    ($statements[1]['type'] ?? '') === 'return') {
+            if (
+                count($statements) === 2 && ($statements[0]['type'] ?? '') === 'if' &&
+                    ($statements[1]['type'] ?? '') === 'return'
+            ) {
                 return $this->compile_if($statements[0], $this->compile_expr($statements[1]['expr']));
             }
             throw new \RuntimeException('solo se admiten ramas que retornan una expresión');

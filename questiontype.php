@@ -98,19 +98,26 @@ class qtype_numericaljps extends question_type {
         // Note: question_numericaljps is an extension of the answer table rather than
         // the question table as is usually the case for qtype
         // specific tables.
-        if (!$question->options->answers = $DB->get_records_sql(
-                                "SELECT a.*, n.tolerance " .
+        if (
+            !$question->options->answers = $DB->get_records_sql(
+                "SELECT a.*, n.tolerance " .
                                 "FROM {question_answers} a, " .
                                 "     {question_numericaljps_answer} n " .
                                 "WHERE a.question = ? " .
                                 "    AND   a.id = n.answer " .
-                                "ORDER BY a.id ASC", [$question->id])) {
+                "ORDER BY a.id ASC",
+                [$question->id]
+            )
+        ) {
             echo $OUTPUT->notification(get_string('missingquestionanswer', 'qtype_numericaljps', $question->id));
             return false;
         }
 
-        $question->hints = $DB->get_records('question_hints',
-                ['questionid' => $question->id], 'id ASC');
+        $question->hints = $DB->get_records(
+            'question_hints',
+            ['questionid' => $question->id],
+            'id ASC'
+        );
 
         $this->get_numericaljps_units($question);
         // Get_numericaljps_options() need to know if there are units
@@ -139,8 +146,13 @@ class qtype_numericaljps extends question_type {
     public function get_numericaljps_units(&$question) {
         global $DB;
 
-        if ($units = $DB->get_records('question_numericaljps_units',
-                ['question' => $question->id], 'id ASC')) {
+        if (
+            $units = $DB->get_records(
+                'question_numericaljps_units',
+                ['question' => $question->id],
+                'id ASC'
+            )
+        ) {
             $units = array_values($units);
         } else {
             $units = [];
@@ -216,10 +228,16 @@ class qtype_numericaljps extends question_type {
         $context = $question->context;
 
         // Get old versions of the objects.
-        $oldanswers = $DB->get_records('question_answers',
-                ['question' => $question->id], 'id ASC');
-        $oldoptions = $DB->get_records('question_numericaljps_answer',
-                ['question' => $question->id], 'answer ASC');
+        $oldanswers = $DB->get_records(
+            'question_answers',
+            ['question' => $question->id],
+            'id ASC'
+        );
+        $oldoptions = $DB->get_records(
+            'question_numericaljps_answer',
+            ['question' => $question->id],
+            'answer ASC'
+        );
 
         // Save the units.
         $result = $this->save_units($question);
@@ -232,8 +250,10 @@ class qtype_numericaljps extends question_type {
         // Insert all the new answers.
         foreach ($question->answer as $key => $answerdata) {
             // Check for, and ingore, completely blank answer from the form.
-            if (trim($answerdata) == '' && $question->fraction[$key] == 0 &&
-                    html_is_blank($question->feedback[$key]['text'])) {
+            if (
+                trim($answerdata) == '' && $question->fraction[$key] == 0 &&
+                    html_is_blank($question->feedback[$key]['text'])
+            ) {
                 continue;
             }
 
@@ -250,15 +270,23 @@ class qtype_numericaljps extends question_type {
             if (trim($answerdata) === '*') {
                 $answer->answer = '*';
             } else {
-                $answer->answer = $this->apply_unit($answerdata, $units,
-                        !empty($question->unitsleft));
+                $answer->answer = $this->apply_unit(
+                    $answerdata,
+                    $units,
+                    !empty($question->unitsleft)
+                );
                 if ($answer->answer === false) {
                     $result->notice = get_string('invalidnumericanswer', 'qtype_numericaljps');
                 }
             }
             $answer->fraction = $question->fraction[$key];
-            $answer->feedback = $this->import_or_save_files($question->feedback[$key],
-                    $context, 'question', 'answerfeedback', $answer->id);
+            $answer->feedback = $this->import_or_save_files(
+                $question->feedback[$key],
+                $context,
+                'question',
+                'answerfeedback',
+                $answer->id
+            );
             $answer->feedbackformat = $question->feedback[$key]['format'];
             $DB->update_record('question_answers', $answer);
 
@@ -333,8 +361,10 @@ class qtype_numericaljps extends question_type {
         $jpscontextid = (int)($question->jpscontextid ?? 0);
 
         $update = true;
-        $options = $DB->get_record('question_numericaljps_options',
-                conditions: ['questionid' => $question->id]);
+        $options = $DB->get_record(
+            'question_numericaljps_options',
+            conditions: ['questionid' => $question->id]
+        );
         if (!$options) {
             $options = new stdClass();
             $options->questionid = $question->id;
@@ -358,7 +388,6 @@ class qtype_numericaljps extends question_type {
                 $options->unitgradingtype = $question->unitgradingtypes;
                 $options->showunits = $question->multichoicedisplay;
             }
-
         } else if (isset($question->showunits)) {
             // Updated import, e.g. Moodle XML.
             $options->showunits = $question->showunits;
@@ -416,7 +445,10 @@ class qtype_numericaljps extends question_type {
         $qo = $format->import_numerical($data);
         $qo->qtype = 'numericaljps';
         $qo->allowanswerexpressions = (int)$format->getpath(
-            $data, ['#', 'allowanswerexpressions', 0, '#'], 0);
+            $data,
+            ['#', 'allowanswerexpressions', 0, '#'],
+            0
+        );
 
         $jpscontextdata = $format->getpath($data, ['#', 'jpscontext', '0', '#'], false);
         if ($jpscontextdata) {
@@ -452,13 +484,18 @@ class qtype_numericaljps extends question_type {
         $unitalreadyinsert = [];
         foreach ($question->multiplier as $i => $multiplier) {
             // Discard any unit which doesn't specify the unit or the multiplier.
-            if (!empty($question->multiplier[$i]) && !empty($question->unit[$i]) &&
-                    !array_key_exists($question->unit[$i], $unitalreadyinsert)) {
+            if (
+                !empty($question->multiplier[$i]) && !empty($question->unit[$i]) &&
+                    !array_key_exists($question->unit[$i], $unitalreadyinsert)
+            ) {
                 $unitalreadyinsert[$question->unit[$i]] = 1;
                 $units[$i] = new stdClass();
                 $units[$i]->question = $question->id;
-                $units[$i]->multiplier = $this->apply_unit($question->multiplier[$i],
-                        [], false);
+                $units[$i]->multiplier = $this->apply_unit(
+                    $question->multiplier[$i],
+                    [],
+                    false
+                );
                 $units[$i]->unit = $question->unit[$i];
                 $DB->insert_record('question_numericaljps_units', $units[$i]);
             }
@@ -494,8 +531,14 @@ class qtype_numericaljps extends question_type {
             return;
         }
         foreach ($questiondata->options->answers as $a) {
-            $question->answers[$a->id] = new qtype_numericaljps_answer($a->id, $a->answer,
-                    $a->fraction, $a->feedback, $a->feedbackformat, $a->tolerance);
+            $question->answers[$a->id] = new qtype_numericaljps_answer(
+                $a->id,
+                $a->answer,
+                $a->fraction,
+                $a->feedback,
+                $a->feedbackformat,
+                $a->tolerance
+            );
         }
     }
 
@@ -515,8 +558,12 @@ class qtype_numericaljps extends question_type {
             $cleanedunits[$unit->unit] = $unit->multiplier;
         }
 
-        return new qtype_numericaljps_answer_processor($cleanedunits, $unitsleft, $decseparator,
-                $thousandseparator );
+        return new qtype_numericaljps_answer_processor(
+            $cleanedunits,
+            $unitsleft,
+            $decseparator,
+            $thousandseparator
+        );
     }
 
     /**
@@ -583,19 +630,29 @@ class qtype_numericaljps extends question_type {
             } else {
                 $responseclass = $this->add_unit($questiondata, $responseclass, $unit);
 
-                $ans = new qtype_numericaljps_answer($answer->id, $answer->answer, $answer->fraction,
-                        $answer->feedback, $answer->feedbackformat, $answer->tolerance);
-                list($min, $max) = $ans->get_tolerance_interval();
+                $ans = new qtype_numericaljps_answer(
+                    $answer->id,
+                    $answer->answer,
+                    $answer->fraction,
+                    $answer->feedback,
+                    $answer->feedbackformat,
+                    $answer->tolerance
+                );
+                [$min, $max] = $ans->get_tolerance_interval();
                 $responseclass .= " ({$min}..{$max})";
             }
 
-            $responses[$aid] = new question_possible_response($responseclass,
-                    $answer->fraction);
+            $responses[$aid] = new question_possible_response(
+                $responseclass,
+                $answer->fraction
+            );
         }
 
         if (!$starfound) {
             $responses[0] = new question_possible_response(
-                    get_string('didnotmatchanyanswer', 'question'), 0);
+                get_string('didnotmatchanyanswer', 'question'),
+                0
+            );
         }
 
         $responses[null] = question_possible_response::no_response();
@@ -614,7 +671,7 @@ class qtype_numericaljps extends question_type {
      */
     public function apply_unit($rawresponse, $units, $unitsleft) {
         $ap = $this->make_answer_processor($units, $unitsleft);
-        list($value, $unit, $multiplier) = $ap->apply_units($rawresponse);
+        [$value, $unit, $multiplier] = $ap->apply_units($rawresponse);
         if (!is_null($multiplier)) {
             $value *= $multiplier;
         }
@@ -664,6 +721,8 @@ class qtype_numericaljps extends question_type {
 }
 
 
+// Moodle co-locates related API declarations for the question-type loader.
+// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 /**
  * This class processes numbers with units.
  *
@@ -671,6 +730,7 @@ class qtype_numericaljps extends question_type {
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_numericaljps_answer_processor {
+// phpcs:enable PSR1.Classes.ClassDeclaration.MultipleClasses
     /** @var array unit name => multiplier. */
     protected $units;
     /** @var string character used as decimal point. */
@@ -686,8 +746,12 @@ class qtype_numericaljps_answer_processor {
     /**
      * Handles construct.
      */
-    public function __construct($units, $unitsbefore = false, $decsep = null,
-            $thousandssep = null) {
+    public function __construct(
+        $units,
+        $unitsbefore = false,
+        $decsep = null,
+        $thousandssep = null
+    ) {
         if (is_null($decsep)) {
             $decsep = get_string('decsep', 'langconfig');
         }
@@ -789,7 +853,7 @@ class qtype_numericaljps_answer_processor {
         }
 
         $matches += ['', '', '', '']; // Fill in any missing matches.
-        list($matchedpart, $beforepoint, $decimals, $exponent) = $matches;
+        [$matchedpart, $beforepoint, $decimals, $exponent] = $matches;
 
         // Strip out thousands separators.
         $beforepoint = str_replace($this->thousandssep, '', $beforepoint);

@@ -97,8 +97,14 @@ class JPScripter implements JPScriptFunctionContext {
      * @param JPScriptFunctionRegistry|null $functionRegistry Optional package installation.
      * @param string|null $language Help language; defaults to Moodle language or English.
      */
-    public function __construct(Environment $env, array &$output, ?JPScriptExecutionControl $executioncontrol = null,
-            array $datafiles = [], ?JPScriptFunctionRegistry $functionregistry = null, ?string $language = null) {
+    public function __construct(
+        Environment $env,
+        array &$output,
+        ?JPScriptExecutionControl $executioncontrol = null,
+        array $datafiles = [],
+        ?JPScriptFunctionRegistry $functionregistry = null,
+        ?string $language = null
+    ) {
         $this->env      = $env;
         foreach ($env->allglobals() as $name => $value) {
             $env->setglobal($name, self::normalizenumbers($value));
@@ -425,8 +431,10 @@ class JPScripter implements JPScriptFunctionContext {
      * Convert an array index to a nonnegative integer without truncating fractions.
      */
     private static function arrayindex($value): int {
-        if (!($value instanceof Complex) && !is_int($value) && !is_float($value) &&
-                !(is_string($value) && is_numeric($value))) {
+        if (
+            !($value instanceof Complex) && !is_int($value) && !is_float($value) &&
+                !(is_string($value) && is_numeric($value))
+        ) {
             throw new InvalidArgumentException('El índice del array debe ser un entero.');
         }
         try {
@@ -434,8 +442,10 @@ class JPScripter implements JPScriptFunctionContext {
         } catch (Complex_Exception $e) {
             throw new InvalidArgumentException('El índice del array debe ser real.', 0, $e);
         }
-        if (!is_finite((float)$number) || $number < 0 || $number > PHP_INT_MAX ||
-                (float)$number !== (float)(int)$number) {
+        if (
+            !is_finite((float)$number) || $number < 0 || $number > PHP_INT_MAX ||
+                (float)$number !== (float)(int)$number
+        ) {
             throw new OutOfRangeException('Índice del array fuera de rango.');
         }
         return (int)$number;
@@ -626,7 +636,6 @@ class JPScripter implements JPScriptFunctionContext {
                 return $value;
 
             default:
-
                 throw new RuntimeException("Tipo de expresión no soportado: {$node['type']}");
         }
     }
@@ -688,17 +697,17 @@ class JPScripter implements JPScriptFunctionContext {
             case '^':
                 return Complex::pow($left, $right);
             case '==':
-return Complex::areequal($left, $right);
+                return Complex::areequal($left, $right);
             case '!=':
-return !Complex::areequal($left, $right);
+                return !Complex::areequal($left, $right);
             case '<':
-return self::tonumber($left) < self::tonumber($right);
+                return self::tonumber($left) < self::tonumber($right);
             case '<=':
-return self::tonumber($left) <= self::tonumber($right);
+                return self::tonumber($left) <= self::tonumber($right);
             case '>':
-return self::tonumber($left) > self::tonumber($right);
+                return self::tonumber($left) > self::tonumber($right);
             case '>=':
-return self::tonumber($left) >= self::tonumber($right);
+                return self::tonumber($left) >= self::tonumber($right);
         }
         throw new RuntimeException("Operador binario no soportado: $op");
     }
@@ -806,8 +815,10 @@ return self::tonumber($left) >= self::tonumber($right);
         if (is_int($value)) {
             return $value;
         }
-        if (!is_float($value) || !is_finite($value) || floor($value) != $value ||
-                $value < (float)PHP_INT_MIN || $value >= (float)PHP_INT_MAX) {
+        if (
+            !is_float($value) || !is_finite($value) || floor($value) != $value ||
+                $value < (float)PHP_INT_MIN || $value >= (float)PHP_INT_MAX
+        ) {
             throw new InvalidArgumentException("{$argument} debe ser un entero real finito dentro del rango admitido.");
         }
         return (int)$value;
@@ -909,8 +920,10 @@ return self::tonumber($left) >= self::tonumber($right);
             }
             $this->executioncontrol->assertgeneratedsize($length * $times);
         } else if ($name === 'range') {
-            foreach (['inicio' => $args[0] ?? 0, 'fin' => $args[1] ?? null,
-                    'paso' => $args[2] ?? null] as $argumentname => $argument) {
+            foreach (
+                ['inicio' => $args[0] ?? 0, 'fin' => $args[1] ?? null,
+                    'paso' => $args[2] ?? null] as $argumentname => $argument
+            ) {
                 if ($argument !== null && (is_array($argument) || is_object($argument) && !$argument instanceof Complex)) {
                     throw new TypeError("range() espera un número escalar para {$argumentname}; se recibió " .
                         get_debug_type($argument) . '.');
@@ -950,8 +963,10 @@ return self::tonumber($left) >= self::tonumber($right);
             $length = strlen($text);
             $size = $length + (int)ceil($length / $chunk) * strlen($ending);
             $this->executioncontrol->assertgeneratedsize($size);
-        } else if ($name === 'str.replace' && isset($args[0], $args[1], $args[2]) &&
-                is_string($args[0]) && is_string($args[1]) && is_string($args[2])) {
+        } else if (
+            $name === 'str.replace' && isset($args[0], $args[1], $args[2]) &&
+                is_string($args[0]) && is_string($args[1]) && is_string($args[2])
+        ) {
             $occurrences = $args[0] === '' ? 0 : substr_count($args[2], $args[0]);
             $size = strlen($args[2]) + $occurrences * (strlen($args[1]) - strlen($args[0]));
             $this->executioncontrol->assertgeneratedsize(max(0, $size));
@@ -1070,8 +1085,10 @@ return self::tonumber($left) >= self::tonumber($right);
                     $numericdetected = true;
                     $integerrequired = $typename === 'int';
                 }
-                if ($typename === 'mixed' && $method->isInternal() && $args[$i] instanceof Complex &&
-                        $args[$i]->getim() == 0) {
+                if (
+                    $typename === 'mixed' && $method->isInternal() && $args[$i] instanceof Complex &&
+                        $args[$i]->getim() == 0
+                ) {
                     $numericdetected = true;
                 }
             }

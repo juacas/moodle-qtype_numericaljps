@@ -1,5 +1,5 @@
 <?php
-// This file is part of Moodle - https://moodle.org/
+// This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -63,12 +63,15 @@ interface JPScriptFunctionPackage {
     public function invokespecial(string $name, array $args, JPScriptFunctionContext $context);
 }
 
+// Moodle co-locates related API declarations for the question-type loader.
+// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 /**
  * Describes the jpscript abstract function package.
  *
  * Shared loader for the documentation owned by each package.
  */
 abstract class JPScriptAbstractFunctionPackage implements JPScriptFunctionPackage {
+// phpcs:enable PSR1.Classes.ClassDeclaration.MultipleClasses
     /** @var array<string, array<string, array<string, mixed>>> */
     private array $helpcache = [];
     /** @var array<string, array<string, array<string, mixed>>> */
@@ -130,12 +133,15 @@ abstract class JPScriptAbstractFunctionPackage implements JPScriptFunctionPackag
     }
 }
 
+// Moodle co-locates related API declarations for the question-type loader.
+// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 /**
  * Describes the jpscript function context.
  *
  * Capabilities available to functions that need interpreter state.
  */
 interface JPScriptFunctionContext {
+// phpcs:enable PSR1.Classes.ClassDeclaration.MultipleClasses
     /**
      * Gets function data files.
      *

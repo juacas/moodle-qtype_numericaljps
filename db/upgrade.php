@@ -62,8 +62,10 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         $maxtimems = 0;
         if (is_string($legacy) && preg_match('/^[1-9][0-9]*$/D', trim($legacy))) {
             $maxsteps = (int)$legacy;
-        } else if (is_string($legacy)
-                && preg_match('/^([0-9]+(?:\.[0-9]+)?)(ms|s)$/D', trim($legacy), $matches)) {
+        } else if (
+            is_string($legacy)
+                && preg_match('/^([0-9]+(?:\.[0-9]+)?)(ms|s)$/D', trim($legacy), $matches)
+        ) {
             $maxsteps = 0;
             $maxtimems = (int)ceil((float)$matches[1] * ($matches[2] === 's' ? 1000 : 1));
         }
@@ -91,8 +93,16 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
     if ($oldversion < 2026102700) {
         $dbman = $DB->get_manager();
         $table = new xmldb_table('question_numericaljps_options');
-        $field = new xmldb_field('allowanswerexpressions', XMLDB_TYPE_INTEGER, '1', null,
-            XMLDB_NOTNULL, null, '0', 'jpscontextid');
+        $field = new xmldb_field(
+            'allowanswerexpressions',
+            XMLDB_TYPE_INTEGER,
+            '1',
+            null,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'jpscontextid'
+        );
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
         }
@@ -111,8 +121,12 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         $records = $DB->get_records('qtype_numericaljps_context', [], 'id ASC', 'id,uuid');
         foreach ($records as $record) {
             if (isset($seen[$record->uuid])) {
-                $DB->set_field('qtype_numericaljps_context', 'uuid',
-                    \qtype_numericaljps\jpscontext::uuidv4(), ['id' => $record->id]);
+                $DB->set_field(
+                    'qtype_numericaljps_context',
+                    'uuid',
+                    \qtype_numericaljps\jpscontext::uuidv4(),
+                    ['id' => $record->id]
+                );
             } else {
                 $seen[$record->uuid] = true;
             }
@@ -127,17 +141,31 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         }
 
         $maptable = new xmldb_table('qtype_numericaljps_context_map');
-        $DB->delete_records_select('qtype_numericaljps_context_map',
-            'contextid NOT IN (SELECT id FROM {qtype_numericaljps_context})');
-        $DB->delete_records_select('qtype_numericaljps_context_map',
-            'questionid NOT IN (SELECT id FROM {question})');
-        $mapcontextkey = new xmldb_key('contextfk', XMLDB_KEY_FOREIGN,
-            ['contextid'], 'qtype_numericaljps_context', ['id']);
+        $DB->delete_records_select(
+            'qtype_numericaljps_context_map',
+            'contextid NOT IN (SELECT id FROM {qtype_numericaljps_context})'
+        );
+        $DB->delete_records_select(
+            'qtype_numericaljps_context_map',
+            'questionid NOT IN (SELECT id FROM {question})'
+        );
+        $mapcontextkey = new xmldb_key(
+            'contextfk',
+            XMLDB_KEY_FOREIGN,
+            ['contextid'],
+            'qtype_numericaljps_context',
+            ['id']
+        );
         if (!$dbman->find_key_name($maptable, $mapcontextkey)) {
             $dbman->add_key($maptable, $mapcontextkey);
         }
-        $mapquestionkey = new xmldb_key('questionfk', XMLDB_KEY_FOREIGN,
-            ['questionid'], 'question', ['id']);
+        $mapquestionkey = new xmldb_key(
+            'questionfk',
+            XMLDB_KEY_FOREIGN,
+            ['questionid'],
+            'question',
+            ['id']
+        );
         if (!$dbman->find_key_name($maptable, $mapquestionkey)) {
             $dbman->add_key($maptable, $mapquestionkey);
         }

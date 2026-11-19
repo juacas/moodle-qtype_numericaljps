@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
 final class array_index_test extends \advanced_testcase {
     /**
      * Verify one dimensional representations have direct indexing.
@@ -78,13 +79,15 @@ final class array_index_test extends \advanced_testcase {
      * Its assertions protect against row, column and out-of-range access returning the wrong shape or value.
      */
     public function test_out_of_range_reads_are_errors(): void {
-        foreach ([
+        foreach (
+            [
             'v = [1, 2]; x = v[2];',
             'v = [[1, 2]]; x = v[2];',
             'v = [[1], [2]]; x = v[2];',
             'v = [[1, 2], [3, 4]]; x = v[0][2];',
             'v = []; x = v[0];',
-        ] as $script) {
+            ] as $script
+        ) {
             $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $script);
             $this->assertStringContainsString('fuera de rango', $result->error, $script);

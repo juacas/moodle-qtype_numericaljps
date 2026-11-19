@@ -25,9 +25,12 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig) {
-    $ADMIN->add('reports', new admin_externalpage('qtype_numericaljps_executionstats',
+    $ADMIN->add('reports', new admin_externalpage(
+        'qtype_numericaljps_executionstats',
         get_string('executionstats_title', 'qtype_numericaljps'),
-        new moodle_url('/question/type/numericaljps/executionstats.php'), 'moodle/site:config'));
+        new moodle_url('/question/type/numericaljps/executionstats.php'),
+        'moodle/site:config'
+    ));
 }
 
 if ($ADMIN->fulltree) {
@@ -76,11 +79,17 @@ if ($ADMIN->fulltree) {
         180 * DAYSECS
     ));
     if ($hassiteconfig) {
-        $link = html_writer::link(new moodle_url('/question/type/numericaljps/executionstats.php', [
+        $link = html_writer::link(
+            new moodle_url('/question/type/numericaljps/executionstats.php', [
             'origin' => 'settings',
-        ]),
-            get_string('executionstats_open', 'qtype_numericaljps'), ['class' => 'btn btn-secondary']);
-        $settings->add(new admin_setting_description('qtype_numericaljps/executionstatslink',
-            get_string('executionstats_title', 'qtype_numericaljps'), $link));
+            ]),
+            get_string('executionstats_open', 'qtype_numericaljps'),
+            ['class' => 'btn btn-secondary']
+        );
+        $settings->add(new admin_setting_description(
+            'qtype_numericaljps/executionstatslink',
+            get_string('executionstats_title', 'qtype_numericaljps'),
+            $link
+        ));
     }
 }

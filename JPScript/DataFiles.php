@@ -46,12 +46,16 @@ class JPScriptDataFiles {
         }
         $total = 0;
         foreach ($files as $name => $file) {
-            if (!is_string($name) || $name === '' || strlen($name) > 120 ||
-                    preg_match('~[\\/\x00-\x1f\x7f]~', $name)) {
+            if (
+                !is_string($name) || $name === '' || strlen($name) > 120 ||
+                    preg_match('~[\\/\x00-\x1f\x7f]~', $name)
+            ) {
                 throw new InvalidArgumentException('Nombre de adjunto no válido.');
             }
-            if (!is_array($file) || !isset($file['format'], $file['content']) ||
-                    !is_string($file['format']) || !is_string($file['content'])) {
+            if (
+                !is_array($file) || !isset($file['format'], $file['content']) ||
+                    !is_string($file['format']) || !is_string($file['content'])
+            ) {
                 throw new InvalidArgumentException("Adjunto '$name' no válido.");
             }
             $format = strtolower(pathinfo($name, PATHINFO_EXTENSION));

@@ -24,18 +24,12 @@ use qtype_numericaljps\jpscontextmanager;
 /**
  * Tests for Moodle backup and restore support.
  *
- * @package qtype_numericaljps
- */
-#[\PHPUnit\Framework\Attributes\CoversClass(\restore_qtype_numericaljps_plugin::class)]
-/**
- * Restore test.
- *
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_qtype_numericaljps_plugin::class)]
 final class restore_test extends \advanced_testcase {
-
     /**
      * Verify that a question and its JPScript context survive cross-course restore.
      *

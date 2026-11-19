@@ -40,8 +40,12 @@ final class JPScriptDefaultFunctionPackages {
     public static function registry(): JPScriptFunctionRegistry {
         static $template = null;
         if ($template === null) {
-            $manifest = json_decode(file_get_contents(__DIR__ . '/FunctionPackages/manifest.json'), true,
-                512, JSON_THROW_ON_ERROR);
+            $manifest = json_decode(
+                file_get_contents(__DIR__ . '/FunctionPackages/manifest.json'),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
             $packages = [];
             foreach ($manifest as $entry) {
                 if (basename($entry['file']) !== $entry['file']) {

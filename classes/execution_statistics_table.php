@@ -62,7 +62,8 @@ final class execution_statistics_table extends \core_table\sql_table {
                           AVG(steps) AS avgsteps, MAX(steps) AS maxsteps
                      FROM {qtype_numericaljps_run}
                  GROUP BY contextid';
-        $this->set_sql("c.id, c.uuid, c.name AS context, c.userid, c.version,
+        $this->set_sql(
+            "c.id, c.uuid, c.name AS context, c.userid, c.version,
                         u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic,
                         u.middlename, u.alternatename, $ownername AS owner,
                         r.runs, r.failures, r.mintime, r.avgtime, r.maxtime,
@@ -70,7 +71,8 @@ final class execution_statistics_table extends \core_table\sql_table {
             "{qtype_numericaljps_context} c
              JOIN ($metrics) r ON r.contextid = c.id
              JOIN {user} u ON u.id = c.userid",
-            '1 = 1');
+            '1 = 1'
+        );
     }
 
     #[\Override]
@@ -101,16 +103,21 @@ final class execution_statistics_table extends \core_table\sql_table {
             'title' => get_string('executionstats_viewcontext', 'qtype_numericaljps'),
         ]);
         return $button . \html_writer::empty_tag('br') .
-            \html_writer::tag('small', s($row->uuid) . ' · v' . (int)$row->version,
-                ['class' => 'text-muted']);
+            \html_writer::tag(
+                'small',
+                s($row->uuid) . ' · v' . (int)$row->version,
+                ['class' => 'text-muted']
+            );
     }
 
     /**
      * Handles col owner.
      */
     public function col_owner(\stdClass $row): string {
-        return \html_writer::link(new \moodle_url('/user/profile.php', ['id' => (int)$row->userid]),
-            s(fullname($row)));
+        return \html_writer::link(
+            new \moodle_url('/user/profile.php', ['id' => (int)$row->userid]),
+            s(fullname($row))
+        );
     }
 
     /**
@@ -134,10 +141,13 @@ final class execution_statistics_table extends \core_table\sql_table {
         if ($this->origin === 'settings') {
             $params['origin'] = 'settings';
         }
-        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', $params),
-            (string)(int)$row->runs, [
+        return \html_writer::link(
+            new \moodle_url('/question/type/numericaljps/executionlogs.php', $params),
+            (string)(int)$row->runs,
+            [
             'title' => get_string('executionstats_viewruns', 'qtype_numericaljps'),
-        ]);
+            ]
+        );
     }
 
     /**
@@ -155,11 +165,14 @@ final class execution_statistics_table extends \core_table\sql_table {
         if ($this->origin === 'settings') {
             $params['origin'] = 'settings';
         }
-        return \html_writer::link(new \moodle_url('/question/type/numericaljps/executionlogs.php', $params),
-            (string)$failures, [
+        return \html_writer::link(
+            new \moodle_url('/question/type/numericaljps/executionlogs.php', $params),
+            (string)$failures,
+            [
             'class' => 'text-danger font-weight-bold',
             'title' => get_string('executionstats_viewerrors', 'qtype_numericaljps'),
-        ]);
+            ]
+        );
     }
 
     /**

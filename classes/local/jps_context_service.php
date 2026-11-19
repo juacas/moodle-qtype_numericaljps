@@ -32,7 +32,6 @@ use qtype_numericaljps\jpscontextmanager;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class jps_context_service {
-
     /**
      * Handles attempt state fields.
      *
@@ -112,8 +111,13 @@ class jps_context_service {
      *
      * Import a JSON context, optionally replacing an owned context or creating a new UUID.
      */
-    public static function import(string $json, $user, ?int $courseid, int $targetid = 0,
-            bool $newuuid = false): jpscontext {
+    public static function import(
+        string $json,
+        $user,
+        ?int $courseid,
+        int $targetid = 0,
+        bool $newuuid = false
+    ): jpscontext {
         return jpscontextmanager::import_context($json, $user, $courseid, $targetid, $newuuid);
     }
 
@@ -140,8 +144,12 @@ class jps_context_service {
      *
      * List contexts available to a user in a course.
      */
-    public static function available_contexts(int $userid, ?int $courseid, bool $withcounts = false,
-            $selectedid = null): array {
+    public static function available_contexts(
+        int $userid,
+        ?int $courseid,
+        bool $withcounts = false,
+        $selectedid = null
+    ): array {
         return jpscontextmanager::get_contexts_by_user_course($userid, $courseid, $withcounts, $selectedid);
     }
 
@@ -206,8 +214,13 @@ class jps_context_service {
      *
      * Add Moodle attempt variables before running a context.
      */
-    public static function add_attempt_defaults(jpscontext $context, ?\question_attempt_step $step,
-            $question = null, $user = null, ?int $questionusageid = null): jpscontext {
+    public static function add_attempt_defaults(
+        jpscontext $context,
+        ?\question_attempt_step $step,
+        $question = null,
+        $user = null,
+        ?int $questionusageid = null
+    ): jpscontext {
         return jpscontextmanager::add_default_initial_vars($context, $step, $question, $user, $questionusageid);
     }
 
@@ -234,11 +247,21 @@ class jps_context_service {
      *
      * Execute the question's context for a new attempt.
      */
-    public static function run_for_attempt($question, \question_attempt_step $step, $variant,
-            int $minimumversion = 0, ?int $questionusageid = null): ?jpscontext {
+    public static function run_for_attempt(
+        $question,
+        \question_attempt_step $step,
+        $variant,
+        int $minimumversion = 0,
+        ?int $questionusageid = null
+    ): ?jpscontext {
         self::ensure_question_api();
         return \qtype_numericaljps_question::compute_attempt_variables(
-            $question, $step, $variant, $minimumversion, $questionusageid);
+            $question,
+            $step,
+            $variant,
+            $minimumversion,
+            $questionusageid
+        );
     }
 
     /**
@@ -255,8 +278,11 @@ class jps_context_service {
      *
      * Recompute the snapshot only when the context used by the attempt has changed.
      */
-    public static function refresh_attempt_state_for_regrade($question, \question_attempt_step $oldstep,
-            array $data): array {
+    public static function refresh_attempt_state_for_regrade(
+        $question,
+        \question_attempt_step $oldstep,
+        array $data
+    ): array {
         $contextid = (int)($question->jpscontextid ?? 0);
         if (!$contextid) {
             return $data;
@@ -288,8 +314,11 @@ class jps_context_service {
      *
      * Create an empty render snapshot.
      */
-    public static function empty_attempt_snapshot(array $outputvars = [], int $version = 0,
-            int $contextid = 0): attempt_render_snapshot {
+    public static function empty_attempt_snapshot(
+        array $outputvars = [],
+        int $version = 0,
+        int $contextid = 0
+    ): attempt_render_snapshot {
         return attempt_render_snapshot::empty($outputvars, $version, $contextid);
     }
 
@@ -298,8 +327,10 @@ class jps_context_service {
      *
      * Persist every part of a render snapshot in a question attempt step.
      */
-    public static function write_attempt_snapshot(\question_attempt_step $step,
-            attempt_render_snapshot $snapshot): void {
+    public static function write_attempt_snapshot(
+        \question_attempt_step $step,
+        attempt_render_snapshot $snapshot
+    ): void {
         foreach ($snapshot->to_state() as $name => $value) {
             $step->set_qt_var($name, $value);
         }
@@ -332,11 +363,17 @@ class jps_context_service {
      * @param array $outputvars Values saved for this attempt.
      * @return array{plots: array, functiondefinitions: array, functionvars: array}
      */
-    public static function attempt_plot_render_data(?\question_attempt_step $step, int $contextid,
-            array $outputvars): array {
+    public static function attempt_plot_render_data(
+        ?\question_attempt_step $step,
+        int $contextid,
+        array $outputvars
+    ): array {
         self::ensure_question_api();
         return \qtype_numericaljps_question::get_step_plot_render_data_for_context(
-            $step, $contextid, $outputvars);
+            $step,
+            $contextid,
+            $outputvars
+        );
     }
 
     /**
@@ -344,16 +381,23 @@ class jps_context_service {
      *
      * Restore the complete snapshot, including compatibility recovery for older attempts.
      */
-    public static function snapshot_from_attempt(?\question_attempt_step $step, int $contextid = 0,
-            ?array $outputvars = null): attempt_render_snapshot {
+    public static function snapshot_from_attempt(
+        ?\question_attempt_step $step,
+        int $contextid = 0,
+        ?array $outputvars = null
+    ): attempt_render_snapshot {
         self::ensure_question_api();
         if ($outputvars === null) {
             $decoded = json_decode((string)($step ? $step->get_qt_var(
-                attempt_render_snapshot::FIELD_VARS) : ''), true);
+                attempt_render_snapshot::FIELD_VARS
+            ) : ''), true);
             $outputvars = is_array($decoded) ? $decoded : [];
         }
         $renderdata = \qtype_numericaljps_question::get_step_plot_render_data_for_context(
-            $step, $contextid, $outputvars);
+            $step,
+            $contextid,
+            $outputvars
+        );
         $version = (int)($step ? $step->get_qt_var(attempt_render_snapshot::FIELD_VERSION) : 0);
         $savedcontextid = (int)($step ? $step->get_qt_var(attempt_render_snapshot::FIELD_CONTEXT_ID) : 0);
         return new attempt_render_snapshot(
@@ -372,8 +416,13 @@ class jps_context_service {
      * Apply a complete snapshot to a question without exposing its render components.
      */
     public static function render_snapshot_question($question, attempt_render_snapshot $snapshot): void {
-        self::render_question($question, $snapshot->outputvars(), $snapshot->plots(),
-            $snapshot->functiondefinitions(), $snapshot->functionvars());
+        self::render_question(
+            $question,
+            $snapshot->outputvars(),
+            $snapshot->plots(),
+            $snapshot->functiondefinitions(),
+            $snapshot->functionvars()
+        );
     }
 
     /**
@@ -382,8 +431,13 @@ class jps_context_service {
      * Apply a complete snapshot to an arbitrary question text fragment.
      */
     public static function render_snapshot_text($text, attempt_render_snapshot $snapshot): string {
-        return self::render_text($text, $snapshot->outputvars(), $snapshot->plots(),
-            $snapshot->functiondefinitions(), $snapshot->functionvars());
+        return self::render_text(
+            $text,
+            $snapshot->outputvars(),
+            $snapshot->plots(),
+            $snapshot->functiondefinitions(),
+            $snapshot->functionvars()
+        );
     }
 
     /**
@@ -404,8 +458,11 @@ class jps_context_service {
      * Snapshot fields remain at the root because they are shared by every
      * embedded answer. Only state owned by the child receives Moodle's prefix.
      */
-    public static function merge_subquestion_attempt_state(array $data, array $subquestiondata,
-            \question_attempt_step_subquestion_adapter $substep): array {
+    public static function merge_subquestion_attempt_state(
+        array $data,
+        array $subquestiondata,
+        \question_attempt_step_subquestion_adapter $substep
+    ): array {
         foreach ($subquestiondata as $name => $value) {
             if (self::is_attempt_state_field($name)) {
                 $data[$name] ??= $value;
@@ -421,8 +478,10 @@ class jps_context_service {
      *
      * @deprecated since 2026-10-28. Use merge_subquestion_attempt_state().
      */
-    public static function copy_attempt_state_to_subquestion(array $data,
-            \question_attempt_step_subquestion_adapter $substep): array {
+    public static function copy_attempt_state_to_subquestion(
+        array $data,
+        \question_attempt_step_subquestion_adapter $substep
+    ): array {
         foreach (self::attempt_state_fields() as $name) {
             unset($data[$substep->add_prefix($name)]);
         }
@@ -434,11 +493,21 @@ class jps_context_service {
      *
      * Apply context variables and plots to a question definition.
      */
-    public static function render_question($question, array $outputvars, ?array $plots = null,
-            array $functiondefinitions = [], array $functionvars = []): void {
+    public static function render_question(
+        $question,
+        array $outputvars,
+        ?array $plots = null,
+        array $functiondefinitions = [],
+        array $functionvars = []
+    ): void {
         self::ensure_question_api();
         \qtype_numericaljps_question::apply_placeholders_to_question(
-            $question, $outputvars, $plots, $functiondefinitions, $functionvars);
+            $question,
+            $outputvars,
+            $plots,
+            $functiondefinitions,
+            $functionvars
+        );
     }
 
     /**
@@ -446,11 +515,21 @@ class jps_context_service {
      *
      * Apply context variables and plots to a text fragment.
      */
-    public static function render_text($text, array $outputvars, array $plots = [],
-            array $functiondefinitions = [], array $functionvars = []): string {
+    public static function render_text(
+        $text,
+        array $outputvars,
+        array $plots = [],
+        array $functiondefinitions = [],
+        array $functionvars = []
+    ): string {
         self::ensure_question_api();
         return \qtype_numericaljps_question::apply_placeholders_to_text(
-            $text, $outputvars, $plots, $functiondefinitions, $functionvars);
+            $text,
+            $outputvars,
+            $plots,
+            $functiondefinitions,
+            $functionvars
+        );
     }
 
     /**

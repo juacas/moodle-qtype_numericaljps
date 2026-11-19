@@ -18,17 +18,14 @@ namespace qtype_numericaljps;
 
 defined('MOODLE_INTERNAL') || die();
 
-/** Verify that downloadable website quizzes can be restored and started.
- * @package qtype_numericaljps
- */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
- * Website quiz backups test.
+ * Verify that downloadable website quizzes can be restored and started.
  *
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class website_quiz_backups_test extends \advanced_testcase {
     /**
      * Verify backups restore and start attempts.
@@ -63,19 +60,32 @@ final class website_quiz_backups_test extends \advanced_testcase {
             // Force a cross-site restore without altering the downloadable backup.
             $metadata = $path . '/moodle_backup.xml';
             $xml = file_get_contents($metadata);
-            $xml = preg_replace('~<original_site_identifier_hash>[^<]+</original_site_identifier_hash>~',
-                '<original_site_identifier_hash>00000000000000000000000000000000</original_site_identifier_hash>', $xml);
+            $xml = preg_replace(
+                '~<original_site_identifier_hash>[^<]+</original_site_identifier_hash>~',
+                '<original_site_identifier_hash>00000000000000000000000000000000</original_site_identifier_hash>',
+                $xml
+            );
             file_put_contents($metadata, $xml);
-            $restore = new \restore_controller($backupid, $course->id, \backup::INTERACTIVE_NO,
-                \backup::MODE_GENERAL, $USER->id, \backup::TARGET_EXISTING_ADDING);
+            $restore = new \restore_controller(
+                $backupid,
+                $course->id,
+                \backup::INTERACTIVE_NO,
+                \backup::MODE_GENERAL,
+                $USER->id,
+                \backup::TARGET_EXISTING_ADDING
+            );
             $this->assertTrue($restore->execute_precheck(), basename($file));
             $restore->execute_plan();
             $restore->destroy();
             $quiz = $DB->get_record('quiz', ['course' => $course->id], '*', MUST_EXIST);
             $slots = $DB->get_records('quiz_slots', ['quizid' => $quiz->id]);
             $this->assertCount($i === 7 ? 4 : 1, $slots, basename($file));
-            $this->assertEqualsWithDelta(array_sum(array_map(fn($slot) => (float)$slot->maxmark, $slots)),
-                (float)$quiz->sumgrades, 0.00001, basename($file));
+            $this->assertEqualsWithDelta(
+                array_sum(array_map(fn($slot) => (float)$slot->maxmark, $slots)),
+                (float)$quiz->sumgrades,
+                0.00001,
+                basename($file)
+            );
             $this->assertGreaterThan(0, (float)$quiz->sumgrades, basename($file));
             $quizobj = \mod_quiz\quiz_settings::create($quiz->id, $USER->id);
             $quba = \question_engine::make_questions_usage_by_activity('mod_quiz', $quizobj->get_context());
@@ -87,8 +97,11 @@ final class website_quiz_backups_test extends \advanced_testcase {
             $this->assertNotEmpty($attempt->id, basename($file));
             $this->assertCount(count($slots), $quba->get_slots(), basename($file));
             foreach ($quba->get_slots() as $slot) {
-                $this->assertSame(\question_state::$todo, $quba->get_question_attempt($slot)->get_state(),
-                    basename($file));
+                $this->assertSame(
+                    \question_state::$todo,
+                    $quba->get_question_attempt($slot)->get_state(),
+                    basename($file)
+                );
             }
         }
     }

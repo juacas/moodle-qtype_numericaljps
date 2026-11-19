@@ -1457,7 +1457,7 @@ define('jpscriptIDE', [
         onDragEnd: lockPlotIfEditorAtMin
       });
 
-      Split(['#inputVarsPanel', '#outputVarsPanel'], {
+      Split(['#inputVarsPanel', '#outputVarsPanelContainer'], {
         direction: 'vertical',
         sizes: [40, 60],
         minSize: [100, 120],

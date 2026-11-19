@@ -61,8 +61,11 @@ class qtype_numericaljps_edit_form extends question_edit_form {
         global $DB;
 
         self::add_jpscontext_selector_form($this->question, $mform, $this->context);
-        $mform->addElement('advcheckbox', 'allowanswerexpressions',
-            get_string('allowanswerexpressions', 'qtype_numericaljps'));
+        $mform->addElement(
+            'advcheckbox',
+            'allowanswerexpressions',
+            get_string('allowanswerexpressions', 'qtype_numericaljps')
+        );
         $mform->addHelpButton('allowanswerexpressions', 'allowanswerexpressions', 'qtype_numericaljps');
         $mform->setDefault('allowanswerexpressions', 0);
         // Respuestas y opciones estándar.
@@ -126,9 +129,13 @@ class qtype_numericaljps_edit_form extends question_edit_form {
             '/question/type/numericaljps/jpseditor.php',
             ['courseid' => $courseid]
         );
-        $managebutton = $mform->createElement('button', 'managejpscontexts',
-            get_string('contextui_manage', 'qtype_numericaljps'), ['class' => 'btn btn-secondary', 'type' => 'button',
-                'data-editor-url' => $editorurl->out(false)]);
+        $managebutton = $mform->createElement(
+            'button',
+            'managejpscontexts',
+            get_string('contextui_manage', 'qtype_numericaljps'),
+            ['class' => 'btn btn-secondary', 'type' => 'button',
+            'data-editor-url' => $editorurl->out(false)]
+        );
 
         $buttonsgroup = $mform->addGroup(
             [$card, $managebutton],

@@ -34,6 +34,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer::class)]
 final class answer_test extends \advanced_testcase {
     /**
      * Verify within tolerance nominal.

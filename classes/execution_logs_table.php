@@ -60,9 +60,13 @@ final class execution_logs_table extends \core_table\sql_table {
             $where .= ' AND r.failed = :failed';
             $params['failed'] = 1;
         }
-        $this->set_sql('r.id, r.timecreated, r.contextversion, r.durationus, r.steps,
+        $this->set_sql(
+            'r.id, r.timecreated, r.contextversion, r.durationus, r.steps,
                 r.failed AS status, r.errormessage',
-            '{qtype_numericaljps_run} r', $where, $params);
+            '{qtype_numericaljps_run} r',
+            $where,
+            $params
+        );
     }
 
     /**

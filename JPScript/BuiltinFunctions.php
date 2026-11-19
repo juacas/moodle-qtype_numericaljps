@@ -182,8 +182,10 @@ class BuiltinFunctions {
         }
         $numbers = [];
         foreach ($values as $index => $value) {
-            if (is_array($value) || is_bool($value) || $value === null ||
-                    (!is_int($value) && !is_float($value) && !$value instanceof Complex)) {
+            if (
+                is_array($value) || is_bool($value) || $value === null ||
+                    (!is_int($value) && !is_float($value) && !$value instanceof Complex)
+            ) {
                 throw new InvalidArgumentException("$function espera valores numéricos escalares; elemento $index no válido.");
             }
             $number = JPScripter::tonumber($value);
@@ -265,8 +267,10 @@ class BuiltinFunctions {
             return $matrix[0][0];
         }
         if ($size === 2) {
-            return Complex::sub(Complex::mult($matrix[0][0], $matrix[1][1]),
-                Complex::mult($matrix[0][1], $matrix[1][0]));
+            return Complex::sub(
+                Complex::mult($matrix[0][0], $matrix[1][1]),
+                Complex::mult($matrix[0][1], $matrix[1][0])
+            );
         }
 
         $determinant = Complex::create(1, 0);
@@ -497,8 +501,10 @@ class BuiltinFunctions {
             } catch (Complex_Exception $e) {
                 throw new InvalidArgumentException("Los índices $axis de vec.select deben ser enteros reales.", 0, $e);
             }
-            if (!is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
-                    $number > PHP_INT_MAX || (float)$number !== (float)(int)$number || $number >= $size) {
+            if (
+                !is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
+                    $number > PHP_INT_MAX || (float)$number !== (float)(int)$number || $number >= $size
+            ) {
                 throw new OutOfRangeException("Índice $axis fuera de rango en vec.select.");
             }
             $result[] = (int)$number;

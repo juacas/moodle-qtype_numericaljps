@@ -2,10 +2,11 @@
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
 define([
     'qtype_numericaljps/jps/iframePlotRenderer',
-    'qtype_numericaljps/jps/plotBindings',
-    'qtype_numericaljps/jps/editorStrings'
-], function(IframePlotRenderer, PlotBindings, EditorStrings) {
+    'qtype_numericaljps/jps/plotBindings'
+], function(IframePlotRenderer, PlotBindings) {
     'use strict';
+
+    const editorString = (key, params) => M.util.get_string('jpside_editor_' + key, 'qtype_numericaljps', params);
 
     const clone = value => JSON.parse(JSON.stringify(value));
     const refName = value => value && typeof value === 'object' && !Array.isArray(value) &&
@@ -14,7 +15,7 @@ define([
     function element(tag, className, content) {
         const node = document.createElement(tag);
         if (className) { node.className = className; }
-        if (content !== undefined) { node.textContent = EditorStrings.text(content); }
+        if (content !== undefined) { node.textContent = content; }
         return node;
     }
 
@@ -28,7 +29,8 @@ define([
 
     function field(parent, label, value, kind, choices, changed, help) {
         const row = element('div', 'jps-math-field');
-        row.appendChild(element('span', '', label));
+        const visibleLabel = editorString(label);
+        row.appendChild(element('span', '', visibleLabel));
         const control = element(kind === 'select' ? 'select' : 'input');
         if (kind === 'select') {
             const groups = Object.create(null);
@@ -51,14 +53,14 @@ define([
             if (kind === 'number') { control.step = 'any'; }
         }
         control.value = value === undefined || value === null ? '' : String(value);
-        control.setAttribute('aria-label', EditorStrings.text(label));
+        control.setAttribute('aria-label', editorString(label));
         control.addEventListener(kind === 'select' ? 'change' : 'input', () => changed(control.value));
         row.appendChild(control);
         if (help) {
             const info = element('span', 'jps-math-help', '?');
-            info.title = EditorStrings.text(help);
+            info.title = help;
             info.setAttribute('role', 'img');
-            info.setAttribute('aria-label', EditorStrings.text(help));
+            info.setAttribute('aria-label', help);
             row.appendChild(info);
         }
         parent.appendChild(row);
@@ -69,7 +71,7 @@ define([
         const section = element('section', 'jps-math-card');
         const heading = element('div', 'jps-math-card-heading');
         heading.appendChild(element('strong', '', title));
-        if (remove) { button(heading, '×', remove, 'jps-math-remove').title = EditorStrings.text('Eliminar parámetro'); }
+        if (remove) { button(heading, '×', remove, 'jps-math-remove').title = editorString('deleteparameter'); }
         section.appendChild(heading);
         parent.appendChild(section);
         return section;
@@ -122,12 +124,12 @@ define([
         function resolvedObjectParams() {
             if (paramsObjectRef) { return outputValue(paramsObjectRef); }
             try { return JSON.parse(paramsObjectLiteral || '{}'); }
-            catch (error) { throw new Error(EditorStrings.get('paramsjsoninvalid')); }
+            catch (error) { throw new Error(editorString('paramsjsoninvalid')); }
         }
 
         function rowsFromObject(object, reference) {
             if (!object || typeof object !== 'object' || Array.isArray(object)) {
-                throw new Error(EditorStrings.get('paramsobjectrequired'));
+                throw new Error(editorString('paramsobjectrequired'));
             }
             return Object.entries(object).map(([name, value]) => ({
                 name,
@@ -173,9 +175,9 @@ define([
         const dialog = element('div', 'jps-math-editor-dialog');
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
-            dialog.setAttribute('aria-label', EditorStrings.text('Editor de URL externo'));
+            dialog.setAttribute('aria-label', editorString('urleditortitle'));
         const toolbar = element('div', 'jps-math-toolbar');
-        toolbar.appendChild(element('strong', '', EditorStrings.text('URL externo') + ' — ' + (draft.name || 'Plot')));
+        toolbar.appendChild(element('strong', '', editorString('externalurl') + ' — ' + (draft.name || 'Plot')));
         const actions = element('div', 'jps-math-actions');
         const error = element('div', 'jps-math-error');
         error.setAttribute('role', 'alert');
@@ -195,15 +197,15 @@ define([
             if (paramsMode === 'object') {
                 values = paramsObjectRef ? {ref: paramsObjectRef} : resolvedObjectParams();
                 if (!values || typeof values !== 'object' || Array.isArray(values)) {
-                    throw new Error(EditorStrings.get('paramsjsoninvalid'));
+                    throw new Error(editorString('paramsjsoninvalid'));
                 }
             } else {
                 values = {};
                 params.forEach(param => {
                     const key = param.name.trim();
-                    if (!key) { throw new Error(EditorStrings.get('paramnamerequired')); }
+                    if (!key) { throw new Error(editorString('paramnamerequired')); }
                     if (Object.prototype.hasOwnProperty.call(values, key)) {
-                        throw new Error(EditorStrings.get('paramduplicate', key));
+                        throw new Error(editorString('paramduplicate', key));
                     }
                     values[key] = param.value;
                 });
@@ -211,7 +213,7 @@ define([
             const aspectRatio = String(draft['aspect-ratio'] || '16:9').trim();
             const ratioParts = aspectRatio.match(/^([0-9]+(?:\.[0-9]+)?)\s*[:/]\s*([0-9]+(?:\.[0-9]+)?)$/);
             if (!ratioParts || Number(ratioParts[1]) <= 0 || Number(ratioParts[2]) <= 0) {
-                throw new Error(EditorStrings.get('ratioformatinvalid'));
+                throw new Error(editorString('ratioformatinvalid'));
             }
             return {url: draft.url || '', params: values, title: draft.title || '',
                 'aspect-ratio': aspectRatio};
@@ -248,8 +250,8 @@ define([
             if (event.key === 'Escape') { event.preventDefault(); close(); }
         }
         document.addEventListener('keydown', onKeydown);
-        button(actions, 'Cancelar', close, 'btn btn-outline-secondary');
-        button(actions, 'Aplicar', () => {
+        button(actions, editorString("cancel"), close, 'btn btn-outline-secondary');
+        button(actions, editorString("apply"), () => {
             try {
                 const stored = storedDefinition();
                 IframePlotRenderer.urlFor(PlotBindings.materialize(stored, outputVars));
@@ -260,31 +262,32 @@ define([
 
         function sourceField(parent, label, value, literal, candidates, changed, onLiteralCommit) {
             const selected = refName(value);
-            const choices = [{label: 'Valor literal', value: ''}].concat(variableChoices(candidates));
+            const choices = [{label: editorString("literalvalue"), value: ''}].concat(variableChoices(candidates));
             if (selected && !candidates.includes(selected)) {
                 choices.push({label: selected, value: selected});
             }
             field(parent, label, selected, 'select', choices, name => {
                 changed(name ? {ref: name} : literal);
                 renderControls();
-            }, 'Elige un valor literal o una variable final de outputvars.');
+            }, editorString('help_value_source'));
             if (!selected) {
-                const literalInput = field(parent, label === 'URL' ? 'URL literal' : 'Valor literal', literal, 'text', null,
+                const literalInput = field(parent, label === 'url' ? 'literalurl' : 'literalvalue', literal, 'text', null,
                     text => { changed(text); queuePreview(); },
-                    label === 'URL' ? 'Dirección HTTP o HTTPS de la página.' : 'Texto que se añadirá a la URL.');
+                    label === 'url' ? editorString('help_page_url') : editorString('help_query_value'));
                 if (onLiteralCommit) {
                     literalInput.addEventListener('change', onLiteralCommit);
                     literalInput.addEventListener('paste', () => window.setTimeout(onLiteralCommit, 0));
                 }
             } else {
                 const row = element('div', 'jps-math-field');
-                row.appendChild(element('span', '', 'Valor actual'));
+                row.appendChild(element('span', '', editorString("currentvalue")));
                 const readout = element('input');
                 readout.type = 'text';
                 readout.readOnly = true;
                 const current = outputValue(selected);
-                readout.setAttribute('aria-label', EditorStrings.get('currentvaluefor', EditorStrings.text(label)));
-                readout.value = current === undefined ? EditorStrings.text('Variable no disponible') :
+                readout.setAttribute('aria-label', editorString('currentvaluefor',
+                    editorString(label)));
+                readout.value = current === undefined ? editorString('unavailablevariable') :
                     typeof current === 'string' ? current : JSON.stringify(current);
                 row.appendChild(readout);
                 parent.appendChild(row);
@@ -298,9 +301,9 @@ define([
                     const object = {};
                     params.forEach(param => {
                         const key = param.name.trim();
-                        if (!key) { throw new Error('Indica el nombre de cada parámetro.'); }
+                        if (!key) { throw new Error(editorString('paramnamerequired')); }
                         if (Object.prototype.hasOwnProperty.call(object, key)) {
-                            throw new Error('El parámetro "' + key + '" está duplicado.');
+                            throw new Error(editorString('paramduplicate', key));
                         }
                         object[key] = param.value;
                     });
@@ -320,26 +323,27 @@ define([
 
         function renderControls() {
             controls.replaceChildren();
-            const settings = card(controls, 'Página externa');
-            field(settings, 'Título', draft.title || '', 'text', null, value => {
+            const settings = card(controls, editorString("externalpage"));
+            field(settings, "title", draft.title || '', 'text', null, value => {
                 draft.title = value;
                 queuePreview();
-            }, 'Texto accesible que identifica el contenido del iframe.');
-            field(settings, 'Proporción', draft['aspect-ratio'] || '16:9', 'text', null, value => {
+            }, editorString('help_iframe_title'));
+            field(settings, "ratio", draft['aspect-ratio'] || '16:9', 'text', null, value => {
                 draft['aspect-ratio'] = value;
                 queuePreview();
-            }, 'Relación ancho:alto del iframe, por ejemplo 16:9 o 4:3.');
-            sourceField(settings, 'URL', draft.url, literalUrl, urlNames, value => {
+            }, editorString('help_iframe_ratio'));
+            sourceField(settings, "url", draft.url, literalUrl, urlNames, value => {
                 draft.url = value;
                 if (typeof value === 'string') { literalUrl = value; }
                 queuePreview();
             }, () => {
                 if (extractUrlParams(true)) { renderControls(); }
             });
-            const parameters = card(controls, 'Parámetros de URL');
+            const parameters = card(controls, editorString("urlparams"));
             const tabs = element('div', 'jps-math-series-tabs');
             tabs.setAttribute('role', 'tablist');
-            [['keyvalue', 'Clave / valor'], ['object', 'Objeto']].forEach(([mode, label]) => {
+            [['keyvalue', editorString('keyvalue')],
+                ['object', editorString('object')]].forEach(([mode, label]) => {
                 const tab = button(tabs, label, () => switchParamsMode(mode),
                     'jps-math-series-tab' + (paramsMode === mode ? ' active' : ''));
                 tab.setAttribute('role', 'tab');
@@ -347,30 +351,31 @@ define([
             });
             parameters.appendChild(tabs);
             if (paramsMode === 'object') {
-                const choices = [{label: 'Objeto inline', value: ''}].concat(variableChoices(objectNames));
+                const choices = [{label: editorString("inlineobject"), value: ''}]
+                    .concat(variableChoices(objectNames));
                 if (paramsObjectRef && !objectNames.includes(paramsObjectRef)) {
                     choices.push({label: paramsObjectRef, value: paramsObjectRef});
                 }
-                field(parameters, 'Origen del objeto', paramsObjectRef, 'select', choices, name => {
+                field(parameters, "objectsource", paramsObjectRef, 'select', choices, name => {
                     paramsObjectRef = name;
                     renderControls();
-                }, 'Selecciona una variable objeto de outputvars o edita un objeto JSON inline.');
+                }, editorString('help_object_source'));
                 if (paramsObjectRef) {
                     const row = element('div', 'jps-math-field');
-                    row.appendChild(element('span', '', 'Objeto actual'));
+                    row.appendChild(element('span', '', editorString("currentobject")));
                     const readout = element('textarea', 'jps-math-inline');
                     readout.readOnly = true;
-                    readout.setAttribute('aria-label', EditorStrings.text('Objeto actual'));
-                    readout.value = outputValue(paramsObjectRef) === undefined ? EditorStrings.text('Variable no disponible') :
+                    readout.setAttribute('aria-label', editorString('currentobject'));
+                    readout.value = outputValue(paramsObjectRef) === undefined ? editorString('unavailablevariable') :
                         JSON.stringify(outputValue(paramsObjectRef), null, 2);
                     readout.style.minHeight = '90px';
                     row.appendChild(readout);
                     parameters.appendChild(row);
                 } else {
                     const row = element('div', 'jps-math-field');
-                    row.appendChild(element('span', '', 'Objeto JSON'));
+                    row.appendChild(element('span', '', editorString('jsonobject')));
                     const input = element('textarea', 'jps-math-inline');
-                    input.setAttribute('aria-label', EditorStrings.text('Objeto JSON'));
+                    input.setAttribute('aria-label', editorString('jsonobject'));
                     input.value = paramsObjectLiteral;
                     input.style.minHeight = '120px';
                     input.addEventListener('input', () => {
@@ -379,27 +384,26 @@ define([
                     });
                     row.appendChild(input);
                     row.appendChild(element('span', 'jps-math-help', '?'));
-                    row.lastChild.title = EditorStrings.text(
-                        'Objeto JSON cuyas propiedades se convierten en parámetros de consulta.');
+                    row.lastChild.title = editorString('help_object_params');
                     parameters.appendChild(row);
                 }
             } else {
                 params.forEach((param, index) => {
-                    const section = card(parameters, param.name || EditorStrings.get('parameternumber', index + 1), () => {
+                    const section = card(parameters, param.name || editorString('parameternumber', index + 1), () => {
                         params.splice(index, 1);
                         renderControls();
                     });
-                    field(section, 'Parámetro', param.name, 'text', null, value => {
+                    field(section, "parameter", param.name, 'text', null, value => {
                         param.name = value;
                         queuePreview();
-                    }, 'Nombre del parámetro de consulta.');
-                    sourceField(section, 'Valor', param.value, param.literal, names, value => {
+                    }, editorString('help_query_parameter'));
+                    sourceField(section, 'value', param.value, param.literal, names, value => {
                         param.value = value;
                         if (typeof value === 'string') { param.literal = value; }
                         queuePreview();
                     });
                 });
-                button(parameters, '+ Parámetro', () => {
+                button(parameters, editorString('addparameter'), () => {
                     params.push({name: '', value: '', literal: ''});
                     renderControls();
                 }, 'jps-math-button');

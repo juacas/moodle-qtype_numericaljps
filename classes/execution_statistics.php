@@ -36,15 +36,26 @@ final class execution_statistics {
      *
      * Save one completed interpreter invocation, including controlled failures.
      */
-    public static function record(int $contextid, ?string $uuid, int $version,
-            float $seconds, int $steps, bool $failed, ?string $errormessage = null): void {
+    public static function record(
+        int $contextid,
+        ?string $uuid,
+        int $version,
+        float $seconds,
+        int $steps,
+        bool $failed,
+        ?string $errormessage = null
+    ): void {
         global $DB;
         $enabled = get_config('qtype_numericaljps', 'executionlogenabled');
         if ($contextid <= 0 || !$uuid) {
             return; // Drafts and mismatched identifiers must not be attributed to a saved context.
         }
-        $context = $DB->get_record('qtype_numericaljps_context', ['id' => $contextid, 'uuid' => $uuid],
-            'id,userid', IGNORE_MISSING);
+        $context = $DB->get_record(
+            'qtype_numericaljps_context',
+            ['id' => $contextid, 'uuid' => $uuid],
+            'id,userid',
+            IGNORE_MISSING
+        );
         if (!$context) {
             return;
         }
@@ -239,8 +250,10 @@ final class execution_statistics {
                                                          THEN usectx.instanceid ELSE cm.course END
                         WHERE refs.contextid $insql
                           AND qu.component <> :previewcomponent";
-        $usagerows = $DB->get_recordset_sql($usagequery,
-            $params + ['previewcomponent' => 'core_question_preview']);
+        $usagerows = $DB->get_recordset_sql(
+            $usagequery,
+            $params + ['previewcomponent' => 'core_question_preview']
+        );
         foreach ($usagerows as $row) {
             $result[(int)$row->contextid][(int)$row->courseid] = $row->fullname;
         }

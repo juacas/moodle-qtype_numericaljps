@@ -51,8 +51,12 @@ final class JPScriptExecutionControl {
      *
      * Create a control from independent limits. Zero or null disables that limit.
      */
-    public static function fromlimits(?int $maxsteps, ?float $maxseconds, float $timemultiplier = 1.0,
-            ?int $maxgeneratedsize = null): self {
+    public static function fromlimits(
+        ?int $maxsteps,
+        ?float $maxseconds,
+        float $timemultiplier = 1.0,
+        ?int $maxgeneratedsize = null
+    ): self {
         if (!is_finite($timemultiplier) || $timemultiplier <= 0) {
             throw new InvalidArgumentException('El multiplicador de tiempo debe ser positivo.');
         }

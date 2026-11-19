@@ -21,16 +21,11 @@ use qtype_numericaljps\local\attempt_initializer;
 /**
  * Checks that all JPS questions in a quiz receive the saved usage ID.
  *
- * @package qtype_numericaljps
- */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\local\attempt_initializer::class)]
-/**
- * Attempt initializer test.
- *
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\local\attempt_initializer::class)]
 final class attempt_initializer_test extends \advanced_testcase {
     /**
      * Verify quiz without jps uses only the type check.

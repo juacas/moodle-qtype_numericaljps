@@ -42,7 +42,6 @@ require_once(__DIR__ . '/Complex_Exception.php');
  * utilities. Methods return Complex objects or native floats where appropriate.
  */
 class Complex implements JsonSerializable {
-
     /**
      * The real part of the complex number.
      *

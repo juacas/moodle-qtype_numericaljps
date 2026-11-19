@@ -39,8 +39,10 @@ $PAGE->set_heading($title);
 $PAGE->set_pagelayout('admin');
 $PAGE->navbar->ignore_active();
 if ($origin === 'settings') {
-    $PAGE->navbar->add(get_string('pluginname', 'qtype_numericaljps'),
-        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps']));
+    $PAGE->navbar->add(
+        get_string('pluginname', 'qtype_numericaljps'),
+        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps'])
+    );
 } else {
     $PAGE->navbar->add(get_string('reports'), new moodle_url('/admin/category.php', ['category' => 'reports']));
 }

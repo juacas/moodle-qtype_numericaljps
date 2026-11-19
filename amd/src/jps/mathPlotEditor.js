@@ -2,15 +2,22 @@ define([
     'qtype_numericaljps/jps/mathPlotWidgetSafe',
     'qtype_numericaljps/jps/plotFullscreen',
     'qtype_numericaljps/jps/plotFunctionScope',
-    'qtype_numericaljps/jps/editorStrings',
     'math'
-], function(MathPlotWidget, PlotFullscreen, PlotFunctionScope, EditorStrings, math) {
+], function(MathPlotWidget, PlotFullscreen, PlotFunctionScope, math) {
     'use strict';
 
-    const shapes = ['circle', 'square', 'triangle', 'cross', 'x', 'sample', 'segment'];
-    const lineStyles = ['solid', 'dashed', 'dotted', '.-'];
+    const editorString = (key, params) => M.util.get_string('jpside_editor_' + key, 'qtype_numericaljps', params);
+
+    const shapes = ['circle', 'square', 'triangle', 'cross', 'x', 'sample', 'segment'].map(value => ({
+        value: value, label: editorString(value === 'x' ? 'crossx' : value)
+    }));
+    const lineStyles = ['solid', 'dashed', 'dotted', '.-'].map(value => ({
+        value: value, label: value === '.-' ? '.-' : editorString(value)
+    }));
     const curves = ['linear', 'basis', 'cardinal', 'catmull-rom', 'monotone', 'natural',
-        'step', 'step-before', 'step-after'];
+        'step', 'step-before', 'step-after'].map(value => ({value: value, label: editorString(
+            value === 'step-before' ? 'stepbefore' : value === 'step-after' ? 'stepafter' :
+                value === 'catmull-rom' ? 'catmullrom' : value)}));
     const clone = value => JSON.parse(JSON.stringify(value));
     const defaultMargin = {top: 20, right: 30, bottom: 40, left: 50};
     let activeHelp = null;
@@ -133,40 +140,18 @@ define([
         return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
     }
 
-    const help = {
-        'Etiqueta': 'help_label', 'Valores X': 'help_xvalues', 'Valores Y': 'help_yvalues',
-        'Formato de datos': 'help_dataformat', 'Forma': 'help_shape', 'Color': 'help_color',
-        'Relleno': 'help_fill', 'Tamaño': 'help_size', 'Grosor': 'help_width', 'Línea': 'help_line',
-        'Curva': 'help_curve', 'Expresión': 'help_expression', 'Muestras': 'help_samples',
-        'Paso': 'help_step', 'Ancho': 'help_widthplot', 'Alto': 'help_heightplot',
-        'Fondo': 'help_background', 'Cuadrícula': 'help_grid', 'Leyenda': 'help_legend',
-        'Escala automática X': 'help_autoscalex', 'Escala automática Y': 'help_autoscaley',
-        'Proporción 1:1': 'help_aspectratio', 'Etiquetas de puntos': 'help_pointlabels',
-        'Coordenadas del cursor': 'help_cursorreadout', 'Zoom y desplazamiento': 'help_zoompan',
-        'Resaltar ejes': 'help_highlightaxes', 'Estilo': 'help_axisstyle', 'Etiqueta X': 'help_xlabel',
-        'Etiqueta Y': 'help_ylabel', 'Fuente': 'help_font', 'Color etiquetas': 'help_labelcolor',
-        'Opacidad': 'help_opacity', 'top': 'help_margintop', 'right': 'help_marginright',
-        'bottom': 'help_marginbottom', 'left': 'help_marginleft'
-    };
-
     /**
-     * @param {string} label Field label.
+     * @param {string} key English field language key.
      */
-    function helpMessage(label) {
-        if (help[label]) { return EditorStrings.get(help[label]); }
-        if (label.startsWith('Límites X') || label.startsWith('Encuadre inicial X')) {
-            return EditorStrings.get('help_limitsx');
-        }
-        if (label.startsWith('Límites Y') || label.startsWith('Encuadre inicial Y')) {
-            return EditorStrings.get('help_limitsy');
-        }
-        if (label.startsWith('Dominio X')) {
-            return EditorStrings.get('help_domainx');
-        }
-        if (label.startsWith('Dominio')) { return EditorStrings.get('help_domain'); }
-        if (label.startsWith('Paso cuadrícula')) { return EditorStrings.get('help_gridstep'); }
-        if (label.startsWith('Límites zoom')) { return EditorStrings.get('help_zoomlimits'); }
-        return EditorStrings.get('help_generic');
+    function helpMessage(key) {
+        const helpKey = key === 'from' || key === 'to' ? 'help_domain' :
+            key === 'initialframex' || key === 'limitsx' ? 'help_limitsx' :
+            key === 'initialframey' || key === 'limitsy' ? 'help_limitsy' :
+                key === 'domainx' ? 'help_domainx' :
+                    key === 'domainy' ? 'help_domain' :
+                        key === 'gridstep' ? 'help_gridstep' :
+                            key === 'zoomlimits' ? 'help_zoomlimits' : 'help_' + key;
+        return editorString(helpKey);
     }
 
     /** @returns {void} No parameters. */
@@ -204,8 +189,8 @@ define([
     function helpButton(row, label, message) {
         const button = element('button', 'jps-math-help', '?');
         button.type = 'button';
-        button.title = message ? EditorStrings.text(message) : helpMessage(label);
-        button.setAttribute('aria-label', EditorStrings.text('Ayuda') + ': ' + EditorStrings.text(label));
+        button.title = message || helpMessage(label);
+        button.setAttribute('aria-label', editorString('help') + ': ' + editorString(label));
         button.addEventListener('click', event => {
             event.stopPropagation();
             if (activeHelp && activeHelp.button === button) { closeHelp(); return; }
@@ -234,7 +219,7 @@ define([
     function element(tag, className, text) {
         const node = document.createElement(tag);
         if (className) { node.className = className; }
-        if (text !== undefined) { node.textContent = EditorStrings.text(text); }
+        if (text !== undefined) { node.textContent = text; }
         return node;
     }
 
@@ -248,12 +233,13 @@ define([
      */
     function field(parent, label, value, kind, choices, changed) {
         const row = element('div', 'jps-math-field');
-        row.appendChild(element('span', '', label));
+        const visibleLabel = editorString(label);
+        row.appendChild(element('span', '', visibleLabel));
         let control;
         if (kind === 'select') {
             control = element('select');
             choices.forEach(choice => {
-                const option = element('option', '', choice.label || choice);
+                const option = element('option', '', choice.label || editorString(choice));
                 option.value = choice.value === undefined ? choice : choice.value;
                 control.appendChild(option);
             });
@@ -265,7 +251,7 @@ define([
         else { control.value = value === null || value === undefined ? '' : String(value); }
             if (kind === 'number') { control.step = 'any'; }
         }
-        control.setAttribute('aria-label', EditorStrings.text(label));
+        control.setAttribute('aria-label', visibleLabel);
         const eventName = kind === 'boolean' || kind === 'select' || kind === 'datetime-local' ? 'change' : 'input';
         control.addEventListener(eventName, () => {
             const next = kind === 'boolean' ? control.checked :
@@ -290,11 +276,12 @@ define([
      */
     function expressionField(parent, label, value, names, changed) {
         const row = element('div', 'jps-math-field jps-math-expression-field');
-        row.appendChild(element('span', '', label));
+        const visibleLabel = editorString(label);
+        row.appendChild(element('span', '', visibleLabel));
         const input = element('input');
         input.type = 'text';
         input.value = value === null || value === undefined ? '' : String(value);
-        input.setAttribute('aria-label', EditorStrings.text(label));
+        input.setAttribute('aria-label', visibleLabel);
         const list = element('datalist');
         list.id = 'jps-math-expression-vars-' + Math.random().toString(36).slice(2);
         names.forEach(name => {
@@ -305,7 +292,7 @@ define([
         input.setAttribute('list', list.id);
         input.addEventListener('input', () => changed(input.value));
         row.append(input, list);
-        row.appendChild(element('small', 'jps-math-expression-help', EditorStrings.get('help_mathvariables')));
+        row.appendChild(element('small', 'jps-math-expression-help', editorString('help_mathvariables')));
         helpButton(row, label);
         parent.appendChild(row);
         return input;
@@ -362,25 +349,26 @@ define([
      */
     function colorField(parent, label, value, changed) {
         const row = element('div', 'jps-math-field jps-math-color-field');
-        row.appendChild(element('span', '', label));
+        const visibleLabel = editorString(label);
+        row.appendChild(element('span', '', visibleLabel));
         const controls = element('div', 'jps-math-color-controls');
         const text = element('input');
         text.type = 'text';
         text.value = value || '';
-        text.setAttribute('aria-label', EditorStrings.text(label));
+        text.setAttribute('aria-label', visibleLabel);
         const picker = element('input');
         picker.type = 'color';
         picker.value = pickerValue(value);
-        picker.setAttribute('aria-label', EditorStrings.get('choosecolor', EditorStrings.text(label)));
+        picker.setAttribute('aria-label', editorString('choosecolor', visibleLabel));
         const alphaRow = element('div', 'jps-math-alpha-controls');
-        const alphaLabel = element('label', '', 'Alfa');
+        const alphaLabel = element('label', '', editorString("alpha"));
         const alpha = element('input');
         alpha.type = 'range';
         alpha.min = '0';
         alpha.max = '100';
         alpha.step = '1';
         alpha.value = String(alphaValue(value));
-        alpha.setAttribute('aria-label', EditorStrings.get('alphafor', EditorStrings.text(label)));
+        alpha.setAttribute('aria-label', editorString('alphafor', visibleLabel));
         const alphaOutput = element('output', '', alpha.value + '%');
         alphaRow.append(alphaLabel, alpha, alphaOutput);
         /** Apply the RGB picker and alpha slider as a single CSS color. */
@@ -429,7 +417,7 @@ define([
         const wrapper = element('section', 'jps-math-card');
         const heading = element('div', 'jps-math-card-heading');
         heading.appendChild(element('strong', '', title));
-        if (onRemove) { button(heading, '×', onRemove, 'jps-math-remove').title = EditorStrings.text('Eliminar'); }
+        if (onRemove) { button(heading, '×', onRemove, 'jps-math-remove').title = editorString('delete'); }
         wrapper.appendChild(heading);
         parent.appendChild(wrapper);
         return wrapper;
@@ -498,12 +486,12 @@ define([
         function numericField(parent, label, owner, key, index, fieldOptions) {
             fieldOptions = fieldOptions || {};
             const row = element('div', 'jps-math-field jps-math-number-ref-field');
-            row.appendChild(element('span', '', label));
+            row.appendChild(element('span', '', editorString(label)));
             let value = index === null ? owner[key] : (owner[key] || [])[index];
             if (fieldOptions.allowAuto && (value === null || value === undefined || value === '')) { value = 'auto'; }
             const refPath = isRef(value) ? value.ref : '';
-            const choices = [{label: 'Valor literal', value: ''}];
-            if (fieldOptions.allowAuto) { choices.push({label: 'Auto', value: '__auto__'}); }
+            const choices = [{label: editorString("literalvalue"), value: ''}];
+            if (fieldOptions.allowAuto) { choices.push({label: editorString("auto"), value: '__auto__'}); }
             numericNames.forEach(name => choices.push({label: name, value: name}));
             if (refPath && !numericNames.includes(refPath)) { choices.push({label: refPath, value: refPath}); }
             const selector = element('select', 'jps-math-number-source');
@@ -527,8 +515,9 @@ define([
                     fieldOptions.defaultValue === undefined ? null : fieldOptions.defaultValue;
             input.value = literal === null ? '' : String(literal);
             input.disabled = Boolean(refPath || value === 'auto');
-            input.setAttribute('aria-label', label);
-            selector.setAttribute('aria-label', label + ' fuente');
+            const visibleLabel = editorString(label);
+            input.setAttribute('aria-label', visibleLabel);
+            selector.setAttribute('aria-label', editorString('fieldsourcefor', visibleLabel));
 
             const store = next => {
                 if (index === null) { owner[key] = next; }
@@ -581,7 +570,7 @@ define([
                 refreshPreview();
             });
             row.append(selector, input);
-            helpButton(row, label, EditorStrings.get('help_literalexpression'));
+            helpButton(row, label, editorString('help_literalexpression'));
             parent.appendChild(row);
             return {
                 input: input,
@@ -615,10 +604,10 @@ define([
             const group = element('div', 'jps-math-range-group');
             group.dataset.range = rangeId;
             const heading = element('div', 'jps-math-range-heading');
-            heading.appendChild(element('strong', 'jps-math-range-title', title));
+            heading.appendChild(element('strong', 'jps-math-range-title', editorString(title)));
             group.appendChild(heading);
             const endpoints = element('div', 'jps-math-range-endpoints');
-            const controls = ['Desde', 'Hasta'].map((label, index) => {
+            const controls = ['from', 'to'].map((label, index) => {
                 const value = (owner[key] || [])[index];
                 if (!options.dateDomain || isRef(value)) {
                     return numericField(endpoints, label, owner, key, index, options.numericFieldOptions);
@@ -636,7 +625,7 @@ define([
                 };
             });
             if (options.copyCurrent) {
-                button(heading, 'Copiar encuadre actual', () => options.copyCurrent(controls),
+                button(heading, editorString('copycurrentframe'), () => options.copyCurrent(controls),
                     'btn btn-outline-secondary btn-sm jps-math-copy-frame');
             }
             group.appendChild(endpoints);
@@ -647,7 +636,7 @@ define([
         const overlay = element('div', 'jps-math-editor-overlay');
         const dialog = element('div', 'jps-math-editor-dialog');
         const toolbar = element('div', 'jps-math-toolbar');
-        toolbar.appendChild(element('strong', '', EditorStrings.get('matheditortitle', definition.name || '')));
+        toolbar.appendChild(element('strong', '', editorString('matheditortitle', definition.name || '')));
         const actions = element('div', 'jps-math-actions');
         const body = element('div', 'jps-math-body');
         const nav = element('nav', 'jps-math-nav');
@@ -721,8 +710,8 @@ define([
             }
         }
         document.addEventListener('keydown', escape);
-        button(actions, 'Cancelar', close, 'btn btn-outline-secondary');
-        button(actions, 'Aplicar', () => {
+        button(actions, editorString("cancel"), close, 'btn btn-outline-secondary');
+        button(actions, editorString("apply"), () => {
             if (validationError || previewError) { error.textContent = validationError || previewError; return; }
             try {
                 ['samples', 'piecewiseFunctions', 'axes', 'margin'].forEach(key => {
@@ -756,9 +745,9 @@ define([
         function vectorField(parent, sample, index, key) {
             const holder = element('div', 'jps-math-vector');
             const current = bindings[index] && bindings[index][key];
-            const choices = [{label: 'Serie inline', value: ''}].concat(vectorNames.map(name =>
+            const choices = [{label: editorString("inlineseries"), value: ''}].concat(vectorNames.map(name =>
                 ({label: name, value: name})));
-            const select = field(holder, key === 'x_data' ? 'Valores X' : 'Valores Y', current || '',
+            const select = field(holder, key === 'x_data' ? 'xvalues' : 'yvalues', current || '',
                 'select', choices, name => {
                     bindings[index] = bindings[index] || {};
                     validationError = null;
@@ -782,12 +771,12 @@ define([
             const inline = element('input', 'jps-math-inline');
             inline.type = 'text';
             inline.placeholder = '[0, 1, 2]';
-            inline.title = EditorStrings.get('inlinejsonvalues');
+            inline.title = editorString('inlinejsonvalues');
             inline.value = JSON.stringify(Array.isArray(sample[key]) ? sample[key] : []);
             inline.addEventListener('change', () => {
                 try {
                     const values = JSON.parse(inline.value);
-                    if (!Array.isArray(values)) { throw new Error(EditorStrings.get('invalidarray')); }
+                    if (!Array.isArray(values)) { throw new Error(editorString('invalidarray')); }
                     validationError = null;
                     sample[key] = values;
                     inlineValues[index][key] = clone(values);
@@ -800,7 +789,7 @@ define([
             const inlineRow = element('div', 'jps-math-inline-row');
             inlineRow.style.display = current ? 'none' : '';
             inlineRow.appendChild(inline);
-            helpButton(inlineRow, key, EditorStrings.get('help_inlinevalues'));
+            helpButton(inlineRow, key === 'x_data' ? 'xvalues' : 'yvalues', editorString('help_inlinevalues'));
             holder.appendChild(inlineRow);
             parent.appendChild(holder);
         }
@@ -812,10 +801,10 @@ define([
          */
         function pointsTable(parent, sample, index) {
             const points = Array.isArray(sample.points) ? sample.points : [];
-            const pointChoices = [{label: 'Serie inline', value: ''}].concat(pointNames.map(name =>
+            const pointChoices = [{label: editorString("inlineseries"), value: ''}].concat(pointNames.map(name =>
                 ({label: name, value: name})));
             const pointsRef = isRef(sample.points) ? sample.points.ref : '';
-            const pointsSelect = field(parent, 'Serie de puntos', pointsRef, 'select', pointChoices, name => {
+            const pointsSelect = field(parent, "pointseries", pointsRef, 'select', pointChoices, name => {
                 validationError = null;
                 if (name) {
                     sample.points = {ref: name};
@@ -839,12 +828,13 @@ define([
             if (pointsRef) { return; }
             const table = element('table', 'jps-math-points');
             const head = element('tr');
-            ['X', 'Y', 'Etiqueta', 'Atributos', ''].forEach(text => {
-                const cell = element('th', '', text);
+            ['xcoordinate', 'ycoordinate', 'label', 'attributes', ''].forEach(text => {
+                const cell = element('th', '', text ? editorString(text) : '');
                 if (text) {
-                    const message = text === 'Etiqueta' ? EditorStrings.get('help_pointlabel') :
-                        text === 'Atributos' ? EditorStrings.get('help_pointattributes') :
-                            EditorStrings.get('help_pointcoordinate', text);
+                    const message = text === 'label' ? editorString('help_pointlabel') :
+                        text === 'attributes' ? editorString('help_pointattributes') :
+                            editorString('help_pointcoordinate',
+                                editorString(text));
                     helpButton(cell, text, message);
                 }
                 head.appendChild(cell);
@@ -871,7 +861,7 @@ define([
                 const attributesCell = element('td');
                 const attributes = element('input', 'jps-math-point-attributes');
                 attributes.type = 'text';
-                attributes.setAttribute('aria-label', EditorStrings.get('pointattributesnumber', index + 1));
+                attributes.setAttribute('aria-label', editorString('pointattributesnumber', index + 1));
                 attributes.placeholder = '{"color":"red"}';
                 attributes.value = JSON.stringify(Object.fromEntries(Object.entries(point).filter(([key]) =>
                     !['x', 'y', 'label'].includes(key))));
@@ -881,7 +871,7 @@ define([
                         if (!next || Array.isArray(next) || typeof next !== 'object' ||
                                 ['x', 'y', 'label', '__proto__', 'constructor', 'prototype'].some(key =>
                                     Object.prototype.hasOwnProperty.call(next, key))) {
-                            throw new Error(EditorStrings.get('pointattributesinvalid'));
+                            throw new Error(editorString('pointattributesinvalid'));
                         }
                         Object.keys(point).filter(key => !['x', 'y', 'label'].includes(key)).forEach(key => delete point[key]);
                         Object.assign(point, next);
@@ -902,7 +892,7 @@ define([
             const scroll = element('div', 'jps-math-points-scroll');
             scroll.appendChild(table);
             parent.appendChild(scroll);
-            button(parent, '+ Punto', () => {
+            button(parent, editorString('addpoint'), () => {
                 sample.points = points;
                 points.push({x: 0, y: 0});
                 inlinePoints[index] = points;
@@ -921,9 +911,9 @@ define([
             const dialog = element('section', 'jps-math-format-warning');
             dialog.setAttribute('role', 'dialog');
             dialog.setAttribute('aria-modal', 'true');
-            const heading = element('h2', '', EditorStrings.get('formatconflict', EditorStrings.text(sourceLabel)));
-            const text = 'La serie solo puede usar un formato de datos. Puedes transformar los datos al formato ' +
-                'de la pestaña seleccionada o descartar los datos de ' + sourceLabel + '.';
+            const heading = element('h2', '', editorString('formatconflict',
+                editorString(sourceLabel)));
+            const text = editorString('formatconflictmessage');
             const message = element('p', '', text);
             const actions = element('div', 'jps-math-format-warning-actions');
             const previous = document.activeElement;
@@ -943,10 +933,11 @@ define([
                     finish('cancel');
                 }
             };
-            button(actions, 'Cancelar', () => finish('cancel'), 'btn btn-outline-secondary');
-            button(actions, 'Transformar los datos', () => finish('transform'), 'btn btn-primary');
-            const ignoredFormat = sourceLabel === 'Puntos X/Y' ? 'puntos' : 'arrays X/Y';
-            button(actions, EditorStrings.get('ignoreformat', ignoredFormat), () => finish('ignore'),
+            button(actions, editorString("cancel"), () => finish('cancel'), 'btn btn-outline-secondary');
+            button(actions, editorString('transformdata'), () => finish('transform'), 'btn btn-primary');
+            const ignoredFormat = sourceLabel === 'xypoints' ?
+                editorString('xypoints') : editorString('xyarrays');
+            button(actions, editorString('ignoreformat', ignoredFormat), () => finish('ignore'),
                 'btn btn-secondary');
             dialog.append(heading, message, actions);
             overlay.appendChild(dialog);
@@ -976,7 +967,7 @@ define([
             const hasVectors = xValues.length > 0 || yValues.length > 0 ||
                 Boolean(bindings[index] && (bindings[index].x_data || bindings[index].y_data));
             const sourceHasData = targetPoints ? hasVectors : hasPoints;
-            const sourceLabel = targetPoints ? 'Arrays X/Y' : 'Puntos X/Y';
+            const sourceLabel = targetPoints ? 'xyarrays' : 'xypoints';
 
             const applySwitch = action => {
                 if (targetPoints) {
@@ -1036,8 +1027,8 @@ define([
 
         /** @returns {void} No parameters. */
         function renderSamples() {
-            button(controls, '+ Serie', () => {
-                draft.samples.push({label: 'Serie ' + (draft.samples.length + 1),
+            button(controls, editorString('addseries'), () => {
+                draft.samples.push({label: editorString('seriesnumber', draft.samples.length + 1),
                     x_data: [0, 1, 2], y_data: [0, 1, 4], style: {shape: 'segment', color: '#2176bd'}});
                 bindings.push({});
                 inlineValues.push({x_data: [0, 1, 2], y_data: [0, 1, 4]});
@@ -1048,7 +1039,7 @@ define([
             }, 'jps-math-add');
             draft.samples.forEach((sample, index) => {
                 sample.style = sample.style || {};
-                const panel = card(controls, sample.label || 'Serie ' + (index + 1), () => {
+                const panel = card(controls, sample.label || editorString('seriesnumber', index + 1), () => {
                     draft.samples.splice(index, 1);
                     bindings.splice(index, 1);
                     inlineValues.splice(index, 1);
@@ -1057,7 +1048,7 @@ define([
                     hasInlinePoints.splice(index, 1);
                     renderControls();
                 });
-                field(panel, 'Etiqueta', sample.label, 'text', null, value => setValue(sample, 'label', value));
+                field(panel, "label", sample.label, 'text', null, value => setValue(sample, 'label', value));
                 const dataControls = element('div', 'jps-math-series-data');
                 const hasPointData = isRef(sample.points) ||
                     (Array.isArray(sample.points) && sample.points.length > 0);
@@ -1066,18 +1057,19 @@ define([
                     Boolean(bindings[index] && (bindings[index].x_data || bindings[index].y_data));
                 if (hasPointData && hasVectorData) {
                     dataControls.appendChild(element('small', 'jps-math-series-note',
-                        'Esta serie contiene datos en Puntos X/Y y Arrays X/Y. Al cambiar de formato, elige cómo resolverlos.'));
+                        editorString('mixedformatswarning')));
                 }
                 const tabs = element('div', 'jps-math-series-tabs');
                 tabs.setAttribute('role', 'tablist');
-                [['points', 'Puntos XY'], ['vectors', 'Arrays X/Y']].forEach(([mode, label]) => {
-                    const tabButton = button(tabs, label, () => switchSampleMode(sample, index, mode),
+                [['points', 'xypoints'], ['vectors', 'xyarrays']].forEach(([mode, label]) => {
+                    const tabButton = button(tabs, editorString(label),
+                        () => switchSampleMode(sample, index, mode),
                         'jps-math-series-tab' + (sampleModes[index] === mode ? ' active' : ''));
                     tabButton.setAttribute('role', 'tab');
                     tabButton.setAttribute('aria-selected', sampleModes[index] === mode ? 'true' : 'false');
-                    tabButton.title = helpMessage('Formato de datos');
+                    tabButton.title = helpMessage('dataformat');
                 });
-                helpButton(tabs, 'Formato de datos');
+                helpButton(tabs, 'dataformat');
                 dataControls.appendChild(tabs);
                 if (sampleModes[index] === 'points') {
                     pointsTable(dataControls, sample, index);
@@ -1100,50 +1092,51 @@ define([
                 });
                 panel.appendChild(dataControls);
                 const style = sample.style;
-                field(panel, 'Forma', style.shape || 'circle', 'select', shapes,
+                field(panel, "shape", style.shape || 'circle', 'select', shapes,
                     value => setValue(style, 'shape', value));
-                colorField(panel, 'Color', style.color || '#2176bd',
+                colorField(panel, "color", style.color || '#2176bd',
                     value => setValue(style, 'color', value));
-                colorField(panel, 'Relleno', style.fill || '',
+                colorField(panel, "fill", style.fill || '',
                     value => setValue(style, 'fill', value));
-                numericField(panel, 'Tamaño', style, 'size', null, {defaultValue: 5});
-                numericField(panel, 'Grosor', style, 'width', null, {defaultValue: 2});
-                field(panel, 'Línea', style.lineStyle || 'solid', 'select', lineStyles,
+                numericField(panel, "size", style, 'size', null, {defaultValue: 5});
+                numericField(panel, "width", style, 'width', null, {defaultValue: 2});
+                field(panel, "line", style.lineStyle || 'solid', 'select', lineStyles,
                     value => setValue(style, 'lineStyle', value));
-                field(panel, 'Curva', style.curveType || 'linear', 'select', curves,
+                field(panel, "curve", style.curveType || 'linear', 'select', curves,
                     value => setValue(style, 'curveType', value));
             });
         }
 
         /** @returns {void} No parameters. */
         function renderFunctions() {
-            button(controls, 'Definiciones', () => showFunctionDefinitions(), 'jps-math-definitions-button');
-            button(controls, '+ Función', () => {
+            button(controls, editorString("definitions"), () => showFunctionDefinitions(),
+                'jps-math-definitions-button');
+            button(controls, editorString('addfunction'), () => {
                 draft.piecewiseFunctions.push({expr: 'sin(x)', domain: [-5, 5], samples: 100,
                     color: '#2176bd', width: 2, lineStyle: 'solid'});
                 renderControls();
             }, 'jps-math-add');
             draft.piecewiseFunctions.forEach((fn, index) => {
                 fn.domain = Array.isArray(fn.domain) ? fn.domain : [-5, 5];
-                const panel = card(controls, fn.label || 'Función ' + (index + 1), () => {
+                const panel = card(controls, fn.label || editorString('functionnumber', index + 1), () => {
                     draft.piecewiseFunctions.splice(index, 1); renderControls();
                 });
-                expressionField(panel, 'Expresión', fn.expr,
+                expressionField(panel, "expression", fn.expr,
                     [...new Set([...PlotFunctionScope.variableNames(outputVars), ...availableMathFunctions])],
                     value => setValue(fn, 'expr', value));
-                field(panel, 'Etiqueta', fn.label, 'text', null, value => setValue(fn, 'label', value));
-                rangeGroup(panel, 'Dominio X', fn, 'domain', 'function-x-domain', {
+                field(panel, "label", fn.label, 'text', null, value => setValue(fn, 'label', value));
+                rangeGroup(panel, 'domainx', fn, 'domain', 'function-x-domain', {
                     numericFieldOptions: {allowNegative: true}
                 });
                 const sampling = element('div', 'jps-math-sampling-group');
-                numericField(sampling, 'Paso', fn, 'step', null);
-                numericField(sampling, 'Muestras', fn, 'samples', null,
+                numericField(sampling, "step", fn, 'step', null);
+                numericField(sampling, "samples", fn, 'samples', null,
                     {defaultValue: 100, maxValue: 20000});
                 panel.appendChild(sampling);
-                colorField(panel, 'Color', fn.color || '#2176bd',
+                colorField(panel, "color", fn.color || '#2176bd',
                     value => setValue(fn, 'color', value));
-                numericField(panel, 'Grosor', fn, 'width', null, {defaultValue: 2});
-                field(panel, 'Línea', fn.lineStyle || 'solid', 'select', lineStyles,
+                numericField(panel, "width", fn, 'width', null, {defaultValue: 2});
+                field(panel, "line", fn.lineStyle || 'solid', 'select', lineStyles,
                     value => setValue(fn, 'lineStyle', value));
             });
         }
@@ -1154,16 +1147,16 @@ define([
             const panel = element('section', 'jps-math-function-dialog');
             panel.setAttribute('role', 'dialog');
             panel.setAttribute('aria-modal', 'true');
-            const heading = element('h2', '', 'Definiciones disponibles');
+            const heading = element('h2', '', editorString("availabledefinitions"));
             const description = element('p', '', functionDefinitions.length ?
-                'Puedes llamar estas funciones desde la expresión de cada plot.' :
-                'No hay funciones JPScript convertibles disponibles para este plot.');
+                editorString('functiondefinitionshint') :
+                editorString('nofunctiondefinitions'));
             const source = element('textarea', 'form-control');
             source.readOnly = true;
             source.rows = Math.min(18, Math.max(5, functionDefinitions.length * 2));
-            source.setAttribute('aria-label', EditorStrings.text('Definiciones Math.js'));
+            source.setAttribute('aria-label', editorString('mathjsdefinitions'));
             source.value = functionDefinitions.length ? functionDefinitions.join('\n') : '';
-            const close = button(panel, 'Cerrar', () => {
+            const close = button(panel, editorString("close"), () => {
                 document.removeEventListener('keydown', onKeydown);
                 backdrop.remove();
             }, 'jps-math-button');
@@ -1186,25 +1179,25 @@ define([
 
         /** @returns {void} No parameters. */
         function renderStyle() {
-            const view = card(controls, 'Vista');
-            numericField(view, 'Ancho', draft, 'width', null, {allowAuto: true});
-            numericField(view, 'Alto', draft, 'height', null, {allowAuto: true});
-            field(view, 'Fondo', draft.backgroundColor || '#ffffff', 'text', null,
+            const view = card(controls, editorString("view"));
+            numericField(view, "widthplot", draft, 'width', null, {allowAuto: true});
+            numericField(view, "heightplot", draft, 'height', null, {allowAuto: true});
+            field(view, "background", draft.backgroundColor || '#ffffff', 'text', null,
                 value => setValue(draft, 'backgroundColor', value));
-            field(view, 'Cuadrícula', draft.showGrid === null || draft.showGrid === undefined ? true : draft.showGrid,
+            field(view, "grid", draft.showGrid === null || draft.showGrid === undefined ? true : draft.showGrid,
                 'boolean', null, value => setValue(draft, 'showGrid', value));
-            field(view, 'Leyenda', draft.legendPosition || 'none', 'select', [
-                {value: 'none', label: 'Ninguna'},
-                {value: 'footer', label: 'Footer'},
-                {value: 'header', label: 'Header'},
-                {value: 'top-right', label: 'Arriba a la derecha'}
+            field(view, "legend", draft.legendPosition || 'none', 'select', [
+                {value: 'none', label: editorString("none")},
+                {value: 'footer', label: editorString("footer")},
+                {value: 'header', label: editorString("header")},
+                {value: 'top-right', label: editorString("topright")}
             ], value => setValue(draft, 'legendPosition', value));
-            [['forceAspectRatio', 'Proporción 1:1'],
-                ['showPointLabels', 'Etiquetas de puntos'],
-                ['showCursorReadout', 'Coordenadas del cursor'], ['enableZoomPan', 'Zoom y desplazamiento'],
-                ['highlightAxes', 'Resaltar ejes']].forEach(([key, label]) =>
+            [['forceAspectRatio', 'aspectratio'],
+                ['showPointLabels', 'pointlabels'],
+                ['showCursorReadout', 'cursorreadout'], ['enableZoomPan', 'zoompan'],
+                ['highlightAxes', 'highlightaxes']].forEach(([key, label]) =>
                 field(view, label, draft[key], 'boolean', null, value => setValue(draft, key, value)));
-            const domains = card(view, 'Escala y encuadre');
+            const domains = card(view, editorString("scaleview"));
             const legacyXDomain = Array.isArray(draft.xDomain) ? draft.xDomain :
                 Array.isArray(draft.axes.xDomain) ? draft.axes.xDomain : [-5, 5];
             const legacyYDomain = Array.isArray(draft.yDomain) ? draft.yDomain :
@@ -1230,10 +1223,10 @@ define([
                 }
                 updateFrameControls();
             };
-            field(domains, 'Escala automática X', autoScaleX, 'boolean', null, value => {
+            field(domains, "autoscalex", autoScaleX, 'boolean', null, value => {
                 setAutoScale('x', value);
             });
-            field(domains, 'Escala automática Y', autoScaleY, 'boolean', null, value => {
+            field(domains, "autoscaley", autoScaleY, 'boolean', null, value => {
                 setAutoScale('y', value);
             });
             const dateDomain = usesDateXDomain(draft);
@@ -1246,52 +1239,55 @@ define([
                     isDateDomain ? new Date(endpoint * 1000).toISOString() : endpoint);
                 controlsForAxis.forEach((control, index) => control.setValue(draft.initialFrame[key][index]));
             };
-            frameControls.x.push(...rangeGroup(domains, 'Encuadre inicial X', draft.initialFrame, 'xDomain',
+            frameControls.x.push(...rangeGroup(domains, 'initialframex', draft.initialFrame, 'xDomain',
                 'initial-frame-x', {
                     dateDomain: dateDomain,
                     numericFieldOptions: {allowNegative: true},
                     copyCurrent: controlsForAxis => copyCurrentFrame('x', controlsForAxis)
                 }));
-            frameControls.y.push(...rangeGroup(domains, 'Encuadre inicial Y', draft.initialFrame, 'yDomain',
+            frameControls.y.push(...rangeGroup(domains, 'initialframey', draft.initialFrame, 'yDomain',
                 'initial-frame-y', {
                     numericFieldOptions: {allowNegative: true},
                     copyCurrent: controlsForAxis => copyCurrentFrame('y', controlsForAxis)
                 }));
             updateFrameControls();
-            const grid = card(controls, 'Cuadrícula y zoom');
-            rangeGroup(grid, 'Límites X', draft, 'xDomain', 'limits-x', {
+            const grid = card(controls, editorString("gridzoom"));
+            rangeGroup(grid, 'limitsx', draft, 'xDomain', 'limits-x', {
                 dateDomain: dateDomain, numericFieldOptions: {allowNegative: true}
             });
-            rangeGroup(grid, 'Límites Y', draft, 'yDomain', 'limits-y', {
+            rangeGroup(grid, 'limitsy', draft, 'yDomain', 'limits-y', {
                 numericFieldOptions: {allowNegative: true}
             });
             const tickGroup = element('div', 'jps-math-range-group');
-            tickGroup.appendChild(element('strong', 'jps-math-range-title', 'Paso cuadrícula'));
+            tickGroup.appendChild(element('strong', 'jps-math-range-title', editorString("gridstep")));
             const tickEndpoints = element('div', 'jps-math-range-endpoints');
-            numericField(tickEndpoints, 'X', draft, 'gridTickSize', 0);
-            numericField(tickEndpoints, 'Y', draft, 'gridTickSize', 1);
+            numericField(tickEndpoints, 'xcoordinate', draft, 'gridTickSize', 0);
+            numericField(tickEndpoints, 'ycoordinate', draft, 'gridTickSize', 1);
             grid.appendChild(tickGroup);
             tickGroup.appendChild(tickEndpoints);
-            rangeGroup(grid, 'Límites de zoom', draft, 'zoomScaleExtent', 'zoom-scale');
-            const axes = card(controls, 'Ejes');
-            field(axes, 'Estilo', draft.axes.style || 'frame', 'select', ['frame', 'arrow'],
+            rangeGroup(grid, 'zoomlimits', draft, 'zoomScaleExtent', 'zoom-scale');
+            const axes = card(controls, editorString("axes"));
+            field(axes, 'axisstyle', draft.axes.style || 'frame', 'select', [
+                {value: 'frame', label: editorString('frame')},
+                {value: 'arrow', label: editorString('arrow')}],
                 value => setValue(draft.axes, 'style', value));
-            [['xLabel', 'Etiqueta X'], ['yLabel', 'Etiqueta Y'], ['font', 'Fuente'],
-                ['labelColor', 'Color etiquetas']].forEach(([key, label]) =>
+            [['xLabel', 'xlabel'], ['yLabel', 'ylabel'], ['font', 'font'],
+                ['labelColor', 'labelcolor']].forEach(([key, label]) =>
                 field(axes, label, draft.axes[key], 'text', null, value => setValue(draft.axes, key, value)));
-            field(axes, 'Color', draft.axes.color || '#000000', 'text', null,
+            field(axes, "color", draft.axes.color || '#000000', 'text', null,
                 value => setValue(draft.axes, 'color', value));
-            numericField(axes, 'Grosor', draft.axes, 'width', null, {defaultValue: 1});
-            field(axes, 'Línea', draft.axes.lineStyle || 'solid', 'select', lineStyles,
+            numericField(axes, "width", draft.axes, 'width', null, {defaultValue: 1});
+            field(axes, "line", draft.axes.lineStyle || 'solid', 'select', lineStyles,
                 value => setValue(draft.axes, 'lineStyle', value));
-            const highlight = card(controls, 'Ejes resaltados');
-            field(highlight, 'Color', draft.highlightAxesColor || '#000000', 'text', null,
+            const highlight = card(controls, editorString("highlightedaxes"));
+            field(highlight, "color", draft.highlightAxesColor || '#000000', 'text', null,
                 value => setValue(draft, 'highlightAxesColor', value));
-            numericField(highlight, 'Grosor', draft, 'highlightAxesWidth', null, {defaultValue: 2});
-            numericField(highlight, 'Opacidad', draft, 'highlightAxesOpacity', null, {defaultValue: 1});
-            const margins = card(controls, 'Márgenes');
-            ['top', 'right', 'bottom', 'left'].forEach(side =>
-                numericField(margins, side, draft.margin, side, null));
+            numericField(highlight, "width", draft, 'highlightAxesWidth', null, {defaultValue: 2});
+            numericField(highlight, "opacity", draft, 'highlightAxesOpacity', null, {defaultValue: 1});
+            const margins = card(controls, editorString("margins"));
+            [['top', 'margintop'], ['right', 'marginright'], ['bottom', 'marginbottom'],
+                ['left', 'marginleft']].forEach(([side, label]) =>
+                numericField(margins, label, draft.margin, side, null));
         }
 
         /** @returns {void} No parameters. */
@@ -1299,8 +1295,8 @@ define([
             closeHelp();
             nav.replaceChildren();
             controls.replaceChildren();
-            [['samples', 'Series'], ['functions', 'Funciones'], ['style', 'Estilo y ejes']].forEach(([id, label]) =>
-                button(nav, label, () => { tab = id; renderControls(); },
+            [['samples', 'series'], ['functions', 'functions'], ['style', 'styleaxes']].forEach(([id, label]) =>
+                button(nav, editorString(label), () => { tab = id; renderControls(); },
                     'jps-math-nav-button' + (tab === id ? ' active' : '')));
             if (tab === 'samples') { renderSamples(); }
             else if (tab === 'functions') { renderFunctions(); }

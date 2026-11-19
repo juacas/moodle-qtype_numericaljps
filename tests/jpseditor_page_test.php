@@ -27,6 +27,7 @@ use qtype_numericaljps\output\jpseditor_page;
  *
  * @package qtype_numericaljps
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\output\jpseditor_page::class)]
 final class jpseditor_page_test extends \advanced_testcase {
     /**
      * Verify the standalone editor route registers styles before printing the page header and renders its IDE.

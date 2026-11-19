@@ -837,16 +837,25 @@ body.jps-editor-page #outputVarsPanel {
 body.jps-editor-page #outputVarsPanel {
     flex: 1 1 auto;
     min-height: 0;
+    width: 100%;
     overflow: auto;
 }
 
+body.jps-editor-page #varsGroup {
+    min-height: 0;
+}
+
 body.jps-editor-page #outputVarsPanelContainer {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
     min-height: 0;
 }
 
 body.jps-editor-page #outputVarsPanelContainer > .panel-body {
     display: flex;
-    flex: 1 1 0%;
+    flex: 1 1 auto;
+    flex-direction: column;
     min-height: 0;
     overflow: hidden;
 }

@@ -96,10 +96,10 @@ class Lexer {
                 '>=' => 'GE',
                 '&&' => 'AND',
                 '||' => 'OR',
-                '++' => 'INCR',      // NEW.
-                '--' => 'DECR',      // NEW.
-                '+=' => 'PLUS_EQ',   // NEW.
-                '-=' => 'MINUS_EQ',  // NEW.
+                '++' => 'INCR', // NEW.
+                '--' => 'DECR', // NEW.
+                '+=' => 'PLUS_EQ', // NEW.
+                '-=' => 'MINUS_EQ', // NEW.
                 default => null
             };
             if ($type !== null) {
