@@ -1,6 +1,8 @@
 define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
     'use strict';
 
+    const text = (key, params) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', params);
+
     let loadPromise = null;
 
     const loadBundle = async function() {
@@ -27,7 +29,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
                     return;
                 }
                 loadPromise = null;
-                reject(new Error('Plotly chart editor bundle loaded without global API.'));
+                reject(new Error(text('plotadaptermissingapi')));
             };
 
             if (script) {
@@ -38,7 +40,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
                 script.addEventListener('load', finish, {once: true});
                 script.addEventListener('error', function() {
                     loadPromise = null;
-                    reject(new Error('Unable to load Plotly chart editor bundle.'));
+                    reject(new Error(text('plotadapterloadfailed')));
                 }, {once: true});
                 return;
             }
@@ -53,7 +55,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
             }, {once: true});
             script.addEventListener('error', function() {
                 loadPromise = null;
-                reject(new Error('Unable to load Plotly chart editor bundle from ' + url));
+                reject(new Error(text('plotadapterloadurlfailed', url)));
             }, {once: true});
             document.head.appendChild(script);
         });
@@ -98,20 +100,18 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         });
 
         const title = document.createElement('strong');
-        title.textContent = definition && definition.name
-            ? 'Plotly Chart Editor — ' + definition.name
-            : 'Plotly Chart Editor';
+        title.textContent = text('plotlyeditortitle', definition && definition.name || '');
 
         const actions = document.createElement('div');
         Object.assign(actions.style, {display: 'flex', gap: '.5rem'});
 
         const cancel = document.createElement('button');
         cancel.type = 'button';
-        cancel.textContent = 'Cancel';
+        cancel.textContent = text('cancel');
         cancel.className = 'btn btn-outline-secondary';
         const apply = document.createElement('button');
         apply.type = 'button';
-        apply.textContent = 'Apply';
+        apply.textContent = text('apply');
         apply.className = 'btn btn-primary';
 
         const host = document.createElement('div');

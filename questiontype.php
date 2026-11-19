@@ -105,8 +105,7 @@ class qtype_numericaljps extends question_type {
                                 "WHERE a.question = ? " .
                                 "    AND   a.id = n.answer " .
                                 "ORDER BY a.id ASC", [$question->id])) {
-            echo $OUTPUT->notification('Error: Missing question answer for numericaljps question ' .
-                    $question->id . '!');
+            echo $OUTPUT->notification(get_string('missingquestionanswer', 'qtype_numericaljps', $question->id));
             return false;
         }
 

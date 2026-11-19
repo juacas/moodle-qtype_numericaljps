@@ -34,7 +34,8 @@ define(['qtype_numericaljps/jps/plotRenderer'], (PlotRenderer) => {
         el[WIDGET_MARK] = widget || {definition: definition};
       }).catch((error) => {
         el[WIDGET_MARK] = {definition: definition, error: error};
-        el.textContent = 'No se pudo mostrar el plot: ' + (error.message || String(error));
+        el.textContent = M.util.get_string('jpside_plotdisplayerror', 'qtype_numericaljps',
+          error.message || String(error));
         window.console.error('Unable to render plot.', error);
       });
     });

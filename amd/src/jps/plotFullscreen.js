@@ -2,6 +2,8 @@
 define([], function() {
     'use strict';
 
+    const text = key => M.util.get_string('jpside_' + key, 'qtype_numericaljps');
+
     const controls = new WeakMap();
 
     /**
@@ -61,7 +63,7 @@ define([], function() {
                 notifyResize(next);
             }
             button.textContent = next ? '❐' : '⛶';
-            button.title = next ? 'Restaurar tamaño' : 'Pantalla completa';
+            button.title = text(next ? 'plotrestore' : 'plotfullscreen');
             button.setAttribute('aria-label', button.title);
         };
         const restoreFallback = () => {

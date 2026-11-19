@@ -647,7 +647,7 @@ define([
         const overlay = element('div', 'jps-math-editor-overlay');
         const dialog = element('div', 'jps-math-editor-dialog');
         const toolbar = element('div', 'jps-math-toolbar');
-        toolbar.appendChild(element('strong', '', 'MathPlot Editor — ' + (definition.name || 'Plot')));
+        toolbar.appendChild(element('strong', '', EditorStrings.get('matheditortitle', definition.name || '')));
         const actions = element('div', 'jps-math-actions');
         const body = element('div', 'jps-math-body');
         const nav = element('nav', 'jps-math-nav');
@@ -787,7 +787,7 @@ define([
             inline.addEventListener('change', () => {
                 try {
                     const values = JSON.parse(inline.value);
-                    if (!Array.isArray(values)) { throw new Error('Se esperaba un array'); }
+                    if (!Array.isArray(values)) { throw new Error(EditorStrings.get('invalidarray')); }
                     validationError = null;
                     sample[key] = values;
                     inlineValues[index][key] = clone(values);
@@ -921,7 +921,7 @@ define([
             const dialog = element('section', 'jps-math-format-warning');
             dialog.setAttribute('role', 'dialog');
             dialog.setAttribute('aria-modal', 'true');
-            const heading = element('h2', '', 'Hay datos en ' + sourceLabel);
+            const heading = element('h2', '', EditorStrings.get('formatconflict', EditorStrings.text(sourceLabel)));
             const text = 'La serie solo puede usar un formato de datos. Puedes transformar los datos al formato ' +
                 'de la pestaña seleccionada o descartar los datos de ' + sourceLabel + '.';
             const message = element('p', '', text);
@@ -946,7 +946,8 @@ define([
             button(actions, 'Cancelar', () => finish('cancel'), 'btn btn-outline-secondary');
             button(actions, 'Transformar los datos', () => finish('transform'), 'btn btn-primary');
             const ignoredFormat = sourceLabel === 'Puntos X/Y' ? 'puntos' : 'arrays X/Y';
-            button(actions, 'Ignorar ' + ignoredFormat, () => finish('ignore'), 'btn btn-secondary');
+            button(actions, EditorStrings.get('ignoreformat', ignoredFormat), () => finish('ignore'),
+                'btn btn-secondary');
             dialog.append(heading, message, actions);
             overlay.appendChild(dialog);
             overlay.addEventListener('click', event => {

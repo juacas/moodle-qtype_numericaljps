@@ -1,6 +1,8 @@
 define([], function() {
     'use strict';
 
+    const str = (key, params) => M.util.get_string('jpside_plotsrc_' + key, 'qtype_numericaljps', params);
+
     const isIdStart = c => /[A-Za-z_$]/.test(c || '');
     const isIdPart = c => /[A-Za-z0-9_$]/.test(c || '');
 
@@ -50,7 +52,7 @@ define([], function() {
                 value += c;
             }
         }
-        throw new Error('Unterminated string literal in plot definition.');
+        throw new Error(str('unterminated'));
     }
 
     /**
@@ -104,7 +106,7 @@ define([], function() {
         }
         const ex = readExpression(this.text, this.pos, endChars || ',]}');
         this.pos = ex.end;
-        if (!ex.raw) { throw new Error('Empty value in plot definition.'); }
+        if (!ex.raw) { throw new Error(str('emptyvalue')); }
         if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(ex.raw)) {
             return {type: 'literal', value: Number(ex.raw), raw: ex.raw, start: start, end: this.pos};
         }
@@ -124,7 +126,7 @@ define([], function() {
             const r = readString(this.text, this.pos); this.pos = r.end;
             return {key: r.value, raw: r.raw};
         }
-        if (!isIdStart(c)) { throw new Error('Invalid object key near character ' + this.pos); }
+        if (!isIdStart(c)) { throw new Error(str('invalidkey', this.pos)); }
         this.pos++;
         while (isIdPart(this.text[this.pos])) { this.pos++; }
         const raw = this.text.slice(start, this.pos);
@@ -137,15 +139,15 @@ define([], function() {
         while (this.pos < this.text.length && this.text[this.pos] !== '}') {
             const k = this.key();
             this.skip();
-            if (this.text[this.pos] !== ':') { throw new Error('Expected : after key ' + k.key); }
+            if (this.text[this.pos] !== ':') { throw new Error(str('expectcolon', k.key)); }
             this.pos++;
             const node = this.value(',}');
             entries.push({key: k.key, rawKey: k.raw, node: node});
             this.skip();
             if (this.text[this.pos] === ',') { this.pos++; this.skip(); continue; }
-            if (this.text[this.pos] !== '}') { throw new Error('Expected , or } in plot definition.'); }
+            if (this.text[this.pos] !== '}') { throw new Error(str('expectobjectcomma')); }
         }
-        if (this.text[this.pos] !== '}') { throw new Error('Unterminated object in plot definition.'); }
+        if (this.text[this.pos] !== '}') { throw new Error(str('unterminatedobject')); }
         this.pos++;
         return {type: 'object', entries: entries, start: start, end: this.pos};
     };
@@ -157,9 +159,9 @@ define([], function() {
             items.push(this.value(',]'));
             this.skip();
             if (this.text[this.pos] === ',') { this.pos++; this.skip(); continue; }
-            if (this.text[this.pos] !== ']') { throw new Error('Expected , or ] in plot definition.'); }
+            if (this.text[this.pos] !== ']') { throw new Error(str('expectarraycomma')); }
         }
-        if (this.text[this.pos] !== ']') { throw new Error('Unterminated array in plot definition.'); }
+        if (this.text[this.pos] !== ']') { throw new Error(str('unterminatedarray')); }
         this.pos++;
         return {type: 'array', items: items, start: start, end: this.pos};
     };
@@ -172,7 +174,7 @@ define([], function() {
     function parseObject(text) {
         const p = new Parser(text);
         const node = p.value();
-        if (!node || node.type !== 'object') { throw new Error('Plot definition must be an object literal.'); }
+        if (!node || node.type !== 'object') { throw new Error(str('objectrequired')); }
         return node;
     }
 
@@ -456,14 +458,14 @@ define([], function() {
             return items[index];
         }
         if (Number.isInteger(index)) {
-            throw new Error('Unable to locate plot definition at its rendered position in source.');
+            throw new Error(str('notfoundposition'));
         }
         if (name) {
             const matches = items.filter(i => i.name === name);
             if (matches.length === 1) { return matches[0]; }
-            if (matches.length > 1) { throw new Error('Plot name "' + name + '" is not unique in plotdefs.'); }
+            if (matches.length > 1) { throw new Error(str('duplicate', name)); }
         }
-        throw new Error('Unable to locate plot definition in source. Give each editable plot a unique name.');
+        throw new Error(str('notfound'));
     }
 
     /**

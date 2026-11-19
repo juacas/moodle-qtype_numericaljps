@@ -4,6 +4,7 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
 
     const allowedProtocols = ['http:', 'https:'];
     const instances = new WeakMap();
+    const text = (key, params) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', params);
 
     /**
      * @param {Object} definition Plot definition.
@@ -12,7 +13,7 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         const value = String(definition && definition['aspect-ratio'] || '16:9').trim();
         const match = value.match(/^([0-9]+(?:\.[0-9]+)?)\s*[:/]\s*([0-9]+(?:\.[0-9]+)?)$/);
         if (!match || Number(match[1]) <= 0 || Number(match[2]) <= 0) {
-            throw new Error('La proporción del plot iframe debe ser ancho:alto, por ejemplo 16:9.');
+            throw new Error(text('iframeratioinvalid'));
         }
         return {css: match[1] + ' / ' + match[2], value: Number(match[1]) / Number(match[2])};
     }
@@ -24,23 +25,23 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
      */
     function urlFor(definition) {
         if (typeof definition.url !== 'string' || !definition.url.trim()) {
-            throw new Error('Indica una URL para el plot iframe.');
+            throw new Error(text('iframeurlrequired'));
         }
         let url;
         try {
             url = new URL(definition.url.trim(), document.baseURI);
         } catch (error) {
-            throw new Error('La URL del plot iframe no es válida.');
+            throw new Error(text('iframeurlinvalid'));
         }
         if (!allowedProtocols.includes(url.protocol)) {
-            throw new Error('El plot iframe solo admite URL HTTP o HTTPS.');
+            throw new Error(text('iframeprotocolinvalid'));
         }
         const params = definition.params || {};
         if (!params || typeof params !== 'object' || (Array.isArray(params) && params.length > 0)) {
-            throw new Error('Los parámetros del plot iframe deben ser un objeto.');
+            throw new Error(text('iframeparamsobject'));
         }
         Object.keys(params).forEach(key => {
-            if (!key.trim()) { throw new Error('Los parámetros del plot iframe necesitan nombre.'); }
+            if (!key.trim()) { throw new Error(text('iframeparamname')); }
             const value = params[key];
             if (value === null || value === undefined) { return; }
             url.searchParams.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
@@ -66,7 +67,7 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         });
         const iframe = document.createElement('iframe');
         iframe.className = 'jps-iframe-plot';
-        iframe.title = definition.title || definition.name || 'Plot externo';
+        iframe.title = definition.title || definition.name || text('externalplot');
         iframe.loading = 'lazy';
         iframe.referrerPolicy = 'no-referrer';
         iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');

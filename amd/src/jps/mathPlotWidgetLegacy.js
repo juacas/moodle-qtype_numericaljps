@@ -1752,7 +1752,7 @@ define(['d3', 'math', 'filter_mathjaxloader/loader'], function (d3, math, MathJa
                 .attr('y', 14)
                 .style('font-size', '12px')
                 .style('fill', '#a12622')
-                .text('Error en función: ' + this.functionErrors[0]);
+                .text(M.util.get_string('jpside_mathplotfunctionerror', 'qtype_numericaljps', this.functionErrors[0]));
         }
     };
 

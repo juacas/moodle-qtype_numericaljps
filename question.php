@@ -363,6 +363,15 @@ class qtype_numericaljps_question extends question_graded_automatically {
      */
     public static function apply_mathplot_widgets($text, $plots, array $functionvars = [],
             array $functiondefinitions = [], array $plotfunctionvars = []): string {
+        global $PAGE;
+        if (isset($PAGE->requires)) {
+            $PAGE->requires->strings_for_js([
+                'jpside_plotfullscreen', 'jpside_plotrestore', 'jpside_externalplot', 'jpside_iframeratioinvalid',
+                'jpside_iframeurlrequired', 'jpside_iframeurlinvalid', 'jpside_iframeprotocolinvalid',
+                'jpside_iframeparamsobject', 'jpside_iframeparamname', 'jpside_plotdisplayerror',
+                'jpside_mathplotfunctionerror',
+            ], 'qtype_numericaljps');
+        }
         foreach ($plots as $plotname => $plotdef) {
             $text = self::insert_plot_in_text(
                 $text,
@@ -388,7 +397,8 @@ class qtype_numericaljps_question extends question_graded_automatically {
         $render = static function(?array $properties = null) use ($plotname, $plotdef, $functionvars,
                 $functiondefinitions, $plotfunctionvars): string {
             if (isset($plotdef['__error'])) {
-                return html_writer::tag('div', s('Plot ' . $plotname . ': ' . $plotdef['__error']),
+                return html_writer::tag('div', get_string('plotdefinitionerror', 'qtype_numericaljps',
+                        (object)['name' => $plotname, 'error' => $plotdef['__error']]),
                     ['class' => 'alert alert-warning']);
             }
             $definition = $plotdef;

@@ -35,6 +35,31 @@ class jpseditor_renderer extends plugin_renderer_base {
         global $CFG;
         $data = $page->export_for_template($this);
         $this->page->requires->strings_for_js([
+            'jpside_errortitle', 'jpside_warningtitle', 'jpside_closewarning', 'jpside_missingcontext',
+            'jpside_saving', 'jpside_saved', 'jpside_savingexit', 'jpside_openerupdatefunctionmissing',
+            'jpside_openerupdatefailed', 'jpside_savefailed', 'jpside_invalidcontext', 'jpside_editorstartfailed',
+            'jpside_controllerconnectionerror', 'jpside_plotfullscreen', 'jpside_plotrestore',
+            'jpside_externalplot', 'jpside_plotlyeditortitle', 'jpside_iframeratioinvalid',
+            'jpside_iframeurlrequired', 'jpside_iframeurlinvalid', 'jpside_iframeprotocolinvalid',
+            'jpside_iframeparamsobject', 'jpside_iframeparamname', 'jpside_plotdisplayerror',
+            'jpside_editor_plot', 'jpside_editor_jsonobject', 'jpside_editor_addparameter',
+            'jpside_editor_copycurrentframe', 'jpside_editor_transformdata', 'jpside_editor_ignoreformat',
+            'jpside_editor_invalidarray', 'jpside_editor_help_value_source', 'jpside_editor_help_object_source',
+            'jpside_editor_help_object_params', 'jpside_editor_currentvaluefor', 'jpside_editor_matheditortitle',
+            'jpside_editor_paramsjsoninvalid', 'jpside_editor_paramsobjectrequired',
+            'jpside_editor_paramnamerequired', 'jpside_editor_paramduplicate', 'jpside_editor_ratioformatinvalid',
+            'jpside_deletevariable', 'jpside_plotadaptermissingapi', 'jpside_plotadapterloadfailed',
+            'jpside_plotadapterloadurlfailed', 'jpside_plotsrc_unterminated', 'jpside_plotsrc_emptyvalue',
+            'jpside_plotsrc_invalidkey', 'jpside_plotsrc_expectcolon', 'jpside_plotsrc_expectobjectcomma',
+            'jpside_plotsrc_unterminatedobject', 'jpside_plotsrc_expectarraycomma', 'jpside_plotsrc_unterminatedarray',
+            'jpside_plotsrc_objectrequired', 'jpside_plotsrc_notfoundposition', 'jpside_plotsrc_duplicate',
+            'jpside_plotsrc_notfound', 'jpside_editor_help_page_url', 'jpside_editor_help_query_value',
+            'jpside_editor_parameternumber', 'jpside_uuidtitle', 'jpside_editor_formatconflict',
+            'jpside_editor_value',
+            'jpside_datatype_array', 'jpside_datatype_object', 'jpside_datatype_null', 'jpside_datatype_number',
+            'jpside_datatype_string', 'jpside_datatype_boolean', 'jpside_arraycount',
+        ], 'qtype_numericaljps');
+        $this->page->requires->strings_for_js([
             'jpside_variable',
             'jpside_property',
             'jpside_migrateconstant',

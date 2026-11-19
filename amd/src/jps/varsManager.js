@@ -58,6 +58,8 @@ define('varsManager', [], function () {
     const del = document.createElement('button');
       del.textContent = 'x';
       del.className = 'deleteBtn';
+      del.title = M.util.get_string('jpside_deletevariable', 'qtype_numericaljps', name);
+      del.setAttribute('aria-label', del.title);
       del.onclick = () => tr.remove();
     tdName.appendChild(inName); tdType.appendChild(inType); tdValue.appendChild(inVal); tdDel.appendChild(del);
     tr.append(tdName, tdType, tdValue, tdDel);

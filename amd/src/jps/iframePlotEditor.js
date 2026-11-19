@@ -69,7 +69,7 @@ define([
         const section = element('section', 'jps-math-card');
         const heading = element('div', 'jps-math-card-heading');
         heading.appendChild(element('strong', '', title));
-        if (remove) { button(heading, '×', remove, 'jps-math-remove').title = 'Eliminar parámetro'; }
+        if (remove) { button(heading, '×', remove, 'jps-math-remove').title = EditorStrings.text('Eliminar parámetro'); }
         section.appendChild(heading);
         parent.appendChild(section);
         return section;
@@ -122,12 +122,12 @@ define([
         function resolvedObjectParams() {
             if (paramsObjectRef) { return outputValue(paramsObjectRef); }
             try { return JSON.parse(paramsObjectLiteral || '{}'); }
-            catch (error) { throw new Error('Los parámetros deben ser un objeto JSON válido.'); }
+            catch (error) { throw new Error(EditorStrings.get('paramsjsoninvalid')); }
         }
 
         function rowsFromObject(object, reference) {
             if (!object || typeof object !== 'object' || Array.isArray(object)) {
-                throw new Error('Selecciona una variable que contenga un objeto o introduce un objeto JSON.');
+                throw new Error(EditorStrings.get('paramsobjectrequired'));
             }
             return Object.entries(object).map(([name, value]) => ({
                 name,
@@ -195,15 +195,15 @@ define([
             if (paramsMode === 'object') {
                 values = paramsObjectRef ? {ref: paramsObjectRef} : resolvedObjectParams();
                 if (!values || typeof values !== 'object' || Array.isArray(values)) {
-                    throw new Error('Los parámetros deben ser un objeto JSON válido.');
+                    throw new Error(EditorStrings.get('paramsjsoninvalid'));
                 }
             } else {
                 values = {};
                 params.forEach(param => {
                     const key = param.name.trim();
-                    if (!key) { throw new Error('Indica el nombre de cada parámetro.'); }
+                    if (!key) { throw new Error(EditorStrings.get('paramnamerequired')); }
                     if (Object.prototype.hasOwnProperty.call(values, key)) {
-                        throw new Error('El parámetro "' + key + '" está duplicado.');
+                        throw new Error(EditorStrings.get('paramduplicate', key));
                     }
                     values[key] = param.value;
                 });
@@ -211,7 +211,7 @@ define([
             const aspectRatio = String(draft['aspect-ratio'] || '16:9').trim();
             const ratioParts = aspectRatio.match(/^([0-9]+(?:\.[0-9]+)?)\s*[:/]\s*([0-9]+(?:\.[0-9]+)?)$/);
             if (!ratioParts || Number(ratioParts[1]) <= 0 || Number(ratioParts[2]) <= 0) {
-                throw new Error('La proporción debe escribirse como ancho:alto, por ejemplo 16:9.');
+                throw new Error(EditorStrings.get('ratioformatinvalid'));
             }
             return {url: draft.url || '', params: values, title: draft.title || '',
                 'aspect-ratio': aspectRatio};
@@ -282,9 +282,9 @@ define([
                 const readout = element('input');
                 readout.type = 'text';
                 readout.readOnly = true;
-                readout.setAttribute('aria-label', 'Valor actual de ' + label);
                 const current = outputValue(selected);
-                readout.value = current === undefined ? 'Variable no disponible' :
+                readout.setAttribute('aria-label', EditorStrings.get('currentvaluefor', EditorStrings.text(label)));
+                readout.value = current === undefined ? EditorStrings.text('Variable no disponible') :
                     typeof current === 'string' ? current : JSON.stringify(current);
                 row.appendChild(readout);
                 parent.appendChild(row);
@@ -360,8 +360,8 @@ define([
                     row.appendChild(element('span', '', 'Objeto actual'));
                     const readout = element('textarea', 'jps-math-inline');
                     readout.readOnly = true;
-                    readout.setAttribute('aria-label', 'Objeto actual');
-                    readout.value = outputValue(paramsObjectRef) === undefined ? 'Variable no disponible' :
+                    readout.setAttribute('aria-label', EditorStrings.text('Objeto actual'));
+                    readout.value = outputValue(paramsObjectRef) === undefined ? EditorStrings.text('Variable no disponible') :
                         JSON.stringify(outputValue(paramsObjectRef), null, 2);
                     readout.style.minHeight = '90px';
                     row.appendChild(readout);
@@ -370,7 +370,7 @@ define([
                     const row = element('div', 'jps-math-field');
                     row.appendChild(element('span', '', 'Objeto JSON'));
                     const input = element('textarea', 'jps-math-inline');
-                    input.setAttribute('aria-label', 'Objeto JSON');
+                    input.setAttribute('aria-label', EditorStrings.text('Objeto JSON'));
                     input.value = paramsObjectLiteral;
                     input.style.minHeight = '120px';
                     input.addEventListener('input', () => {
@@ -379,12 +379,13 @@ define([
                     });
                     row.appendChild(input);
                     row.appendChild(element('span', 'jps-math-help', '?'));
-                    row.lastChild.title = 'Objeto JSON cuyas propiedades se convierten en parámetros de consulta.';
+                    row.lastChild.title = EditorStrings.text(
+                        'Objeto JSON cuyas propiedades se convierten en parámetros de consulta.');
                     parameters.appendChild(row);
                 }
             } else {
                 params.forEach((param, index) => {
-                    const section = card(parameters, param.name || 'Parámetro ' + (index + 1), () => {
+                    const section = card(parameters, param.name || EditorStrings.get('parameternumber', index + 1), () => {
                         params.splice(index, 1);
                         renderControls();
                     });

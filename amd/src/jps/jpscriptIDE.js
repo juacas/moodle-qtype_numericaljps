@@ -269,12 +269,12 @@ define('jpscriptIDE', [
         const tdType = document.createElement('td');
         const tdVal = document.createElement('td');
         tdName.textContent = name;
-        tdType.textContent = type;
+        tdType.textContent = ideString('datatype_' + type);
         if (type === 'array' || type === 'object') {
           const details = document.createElement('details');
           details.className = 'output-array';
           const summary = document.createElement('summary');
-          summary.textContent = type === 'array' ? `Array(${v.length})` : 'Object';
+          summary.textContent = type === 'array' ? ideString('arraycount', v.length) : ideString('datatype_object');
           const pre = document.createElement('pre');
           pre.textContent = JSON.stringify(v, null, 2);
           details.appendChild(summary);
@@ -1407,7 +1407,7 @@ define('jpscriptIDE', [
         functionHelp = data.output_vars.functionHelp || {};
       } catch (e) {
         window.console.error('Error connecting to controller: ' + e.message);
-        throw new Error('Error connecting to controller: ' + e.message);
+        throw new Error(ideString('controllerconnectionerror', e.message));
       }
       // Initialize the editor.
       let code = "";//activejpscontext.script || '';
