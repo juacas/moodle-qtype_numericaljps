@@ -41,6 +41,32 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class question_test extends \advanced_testcase {
     /**
+     * Vector placeholders in answers use print()'s plain representation.
+     * Question text can still display the same vector as a formatted table.
+     */
+    public function test_vector_answer_placeholder_is_plain_text(): void {
+        $question = (object)[
+            'questiontext' => 'Vector: [vector]',
+            'generalfeedback' => '',
+            'answers' => [(object)['answer' => '[vector]', 'feedback' => '']],
+            'hints' => [],
+        ];
+
+        \qtype_numericaljps_question::apply_placeholders_to_question($question, [
+            'vector' => [1, 3, 1],
+        ]);
+
+        $this->assertStringContainsString('<table', $question->questiontext);
+        $this->assertSame('[1,3,1]', $question->answers[0]->answer);
+        $this->assertSame(
+            '[[1,3,1],[4,5,6]]',
+            \qtype_numericaljps_question::apply_placeholders_to_answer('[matrix]', [
+                'matrix' => [[1, 3, 1], [4, 5, 6]],
+            ])
+        );
+    }
+
+    /**
      * Verify the distinction between empty and complete responses.
      *
      * This test exercises the runtime question model for validation, grading, units and response reporting using the

@@ -184,6 +184,13 @@ body.jps-editor-page #toolbar .jps-toolbar-button-icon img {
     object-fit: contain;
 }
 
+body.jps-editor-page #toolbar .jps-toolbar-button:not(.jps-toolbar-button-icon) img.icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 5px;
+    object-fit: contain;
+}
+
 body.jps-editor-page #toolbar .jps-toolbar-button:hover,
 body.jps-editor-page #plotPanel .jps-toolbar-button:hover {
     background: var(--accent);
@@ -1541,16 +1548,3 @@ body.jps-editor-page #jpsToastContainer .jps-toast {
   backdrop-filter: blur(1px);
 }
 
-/* Icons in buttons.
-* Use pix/icon8-save-48.png.
-* Use pix/icon8-save-close-48.png.
-*/
-body.jps-editor-page button#saveBtn::before {
-    content: '💾 ';
-}
-body.jps-editor-page button#saveexitBtn::before {
-    content: '💾🔙 ';
-}
-body.jps-editor-page button#exitBtn::before {
-    content: '🔙 ';
-}

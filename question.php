@@ -377,13 +377,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $plotfunctionvars
         );
         foreach ($question->answers ?? [] as $answer) {
-            $answer->answer = self::apply_placeholders_to_text(
-                $answer->answer,
-                $vars,
-                $plots,
-                $functiondefinitions,
-                $plotfunctionvars
-            );
+            // Answers are data, not HTML. Tables are useful in question text,
+            // but a short-text answer must use the same plain representation
+            // that JPScript's print() produces for vectors and matrices.
+            $answer->answer = self::apply_placeholders_to_answer($answer->answer, $vars);
             $answer->feedback = self::apply_placeholders_to_text(
                 $answer->feedback,
                 $vars,
@@ -402,6 +399,29 @@ class qtype_numericaljps_question extends question_graded_automatically {
                 $plotfunctionvars
             );
         }
+    }
+
+    /**
+     * Replace answer placeholders without adding presentation markup.
+     *
+     * @param string $answer Stored answer text.
+     * @param array $vars Final output variables.
+     * @return string Answer text after substitution.
+     */
+    public static function apply_placeholders_to_answer($answer, array $vars): string {
+        global $CFG;
+        require_once($CFG->dirroot . '/question/type/numericaljps/classes/jpscripter.php');
+
+        $placeholders = [];
+        foreach (jpscontext::plain_vars('', $vars) as $name => $value) {
+            if ($name === 'plotdefs') {
+                continue;
+            }
+            $placeholders['[' . $name . ']'] = is_object($value) && !$value instanceof \Complex
+                ? JPScripter::tostring((array)$value)
+                : JPScripter::tostring($value);
+        }
+        return str_replace(array_keys($placeholders), array_values($placeholders), (string)$answer);
     }
     /**
      * Insert mathPlotWidget.

@@ -57,6 +57,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $collection = new \core_privacy\local\metadata\collection('qtype_numericaljps');
         $actual = provider::get_metadata($collection);
         $this->assertEquals($collection, $actual);
+        $names = array_map(static fn($item) => $item->get_name(), $actual->get_collection());
+        $this->assertContains('qtype_numericaljps_context', $names);
+        $this->assertContains('qtype_numericaljps_run', $names);
+        $this->assertContains('qtype_numericaljps_defaultmark', $names);
+        $this->assertCount(9, $names);
     }
 
     /**
