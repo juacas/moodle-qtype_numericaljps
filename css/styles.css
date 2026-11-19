@@ -513,8 +513,8 @@ body.jps-editor-page #consolePanel {
 }
 
 body.jps-editor-page #editorTitle,
-body.jps-editor-page #inputVarsPanel h2,
-body.jps-editor-page #outputVarsPanel h2,
+body.jps-editor-page #inputVarsPanelContainer h2,
+body.jps-editor-page #outputVarsPanelContainer h2,
 body.jps-editor-page #objectPanelHeading,
 body.jps-editor-page #consolePanel h2 {
     margin: 0;
@@ -526,8 +526,8 @@ body.jps-editor-page #consolePanel h2 {
 }
 
 body.jps-editor-page.light #editorTitle,
-body.jps-editor-page.light #inputVarsPanel h2,
-body.jps-editor-page.light #outputVarsPanel h2,
+body.jps-editor-page.light #inputVarsPanelContainer h2,
+body.jps-editor-page.light #outputVarsPanelContainer h2,
 body.jps-editor-page.light #objectPanelHeading,
 body.jps-editor-page.light #consolePanel h2 {
     background: #ececec;

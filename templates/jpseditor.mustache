@@ -61,7 +61,7 @@
         </div>
 
         <div id="varsGroup" style="display:flex; flex:1; overflow:hidden; flex-direction:column;">
-            <div id="inputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
+            <div id="inputVarsPanelContainer" class="panel" style="flex:1; display:flex; flex-direction:column;">
                 <h2 class="panel-heading vars-heading">
                     <span>{{#str}} jpside_inputvars, qtype_numericaljps {{/str}}</span>
                     <span class="vars-actions">
@@ -70,17 +70,19 @@
                     </span>
                 </h2>
                 <div class="panel-body">
-                    <table id="inputVarsTable">
-                        <thead>
-                        <tr>
-                            <th style="width:30%">{{#str}} jpside_name, qtype_numericaljps {{/str}}</th>
-                            <th style="width:15%">{{#str}} jpside_type, qtype_numericaljps {{/str}}</th>
-                            <th>{{#str}} jpside_value, qtype_numericaljps {{/str}}</th>
-                            <th style="width:50px">{{#str}} jpside_delete, qtype_numericaljps {{/str}}</th>
-                        </tr>
-                        </thead>
-                        <tbody id="inputVarsBody"></tbody>
-                    </table>
+                    <div id="inputVarsPanel">
+                        <table id="inputVarsTable">
+                            <thead>
+                            <tr>
+                                <th style="width:30%">{{#str}} jpside_name, qtype_numericaljps {{/str}}</th>
+                                <th style="width:15%">{{#str}} jpside_type, qtype_numericaljps {{/str}}</th>
+                                <th>{{#str}} jpside_value, qtype_numericaljps {{/str}}</th>
+                                <th style="width:50px">{{#str}} jpside_delete, qtype_numericaljps {{/str}}</th>
+                            </tr>
+                            </thead>
+                            <tbody id="inputVarsBody"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
