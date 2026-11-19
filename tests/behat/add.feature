@@ -20,7 +20,7 @@ Feature: Test creating a numericaljps question
 
   Scenario: Create a numericaljps question
     When I am on the "Course 1" "core_question > course question bank" page logged in as teacher
-    And I add a "numericaljps" question filling the form with:
+    And I add a "Numerical JP Script" question filling the form with:
       | Question name                      | numericaljps-001                          |
       | Question text                      | What is the average of 4, 5, 6 and 10? |
       | Default mark                       | 1                                      |
@@ -39,7 +39,7 @@ Feature: Test creating a numericaljps question
   @javascript
   Scenario: Create a numericaljps question with required units
     When I am on the "Course 1" "core_question > course question bank" page logged in as teacher
-    And I add a "numericaljps" question filling the form with:
+    And I add a "Numerical JP Script" question filling the form with:
       | Question name                      | numericaljps-002                               |
       | Question text                      | How many meter is 1m + 20cm + 50mm?         |
       | Default mark                       | 1                                           |
@@ -74,7 +74,7 @@ Feature: Test creating a numericaljps question
   Scenario: Create a numericaljps question with optional units
     Given I am on the "Course 1" "core_question > course question bank" page logged in as teacher
     # Add the numericaljps question with optional units.
-    And I add a "numericaljps" question filling the form with:
+    And I add a "Numerical JP Script" question filling the form with:
       | Question name    | numericaljps Question (optional)              |
       | Question text    | How many meter is 1m + 20cm + 50mm?        |
       | Default mark     | 1                                          |

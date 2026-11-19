@@ -234,7 +234,7 @@ accesibilidad por teclado, lector y móvil requiere evidencia manual.
 | Mustache Lint | Correcto; plantilla renderizada y HTML validado | Sin plantillas relevantes; pasa |
 | PHP lint | Correcto en la revisión anterior; sin cambios sintácticos pendientes | Correcto en la revisión anterior; sin cambios sintácticos pendientes |
 | Validate y savepoints | Correctos en la ejecución anterior | Correctos en la ejecución anterior |
-| Behat | Pendiente: este Moodle local no tiene perfil CI `chrome` | Pendiente: este Moodle local no tiene perfil CI `chrome` |
+| Behat | Pendiente: corregidos los selectores del feature para usar `Numerical JP Script`; el sitio Behat local requiere reconstrucción para volver a ejecutar escenarios | Pendiente: reconstruir el sitio Behat local antes de ejecutar escenarios |
 | Grunt completo | No concluyente: el intento local alcanzó reglas Gherkin de Moodle ajenas al plugin | No concluyente: el intento local no encontró tareas `amd`/`stylelint` y el entorno no está inicializado como clon CI |
 | Matriz Moodle/PHP/bases de datos | Pendiente en CI externa | Pendiente en CI externa |
 | Revisión manual de `MANUAL_TESTS.md` | Pendiente | Pendiente |
@@ -243,8 +243,12 @@ La primera ejecución local de Grunt se lanzó de forma simultánea para ambos
 plugins y colisionó en el directorio temporal de respaldo del comando. Se
 restauraron los artefactos `amd/build` de NumericalJPS desde el índice de Git.
 No se usa ese intento como resultado de validación del plugin. Behat tampoco
-llegó a ejecutar escenarios: el perfil `chrome` no existe en esta instalación
-fuera de una instalación de Moodle Plugin CI.
+llegó a ejecutar escenarios. La primera inicialización expuso que MAJPScript
+declaraba de nuevo las capacidades que pertenecen a NumericalJPS; se eliminó
+esa declaración duplicada. El sitio local quedó sin el `behat.yml` generado y
+hay que reconstruirlo antes de repetir Behat. Los pasos de creación de pregunta
+de NumericalJPS ahora usan la etiqueta visible `Numerical JP Script`, que
+Moodle busca en el selector, en vez del nombre técnico del componente.
 
 PHPUnit crea y usa la base de pruebas de Moodle, por lo que el requisito de
 instalación limpia queda marcado como cubierto. Esto no sustituye la matriz de
