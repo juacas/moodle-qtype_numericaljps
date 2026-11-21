@@ -27,6 +27,7 @@ use qtype_numericaljps\jpscontextmanager;
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
+ * @covers \restore_qtype_numericaljps_plugin
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\restore_qtype_numericaljps_plugin::class)]
 final class restore_test extends \advanced_testcase {

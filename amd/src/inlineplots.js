@@ -41,11 +41,17 @@ define([
         for (let index = root.childNodes.length - 1; index >= 0; index--) {
             const child = root.childNodes[index];
             if (child.nodeType === Node.TEXT_NODE) {
-                if (child.nodeValue.trim()) { return child; }
+                if (child.nodeValue.trim()) {
+ return child;
+}
                 continue;
             }
-            if (child.nodeType !== Node.ELEMENT_NODE || child.matches('br,[data-mce-bogus]')) { continue; }
-            if (child.matches('.' + WIDGET + '[data-jps-plot]')) { return child; }
+            if (child.nodeType !== Node.ELEMENT_NODE || child.matches('br,[data-mce-bogus]')) {
+ continue;
+}
+            if (child.matches('.' + WIDGET + '[data-jps-plot]')) {
+ return child;
+}
             const nested = lastContentNode(child);
             return nested || child;
         }
@@ -77,10 +83,14 @@ define([
     const trailingCaretBlock = (editor, widget) => {
         let block = widget;
         const body = editor.getBody();
-        while (block.parentElement && block.parentElement !== body) { block = block.parentElement; }
+        while (block.parentElement && block.parentElement !== body) {
+ block = block.parentElement;
+}
         let next = block.nextElementSibling;
         while (next && !lastContentNode(next)) {
-            if (next.matches('p,div')) { return next; }
+            if (next.matches('p,div')) {
+ return next;
+}
             next = next.nextElementSibling;
         }
         return null;
@@ -104,7 +114,9 @@ define([
         saved.setAttribute('data-jps-height', String(dimension(widget.getAttribute('data-jps-height'), DEFAULT_HEIGHT)));
         saved.setAttribute('data-jps-alt', widget.getAttribute('data-jps-alt') || '');
         const alignment = validAlignment(widget.getAttribute('data-jps-align'));
-        if (alignment) { saved.setAttribute('data-jps-align', alignment); }
+        if (alignment) {
+ saved.setAttribute('data-jps-align', alignment);
+}
         saved.setAttribute('contenteditable', 'false');
         saved.textContent = marker(name);
         widget.replaceWith(saved);
@@ -122,7 +134,9 @@ define([
     };
 
     const beforeSerialize = event => {
-        if (!event.node) { return; }
+        if (!event.node) {
+ return;
+}
         event.node.querySelectorAll('.' + WIDGET + '[data-jps-plot]').forEach(widget =>
             cleanWidget(event.node.ownerDocument, widget));
     };
@@ -142,7 +156,9 @@ define([
 
     const installStyles = editor => {
         const doc = editor.getDoc();
-        if (!doc || doc.getElementById('jps-inline-plot-styles')) { return; }
+        if (!doc || doc.getElementById('jps-inline-plot-styles')) {
+ return;
+}
         const link = doc.createElement('link');
         link.id = 'jps-inline-plot-styles';
         link.rel = 'stylesheet';
@@ -150,10 +166,16 @@ define([
         doc.head.appendChild(link);
     };
 
-    const definitionsFor = async (state, contextId) => {
-        if (!contextId) { return null; }
-        if (state.contextId === contextId && state.data) { return state.data; }
-        if (state.pending && state.pendingId === contextId) { return state.pending; }
+    const definitionsFor = async(state, contextId) => {
+        if (!contextId) {
+ return null;
+}
+        if (state.contextId === contextId && state.data) {
+ return state.data;
+}
+        if (state.pending && state.pendingId === contextId) {
+ return state.pending;
+}
         state.pendingId = contextId;
         const request = Ajax.call([{
             methodname: 'qtype_numericaljps_get_jpscontext_plots',
@@ -168,7 +190,9 @@ define([
             }
             return data;
         } finally {
-            if (state.pending === request) { state.pending = null; }
+            if (state.pending === request) {
+ state.pending = null;
+}
         }
     };
 
@@ -184,13 +208,13 @@ define([
         return copy;
     };
 
-    const renderWidget = async (editor, state, widget, data) => {
+    const renderWidget = async(editor, state, widget, data) => {
         const name = widget.dataset.jpsPlot;
         const definition = data && data.plots && data.plots[name];
         const old = state.rendered.get(widget);
         if (old) {
             state.rendered.delete(widget);
-            await PlotRenderer.destroy(old.host, old.definition).catch(() => {});
+            await PlotRenderer.destroy(old.host, old.definition).catch(error => window.console.warn('Plot cleanup failed.', error));
         }
         if (!definition || definition.__error) {
             widget.textContent = definition && definition.__error || marker(name);
@@ -223,23 +247,30 @@ define([
                 data.functiondefinitions && data.functiondefinitions[name] || []);
             if (widget.isConnected) {
                 state.rendered.set(widget, {host, definition: resized});
-            }
-            else { await PlotRenderer.destroy(host, resized); }
+            } else {
+ await PlotRenderer.destroy(host, resized);
+}
         } catch (error) {
             widget.textContent = marker(name) + ': ' + (error.message || String(error));
         }
     };
 
     const replaceMarkers = (editor, data) => {
-        if (!data || !data.plots) { return; }
+        if (!data || !data.plots) {
+ return;
+}
         const body = editor.getBody();
         const walker = editor.getDoc().createTreeWalker(body, NodeFilter.SHOW_TEXT);
         const candidates = [];
         while (walker.nextNode()) {
             const node = walker.currentNode;
-            if (node.parentElement.closest('.' + WIDGET + ',script,style')) { continue; }
+            if (node.parentElement.closest('.' + WIDGET + ',script,style')) {
+ continue;
+}
             MARKER.lastIndex = 0;
-            if (MARKER.test(node.nodeValue)) { candidates.push(node); }
+            if (MARKER.test(node.nodeValue)) {
+ candidates.push(node);
+}
         }
         candidates.forEach(node => {
             const text = node.nodeValue;
@@ -248,12 +279,16 @@ define([
             MARKER.lastIndex = 0;
             for (const match of text.matchAll(MARKER)) {
                 const name = match[1];
-                if (!Object.prototype.hasOwnProperty.call(data.plots, name)) { continue; }
+                if (!Object.prototype.hasOwnProperty.call(data.plots, name)) {
+ continue;
+}
                 fragment.appendChild(editor.getDoc().createTextNode(text.slice(offset, match.index)));
                 fragment.appendChild(createWidget(editor.getDoc(), name));
                 offset = match.index + match[0].length;
             }
-            if (!offset) { return; }
+            if (!offset) {
+ return;
+}
             fragment.appendChild(editor.getDoc().createTextNode(text.slice(offset)));
             node.replaceWith(fragment);
         });
@@ -261,9 +296,12 @@ define([
 
     const removeDiscarded = state => {
         for (const [widget, rendered] of state.rendered) {
-            if (widget.isConnected) { continue; }
+            if (widget.isConnected) {
+ continue;
+}
             state.rendered.delete(widget);
-            PlotRenderer.destroy(rendered.host, rendered.definition).catch(() => {});
+            PlotRenderer.destroy(rendered.host, rendered.definition)
+                .catch(error => window.console.warn('Plot cleanup failed.', error));
         }
     };
 
@@ -288,8 +326,10 @@ define([
         }
     };
 
-    const refresh = async (editor, state, force = false) => {
-        if (!editor.initialized) { return; }
+    const refresh = async(editor, state, force = false) => {
+        if (!editor.initialized) {
+ return;
+}
         const contextId = String(contextField()?.value || '');
         removeDiscarded(state);
         if (!contextId) {
@@ -297,21 +337,29 @@ define([
                 const old = state.rendered.get(widget);
                 if (old) {
                     state.rendered.delete(widget);
-                    PlotRenderer.destroy(old.host, old.definition).catch(() => {});
+                    PlotRenderer.destroy(old.host, old.definition)
+                        .catch(error => window.console.warn('Plot cleanup failed.', error));
                 }
                 widget.textContent = marker(widget.dataset.jpsPlot);
             }
             return;
         }
         let data;
-        try { data = await definitionsFor(state, contextId); }
-        catch (error) { window.console.warn('Unable to load inline plots.', error); return; }
-        if (String(contextField()?.value || '') !== contextId || !editor.getBody()) { return; }
+        try {
+ data = await definitionsFor(state, contextId);
+} catch (error) {
+ window.console.warn('Unable to load inline plots.', error); return;
+}
+        if (String(contextField()?.value || '') !== contextId || !editor.getBody()) {
+ return;
+}
         replaceMarkers(editor, data);
         ensureTrailingEditableBlock(editor);
         ensureEditorRoom(editor, state);
         for (const widget of getWidgets(editor)) {
-            if (!force && state.rendered.has(widget)) { continue; }
+            if (!force && state.rendered.has(widget)) {
+ continue;
+}
             await renderWidget(editor, state, widget, data);
         }
     };
@@ -340,16 +388,26 @@ define([
                 {type: 'submit', text: t('save'), primary: true}
             ],
             onChange: (api, event) => {
-                if (updatingDimensions) { return; }
+                if (updatingDimensions) {
+ return;
+}
                 const values = api.getData();
-                if (!values.keepRatio) { return; }
+                if (!values.keepRatio) {
+ return;
+}
                 const source = event.name === 'keepRatio' ? 'width' : event.name;
-                if (source !== 'width' && source !== 'height') { return; }
+                if (source !== 'width' && source !== 'height') {
+ return;
+}
                 const size = dimension(values[source], 0);
-                if (!size) { return; }
+                if (!size) {
+ return;
+}
                 const target = source === 'width' ? 'height' : 'width';
                 const calculated = Math.round(source === 'width' ? size / ratio : size * ratio);
-                if (!dimension(calculated, 0)) { return; }
+                if (!dimension(calculated, 0)) {
+ return;
+}
                 updatingDimensions = true;
                 api.setData(Object.assign({}, values, {[target]: String(calculated)}));
                 updatingDimensions = false;
@@ -358,12 +416,16 @@ define([
                 const values = api.getData();
                 const width = dimension(values.width, 0);
                 const height = dimension(values.height, 0);
-                if (!width || !height) { editor.windowManager.alert(t('invalidsize')); return; }
+                if (!width || !height) {
+ editor.windowManager.alert(t('invalidsize')); return;
+}
                 editor.undoManager.transact(() => {
                     widget.dataset.jpsAlt = values.alt.trim();
                     widget.setAttribute('aria-label', values.alt.trim() || name);
                     const control = widget.querySelector('.jps-inline-plot-control');
-                    if (control) { control.alt = values.alt.trim() || name; }
+                    if (control) {
+ control.alt = values.alt.trim() || name;
+}
                     setSize(widget, width, height);
                     editor.setDirty(true);
                 });
@@ -381,14 +443,20 @@ define([
     const selectedWidget = (editor, key) => {
         const node = editor.selection.getNode();
         const inside = node && node.closest && node.closest('.' + WIDGET);
-        if (inside) { return inside; }
+        if (inside) {
+ return inside;
+}
         const range = editor.selection.getRng();
-        if (!range || range.startContainer !== range.endContainer) { return null; }
+        if (!range || range.startContainer !== range.endContainer) {
+ return null;
+}
         const parent = range.startContainer;
         let candidate;
         if (parent.nodeType === Node.TEXT_NODE) {
             if (!range.collapsed || key === 'Backspace' && range.startOffset !== 0 ||
-                    key === 'Delete' && range.startOffset !== parent.length) { return null; }
+                    key === 'Delete' && range.startOffset !== parent.length) {
+ return null;
+}
             candidate = key === 'Backspace' ? parent.previousSibling : parent.nextSibling;
         } else {
             candidate = parent.childNodes[range.startOffset + (key === 'Backspace' ? -1 : 0)];
@@ -398,7 +466,9 @@ define([
     };
 
     const attach = editor => {
-        if (!isQuestionEditor(editor) || editors.has(editor)) { return; }
+        if (!isQuestionEditor(editor) || editors.has(editor)) {
+ return;
+}
         editors.add(editor);
         const state = {courseid: Number(attach.courseid), rendered: new Map(), data: null};
         const ready = () => {
@@ -408,13 +478,19 @@ define([
             // image dialog would replace that control and break the plot preview.
             state.imageButtonHandler = event => {
                 const button = event.target.closest && event.target.closest('[data-mce-name]');
-                if (!button || window.tinymce?.activeEditor !== editor) { return; }
+                if (!button || window.tinymce?.activeEditor !== editor) {
+ return;
+}
                 const action = button.getAttribute('data-mce-name');
-                if (action !== 'tiny_media_image' && action !== 'image' && !alignments[action]) { return; }
+                if (action !== 'tiny_media_image' && action !== 'image' && !alignments[action]) {
+ return;
+}
                 const selected = editor.selection.getNode();
                 const widget = selected && selected.matches && selected.matches('.jps-inline-plot-control') &&
                     selected.closest('.' + WIDGET);
-                if (!widget) { return; }
+                if (!widget) {
+ return;
+}
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 if (alignments[action]) {
@@ -433,7 +509,9 @@ define([
             state.doubleClickHandler = event => {
                 const control = event.target.closest && event.target.closest('.jps-inline-plot-control');
                 const widget = control && control.closest('.' + WIDGET);
-                if (!widget) { return; }
+                if (!widget) {
+ return;
+}
                 event.preventDefault();
                 event.stopPropagation();
                 properties(editor, state, widget);
@@ -448,17 +526,25 @@ define([
                 });
             }
         };
-        if (editor.initialized) { ready(); } else { editor.once('init', ready); }
+        if (editor.initialized) {
+ ready();
+} else {
+ editor.once('init', ready);
+}
         editor.on('SetContent change', () => schedule(editor, state));
         editor.on('PreProcess', beforeSerialize);
         editor.on('GetContent', serialize);
         editor.on('click', event => {
             const widget = event.target.closest && event.target.closest('.' + WIDGET);
             const control = widget && widget.querySelector('.jps-inline-plot-control');
-            if (control) { editor.selection.select(control); editor.nodeChanged(); }
+            if (control) {
+ editor.selection.select(control); editor.nodeChanged();
+}
         });
         editor.on('ObjectResizeStart', event => {
-            if (!event.target.matches || !event.target.matches('.jps-inline-plot-control')) { return; }
+            if (!event.target.matches || !event.target.matches('.jps-inline-plot-control')) {
+ return;
+}
             // TinyMCE sizes the drag ghost with width/height attributes. Our 100% control CSS would
             // override those attributes, so give the ghost explicit pixel dimensions instead.
             const ghost = editor.getBody().querySelector('.jps-inline-plot-control.mce-clonedresizable');
@@ -469,11 +555,15 @@ define([
         });
         editor.on('ObjectResized', event => {
             const control = event.target;
-            if (!control.matches || !control.matches('.jps-inline-plot-control')) { return; }
+            if (!control.matches || !control.matches('.jps-inline-plot-control')) {
+ return;
+}
             const widget = control.closest('.' + WIDGET);
             const width = dimension(Math.round(event.width), 0);
             const height = dimension(Math.round(event.height), 0);
-            if (!widget || !width || !height) { return; }
+            if (!widget || !width || !height) {
+ return;
+}
             editor.undoManager.transact(() => {
                 setSize(widget, width, height);
                 // A deliberate drag uses the dimensions shown by TinyMCE, including when the plot
@@ -488,7 +578,9 @@ define([
         editor.on('keydown', event => {
             if (event.key === 'Enter') {
                 const widget = selectedWidget(editor, 'Enter');
-                if (!widget) { return; }
+                if (!widget) {
+ return;
+}
                 let paragraph = trailingCaretBlock(editor, widget);
                 if (!paragraph) {
                     paragraph = createCaretParagraph(editor.getDoc());
@@ -503,11 +595,17 @@ define([
                 editor.focus();
                 return;
             }
-            if (event.key !== 'Backspace' && event.key !== 'Delete') { return; }
+            if (event.key !== 'Backspace' && event.key !== 'Delete') {
+ return;
+}
             const widget = selectedWidget(editor, event.key);
-            if (!widget) { return; }
+            if (!widget) {
+ return;
+}
             event.preventDefault();
-            editor.undoManager.transact(() => { widget.remove(); editor.setDirty(true); });
+            editor.undoManager.transact(() => {
+ widget.remove(); editor.setDirty(true);
+});
             removeDiscarded(state);
             editor.nodeChanged();
         });
@@ -520,26 +618,33 @@ define([
                 editor.getWin().removeEventListener('dblclick', state.doubleClickHandler, true);
             }
             for (const rendered of state.rendered.values()) {
-                PlotRenderer.destroy(rendered.host, rendered.definition).catch(() => {});
+                PlotRenderer.destroy(rendered.host, rendered.definition)
+                    .catch(error => window.console.warn('Plot cleanup failed.', error));
             }
             state.rendered.clear();
         });
     };
 
-    const readyTiny = async () => {
+    const readyTiny = async() => {
         const current = () => window.tinymce || window.tinyMCE;
         let tiny = current();
-        if (tiny && typeof tiny.get === 'function') { return tiny; }
+        if (tiny && typeof tiny.get === 'function') {
+ return tiny;
+}
         try {
             tiny = await Loader.getTinyMCE();
         } catch (error) {
             window.console.warn('Unable to load TinyMCE for inline plots.', error);
         }
-        if (tiny && typeof tiny.get === 'function') { return tiny; }
+        if (tiny && typeof tiny.get === 'function') {
+ return tiny;
+}
         for (let attempt = 0; attempt < 100; attempt++) {
             await new Promise(resolve => window.setTimeout(resolve, 100));
             tiny = current();
-            if (tiny && typeof tiny.get === 'function') { return tiny; }
+            if (tiny && typeof tiny.get === 'function') {
+ return tiny;
+}
         }
         throw new Error('TinyMCE did not become available for inline plots.');
     };

@@ -17,8 +17,7 @@
 /**
  * Question type class for the numericaljps question type.
  *
- * @package    qtype
- * @subpackage numericaljps
+ * @package    qtype_numericaljps
  * @copyright  1999 onwards Martin Dougiamas {@link http://moodle.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -802,6 +801,10 @@ class qtype_numericaljps_answer_processor {
      * parsing in apply_unit can give a result that the student did not expect.
      */
     public function contains_thousands_seaparator($value) {
+        // Function argument commas in an answer expression are not locale thousands separators.
+        if (str_starts_with(ltrim((string)$value), '=')) {
+            return false;
+        }
         if (!in_array($this->thousandssep, ['.', ','])) {
             return false;
         }

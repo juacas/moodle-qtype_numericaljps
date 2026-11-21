@@ -26,8 +26,15 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
 
     const el = (id) => document.getElementById(id);
     const t = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
-    const variableError = error => typeof error?.message === 'string' ? error.message :
-        (typeof error?.error === 'string' ? error.error : t('variableloaderror'));
+    const variableError = error => {
+        if (typeof error?.message === 'string') {
+            return error.message;
+        }
+        if (typeof error?.error === 'string') {
+            return error.error;
+        }
+        return t('variableloaderror');
+    };
 
     // Cache for variable data: { ctxid: { vars: [...], plotdefs: {...}, html: '...' } }
     const varsCache = {};
@@ -105,6 +112,8 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
      * @param {string} text - Text to insert.
      * @returns {boolean} True if insertion was successful.
      */
+    // Supports TinyMCE and plain text fields with their different selection APIs.
+    // eslint-disable-next-line complexity
     function insertAtCursor(editor, text) {
         // If editor is a string (ID), get the element.
         if (typeof editor === 'string') {
@@ -239,6 +248,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                 delete pendingRequests[ctxid];
 
                 resolve(cacheEntry);
+                return cacheEntry;
             }).catch((err) => {
                 delete pendingRequests[ctxid];
                 reject(err);
@@ -343,7 +353,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                 current = current[nameid];
             });
             // Store variable type at leaf.
-            current['__type__'] = variable.type;
+            current.__type__ = variable.type;
         });
 
         /**
@@ -358,7 +368,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                 if (key === '__type__') {
                     continue;
                 }
-                const varType = node[key]['__type__'] || 'var';
+                const varType = node[key].__type__ || 'var';
                 // Type decoration using fa icons.
                 let typeIcon = '';
                 switch (varType) {
@@ -540,6 +550,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
             if (output.isConnected && selectEl.value === ctxid) {
                 renderInspectorOutput(output, output.dataset.targetEditor, data);
             }
+            return data;
         }).catch((err) => {
             if (output.isConnected && selectEl.value === ctxid) {
                 output.textContent = variableError(err);
@@ -623,6 +634,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                     insp.output.parentElement.classList.remove('flex-wrap');
                     insp.output.parentElement.classList.add('flex-nowrap');
                 });
+                return data;
             })
             .catch((err) => {
                 allInspectors.forEach((insp) => {
@@ -752,6 +764,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                 fetchVarsData(selectEl.value, globalCourseId)
                     .then((data) => {
                         renderInspectorOutput(outputDiv, textareaId, data);
+                        return data;
                     })
                     .catch(err => {
                         outputDiv.textContent = variableError(err);
@@ -848,11 +861,15 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         const card = el('jps-selected-context-card');
         const editorUrl = manageBtn ? manageBtn.getAttribute('data-editor-url') : null;
         let selectedMeta = card && card.dataset.contextMeta ? JSON.parse(card.dataset.contextMeta) : {};
-        if (!selectEl) { throw new Error(t('missingfield')); }
+        if (!selectEl) {
+ throw new Error(t('missingfield'));
+}
         const originalContextId = String(selectEl.value || '');
         let savedContextNotice = false;
         window.addEventListener('focus', () => {
-            if (!savedContextNotice) { return; }
+            if (!savedContextNotice) {
+ return;
+}
             savedContextNotice = false;
             if (String(selectEl.value) === originalContextId) {
                 notification.alert(t('idesavedtitle'), t('idesavedmessage'), t('close'));
@@ -879,7 +896,9 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
          * @param {object|null} ctx Context metadata.
          */
         function renderCard(ctx) {
-            if (!card) { return; }
+            if (!card) {
+ return;
+}
             if (!ctx) {
                 selectedMeta = {};
                 delete card.dataset.contextMeta;
@@ -887,14 +906,16 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                 return;
             }
             const id = ctx.id || ctx.ctx_id;
-            if (String(id) !== String(selectedMeta.id)) { selectedMeta = {}; }
+            if (String(id) !== String(selectedMeta.id)) {
+ selectedMeta = {};
+}
             selectedMeta = ContextCard.mergeMetadata(selectedMeta, Object.assign({}, ctx, {id}));
             card.dataset.contextMeta = JSON.stringify(selectedMeta);
             ContextCard.render(card, selectedMeta, {
                 selected: true,
                 // Clicks are handled by the delegated listener below. Supplying
                 // this callback makes detail metrics accessible buttons.
-                onDetail: () => {},
+                onDetail: () => null,
                 onEditDetails: anchor => require(['qtype_numericaljps/contextmanager'], Manager => {
                     Manager.editContextDetails(courseid, selectedMeta, anchor, applyResult);
                 })

@@ -24,6 +24,7 @@ namespace qtype_numericaljps;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @covers \qtype_numericaljps\execution_statistics
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\execution_statistics::class)]
 final class execution_statistics_test extends \advanced_testcase {

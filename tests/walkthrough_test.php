@@ -34,6 +34,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
  * @copyright  2011 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
+ * @coversNothing
  */
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class walkthrough_test extends \qbehaviour_walkthrough_test_base {

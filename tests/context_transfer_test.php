@@ -24,6 +24,7 @@ namespace qtype_numericaljps;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @coversNothing
  */
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class context_transfer_test extends \advanced_testcase {

@@ -34,10 +34,12 @@
  * - Updates the context selector in the parent (opener) and closes the popup.
  * @module qtype_numericaljps/jpseditor_launcher
  */
+// The JPScript context wire format uses snake_case JSON properties.
+/* eslint-disable camelcase */
 define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 'jquery',
     'qtype_numericaljps/jps/monacoLoader'], (Ajax, Notification, IDE, $, MonacoLoader) => {
     'use strict';
-    /* eslint-disable no-unused-vars */
+
     const el = (id) => document.getElementById(id);
     const str = (key, params) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', params);
     window.jpslauncher = this;
@@ -46,7 +48,9 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
     const CLOSE_MESSAGE = str('closewarning');
     let canClose = false;
     const beforeUnloadHandler = (e) => {
-        if (canClose) { return; }
+        if (canClose) {
+            return undefined;
+}
         e.preventDefault();
         e.returnValue = CLOSE_MESSAGE;
         return CLOSE_MESSAGE;
@@ -64,7 +68,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
     async function saveContext(ctx) {
         const calls = Ajax.call([{
             methodname: 'qtype_numericaljps_save_jpscontext',
-        args: { context: ctx.toJSON(), courseid: courseid }
+        args: {context: ctx.toJSON(), courseid: courseid}
         }]);
         window.console.log('Saving JPScript context via AJAX...', ctx);
         return calls[0]
@@ -92,7 +96,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
     async function runJPScript(jpscontext) {
         const calls = Ajax.call([{
             methodname: 'qtype_numericaljps_run_jpscontext',
-            args: { context: jpscontext.toJSON(), courseid: courseid }
+            args: {context: jpscontext.toJSON(), courseid: courseid}
         }]);
         window.console.log('Running JPScript via AJAX...', jpscontext);
         return calls[0].then((resultjson) => {
@@ -112,7 +116,7 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         const dataholder = el(dataholderid);
         if (!dataholder || !dataholder.getAttribute('data-jpscontext')) {
             Notification.alert(str('errortitle'), str('missingcontext'), '');
-            return;
+            return Promise.resolve();
         }
         const jpsContextData = dataholder.getAttribute('data-jpscontext');
         // Decode jpscontext data into UTF-8 string.
@@ -180,9 +184,10 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                         throw err;
                         });
 
-                        // throw new Error('Save failed');
+                        // Throw new Error('Save failed');
                 } else {
                     Notification.alert(str('errortitle'), str('invalidcontext'), str('close'));
+                    return Promise.reject(new Error(str('invalidcontext')));
                 }
 
             }
@@ -190,20 +195,20 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
                 disableCloseGuard();
                 IDE.showToast(str('savingexit'), 'info', 1000);
                 window.close();
-                return;
+                return Promise.resolve();
             }
+            return Promise.resolve();
         };
 
         return MonacoLoader.load().then(() => {
-            IDE.init(jpscontext, runJPScript, IDEcallback);
+            return IDE.init(jpscontext, runJPScript, IDEcallback);
         }).catch(e => {
             Notification.alert(str('errortitle'), str('editorstartfailed', e && e.message ? e.message : e), '');
             throw e;
         });
     };
 
-    return { init };
+    return {init};
 });
-
 
 

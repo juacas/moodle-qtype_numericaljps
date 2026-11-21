@@ -24,6 +24,7 @@ namespace qtype_numericaljps;
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
+ * @covers \qtype_numericaljps\plotbindings
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\plotbindings::class)]
 final class plotdefs_test extends \advanced_testcase {

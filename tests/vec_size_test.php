@@ -29,6 +29,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @covers \BuiltinFunctions
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 final class vec_size_test extends \advanced_testcase {

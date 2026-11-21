@@ -1,5 +1,6 @@
 /** Collection browser for the current user's JPScript contexts. */
-/* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
+// The context service uses snake_case JSON field names.
+/* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param, camelcase */
 define(['core/ajax', 'core/notification', 'qtype_numericaljps/contextselector',
     'qtype_numericaljps/contextcard', 'qtype_numericaljps/contextdiff'],
 function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
@@ -9,16 +10,28 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
 
     const node = (tag, className, text) => {
         const element = document.createElement(tag);
-        if (className) { element.className = className; }
-        if (text !== undefined) { element.textContent = text; }
+        if (className) {
+ element.className = className;
+}
+        if (text !== undefined) {
+ element.textContent = text;
+}
         return element;
     };
     const date = value => value ? new Date(value * 1000).toLocaleString() : '—';
     const message = error => {
-        if (typeof error === 'string') { return error; }
-        if (typeof error.message === 'string') { return error.message; }
-        if (error.message && typeof error.message.message === 'string') { return error.message.message; }
-        if (typeof error.error === 'string') { return error.error; }
+        if (typeof error === 'string') {
+ return error;
+}
+        if (typeof error.message === 'string') {
+ return error.message;
+}
+        if (error.message && typeof error.message.message === 'string') {
+ return error.message.message;
+}
+        if (typeof error.error === 'string') {
+ return error.error;
+}
         return t('loaderror');
     };
     const report = error => Notification.alert(t('error'), message(error), t('close'));
@@ -41,17 +54,25 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
         const previous = opener || document.activeElement;
         const dismiss = () => {
             document.removeEventListener('keydown', onKeydown);
-            if (onDismiss) { onDismiss(); }
+            if (onDismiss) {
+ onDismiss();
+}
             overlay.remove();
-            if (previous && previous.isConnected) { previous.focus(); }
+            if (previous && previous.isConnected) {
+ previous.focus();
+}
         };
         function onKeydown(event) {
-            if (event.key === 'Escape' && document.body.lastElementChild === overlay) { dismiss(); }
+            if (event.key === 'Escape' && document.body.lastElementChild === overlay) {
+ dismiss();
+}
         }
         document.addEventListener('keydown', onKeydown);
         close.onclick = dismiss;
         overlay.addEventListener('click', event => {
-            if (event.target === overlay) { dismiss(); }
+            if (event.target === overlay) {
+ dismiss();
+}
         });
         close.focus();
         return {body, dismiss};
@@ -61,7 +82,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
     function editContextDetails(courseid, ctx, anchor, onSaved) {
         const editor = dialog(t('editdetailsfor', ctx.name), anchor);
         const warning = ContextCard.usageWarning(ctx);
-        if (warning) { editor.body.appendChild(node('div', 'alert alert-warning', warning)); }
+        if (warning) {
+ editor.body.appendChild(node('div', 'alert alert-warning', warning));
+}
         const nameLabel = node('label', 'form-label', t('name'));
         const nameInput = node('input', 'form-control');
         nameInput.type = 'text';
@@ -78,7 +101,7 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
         const save = node('button', 'btn btn-primary mt-3', t('save'));
         save.type = 'button';
         editor.body.append(nameLabel, nameInput, descriptionLabel, descriptionInput, save);
-        save.onclick = async () => {
+        save.onclick = async() => {
             if (!nameInput.value.trim()) {
                 nameInput.setCustomValidity(t('namerequired'));
                 nameInput.reportValidity();
@@ -93,8 +116,12 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                 }])[0];
                 const saved = JSON.parse(response);
                 editor.dismiss();
-                if (onSaved) { await onSaved(saved); }
-            } catch (error) { save.disabled = false; report(error); }
+                if (onSaved) {
+ await onSaved(saved);
+}
+            } catch (error) {
+ save.disabled = false; report(error);
+}
         };
         nameInput.addEventListener('input', () => nameInput.setCustomValidity(''));
         nameInput.focus();
@@ -108,10 +135,10 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                 usages: 'get_jpscontext_usages',
                 definitions: 'get_jpscontext_definitions',
                 plots: 'get_jpscontext_plots',
-                export: 'load_jpscontext',
-                import: 'save_jpscontext',
+                "export": 'load_jpscontext',
+                "import": 'save_jpscontext',
                 description: 'update_jpscontext_description',
-                delete: 'delete_jpscontext'
+                "delete": 'delete_jpscontext'
             };
             const result = await Ajax.call([{
                 methodname: 'qtype_numericaljps_' + methods[action],
@@ -137,7 +164,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             try {
                 const rows = await detail('definitions', ctx.id);
                 view.body.replaceChildren();
-                if (!rows.length) { view.body.textContent = t('nodefinitions'); return; }
+                if (!rows.length) {
+ view.body.textContent = t('nodefinitions'); return;
+}
                 const table = node('table', 'table table-striped');
                 const head = node('tr');
                 [t('question'), t('version'), t('category'), t('questionbank')]
@@ -161,7 +190,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                     tr.appendChild(question);
                     const versions = node('td');
                     group.versions.forEach((version, index) => {
-                        if (index) { versions.appendChild(document.createTextNode(', ')); }
+                        if (index) {
+ versions.appendChild(document.createTextNode(', '));
+}
                         versions.appendChild(questionLink(version,
                             version.version === null || version.version === undefined ? '—' : 'v' + version.version));
                     });
@@ -173,7 +204,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                         link.target = '_blank';
                         link.rel = 'noopener';
                         category.appendChild(link);
-                    } else { category.textContent = row.categoryname || '—'; }
+                    } else {
+ category.textContent = row.categoryname || '—';
+}
                     tr.appendChild(category);
                     const bank = node('td');
                     if (row.bankname && row.bankurl) {
@@ -182,12 +215,16 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                         link.target = '_blank';
                         link.rel = 'noopener';
                         bank.appendChild(link);
-                    } else { bank.textContent = row.bankname || '—'; }
+                    } else {
+ bank.textContent = row.bankname || '—';
+}
                     tr.appendChild(bank);
                     table.appendChild(tr);
                 });
                 view.body.appendChild(table);
-            } catch (error) { view.body.textContent = message(error); }
+            } catch (error) {
+ view.body.textContent = message(error);
+}
         }
         async function usages(ctx, anchor) {
             const view = dialog(t('activityusagesfor', ctx.name), anchor);
@@ -195,7 +232,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             try {
                 const rows = await detail('usages', ctx.id);
                 view.body.replaceChildren();
-                if (!rows.length) { view.body.textContent = t('noactivityusages'); return; }
+                if (!rows.length) {
+ view.body.textContent = t('noactivityusages'); return;
+}
                 const table = node('table', 'table table-striped');
                 const head = node('tr');
                 [t('question'), t('usage'), t('activity'), t('activitytitle')]
@@ -214,12 +253,16 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                         link.href = M.cfg.wwwroot + '/mod/' + encodeURIComponent(row.activity) + '/view.php?id=' + row.cmid;
                         link.target = '_blank';
                         activitytitle.appendChild(link);
-                    } else { activitytitle.textContent = '—'; }
+                    } else {
+ activitytitle.textContent = '—';
+}
                     tr.appendChild(activitytitle);
                     table.appendChild(tr);
                 });
                 view.body.appendChild(table);
-            } catch (error) { view.body.textContent = message(error); }
+            } catch (error) {
+ view.body.textContent = message(error);
+}
         }
 
         async function variables(ctx, anchor) {
@@ -227,7 +270,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             view.body.textContent = t('loading');
             try {
                 const data = await ContextSelector.fetchVarsData(ctx.id, courseid);
-                if (!view.body.isConnected) { return; }
+                if (!view.body.isConnected) {
+ return;
+}
                 if (!(data.vars || []).length && !Object.keys(data.plotdefs || {}).length) {
                     view.body.textContent = t('novariables');
                     return;
@@ -235,7 +280,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                 view.body.replaceChildren();
                 ContextSelector.renderInspectorOutput(view.body, null, data);
             } catch (error) {
-                if (view.body.isConnected) { view.body.textContent = message(error); }
+                if (view.body.isConnected) {
+ view.body.textContent = message(error);
+}
             }
         }
 
@@ -253,31 +300,45 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                 const functionvars = plotdata.functionvars || {};
                 const functiondefinitions = plotdata.functiondefinitions || {};
                 view.body.replaceChildren();
-                if (!Object.keys(definitions).length) { view.body.textContent = t('noplots'); return; }
+                if (!Object.keys(definitions).length) {
+ view.body.textContent = t('noplots'); return;
+}
                 // The question edit page does not otherwise need the MathPlot dependencies.
                 window.requirejs.config({paths: {
                     d3: M.cfg.wwwroot + '/question/type/numericaljps/javascript/d3.min',
                     math: M.cfg.wwwroot + '/question/type/numericaljps/javascript/math.min'
                 }});
                 require(['qtype_numericaljps/jps/plotRenderer'], renderer => {
-                    if (!view.body.isConnected) { return; }
+                    if (!view.body.isConnected) {
+ return;
+}
                     Object.entries(definitions).forEach(([name, definition]) => {
                         const card = node('section', 'jps-context-plot');
                         card.appendChild(node('h3', '', name));
                         const canvas = node('div', 'jps-context-plot-canvas');
                         card.appendChild(canvas);
                         view.body.appendChild(card);
-                        if (definition.__error) { canvas.textContent = definition.__error; return; }
+                        if (definition.__error) {
+ canvas.textContent = definition.__error; return;
+}
                         renderer.render(canvas, Object.assign({width: 'auto', height: 300}, definition),
                             functionvars[name] || {}, functiondefinitions[name] || [])
-                            .then(() => {
-                                if (canvas.isConnected) { rendered.push([renderer, canvas, definition]); }
-                                else { renderer.destroy(canvas, definition).catch(report); }
+                            .then(async() => {
+                                if (canvas.isConnected) {
+                                    rendered.push([renderer, canvas, definition]);
+                                } else {
+                                    await renderer.destroy(canvas, definition);
+                                }
+                                return canvas;
                             })
-                            .catch(error => { canvas.textContent = error.message || String(error); });
+                            .catch(error => {
+ canvas.textContent = error.message || String(error);
+});
                     });
                 }, report);
-            } catch (error) { view.body.textContent = message(error); }
+            } catch (error) {
+ view.body.textContent = message(error);
+}
         }
 
         return {request, usages, definitions, variables, plots};
@@ -285,17 +346,19 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
 
     function openDetail(options) {
         const views = createDetailViews(options.courseid, options.cmid);
-        const show = options.type === 'definitions' ? views.definitions :
-            options.type === 'activityuses' || options.type === 'usages' ? views.usages :
-            options.type === 'plots' ? views.plots :
-                options.type === 'variables' ? views.variables : null;
-        if (!show) { throw new Error('Unknown context detail'); }
+        const show = ({definitions: views.definitions, activityuses: views.usages,
+            usages: views.usages, plots: views.plots, variables: views.variables})[options.type];
+        if (!show) {
+ throw new Error('Unknown context detail');
+}
         return show(options.context, options.opener);
     }
 
     async function exportContext(options) {
         const button = options.opener;
-        if (button) { button.disabled = true; }
+        if (button) {
+ button.disabled = true;
+}
         try {
             const ctx = await createDetailViews(options.courseid).request('export', {id: String(options.context.id)});
             const blob = new Blob([JSON.stringify(ctx, null, 2) + '\n'], {type: 'application/json;charset=utf-8'});
@@ -309,8 +372,13 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             link.click();
             link.remove();
             window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
-        } catch (error) { report(error); }
-        finally { if (button) { button.disabled = false; } }
+        } catch (error) {
+ report(error);
+} finally {
+ if (button) {
+ button.disabled = false;
+}
+}
     }
 
     function readContextFile(file) {
@@ -361,15 +429,20 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
     async function importContextFile(file, options) {
         const json = await readContextFile(file);
         let data;
-        try { data = JSON.parse(json); }
-        catch (error) { throw new Error(t('invalidjson')); }
+        try {
+ data = JSON.parse(json);
+} catch (error) {
+ throw new Error(t('invalidjson'));
+}
         const {request} = createDetailViews(options.courseid);
-        const args = {context: json, import: true};
+        const args = {context: json, "import": true};
         let collection;
         if (options.context) {
             const ctx = options.context;
             const previous = await request('export', {id: String(ctx.id)});
-            if (!await confirmImport(ctx, previous, data, t('importtarget', ctx.name), options.opener)) { return null; }
+            if (!await confirmImport(ctx, previous, data, t('importtarget', ctx.name), options.opener)) {
+ return null;
+}
             args.targetid = Number(ctx.id);
         } else {
             collection = await request('collection');
@@ -386,8 +459,14 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
         try {
             saved = await request('import', args);
         } catch (error) {
-            if (options.context || error.errorcode !== 'contextui_foreignuuid') { throw error; }
-            if (!window.confirm(t('importforeignuuid'))) { return null; }
+            if (options.context || error.errorcode !== 'contextui_foreignuuid') {
+ throw error;
+}
+            // This confirmation precedes a second import with a new UUID.
+            // eslint-disable-next-line no-alert
+            if (!window.confirm(t('importforeignuuid'))) {
+ return null;
+}
             saved = await request('import', Object.assign({}, args, {newuuid: true}));
         }
         return {saved, collection};
@@ -398,18 +477,29 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
         const input = contextFileInput();
         document.body.appendChild(input);
         input.oncancel = () => input.remove();
-        input.onchange = async () => {
+        input.onchange = async() => {
             const button = options.opener;
-            if (button) { button.disabled = true; }
+            if (button) {
+ button.disabled = true;
+}
             try {
-                if (!input.files[0]) { return; }
+                if (!input.files[0]) {
+ return;
+}
                 const result = await importContextFile(input.files[0], options);
-                if (!result) { return; }
+                if (!result) {
+ return;
+}
                 ContextSelector.invalidateCache(String(result.saved.ctx_id));
-                if (options.onSaved) { options.onSaved(result.saved); }
-            } catch (error) { report(error); }
-            finally {
-                if (button) { button.disabled = false; }
+                if (options.onSaved) {
+ options.onSaved(result.saved);
+}
+            } catch (error) {
+ report(error);
+} finally {
+                if (button) {
+ button.disabled = false;
+}
                 input.remove();
             }
         };
@@ -472,34 +562,47 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
         const list = node('div', 'jps-context-list');
         modal.body.append(toolbar, importStatus, list);
 
-        fileInput.onchange = async () => {
+        fileInput.onchange = async() => {
             const file = fileInput.files[0];
-            if (!file) { return; }
+            if (!file) {
+ return;
+}
             const target = importTarget;
             const opener = importOpener;
             importTarget = null;
             importOpener = null;
             importButton.disabled = true;
-            if (opener) { opener.disabled = true; }
+            if (opener) {
+ opener.disabled = true;
+}
             try {
                 const result = await importContextFile(file,
                     {courseid: options.courseid, context: target, opener});
-                if (!result) { return; }
+                if (!result) {
+ return;
+}
                 const {saved, collection} = result;
-                if (collection) { contexts = collection; }
+                if (collection) {
+ contexts = collection;
+}
                 query = '';
                 search.value = '';
                 const updated = applyIDESave(saved, saved.ctx_id, true);
-                if (options.onSaved) { options.onSaved(updated); }
+                if (options.onSaved) {
+ options.onSaved(updated);
+}
                 importStatus.replaceChildren(node('div', 'alert alert-success', t('imported', saved.name)));
                 if (saved.sharedwarning) {
                     importStatus.appendChild(node('div', 'alert alert-warning', saved.sharedwarning));
                 }
                 importStatus.hidden = false;
-            } catch (error) { report(error); }
-            finally {
+            } catch (error) {
+ report(error);
+} finally {
                 importButton.disabled = false;
-                if (opener) { opener.disabled = false; }
+                if (opener) {
+ opener.disabled = false;
+}
                 fileInput.value = '';
             }
         };
@@ -516,12 +619,20 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
         /** Apply the saved IDE context directly to its card. */
         function applyIDESave(saved, originalId, highlight = false) {
             const id = saved && (saved.ctx_id || saved.id || originalId);
-            if (!id) { throw new Error(t('loaderror')); }
+            if (!id) {
+ throw new Error(t('loaderror'));
+}
             const index = contexts.findIndex(item => String(item.id) === String(id));
             const previous = index >= 0 ? contexts[index] : {};
             const updated = ContextCard.mergeMetadata(previous, Object.assign({}, saved, {id: Number(id)}));
-            if (index >= 0) { contexts[index] = updated; } else { contexts.push(updated); }
-            if (highlight) { recentlyEditedId = String(id); }
+            if (index >= 0) {
+ contexts[index] = updated;
+} else {
+ contexts.push(updated);
+}
+            if (highlight) {
+ recentlyEditedId = String(id);
+}
             ContextSelector.invalidateCache(String(id));
             render();
             return Object.assign({ctx_id: updated.id, context_version: updated.version}, updated);
@@ -536,9 +647,13 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             const url = new URL(options.editorUrl, window.location.href);
             url.searchParams.set('jpscontextid', 'new');
             const initialName = search.value.trim();
-            if (initialName) { url.searchParams.set('name', initialName); }
+            if (initialName) {
+ url.searchParams.set('name', initialName);
+}
             const child = window.open(url.toString(), '_blank');
-            if (!child) { Notification.alert(t('error'), t('popupblocked'), t('close')); return; }
+            if (!child) {
+ Notification.alert(t('error'), t('popupblocked'), t('close')); return;
+}
             child.applyContextResult = async saved => {
                 const ctx = await applyIDESave(saved);
                 options.onSelect(ctx);
@@ -551,11 +666,15 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             const url = new URL(options.editorUrl, window.location.href);
             url.searchParams.set('jpscontextid', ctx.id);
             const child = window.open(url.toString(), '_blank');
-            if (!child) { Notification.alert(t('error'), t('popupblocked'), t('close')); return; }
+            if (!child) {
+ Notification.alert(t('error'), t('popupblocked'), t('close')); return;
+}
             child.applyContextResult = async saved => {
                 const updated = await applyIDESave(saved, ctx.id, true);
                 options.onSaved(updated);
-                if (options.onIDESave) { options.onIDESave(updated); }
+                if (options.onIDESave) {
+ options.onIDESave(updated);
+}
             };
         }
 
@@ -566,12 +685,18 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                 Notification.alert(t('inuse_title'), t('inuse_message', counts), t('close'));
                 return;
             }
-            if (!window.confirm(t('deleteconfirm'))) { return; }
+            // Keep the destructive action synchronous with the existing manager flow.
+            // eslint-disable-next-line no-alert
+            if (!window.confirm(t('deleteconfirm'))) {
+ return;
+}
             try {
                 await request('delete', {id: ctx.id});
                 options.onDeleted(ctx.id);
                 await reload();
-            } catch (error) { report(error); }
+            } catch (error) {
+ report(error);
+}
         }
 
         async function editDetails(ctx, anchor) {
@@ -629,7 +754,9 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
             tableButton.setAttribute('aria-pressed', String(mode === 'table'));
             cardsButton.setAttribute('aria-pressed', String(mode === 'cards'));
             const entries = filtered();
-            if (!entries.length) { list.textContent = t('noresults'); return; }
+            if (!entries.length) {
+ list.textContent = t('noresults'); return;
+}
             if (mode === 'cards') {
                 const cards = node('div', 'jps-context-cards');
                 entries.forEach(ctx => {
@@ -639,10 +766,18 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                         recent: String(ctx.id) === recentlyEditedId,
                         onEditDetails: anchor => editDetails(ctx, anchor),
                         onDetail: (kind, anchor) => {
-                            if (kind === 'variables') { variables(ctx, anchor); }
-                            if (kind === 'definitions') { definitions(ctx, anchor); }
-                            if (kind === 'activityuses') { usages(ctx, anchor); }
-                            if (kind === 'plots') { plots(ctx, anchor); }
+                            if (kind === 'variables') {
+ variables(ctx, anchor);
+}
+                            if (kind === 'definitions') {
+ definitions(ctx, anchor);
+}
+                            if (kind === 'activityuses') {
+ usages(ctx, anchor);
+}
+                            if (kind === 'plots') {
+ plots(ctx, anchor);
+}
                         },
                         onSelect: () => select(ctx),
                         onEdit: () => edit(ctx),
@@ -662,12 +797,19 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                 ['activitycount', t('activityuses')], ['outputplots', t('plots')],
                 ['actions', t('actions')]].forEach(([key, label]) => {
                 const th = node('th');
-                if (key === 'actions') { th.textContent = label; }
-                else { th.appendChild(action(label + (sortKey === key ? (descending ? ' ▼' : ' ▲') : ''), () => {
+                if (key === 'actions') {
+ th.textContent = label;
+} else {
+                    let sortIndicator = '';
+                    if (sortKey === key) {
+                        sortIndicator = descending ? ' ▼' : ' ▲';
+                    }
+ th.appendChild(action(label + sortIndicator, () => {
                     descending = key === sortKey ? !descending : false;
                     sortKey = key;
                     render();
-                }, 'btn btn-link btn-sm')); }
+                }, 'btn btn-link btn-sm'));
+}
                 header.appendChild(th);
             });
             table.appendChild(header);
@@ -715,16 +857,30 @@ function(Ajax, Notification, ContextSelector, ContextCard, ContextDiff) {
                     initialDetail = null;
                     const selected = contexts.find(ctx => String(ctx.id) === String(options.selected));
                     if (selected) {
-                        if (detail === 'definitions') { definitions(selected, search); }
-                        if (detail === 'usages' || detail === 'activityuses') { usages(selected, search); }
-                        if (detail === 'plots') { plots(selected, search); }
+                        if (detail === 'definitions') {
+ definitions(selected, search);
+}
+                        if (detail === 'usages' || detail === 'activityuses') {
+ usages(selected, search);
+}
+                        if (detail === 'plots') {
+ plots(selected, search);
+}
                     }
                 }
-            } catch (error) { list.textContent = message(error); }
+            } catch (error) {
+ list.textContent = message(error);
+}
         }
-        search.addEventListener('input', () => { query = search.value.toLocaleLowerCase().trim(); render(); });
-        tableButton.onclick = () => { mode = 'table'; render(); };
-        cardsButton.onclick = () => { mode = 'cards'; render(); };
+        search.addEventListener('input', () => {
+ query = search.value.toLocaleLowerCase().trim(); render();
+});
+        tableButton.onclick = () => {
+ mode = 'table'; render();
+};
+        cardsButton.onclick = () => {
+ mode = 'cards'; render();
+};
         reload();
         search.focus();
     }

@@ -28,6 +28,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
+ * @covers \JPScriptDataFiles
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptDataFiles::class)]
 final class datafiles_test extends \advanced_testcase {

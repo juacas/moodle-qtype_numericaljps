@@ -29,6 +29,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @covers \qtype_numericaljps_answer_processor
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
 final class numeric_normalization_test extends \basic_testcase {

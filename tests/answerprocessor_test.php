@@ -34,6 +34,7 @@ use qtype_numericaljps_answer_processor;
  * @category   test
  * @copyright  2008 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers \qtype_numericaljps_answer_processor
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
 final class answerprocessor_test extends \advanced_testcase {

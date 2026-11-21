@@ -29,6 +29,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/AnswerExpress
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @covers \JPScriptAnswerExpression
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptAnswerExpression::class)]
 final class answer_expression_test extends \advanced_testcase {

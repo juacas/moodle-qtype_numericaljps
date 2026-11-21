@@ -848,6 +848,15 @@ class qtype_numericaljps_question extends question_graded_automatically {
             return get_string('pleaseenterananswer', 'qtype_numericaljps');
         }
 
+        // Report a locale separator before parsing rejects it as an invalid number.
+        if ($this->ap->contains_thousands_seaparator($response['answer'])) {
+            return get_string(
+                'pleaseenteranswerwithoutthousandssep',
+                'qtype_numericaljps',
+                $this->ap->get_separator()
+            );
+        }
+
         try {
             [$value, $unit] = $this->process_response_value($response['answer'], null, true);
         } catch (Throwable $error) {
@@ -863,14 +872,6 @@ class qtype_numericaljps_question extends question_graded_automatically {
 
         if ($this->has_separate_unit_field() && empty($response['unit'])) {
             return get_string('unitnotselected', 'qtype_numericaljps');
-        }
-
-        if ($this->ap->contains_thousands_seaparator($response['answer'])) {
-            return get_string(
-                'pleaseenteranswerwithoutthousandssep',
-                'qtype_numericaljps',
-                $this->ap->get_separator()
-            );
         }
 
         return '';

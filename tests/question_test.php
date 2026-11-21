@@ -37,6 +37,7 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
  * @copyright 2008 The Open University
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
+ * @coversNothing
  */
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class question_test extends \advanced_testcase {
@@ -137,6 +138,24 @@ final class question_test extends \advanced_testcase {
             $question->grade_response(['answer' => '=3 + 0.14'])
         );
         $this->assertNotSame('', $question->get_validation_error(['answer' => '=unknown + 1']));
+    }
+
+    /**
+     * A direct answer using the locale thousands separator gets a precise error.
+     * A comma inside an enabled expression remains a function argument separator.
+     */
+    public function test_thousands_separator_error_does_not_reject_expression_arguments(): void {
+        $question = \test_question_maker::make_question('numericaljps');
+        $question->ap->set_characters('#', ',');
+
+        $this->assertSame(
+            get_string('pleaseenteranswerwithoutthousandssep', 'qtype_numericaljps', ','),
+            $question->get_validation_error(['answer' => '3,14'])
+        );
+
+        $question->allowanswerexpressions = true;
+        $this->assertTrue($question->is_complete_response(['answer' => '=pow(2,3)']));
+        $this->assertSame('', $question->get_validation_error(['answer' => '=pow(2,3)']));
     }
 
     /**

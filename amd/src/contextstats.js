@@ -7,14 +7,20 @@ define(['qtype_numericaljps/contextcard'], function(ContextCard) {
      */
     function init() {
         const container = document.querySelector('[data-jps-contexts]');
-        if (!container) { return; }
+        if (!container) {
+ return;
+}
         const contexts = JSON.parse(container.dataset.jpsContexts);
         const byId = new Map(contexts.map(context => [String(context.id), context]));
         document.addEventListener('click', event => {
             const button = event.target.closest('[data-jps-context-id]');
-            if (!button) { return; }
+            if (!button) {
+ return;
+}
             const context = byId.get(button.dataset.jpsContextId);
-            if (!context) { return; }
+            if (!context) {
+ return;
+}
             const overlay = document.createElement('div');
             overlay.className = 'jps-context-overlay';
             const dialog = document.createElement('section');
@@ -58,11 +64,15 @@ define(['qtype_numericaljps/contextcard'], function(ContextCard) {
              * @param {KeyboardEvent} keyevent Key press.
              */
             function onKeydown(keyevent) {
-                if (keyevent.key === 'Escape') { dismiss(); }
+                if (keyevent.key === 'Escape') {
+ dismiss();
+}
             }
             close.onclick = dismiss;
             overlay.onclick = clickevent => {
-                if (clickevent.target === overlay) { dismiss(); }
+                if (clickevent.target === overlay) {
+ dismiss();
+}
             };
             document.addEventListener('keydown', onKeydown);
             close.focus();

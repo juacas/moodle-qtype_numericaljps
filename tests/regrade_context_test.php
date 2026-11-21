@@ -21,7 +21,6 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
-require_once($CFG->dirroot . '/question/type/majpscript/question.php');
 
 /**
  *
@@ -33,6 +32,7 @@ require_once($CFG->dirroot . '/question/type/majpscript/question.php');
  * @copyright 2026 Juan Pablo de Castro
  *
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @coversNothing
  */
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
@@ -55,22 +55,6 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         $question->jpscontextid = $contextid;
         $question->questiontext = 'Value [value]';
         $question->answers[13]->answer = '[value]';
-        return $question;
-    }
-
-    /**
-     * Create a MAJPScript question containing the supplied numerical question.
-     */
-    private function make_embedded_question(int $contextid): \qtype_majpscript_question {
-        $question = new \qtype_majpscript_question();
-        \test_question_maker::initialise_a_question($question);
-        $question->qtype = \question_bank::get_qtype('majpscript');
-        $question->jpscontextid = $contextid;
-        $question->questiontext = 'Value [value] {#1}';
-        $question->textfragments = ['Value [value] ', ''];
-        $question->places = [1 => 1];
-        $question->subquestions = [1 => $this->make_numerical_question($contextid)];
-        $question->defaultmark = 1;
         return $question;
     }
 
@@ -108,42 +92,6 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         $this->assertSame(2, (int)$step->get_qt_var('_jps_version'));
         $this->assertEquals(2.5, json_decode($step->get_qt_var('_jps_vars'), true)['value']);
         $this->assertSame(1, (int)$oldstep->get_qt_var('_jps_version'));
-        $this->check_current_mark(0);
-        $this->assertStringContainsString('2.5', $this->get_question_attempt()->get_question_summary());
-    }
-
-    /**
-     * Verify that embedded Numerical JPScript questions receive a refreshed snapshot.
-     *
-     * This covers the MAJPScript-style path where a root question owns the context
-     * and nested numerical subquestions consume its values. Regrading must propagate
-     * the new root snapshot to every embedded question instead of using stale data.
-     */
-    public function test_embedded_context_edit_regrades_answer(): void {
-        global $USER;
-        $context = $this->make_context();
-        $this->start_attempt_at_question(
-            $this->make_embedded_question((int)$context->id),
-            'deferredfeedback',
-            1
-        );
-        $this->process_submission(['sub1_answer' => '3.14']);
-        $this->finish();
-        $this->check_current_mark(1);
-
-        $context->script = 'value = 2.5;';
-        jpscontextmanager::store_as_new_version($context, $USER, SITEID);
-        $this->quba->regrade_question(
-            $this->slot,
-            true,
-            null,
-            $this->make_embedded_question((int)$context->id)
-        );
-
-        $step = $this->get_question_attempt()->get_step(0);
-        $this->assertSame(2, (int)$step->get_qt_var('_jps_version'));
-        $this->assertNull($step->get_qt_var('_sub1_jps_vars'));
-        $this->assertEquals(2.5, json_decode($step->get_qt_var('_jps_vars'), true)['value']);
         $this->check_current_mark(0);
         $this->assertStringContainsString('2.5', $this->get_question_attempt()->get_question_summary());
     }

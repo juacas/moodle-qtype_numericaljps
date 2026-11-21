@@ -6,13 +6,19 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
 
     const node = (tag, className, text) => {
         const element = document.createElement(tag);
-        if (className) { element.className = className; }
-        if (text !== undefined) { element.textContent = text; }
+        if (className) {
+ element.className = className;
+}
+        if (text !== undefined) {
+ element.textContent = text;
+}
         return element;
     };
 
     function stableValue(value) {
-        if (Array.isArray(value)) { return value.map(stableValue); }
+        if (Array.isArray(value)) {
+ return value.map(stableValue);
+}
         if (value && typeof value === 'object') {
             return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]));
         }
@@ -25,7 +31,9 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
 
     /** Compare the persisted fields that determine whether a context needs saving. */
     function areEqual(left, right) {
-        if (!left || !right) { return false; }
+        if (!left || !right) {
+ return false;
+}
         const keys = ['script', 'name', 'description'];
         const maps = ['input_vars', 'plots'];
         return keys.every(key => sameValue(left[key], right[key])) &&
@@ -52,7 +60,9 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         renames.forEach(({previousName, name}) => {
             if (previousName === name || consumedBefore.has(previousName) || consumedAfter.has(name) ||
                     !Object.prototype.hasOwnProperty.call(before, previousName) ||
-                    !Object.prototype.hasOwnProperty.call(after, name)) { return; }
+                    !Object.prototype.hasOwnProperty.call(after, name)) {
+ return;
+}
             consumedBefore.add(previousName);
             consumedAfter.add(name);
             changes.push({name, previousName, kind: 'renamed', modified: !sameValue(before[previousName], after[name])});
@@ -62,10 +72,16 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
             const hadBefore = !consumedBefore.has(name) && Object.prototype.hasOwnProperty.call(before, name);
             const hasAfter = !consumedAfter.has(name) && Object.prototype.hasOwnProperty.call(after, name);
             let kind;
-            if (!hadBefore && hasAfter) { kind = 'added'; }
-            else if (hadBefore && !hasAfter) { kind = 'removed'; }
-            else if (hadBefore && hasAfter && !sameValue(before[name], after[name])) { kind = 'changed'; }
-            if (kind) { changes.push({name, kind}); }
+            if (!hadBefore && hasAfter) {
+ kind = 'added';
+} else if (hadBefore && !hasAfter) {
+ kind = 'removed';
+} else if (hadBefore && hasAfter && !sameValue(before[name], after[name])) {
+ kind = 'changed';
+}
+            if (kind) {
+ changes.push({name, kind});
+}
         });
         return changes;
     }
@@ -101,19 +117,29 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         const previousFocus = opener || document.activeElement;
         let dismissed = false;
         const dismiss = () => {
-            if (dismissed) { return; }
+            if (dismissed) {
+ return;
+}
             dismissed = true;
             document.removeEventListener('keydown', onKeydown);
-            if (onDismiss) { onDismiss(); }
+            if (onDismiss) {
+ onDismiss();
+}
             overlay.remove();
-            if (previousFocus && previousFocus.isConnected) { previousFocus.focus(); }
+            if (previousFocus && previousFocus.isConnected) {
+ previousFocus.focus();
+}
         };
         function onKeydown(event) {
-            if (event.key === 'Escape' && document.body.lastElementChild === overlay) { dismiss(); }
+            if (event.key === 'Escape' && document.body.lastElementChild === overlay) {
+ dismiss();
+}
         }
         document.addEventListener('keydown', onKeydown);
         overlay.addEventListener('click', event => {
-            if (event.target === overlay) { dismiss(); }
+            if (event.target === overlay) {
+ dismiss();
+}
         });
         return {body, dismiss};
     }
@@ -128,14 +154,16 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
     }
 
     function registerLanguage(monaco) {
-        if (monaco.languages.getLanguages().some(language => language.id === 'jpscript')) { return; }
+        if (monaco.languages.getLanguages().some(language => language.id === 'jpscript')) {
+ return;
+}
         monaco.languages.register({id: 'jpscript'});
         monaco.languages.setMonarchTokensProvider('jpscript', {tokenizer: {root: [
             [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/, 'keyword'],
             [/\/\/.*$|#.*$/, 'comment'],
             [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, 'string'],
-            [/\b\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?\b/, 'number'],
-            [/[{}()\[\]]/, '@brackets']
+            [/\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/, 'number'],
+            [/[{}()[\]]/, '@brackets']
         ]}});
     }
 
@@ -201,17 +229,31 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         let selectedDiff;
         let resolveResult;
         let settled = false;
-        const result = new Promise(resolve => { resolveResult = resolve; });
+        const result = new Promise(resolve => {
+ resolveResult = resolve;
+});
         const view = createDialog(options.title, options.opener, () => {
-            if (diffEditor) { diffEditor.dispose(); }
-            if (originalModel) { originalModel.dispose(); }
-            if (modifiedModel) { modifiedModel.dispose(); }
-            if (!settled) { settled = true; resolveResult(null); }
+            if (diffEditor) {
+ diffEditor.dispose();
+}
+            if (originalModel) {
+ originalModel.dispose();
+}
+            if (modifiedModel) {
+ modifiedModel.dispose();
+}
+            if (!settled) {
+ settled = true; resolveResult(null);
+}
         });
         const content = node('div', 'jps-import-review-layout');
         const details = node('div', 'jps-import-review-details');
-        if (options.message) { details.appendChild(node('p', 'jps-import-review-operation', options.message)); }
-        if (options.warning) { details.appendChild(node('div', 'alert alert-warning', options.warning)); }
+        if (options.message) {
+ details.appendChild(node('p', 'jps-import-review-operation', options.message));
+}
+        if (options.warning) {
+ details.appendChild(node('div', 'alert alert-warning', options.warning));
+}
         const code = node('section', 'jps-import-review-code');
         const codeTitle = node('h3', '', options.scriptTitle || translate('scriptdiff'));
         code.appendChild(codeTitle);
@@ -259,10 +301,14 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         const changedLines = () => diffEditor && diffEditor.getLineChanges ? diffEditor.getLineChanges() || [] : [];
         const moveChange = direction => {
             const changes = changedLines();
-            if (!changes.length) { return; }
-            currentChangeIndex = currentChangeIndex < 0
-                ? (direction > 0 ? 0 : changes.length - 1)
-                : (currentChangeIndex + direction + changes.length) % changes.length;
+            if (!changes.length) {
+ return;
+}
+            if (currentChangeIndex < 0) {
+                currentChangeIndex = direction > 0 ? 0 : changes.length - 1;
+            } else {
+                currentChangeIndex = (currentChangeIndex + direction + changes.length) % changes.length;
+            }
             const change = changes[currentChangeIndex];
             const originalLine = Math.max(change.originalStartLineNumber || 0, change.originalEndLineNumber || 0, 1);
             const modifiedLine = Math.max(change.modifiedStartLineNumber || 0, change.modifiedEndLineNumber || 0, 1);
@@ -294,20 +340,32 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
                 diffEditor.layout();
             }
         };
-        linearTab.onclick = () => { renderSideBySide = false; updateView(); };
-        columnsTab.onclick = () => { renderSideBySide = true; updateView(); };
+        linearTab.onclick = () => {
+ renderSideBySide = false; updateView();
+};
+        columnsTab.onclick = () => {
+ renderSideBySide = true; updateView();
+};
         updateView();
 
         /** Return source text for one selected comparison item. */
         const serialize = (value, format) => {
-            if (format === 'jpscript') { return value === null || value === undefined ? '' : String(value); }
-            if (format === 'attachment') { return value && typeof value.content === 'string' ? value.content : ''; }
-            if (typeof value === 'string' && format === 'text') { return value; }
+            if (format === 'jpscript') {
+ return value === null || value === undefined ? '' : String(value);
+}
+            if (format === 'attachment') {
+ return value && typeof value.content === 'string' ? value.content : '';
+}
+            if (typeof value === 'string' && format === 'text') {
+ return value;
+}
             return JSON.stringify(value === undefined ? null : value, null, 2);
         };
-        const languageFor = format => format === 'json' ? 'json' : format === 'jpscript' ? 'jpscript' : 'plaintext';
+        const languageFor = format => ({json: 'json', jpscript: 'jpscript'})[format] || 'plaintext';
         const renderSelectedDiff = () => {
-            if (!selectedDiff) { return; }
+            if (!selectedDiff) {
+ return;
+}
             codeTitle.textContent = selectedDiff.title;
             previousLabel.textContent = selectedDiff.previousLabel || options.previousLabel || translate('currentscript');
             incomingLabel.textContent = selectedDiff.incomingLabel || options.incomingLabel || translate('importedscript');
@@ -324,6 +382,8 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
                 fallbackPanels.incoming.textContent = selectedDiff.incoming;
             }
         };
+        // Selection handles additions, removals, renames and the supported serialisation formats.
+        // eslint-disable-next-line complexity
         const selectSection = (section, change) => {
             let previous = section.previous;
             let incoming = section.incoming;
@@ -392,7 +452,9 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
             section.changeButtons = new Map();
             const originalOnSelect = section.onSelect;
             section.onSelect = change => {
-                if (originalOnSelect) { originalOnSelect(change && change.name); }
+                if (originalOnSelect) {
+ originalOnSelect(change && change.name);
+}
                 selectSection(section, change);
             };
             const controls = addChangeSummary(details, section, translate);
@@ -420,12 +482,18 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
             controls.appendChild(button);
             actionButtons.push(button);
         });
-        const enableActions = () => actionButtons.forEach(button => { button.disabled = false; });
+        const enableActions = () => actionButtons.forEach(button => {
+ button.disabled = false;
+});
         view.body.append(content, controls);
         const cancelButton = controls.querySelector('button');
-        if (cancelButton) { cancelButton.focus(); }
+        if (cancelButton) {
+ cancelButton.focus();
+}
         loadMonaco().then(monaco => {
-            if (!host.isConnected) { return; }
+            if (!host.isConnected) {
+                return null;
+}
             registerLanguage(monaco);
             setReviewTheme(monaco);
             monacoInstance = monaco;
@@ -437,14 +505,19 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
                 renderSideBySide, useInlineViewWhenSpaceIsLimited: false,
                 minimap: {enabled: false}, scrollBeyondLastLine: false
             });
-            if (diffEditor.onDidUpdateDiff) { diffEditor.onDidUpdateDiff(updateNavigation); }
+            if (diffEditor.onDidUpdateDiff) {
+ diffEditor.onDidUpdateDiff(updateNavigation);
+}
             diffEditor.setModel({original: originalModel, modified: modifiedModel});
             updateNavigation();
             updateView();
             renderSelectedDiff();
             enableActions();
+            return monaco;
         }).catch(() => {
-            if (!host.isConnected) { return; }
+            if (!host.isConnected) {
+ return;
+}
             host.replaceChildren();
             host.classList.add('jps-import-review-fallback');
             const previous = node('pre', 'jps-import-review-removed', selectedDiff.previous);

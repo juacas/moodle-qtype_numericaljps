@@ -30,6 +30,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/FunctionPacka
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @covers \JPScriptFunctionRegistry
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
 final class function_help_test extends \advanced_testcase {

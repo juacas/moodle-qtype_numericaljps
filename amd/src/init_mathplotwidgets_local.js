@@ -31,5 +31,5 @@ define([], function() {
         });
     };
 
-    return { init: init, ensureLocalPaths: ensureLocalPaths };
+    return {init: init, ensureLocalPaths: ensureLocalPaths};
 });

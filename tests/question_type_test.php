@@ -35,6 +35,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/edit_numericaljps_form
  * @copyright  2006 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
+ * @covers \question_type
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\question_type::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps::class)]

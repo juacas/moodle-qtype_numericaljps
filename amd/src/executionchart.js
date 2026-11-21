@@ -56,9 +56,13 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
      */
     function revealContext(contextid) {
         const id = Number(contextid);
-        if (!Number.isInteger(id) || id <= 0) { return; }
+        if (!Number.isInteger(id) || id <= 0) {
+ return;
+}
         const button = document.querySelector('[data-jps-context-id="' + id + '"]');
-        if (!button) { return; }
+        if (!button) {
+ return;
+}
         const row = button.closest('tr') || button;
         row.scrollIntoView({behavior: 'smooth', block: 'center'});
         row.classList.add('table-primary');
@@ -69,7 +73,9 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
     /** @returns {Promise<void>} Resolves when the chart has been rendered. */
     async function init() {
         const chart = document.querySelector('[data-jps-execution-chart]');
-        if (!chart) { return; }
+        if (!chart) {
+ return;
+}
         const data = JSON.parse(chart.dataset.jpsExecutionChart);
         const traces = buildTraces(data);
         const Plotly = await PlotlyRuntime.load();

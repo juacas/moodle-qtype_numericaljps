@@ -28,6 +28,7 @@ require_once(__DIR__ . '/../classes/jpscript_mathjs_compiler.php');
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @covers \qtype_numericaljps\jpscript_mathjs_compiler
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\jpscript_mathjs_compiler::class)]
 final class mathjs_function_compiler_test extends \basic_testcase {

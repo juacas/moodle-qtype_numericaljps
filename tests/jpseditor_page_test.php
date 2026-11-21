@@ -26,6 +26,7 @@ use qtype_numericaljps\output\jpseditor_page;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
+ * @covers \qtype_numericaljps\output\jpseditor_page
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\output\jpseditor_page::class)]
 final class jpseditor_page_test extends \advanced_testcase {

@@ -33,6 +33,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
  * @copyright 2008 The Open University
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
+ * @covers \qtype_numericaljps_answer
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer::class)]
 final class answer_test extends \advanced_testcase {
