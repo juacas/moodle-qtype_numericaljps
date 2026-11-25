@@ -22,9 +22,11 @@
  * @copyright  2009 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 use qtype_numericaljps\local\jps_context_service;
+
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/question/type/questionbase.php');
@@ -333,7 +335,10 @@ class qtype_numericaljps_question extends question_graded_automatically {
             $oldstep,
             (int)($this->jpscontextid ?? 0)
         );
-        return jps_context_service::merge_attempt_state($result, $snapshot);
+        $result = jps_context_service::merge_attempt_state($result, $snapshot);
+        // Moodle invokes this hook while regrading against another question
+        // object. Refresh here so it also works without changes to Moodle core.
+        return jps_context_service::refresh_attempt_state_for_regrade($this, $oldstep, $result);
     }
 
     /**

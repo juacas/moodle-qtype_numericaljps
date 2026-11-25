@@ -28,6 +28,8 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 require_once($CFG->dirroot . '/question/type/edit_question_form.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/edit_numericaljps_form.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\question_type::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps::class)]
 /**
  * Unit tests for question/type/numericaljps/questiontype.php.
  *
@@ -37,8 +39,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/edit_numericaljps_form
  *
  * @covers \question_type
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\question_type::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps::class)]
 final class question_type_test extends \advanced_testcase {
     /**
      * Tolerance used by answer grading assertions.

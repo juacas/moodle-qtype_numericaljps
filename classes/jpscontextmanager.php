@@ -125,7 +125,8 @@ class jpscontextmanager {
             return $ctx;
         } catch (\dml_exception $e) {
             // Handle DB errors.
-            if (strpos($e->getMessage(), 'Duplicate entry') !== false) { // Duplicated name error.
+            // Duplicated name error.
+            if (strpos($e->getMessage(), 'Duplicate entry') !== false) {
                 throw new \moodle_exception(
                     'duplicated_name',
                     'qtype_numericaljps',

@@ -1,5 +1,5 @@
 /** Box plots for site-wide and per-context JPScript execution times. */
-define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
+define(['qtype_numericaljps/jps/plotlyRuntime'], function (PlotlyRuntime) {
     'use strict';
 
     const boxTrace = (name, values, colour) => ({
@@ -22,8 +22,8 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         marker: {
             size: 7,
             opacity: 0.72,
-            color: values.map((value, index) => failures[index] ? '#c62828' : colour),
-            line: {color: values.map((value, index) => failures[index] ? '#8e0000' : colour), width: 0.5}
+            color: values.map((value, index) => (failures[index] ? '#c62828' : colour)),
+            line: {color: values.map((value, index) => (failures[index] ? '#8e0000' : colour)), width: 0.5}
         },
         showlegend: false,
         hovertemplate: '%{x:.3f} ms<extra>' + name + '</extra>'
@@ -43,8 +43,15 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         (data.contexts || []).forEach((context, index) => {
             const colour = colours[index % colours.length];
             traces.push(boxTrace(context.name, context.values, colour));
-            traces.push(pointsTrace(context.name, context.values,
-                context.values.map(() => context.id), context.failed || [], colour));
+            traces.push(
+                pointsTrace(
+                    context.name,
+                    context.values,
+                    context.values.map(() => context.id),
+                    context.failed || [],
+                    colour
+                )
+            );
         });
         return traces;
     }
@@ -57,12 +64,12 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
     function revealContext(contextid) {
         const id = Number(contextid);
         if (!Number.isInteger(id) || id <= 0) {
- return;
-}
+            return;
+        }
         const button = document.querySelector('[data-jps-context-id="' + id + '"]');
         if (!button) {
- return;
-}
+            return;
+        }
         const row = button.closest('tr') || button;
         row.scrollIntoView({behavior: 'smooth', block: 'center'});
         row.classList.add('table-primary');
@@ -74,22 +81,27 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
     async function init() {
         const chart = document.querySelector('[data-jps-execution-chart]');
         if (!chart) {
- return;
-}
+            return;
+        }
         const data = JSON.parse(chart.dataset.jpsExecutionChart);
         const traces = buildTraces(data);
         const Plotly = await PlotlyRuntime.load();
-        await Plotly.newPlot(chart, traces, {
-            title: {text: data.labels.title},
-            height: Math.max(380, 125 + ((data.contexts || []).length + 1) * 36),
-            margin: {l: 180, r: 25, t: 55, b: 60, autoexpand: true},
-            showlegend: false,
-            xaxis: {title: {text: data.labels.axis}, rangemode: 'tozero', automargin: true},
-            yaxis: {automargin: true},
-            hovermode: 'closest'
-        }, {responsive: true, displaylogo: false});
+        await Plotly.newPlot(
+            chart,
+            traces,
+            {
+                title: {text: data.labels.title},
+                height: Math.max(380, 125 + ((data.contexts || []).length + 1) * 36),
+                margin: {l: 180, r: 25, t: 55, b: 60, autoexpand: true},
+                showlegend: false,
+                xaxis: {title: {text: data.labels.axis}, rangemode: 'tozero', automargin: true},
+                yaxis: {automargin: true},
+                hovermode: 'closest'
+            },
+            {responsive: true, displaylogo: false}
+        );
         if (typeof chart.on === 'function') {
-            chart.on('plotly_click', event => revealContext(event.points && event.points[0]?.customdata));
+            chart.on('plotly_click', (event) => revealContext(event.points && event.points[0]?.customdata));
         }
     }
 

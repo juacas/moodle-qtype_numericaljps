@@ -16,6 +16,7 @@
 
 namespace qtype_numericaljps;
 
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *  JSON transfer uses the context API without executing scripts or expanding references.
  *
@@ -26,7 +27,6 @@ namespace qtype_numericaljps;
  * @package qtype_numericaljps
  * @coversNothing
  */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class context_transfer_test extends \advanced_testcase {
     /**
      * Build a context with a script, attachment and plot for transfer checks.
@@ -271,10 +271,11 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame($target->timecreated, $saved['timecreated']);
         $reloaded = json_decode($service::load_jpscontext((string)$target->id, SITEID), true);
         $expected = json_decode($sourcejson, true);
-        foreach (
-            ['name', 'description', 'script', 'input_vars', 'output_vars', 'files', 'plots',
-                'output_console', 'output_plots', 'runtimeinfo', 'last_run'] as $field
-        ) {
+        $cases = [
+            'name', 'description', 'script', 'input_vars', 'output_vars', 'files', 'plots',
+            'output_console', 'output_plots', 'runtimeinfo', 'last_run',
+        ];
+        foreach ($cases as $field) {
             $this->assertSame($expected[$field], $reloaded[$field], $field);
         }
         $this->assertSame($sourcejson, jpscontextmanager::get_context_by_id((int)$source->id)->to_json());

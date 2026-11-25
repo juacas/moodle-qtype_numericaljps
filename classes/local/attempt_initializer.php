@@ -16,7 +16,6 @@
 
 namespace qtype_numericaljps\local;
 
-
 /**
  * Finish JPScript initialisation after Moodle has persisted a question usage.
  * This allows the JPScript to access the usage ID and step ID, which are not available
@@ -131,20 +130,24 @@ class attempt_initializer {
     }
 
     /**
-     * Called after a quiz attempt is saved and enters the in-progress state.
+     * Initialise a quiz usage after Moodle saves its attempt and question steps.
      *
-     * @param \mod_quiz\hook\attempt_state_changed $hook Quiz state change.
+     * Both the normal and preview start events carry a snapshot of the saved
+     * attempt. The state-change hook in Moodle 4.5 fires before this point, when
+     * uniqueid has not yet been assigned.
+     *
+     * @param \core\event\base $event Started quiz attempt event.
      */
-    public static function quiz_attempt_started(\mod_quiz\hook\attempt_state_changed $hook): void {
-        $attempt = $hook->get_updated_attempt();
-        $previous = $hook->get_original_attempt();
-        if (
-            !$attempt || $attempt->state !== \mod_quiz\quiz_attempt::IN_PROGRESS ||
-                ($previous && $previous->state === \mod_quiz\quiz_attempt::IN_PROGRESS)
-        ) {
-            return;
+    public static function quiz_attempt_saved(\core\event\base $event): void {
+        global $DB;
+
+        $attempt = $event->get_record_snapshot('quiz_attempts', $event->objectid);
+        if (!$attempt) {
+            $attempt = $DB->get_record('quiz_attempts', ['id' => $event->objectid], 'id, uniqueid');
         }
-        self::initialise_usage((int)$attempt->uniqueid);
+        if ($attempt && !empty($attempt->uniqueid)) {
+            self::initialise_usage((int)$attempt->uniqueid);
+        }
     }
 
     /**

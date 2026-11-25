@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
 /**
  *  Arithmetic in object literals and non-exported var declarations.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \JPScripterInterpreter
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
 final class var_declaration_test extends \advanced_testcase {
     /**
      * Verify object values evaluate addition and subtraction.

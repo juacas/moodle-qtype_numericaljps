@@ -1,11 +1,11 @@
-define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
+define(['qtype_numericaljps/jps/plotlyRuntime'], function (PlotlyRuntime) {
     'use strict';
 
     const text = (key, params) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', params);
 
     let loadPromise = null;
 
-    const loadBundle = async function() {
+    const loadBundle = async function () {
         // The Webpack bundle externalizes plotly.js/dist/plotly as JPSPlotlyRuntime.
         // Ensure the runtime exists before executing the bundle, including the case
         // where a newly inserted Plotly definition is edited before the first Run.
@@ -18,12 +18,12 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
             return loadPromise;
         }
 
-        loadPromise = new Promise(function(resolve, reject) {
-            const wwwroot = (window.M && M.cfg && M.cfg.wwwroot) ? M.cfg.wwwroot : '';
+        loadPromise = new Promise(function (resolve, reject) {
+            const wwwroot = window.M && M.cfg && M.cfg.wwwroot ? M.cfg.wwwroot : '';
             const url = wwwroot + '/question/type/numericaljps/javascript/plotly-chart-editor.bundle.js';
             let script = document.querySelector('script[data-jps-plotly-chart-editor="1"]');
 
-            const finish = function() {
+            const finish = function () {
                 if (window.JPSPlotlyChartEditor) {
                     resolve(window.JPSPlotlyChartEditor);
                     return;
@@ -38,10 +38,14 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
                     return;
                 }
                 script.addEventListener('load', finish, {once: true});
-                script.addEventListener('error', function() {
-                    loadPromise = null;
-                    reject(new Error(text('plotadapterloadfailed')));
-                }, {once: true});
+                script.addEventListener(
+                    'error',
+                    function () {
+                        loadPromise = null;
+                        reject(new Error(text('plotadapterloadfailed')));
+                    },
+                    {once: true}
+                );
                 return;
             }
 
@@ -49,21 +53,29 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
             script.src = url;
             script.async = true;
             script.dataset.jpsPlotlyChartEditor = '1';
-            script.addEventListener('load', function() {
-                script.dataset.loaded = '1';
-                finish();
-            }, {once: true});
-            script.addEventListener('error', function() {
-                loadPromise = null;
-                reject(new Error(text('plotadapterloadurlfailed', url)));
-            }, {once: true});
+            script.addEventListener(
+                'load',
+                function () {
+                    script.dataset.loaded = '1';
+                    finish();
+                },
+                {once: true}
+            );
+            script.addEventListener(
+                'error',
+                function () {
+                    loadPromise = null;
+                    reject(new Error(text('plotadapterloadurlfailed', url)));
+                },
+                {once: true}
+            );
             document.head.appendChild(script);
         });
 
         return loadPromise;
     };
 
-    const open = async function(definition, onApply, editorOptions) {
+    const open = async function (definition, onApply, editorOptions) {
         const editorApi = await loadBundle();
         const overlay = document.createElement('div');
         overlay.className = 'jps-plotly-editor-overlay';
@@ -100,7 +112,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         });
 
         const title = document.createElement('strong');
-        title.textContent = text('plotlyeditortitle', definition && definition.name || '');
+        title.textContent = text('plotlyeditortitle', (definition && definition.name) || '');
 
         const actions = document.createElement('div');
         Object.assign(actions.style, {display: 'flex', gap: '.5rem'});
@@ -123,14 +135,19 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
 
-        let currentFigure = JSON.parse(JSON.stringify(
-            Object.assign({data: [], layout: {}, config: {}, frames: []}, definition.figure || {})
-        ));
-        const mounted = editorApi.mount(host, currentFigure, function(nextFigure) {
-            currentFigure = nextFigure;
-        }, editorOptions || {});
+        let currentFigure = JSON.parse(
+            JSON.stringify(Object.assign({data: [], layout: {}, config: {}, frames: []}, definition.figure || {}))
+        );
+        const mounted = editorApi.mount(
+            host,
+            currentFigure,
+            function (nextFigure) {
+                currentFigure = nextFigure;
+            },
+            editorOptions || {}
+        );
 
-        const close = function() {
+        const close = function () {
             if (mounted && typeof mounted.destroy === 'function') {
                 mounted.destroy();
             }
@@ -138,7 +155,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
             overlay.remove();
         };
 
-        const onKeyDown = function(event) {
+        const onKeyDown = function (event) {
             if (event.key === 'Escape') {
                 event.preventDefault();
                 close();
@@ -147,7 +164,7 @@ define(['qtype_numericaljps/jps/plotlyRuntime'], function(PlotlyRuntime) {
         document.addEventListener('keydown', onKeyDown);
 
         cancel.onclick = close;
-        apply.onclick = function() {
+        apply.onclick = function () {
             if (typeof onApply === 'function') {
                 onApply(currentFigure);
             }

@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 /**
  *  Tests for integer conversion helpers in the math package.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \BuiltinFunctions
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 final class math_base_conversion_test extends \advanced_testcase {
     /**
      * Verify base conversion functions run from JPScript.

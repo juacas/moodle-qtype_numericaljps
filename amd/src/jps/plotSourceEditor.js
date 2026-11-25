@@ -1,10 +1,10 @@
-define([], function() {
+define([], function () {
     'use strict';
 
     const str = (key, params) => M.util.get_string('jpside_plotsrc_' + key, 'qtype_numericaljps', params);
 
-    const isIdStart = c => /[A-Za-z_$]/.test(c || '');
-    const isIdPart = c => /[A-Za-z0-9_$]/.test(c || '');
+    const isIdStart = (c) => /[A-Za-z_$]/.test(c || '');
+    const isIdPart = (c) => /[A-Za-z0-9_$]/.test(c || '');
 
     /**
      * Skip whitespace and comments in JPScript source.
@@ -14,14 +14,24 @@ define([], function() {
      */
     function skipSpace(s, p) {
         while (p < s.length) {
-            if (/\s/.test(s[p])) { p++; continue; }
+            if (/\s/.test(s[p])) {
+                p++;
+                continue;
+            }
             if (s[p] === '/' && s[p + 1] === '/') {
-                p += 2; while (p < s.length && s[p] !== '\n') { p++; }
+                p += 2;
+                while (p < s.length && s[p] !== '\n') {
+                    p++;
+                }
                 continue;
             }
             if (s[p] === '/' && s[p + 1] === '*') {
-                p += 2; while (p < s.length && !(s[p] === '*' && s[p + 1] === '/')) { p++; }
-                p = Math.min(s.length, p + 2); continue;
+                p += 2;
+                while (p < s.length && !(s[p] === '*' && s[p + 1] === '/')) {
+                    p++;
+                }
+                p = Math.min(s.length, p + 2);
+                continue;
             }
             break;
         }
@@ -69,17 +79,39 @@ define([], function() {
         while (p < s.length) {
             const c = s[p];
             if (quote) {
-                if (c === '\\') { p += 2; continue; }
-                if (c === quote) { quote = null; }
-                p++; continue;
+                if (c === '\\') {
+                    p += 2;
+                    continue;
+                }
+                if (c === quote) {
+                    quote = null;
+                }
+                p++;
+                continue;
             }
-            if (c === '"' || c === "'") { quote = c; p++; continue; }
-            if (c === '(' || c === '[' || c === '{') { stack.push(c); p++; continue; }
+            if (c === '"' || c === "'") {
+                quote = c;
+                p++;
+                continue;
+            }
+            if (c === '(' || c === '[' || c === '{') {
+                stack.push(c);
+                p++;
+                continue;
+            }
             if (c === ')' || c === ']' || c === '}') {
-                if (stack.length) { stack.pop(); p++; continue; }
-                if (endChars.indexOf(c) !== -1) { break; }
+                if (stack.length) {
+                    stack.pop();
+                    p++;
+                    continue;
+                }
+                if (endChars.indexOf(c) !== -1) {
+                    break;
+                }
             }
-            if (!stack.length && endChars.indexOf(c) !== -1) { break; }
+            if (!stack.length && endChars.indexOf(c) !== -1) {
+                break;
+            }
             p++;
         }
         return {raw: s.slice(start, p).trim(), end: p};
@@ -93,20 +125,29 @@ define([], function() {
         this.text = text;
         this.pos = 0;
     }
-    Parser.prototype.skip = function() { this.pos = skipSpace(this.text, this.pos); };
-    Parser.prototype.value = function(endChars) {
+    Parser.prototype.skip = function () {
+        this.pos = skipSpace(this.text, this.pos);
+    };
+    Parser.prototype.value = function (endChars) {
         this.skip();
         const start = this.pos;
         const c = this.text[this.pos];
-        if (c === '{') { return this.object(); }
-        if (c === '[') { return this.array(); }
+        if (c === '{') {
+            return this.object();
+        }
+        if (c === '[') {
+            return this.array();
+        }
         if (c === '"' || c === "'") {
-            const r = readString(this.text, this.pos); this.pos = r.end;
+            const r = readString(this.text, this.pos);
+            this.pos = r.end;
             return {type: 'literal', value: r.value, raw: r.raw, start: start, end: this.pos};
         }
         const ex = readExpression(this.text, this.pos, endChars || ',]}');
         this.pos = ex.end;
-        if (!ex.raw) { throw new Error(str('emptyvalue')); }
+        if (!ex.raw) {
+            throw new Error(str('emptyvalue'));
+        }
         if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(ex.raw)) {
             return {type: 'literal', value: Number(ex.raw), raw: ex.raw, start: start, end: this.pos};
         }
@@ -118,50 +159,73 @@ define([], function() {
         }
         return {type: 'expression', raw: ex.raw, start: start, end: this.pos};
     };
-    Parser.prototype.key = function() {
+    Parser.prototype.key = function () {
         this.skip();
         const start = this.pos;
         const c = this.text[this.pos];
         if (c === '"' || c === "'") {
-            const r = readString(this.text, this.pos); this.pos = r.end;
+            const r = readString(this.text, this.pos);
+            this.pos = r.end;
             return {key: r.value, raw: r.raw};
         }
-        if (!isIdStart(c)) { throw new Error(str('invalidkey', this.pos)); }
+        if (!isIdStart(c)) {
+            throw new Error(str('invalidkey', this.pos));
+        }
         this.pos++;
-        while (isIdPart(this.text[this.pos])) { this.pos++; }
+        while (isIdPart(this.text[this.pos])) {
+            this.pos++;
+        }
         const raw = this.text.slice(start, this.pos);
         return {key: raw, raw: raw};
     };
-    Parser.prototype.object = function() {
+    Parser.prototype.object = function () {
         const start = this.pos++;
         const entries = [];
         this.skip();
         while (this.pos < this.text.length && this.text[this.pos] !== '}') {
             const k = this.key();
             this.skip();
-            if (this.text[this.pos] !== ':') { throw new Error(str('expectcolon', k.key)); }
+            if (this.text[this.pos] !== ':') {
+                throw new Error(str('expectcolon', k.key));
+            }
             this.pos++;
             const node = this.value(',}');
             entries.push({key: k.key, rawKey: k.raw, node: node});
             this.skip();
-            if (this.text[this.pos] === ',') { this.pos++; this.skip(); continue; }
-            if (this.text[this.pos] !== '}') { throw new Error(str('expectobjectcomma')); }
+            if (this.text[this.pos] === ',') {
+                this.pos++;
+                this.skip();
+                continue;
+            }
+            if (this.text[this.pos] !== '}') {
+                throw new Error(str('expectobjectcomma'));
+            }
         }
-        if (this.text[this.pos] !== '}') { throw new Error(str('unterminatedobject')); }
+        if (this.text[this.pos] !== '}') {
+            throw new Error(str('unterminatedobject'));
+        }
         this.pos++;
         return {type: 'object', entries: entries, start: start, end: this.pos};
     };
-    Parser.prototype.array = function() {
+    Parser.prototype.array = function () {
         const start = this.pos++;
         const items = [];
         this.skip();
         while (this.pos < this.text.length && this.text[this.pos] !== ']') {
             items.push(this.value(',]'));
             this.skip();
-            if (this.text[this.pos] === ',') { this.pos++; this.skip(); continue; }
-            if (this.text[this.pos] !== ']') { throw new Error(str('expectarraycomma')); }
+            if (this.text[this.pos] === ',') {
+                this.pos++;
+                this.skip();
+                continue;
+            }
+            if (this.text[this.pos] !== ']') {
+                throw new Error(str('expectarraycomma'));
+            }
         }
-        if (this.text[this.pos] !== ']') { throw new Error(str('unterminatedarray')); }
+        if (this.text[this.pos] !== ']') {
+            throw new Error(str('unterminatedarray'));
+        }
         this.pos++;
         return {type: 'array', items: items, start: start, end: this.pos};
     };
@@ -174,7 +238,9 @@ define([], function() {
     function parseObject(text) {
         const p = new Parser(text);
         const node = p.value();
-        if (!node || node.type !== 'object') { throw new Error(str('objectrequired')); }
+        if (!node || node.type !== 'object') {
+            throw new Error(str('objectrequired'));
+        }
         return node;
     }
 
@@ -185,16 +251,25 @@ define([], function() {
      * @returns {boolean} Whether the values are equal.
      */
     function deepEqual(a, b) {
-        if (a === b) { return true; }
-        if (typeof a !== typeof b || a === null || b === null) { return false; }
+        if (a === b) {
+            return true;
+        }
+        if (typeof a !== typeof b || a === null || b === null) {
+            return false;
+        }
         if (Array.isArray(a)) {
-            if (!Array.isArray(b) || a.length !== b.length) { return false; }
+            if (!Array.isArray(b) || a.length !== b.length) {
+                return false;
+            }
             return a.every((v, i) => deepEqual(v, b[i]));
         }
         if (typeof a === 'object') {
-            const ak = Object.keys(a); const bk = Object.keys(b);
-            if (ak.length !== bk.length) { return false; }
-            return ak.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+            const ak = Object.keys(a);
+            const bk = Object.keys(b);
+            if (ak.length !== bk.length) {
+                return false;
+            }
+            return ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
         }
         return false;
     }
@@ -204,7 +279,9 @@ define([], function() {
      * @param {number} level Indentation level.
      * @returns {string} Spaces to insert.
      */
-    function indent(level) { return '    '.repeat(level); }
+    function indent(level) {
+        return '    '.repeat(level);
+    }
 
     /**
      * Preserve an existing object key spelling when possible.
@@ -229,15 +306,29 @@ define([], function() {
      */
     function plain(value, level) {
         if (Array.isArray(value)) {
-            if (!value.length) { return '[]'; }
-            return '[\n' + value.map(v => indent(level + 1) + plain(v, level + 1)).join(',\n') + '\n' + indent(level) + ']';
+            if (!value.length) {
+                return '[]';
+            }
+            return (
+                '[\n' +
+                value.map((v) => indent(level + 1) + plain(v, level + 1)).join(',\n') +
+                '\n' +
+                indent(level) +
+                ']'
+            );
         }
         if (value && typeof value === 'object') {
             const keys = Object.keys(value);
-            if (!keys.length) { return '{}'; }
-            return '{\n' + keys.map(k =>
-                indent(level + 1) + keyText(k) + ': ' + plain(value[k], level + 1)
-            ).join(',\n') + '\n' + indent(level) + '}';
+            if (!keys.length) {
+                return '{}';
+            }
+            return (
+                '{\n' +
+                keys.map((k) => indent(level + 1) + keyText(k) + ': ' + plain(value[k], level + 1)).join(',\n') +
+                '\n' +
+                indent(level) +
+                '}'
+            );
         }
         return JSON.stringify(value);
     }
@@ -259,33 +350,80 @@ define([], function() {
             return rawOverrides[path];
         }
         if (node && deepEqual(originalResolved, edited)) {
-            if (node.type === 'expression' || node.type === 'literal') { return node.raw; }
+            if (node.type === 'expression' || node.type === 'literal') {
+                return node.raw;
+            }
         }
-        if (!node) { return plain(edited, level); }
-        if (node.type === 'expression') { return plain(edited, level); }
-        if (node.type === 'literal') { return plain(edited, level); }
+        if (!node) {
+            return plain(edited, level);
+        }
+        if (node.type === 'expression') {
+            return plain(edited, level);
+        }
+        if (node.type === 'literal') {
+            return plain(edited, level);
+        }
         if (node.type === 'array') {
-            if (!Array.isArray(edited)) { return plain(edited, level); }
-            if (!edited.length) { return '[]'; }
-            return '[\n' + edited.map((v, i) => {
-                const previous = Array.isArray(originalResolved) ? originalResolved[i] : undefined;
-                return indent(level + 1) + serialize(node.items[i], previous, v, level + 1,
-                    path + '[' + i + ']', rawOverrides);
-            }).join(',\n') + '\n' + indent(level) + ']';
+            if (!Array.isArray(edited)) {
+                return plain(edited, level);
+            }
+            if (!edited.length) {
+                return '[]';
+            }
+            return (
+                '[\n' +
+                edited
+                    .map((v, i) => {
+                        const previous = Array.isArray(originalResolved) ? originalResolved[i] : undefined;
+                        return (
+                            indent(level + 1) +
+                            serialize(node.items[i], previous, v, level + 1, path + '[' + i + ']', rawOverrides)
+                        );
+                    })
+                    .join(',\n') +
+                '\n' +
+                indent(level) +
+                ']'
+            );
         }
         if (node.type === 'object') {
-            if (!edited || typeof edited !== 'object' || Array.isArray(edited)) { return plain(edited, level); }
+            if (!edited || typeof edited !== 'object' || Array.isArray(edited)) {
+                return plain(edited, level);
+            }
             const byKey = {};
-            node.entries.forEach(e => { byKey[e.key] = e; });
+            node.entries.forEach((e) => {
+                byKey[e.key] = e;
+            });
             const keys = Object.keys(edited);
-            if (!keys.length) { return '{}'; }
-            return '{\n' + keys.map(k => {
-                const e = byKey[k];
-                const oldValue = originalResolved && typeof originalResolved === 'object' ? originalResolved[k] : undefined;
-                return indent(level + 1) + keyText(k, e && e.rawKey) + ': ' +
-                    serialize(e && e.node, oldValue, edited[k], level + 1,
-                        path ? path + '.' + k : k, rawOverrides);
-            }).join(',\n') + '\n' + indent(level) + '}';
+            if (!keys.length) {
+                return '{}';
+            }
+            return (
+                '{\n' +
+                keys
+                    .map((k) => {
+                        const e = byKey[k];
+                        const oldValue =
+                            originalResolved && typeof originalResolved === 'object' ? originalResolved[k] : undefined;
+                        return (
+                            indent(level + 1) +
+                            keyText(k, e && e.rawKey) +
+                            ': ' +
+                            serialize(
+                                e && e.node,
+                                oldValue,
+                                edited[k],
+                                level + 1,
+                                path ? path + '.' + k : k,
+                                rawOverrides
+                            )
+                        );
+                    })
+                    .join(',\n') +
+                '\n' +
+                indent(level) +
+                '}'
+            );
         }
         return plain(edited, level);
     }
@@ -299,24 +437,44 @@ define([], function() {
      * @returns {number} Closing bracket offset, or -1.
      */
     function findMatching(s, start, open, close) {
-        let depth = 0; let quote = null;
+        let depth = 0;
+        let quote = null;
         for (let p = start; p < s.length; p++) {
             const c = s[p];
             if (quote) {
-                if (c === '\\') { p++; continue; }
-                if (c === quote) { quote = null; }
+                if (c === '\\') {
+                    p++;
+                    continue;
+                }
+                if (c === quote) {
+                    quote = null;
+                }
                 continue;
             }
-            if (c === '"' || c === "'") { quote = c; continue; }
-            if (c === '/' && s[p + 1] === '/') { while (p < s.length && s[p] !== '\n') { p++; } continue; }
+            if (c === '"' || c === "'") {
+                quote = c;
+                continue;
+            }
+            if (c === '/' && s[p + 1] === '/') {
+                while (p < s.length && s[p] !== '\n') {
+                    p++;
+                }
+                continue;
+            }
             if (c === '/' && s[p + 1] === '*') {
                 p += 2;
-                while (p < s.length && !(s[p] === '*' && s[p + 1] === '/')) { p++; }
+                while (p < s.length && !(s[p] === '*' && s[p + 1] === '/')) {
+                    p++;
+                }
                 p++;
                 continue;
             }
-            if (c === open) { depth++; }
-            if (c === close && --depth === 0) { return p; }
+            if (c === open) {
+                depth++;
+            }
+            if (c === close && --depth === 0) {
+                return p;
+            }
         }
         return -1;
     }
@@ -335,24 +493,39 @@ define([], function() {
             }
             if (source[p] === '/' && source[p + 1] === '/') {
                 p += 2;
-                while (p < source.length && source[p] !== '\n') { p++; }
+                while (p < source.length && source[p] !== '\n') {
+                    p++;
+                }
                 continue;
             }
             if (source[p] === '/' && source[p + 1] === '*') {
                 p += 2;
-                while (p < source.length && !(source[p] === '*' && source[p + 1] === '/')) { p++; }
+                while (p < source.length && !(source[p] === '*' && source[p + 1] === '/')) {
+                    p++;
+                }
                 p = Math.min(source.length, p + 2);
                 continue;
             }
-            if (!isIdStart(source[p])) { p++; continue; }
+            if (!isIdStart(source[p])) {
+                p++;
+                continue;
+            }
             const start = p++;
-            while (isIdPart(source[p])) { p++; }
-            if (source.slice(start, p) !== 'plotdefs') { continue; }
+            while (isIdPart(source[p])) {
+                p++;
+            }
+            if (source.slice(start, p) !== 'plotdefs') {
+                continue;
+            }
             let valueStart = skipSpace(source, p);
-            if (source[valueStart] !== '=' || source[valueStart + 1] === '=') { continue; }
+            if (source[valueStart] !== '=' || source[valueStart + 1] === '=') {
+                continue;
+            }
             valueStart = skipSpace(source, valueStart + 1);
             const open = source[valueStart];
-            if (open !== '[' && open !== '{') { continue; }
+            if (open !== '[' && open !== '{') {
+                continue;
+            }
             const end = findMatching(source, valueStart, open, open === '[' ? ']' : '}');
             if (end !== -1) {
                 found = {start: valueStart, end: end, kind: open === '[' ? 'array' : 'object'};
@@ -379,9 +552,14 @@ define([], function() {
      * @returns {string|null} Plot name when it can be resolved.
      */
     function resolveName(node, variables) {
-        if (node.type === 'literal' && typeof node.value === 'string') { return node.value; }
-        if (node.type !== 'expression' || !variables ||
-                !/^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/.test(node.raw)) {
+        if (node.type === 'literal' && typeof node.value === 'string') {
+            return node.value;
+        }
+        if (
+            node.type !== 'expression' ||
+            !variables ||
+            !/^[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*$/.test(node.raw)
+        ) {
             return null;
         }
         let value = variables;
@@ -402,41 +580,68 @@ define([], function() {
      */
     function locateItems(source, variables) {
         const arr = locateCollection(source);
-        if (!arr) { return []; }
+        if (!arr) {
+            return [];
+        }
         const out = [];
         if (arr.kind === 'object') {
             try {
                 const ast = parseObject(source.slice(arr.start, arr.end + 1));
-                ast.entries.forEach(entry => {
-                    if (entry.node.type !== 'object') { return; }
+                ast.entries.forEach((entry) => {
+                    if (entry.node.type !== 'object') {
+                        return;
+                    }
                     const start = arr.start + entry.node.start;
                     const end = arr.start + entry.node.end;
-                    const engine = entry.node.entries.find(value => value.key === 'engine');
-                    out.push({start, end, text: source.slice(start, end), name: entry.key, key: entry.key,
-                        engine: engine && engine.node.type === 'literal' && typeof engine.node.value === 'string' ?
-                            engine.node.value.toLowerCase() : 'mathplot'});
+                    const engine = entry.node.entries.find((value) => value.key === 'engine');
+                    out.push({
+                        start,
+                        end,
+                        text: source.slice(start, end),
+                        name: entry.key,
+                        key: entry.key,
+                        engine:
+                            engine && engine.node.type === 'literal' && typeof engine.node.value === 'string'
+                                ? engine.node.value.toLowerCase()
+                                : 'mathplot'
+                    });
                 });
-            } catch (ignore) {}
+            } catch (ignore) {
+                // Ignore a malformed legacy entry and continue scanning.
+            }
             return out;
         }
         let p = arr.start + 1;
         while (p < arr.end) {
             p = skipSpace(source, p);
-            if (source[p] === ',') { p++; continue; }
-            if (source[p] !== '{') { p++; continue; }
+            if (source[p] === ',') {
+                p++;
+                continue;
+            }
+            if (source[p] !== '{') {
+                p++;
+                continue;
+            }
             const end = findMatching(source, p, '{', '}');
-            if (end === -1 || end > arr.end) { break; }
+            if (end === -1 || end > arr.end) {
+                break;
+            }
             const text = source.slice(p, end + 1);
-            let name = null; let engine = 'mathplot';
+            let name = null;
+            let engine = 'mathplot';
             try {
                 const ast = parseObject(text);
-                ast.entries.forEach(e => {
-                    if (e.key === 'name') { name = resolveName(e.node, variables); }
+                ast.entries.forEach((e) => {
+                    if (e.key === 'name') {
+                        name = resolveName(e.node, variables);
+                    }
                     if (e.key === 'engine' && e.node.type === 'literal' && typeof e.node.value === 'string') {
                         engine = e.node.value.toLowerCase();
                     }
                 });
-            } catch (ignore) {}
+            } catch (ignore) {
+                // Ignore a malformed legacy entry and continue scanning.
+            }
             out.push({start: p, end: end + 1, text: text, name: name, engine: engine});
             p = end + 1;
         }
@@ -453,17 +658,24 @@ define([], function() {
      */
     function locatePlot(source, name, index, variables) {
         const items = locateItems(source, variables);
-        if (Number.isInteger(index) && items[index] &&
-                (!name || items[index].name === name || items[index].name === null)) {
+        if (
+            Number.isInteger(index) &&
+            items[index] &&
+            (!name || items[index].name === name || items[index].name === null)
+        ) {
             return items[index];
         }
         if (Number.isInteger(index)) {
             throw new Error(str('notfoundposition'));
         }
         if (name) {
-            const matches = items.filter(i => i.name === name);
-            if (matches.length === 1) { return matches[0]; }
-            if (matches.length > 1) { throw new Error(str('duplicate', name)); }
+            const matches = items.filter((i) => i.name === name);
+            if (matches.length === 1) {
+                return matches[0];
+            }
+            if (matches.length > 1) {
+                throw new Error(str('duplicate', name));
+            }
         }
         throw new Error(str('notfound'));
     }
@@ -491,9 +703,16 @@ define([], function() {
      * @returns {string} Available name.
      */
     function uniqueName(source, prefix) {
-        const names = new Set(locateItems(source).map(i => i.name).filter(Boolean));
-        let n = prefix; let i = 1;
-        while (names.has(n)) { n = prefix + '-' + (++i); }
+        const names = new Set(
+            locateItems(source)
+                .map((i) => i.name)
+                .filter(Boolean)
+        );
+        let n = prefix;
+        let i = 1;
+        while (names.has(n)) {
+            n = prefix + '-' + ++i;
+        }
         return n;
     }
 
@@ -505,23 +724,31 @@ define([], function() {
      */
     function template(engine, name) {
         if (engine === 'plotly') {
-            return '{\n' +
-                '    name: ' + JSON.stringify(name) + ',\n' +
+            return (
+                '{\n' +
+                '    name: ' +
+                JSON.stringify(name) +
+                ',\n' +
                 '    engine: "plotly",\n' +
                 '    figure: {\n' +
                 '        data: [{type: "scatter", mode: "lines+markers", x: [0, 1, 2, 3], y: [0, 1, 4, 9]}],\n' +
                 '        layout: {title: {text: "New Plotly chart"}},\n' +
                 '        config: {responsive: true, displaylogo: false}\n' +
                 '    }\n' +
-                '}';
+                '}'
+            );
         }
-        return '{\n' +
-            '    name: ' + JSON.stringify(name) + ',\n' +
+        return (
+            '{\n' +
+            '    name: ' +
+            JSON.stringify(name) +
+            ',\n' +
             '    width: "auto",\n' +
             '    height: 300,\n' +
             '    autoScale: true,\n' +
             '    samples: [{x_data: [0, 1, 2, 3], y_data: [0, 1, 4, 9], style: {shape: "segment", color: "blue"}}]\n' +
-            '}';
+            '}'
+        );
     }
 
     /**
@@ -538,14 +765,23 @@ define([], function() {
         const arr = locateArray(source);
         if (!arr) {
             const sep = source && !source.endsWith('\n') ? '\n\n' : '';
-            const definition = def.split('\n').map(l => '    ' + l).join('\n');
+            const definition = def
+                .split('\n')
+                .map((l) => '    ' + l)
+                .join('\n');
             return {source: source + sep + 'plotdefs = [\n' + definition + '\n];\n', name: name};
         }
         const items = locateItems(source);
         const beforeClose = source.slice(arr.start + 1, arr.end);
         const hasTrailingComma = /,\s*$/.test(beforeClose);
         const prefix = items.length && !hasTrailingComma ? ',\n' : '\n';
-        const insertion = prefix + def.split('\n').map(l => '    ' + l).join('\n') + '\n';
+        const insertion =
+            prefix +
+            def
+                .split('\n')
+                .map((l) => '    ' + l)
+                .join('\n') +
+            '\n';
         return {source: source.slice(0, arr.end) + insertion + source.slice(arr.end), name: name};
     }
 

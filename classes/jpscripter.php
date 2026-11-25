@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
+
 defined('MOODLE_INTERNAL') || die();
 global $CFG;
 // Carga la clase como librería.

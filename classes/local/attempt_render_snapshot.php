@@ -26,7 +26,6 @@ namespace qtype_numericaljps\local;
 
 use qtype_numericaljps\jpscontext;
 
-
 /**
  * Immutable render state for one JPScript attempt.
  *

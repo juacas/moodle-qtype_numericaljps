@@ -20,7 +20,9 @@ defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
+require_once($CFG->libdir . '/adminlib.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptExecutionControl::class)]
 /**
  *  Execution limits for JPScript.
  *
@@ -31,7 +33,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \JPScriptExecutionControl
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptExecutionControl::class)]
 final class execution_control_test extends \advanced_testcase {
     /**
      * Verify step limit is reported by API.

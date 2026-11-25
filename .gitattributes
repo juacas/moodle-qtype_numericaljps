@@ -4,6 +4,9 @@
 /.gitignore export-ignore
 /devtools/** export-ignore
 /charteditor/** export-ignore
+/tools/** export-ignore
+/.eslintrc export-ignore
+/.prettierrc.json export-ignore
 /node_modules/** export-ignore
 *.js.map export-ignore
 *.css.map export-ignore

@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
 /**
  *  Registration and dispatch guarantees for modular JPScript packages.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \JPScriptFunctionRegistry
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
 final class function_registry_test extends \advanced_testcase {
     /**
      * Create a test package with one documented string function.

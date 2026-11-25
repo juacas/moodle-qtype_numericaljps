@@ -22,6 +22,7 @@ global $CFG;
 require_once($CFG->dirroot . '/question/engine/upgrade/tests/helper.php');
 
 
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *
  * Testing the upgrade of numericaljps question attempts.
@@ -32,7 +33,6 @@ require_once($CFG->dirroot . '/question/engine/upgrade/tests/helper.php');
  *
  * @coversNothing
  */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class upgrade_old_attempt_data_test extends \question_attempt_upgrader_test_base {
     /**
      * Verify numericaljps deferredfeedback history620.

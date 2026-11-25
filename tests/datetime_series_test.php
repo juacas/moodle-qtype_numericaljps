@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 /**
  *  ISO 8601 values parsed from attached time series and passed to plots.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \BuiltinFunctions
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 final class datetime_series_test extends \basic_testcase {
     /**
      * Verify parse times loads CSV strings with PHP formats and timezones.
@@ -69,12 +69,11 @@ final class datetime_series_test extends \basic_testcase {
      * Its assertions protect against time zones, PHP formats or invalid values producing unstable timestamps.
      */
     public function test_parse_times_rejects_invalid_dates_and_non_text_values(): void {
-        foreach (
-            [
+        $cases = [
             ['script' => 'times = data.parseTimes(["2026-02-30"], "Y-m-d");', 'message' => 'Fecha no válida'],
             ['script' => 'times = data.parseTimes([20260101], "Ymd");', 'message' => 'espera texto'],
-            ] as $case
-        ) {
+        ];
+        foreach ($cases as $case) {
             $result = (new \JPScripterInterpreter($case['script']))->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $case['script']);
             $this->assertStringContainsString($case['message'], $result->error, $case['script']);

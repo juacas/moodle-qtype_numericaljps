@@ -27,6 +27,7 @@ namespace qtype_numericaljps;
 
 use qtype_numericaljps_answer_processor;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
 /**
  * Unit test for the numericaljps questions answers processor.
  *
@@ -36,7 +37,6 @@ use qtype_numericaljps_answer_processor;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \qtype_numericaljps_answer_processor
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
 final class answerprocessor_test extends \advanced_testcase {
     /**
      * Test setup.
@@ -57,6 +57,7 @@ final class answerprocessor_test extends \advanced_testcase {
      *
      * @param array $expected Expected normalized response components.
      * @param mixed $args Raw response and parsing options supplied by the provider.
+     * @dataProvider parse_response_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('parse_response_provider')]
     public function test_parse_response(array $expected, $args): void {
@@ -165,6 +166,7 @@ final class answerprocessor_test extends \advanced_testcase {
      * @param string|null $expectedunit
      * @param float|int|null $expectedmultiplier
      * @param string|null $input
+     * @dataProvider apply_units_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('apply_units_provider')]
     public function test_apply_units(
@@ -239,6 +241,7 @@ final class answerprocessor_test extends \advanced_testcase {
      * @param float|int|null $expectedmultiplier
      * @param string|null $input
      * @param string $units
+     * @dataProvider apply_units_provider_with_units
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('apply_units_provider_with_units')]
     public function test_apply_units_with_unit(
@@ -295,6 +298,7 @@ final class answerprocessor_test extends \advanced_testcase {
      *
      * @param array $expected
      * @param string $params
+     * @dataProvider euro_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('euro_provider')]
     public function test_euro_style(array $expected, string $params): void {
@@ -323,6 +327,7 @@ final class answerprocessor_test extends \advanced_testcase {
      *
      * @param array $expected
      * @param string $params
+     * @dataProvider percent_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('percent_provider')]
     public function test_percent(array $expected, string $params): void {
@@ -353,6 +358,7 @@ final class answerprocessor_test extends \advanced_testcase {
      *
      * @param array $expected Expected `[numeric text, unit text, multiplier]` tuple.
      * @param string $params Raw response entered by the student.
+     * @dataProvider currency_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('currency_provider')]
     public function test_currency(array $expected, string $params): void {

@@ -24,7 +24,6 @@
 
 namespace qtype_numericaljps\admin;
 
-
 /**
  * Describes the positive integer setting.
  *

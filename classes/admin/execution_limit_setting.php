@@ -24,7 +24,6 @@
 
 namespace qtype_numericaljps\admin;
 
-
 /**
  * Describes the execution limit setting.
  *

@@ -1,0 +1,79 @@
+{
+    // Moodle supplies the base rules. These narrow exceptions cover existing
+    // non-formatting patterns; whitespace and layout rules remain enabled.
+    "overrides": [
+        {
+            "files": ["amd/src/**/*.js"],
+            // Prettier's function spacing is checked by the pinned formatter in CI.
+            "rules": {"space-before-function-paren": "off"}
+        },
+        {
+            "files": [
+                "amd/src/jps/jpscontext.js",
+                "amd/src/jps/jpscriptEditor.js",
+                "amd/src/jps/jpscriptIDE.js",
+                "amd/src/jps/mathPlotEditor.js",
+                "amd/src/jps/monacoLoader.js",
+                "amd/src/jps/plotCodeController.js",
+                "amd/src/jps/split-amd.js"
+            ],
+            // Serialized context keys and third-party API names are fixed contracts.
+            "rules": {"camelcase": "off"}
+        },
+        {
+            "files": [
+                "amd/src/jps/iframePlotEditor.js",
+                "amd/src/jps/jpscontext.js",
+                "amd/src/jps/jpscriptEditor.js",
+                "amd/src/jps/jpscriptFormatter.js",
+                "amd/src/jps/jpscriptIDE.js",
+                "amd/src/jps/mathPlotEditor.js",
+                "amd/src/jps/mathPlotWidgetLegacy.js",
+                "amd/src/jps/plotCodeController.js"
+            ],
+            "rules": {"no-nested-ternary": "off"}
+        },
+        {
+            "files": [
+                "amd/src/jps/dataFileManager.js",
+                "amd/src/jps/jpscriptEditor.js",
+                "amd/src/jps/jpscriptFormatter.js",
+                "amd/src/jps/jpscriptIDE.js",
+                "amd/src/jps/jpscriptValidation.js",
+                "amd/src/jps/mathPlotEditor.js",
+                "amd/src/jps/mathPlotWidgetLegacy.js",
+                "amd/src/jps/plotCodeController.js",
+                "amd/src/jps/plotFunctionScope.js",
+                "amd/src/jps/plotSourceEditor.js"
+            ],
+            // These parsers and renderers have pre-existing branch-heavy functions.
+            "rules": {"complexity": "off"}
+        },
+        {
+            "files": [
+                "amd/src/jps/dataFileManager.js",
+                "amd/src/jps/jpscriptIDE.js",
+                "amd/src/jps/plotCodeController.js"
+            ],
+            "rules": {"no-alert": "off"}
+        },
+        {
+            "files": ["amd/src/jps/jpscontext.js", "amd/src/jps/jpscriptIDE.js"],
+            "rules": {"@babel/new-cap": "off"}
+        },
+        {
+            "files": [
+                "amd/src/jps/dataFileManager.js",
+                "amd/src/jps/jpscriptEditor.js",
+                "amd/src/jps/jpscriptIDE.js",
+                "amd/src/jps/plotCodeController.js",
+                "amd/src/jps/plotFullscreen.js"
+            ],
+            "rules": {"no-empty-function": "off"}
+        },
+        {
+            "files": ["amd/src/jps/jpscriptEditor.js", "amd/src/jps/jpscriptValidation.js"],
+            "rules": {"max-depth": "off"}
+        }
+    ]
+}

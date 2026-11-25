@@ -22,6 +22,7 @@
  * @copyright  2025 onwards Juan Pablo de Castro
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 

@@ -22,6 +22,7 @@ global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/FunctionPackages/LanguageStrings.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
 /**
  *  Tests the function metadata used by IDE autocomplete.
  *
@@ -32,7 +33,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/FunctionPacka
  * @package qtype_numericaljps
  * @covers \JPScriptFunctionRegistry
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
 final class function_help_test extends \advanced_testcase {
     /**
      * Verify help covers available functions.

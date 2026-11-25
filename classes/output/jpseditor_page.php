@@ -16,7 +16,6 @@
 
 namespace qtype_numericaljps\output;
 
-
 use renderable;
 use templatable;
 use renderer_base;

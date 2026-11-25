@@ -18,6 +18,7 @@ namespace qtype_numericaljps;
 
 use qtype_numericaljps\output\jpseditor_page;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\output\jpseditor_page::class)]
 /**
  *  Tests the JSON payload embedded in the JPScript editor page.
  *
@@ -28,7 +29,6 @@ use qtype_numericaljps\output\jpseditor_page;
  * @package qtype_numericaljps
  * @covers \qtype_numericaljps\output\jpseditor_page
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\output\jpseditor_page::class)]
 final class jpseditor_page_test extends \advanced_testcase {
     /**
      * Verify the standalone editor route registers styles before printing the page header and renders its IDE.

@@ -21,6 +21,7 @@
  * @copyright  2021 The Open university
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 namespace qtype_numericaljps\privacy;
 
 use core_privacy\local\metadata\collection;
@@ -36,6 +37,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/questiontype.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\privacy\provider::class)]
 /**
  * Privacy provider tests class.
  *
@@ -44,7 +46,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/questiontype.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \qtype_numericaljps\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\privacy\provider::class)]
 final class provider_test extends \core_privacy\tests\provider_testcase {
     // Include the privacy helper which has assertions on it.
 
@@ -136,6 +137,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      * @param string $name User-preference key to store and export.
      * @param string $value Raw value stored in the database.
      * @param string $expected Human-readable value expected in the privacy export.
+     * @dataProvider user_preference_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('user_preference_provider')]
     public function test_export_user_preferences($name, $value, $expected): void {

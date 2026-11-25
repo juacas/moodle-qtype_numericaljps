@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_numericaljps';
-$plugin->version   = 2026111801;
+$plugin->version   = 2026112600;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->release   = '1.0.0';
 $plugin->maturity  = MATURITY_STABLE;

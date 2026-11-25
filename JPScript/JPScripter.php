@@ -920,10 +920,12 @@ class JPScripter implements JPScriptFunctionContext {
             }
             $this->executioncontrol->assertgeneratedsize($length * $times);
         } else if ($name === 'range') {
-            foreach (
-                ['inicio' => $args[0] ?? 0, 'fin' => $args[1] ?? null,
-                    'paso' => $args[2] ?? null] as $argumentname => $argument
-            ) {
+            $arguments = [
+                'inicio' => $args[0] ?? 0,
+                'fin' => $args[1] ?? null,
+                'paso' => $args[2] ?? null,
+            ];
+            foreach ($arguments as $argumentname => $argument) {
                 if ($argument !== null && (is_array($argument) || is_object($argument) && !$argument instanceof Complex)) {
                     throw new TypeError("range() espera un número escalar para {$argumentname}; se recibió " .
                         get_debug_type($argument) . '.');

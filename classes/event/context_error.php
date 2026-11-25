@@ -24,7 +24,6 @@
 
 namespace qtype_numericaljps\event;
 
-
 /**
  * Describes the context error.
  *

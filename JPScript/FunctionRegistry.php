@@ -176,7 +176,11 @@ final class JPScriptFunctionRegistry {
      */
     private function resolve(array $definition): ?ReflectionFunctionAbstract {
         if (isset($definition['method'])) {
-            $reflection = new ReflectionMethod($definition['method']);
+            $parts = explode('::', $definition['method'], 2);
+            if (count($parts) !== 2) {
+                throw new LogicException("El método {$definition['method']} debe tener el formato Clase::método.");
+            }
+            $reflection = new ReflectionMethod($parts[0], $parts[1]);
             if (!$reflection->isStatic() || !$reflection->isPublic()) {
                 throw new LogicException("El método {$definition['method']} debe ser público y estático.");
             }

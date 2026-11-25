@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
 /**
  *  Tests numeric conversion at the PHP/JPScript boundaries.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \qtype_numericaljps_answer_processor
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
 final class numeric_normalization_test extends \basic_testcase {
     /**
      * Verify nested inputs work in scalar and vector operations.
@@ -170,13 +170,14 @@ final class numeric_normalization_test extends \basic_testcase {
      * Its assertions protect against numeric types being truncated, wrapped inconsistently or accepted when non-real.
      */
     public function test_integer_parameters_reject_nonintegral_values_without_truncation(): void {
-        foreach (
-            ['intdiv(226,15.9)', 'math.intdiv(7,2.5)', 'intdiv(7,1i)', 'intdiv(null,2)',
-                'str.repeat("x",2.9)', 'str.substr("abc",1.5)', 'str.number_format(1,1.5)',
-                'str.chunk_split("abc",1.5)', 'round(1.23,1.5)', 'seedRandom(1.5)',
-                'math.toBaseString(2.5,2)', 'math.toBaseString(2,2.5)', 'math.toBaseString(2,2,1.5)',
-                'math.parseBaseInt("10",2.5)', 'bp(1.5)'] as $expression
-        ) {
+        $cases = [
+            'intdiv(226,15.9)', 'math.intdiv(7,2.5)', 'intdiv(7,1i)', 'intdiv(null,2)',
+            'str.repeat("x",2.9)', 'str.substr("abc",1.5)', 'str.number_format(1,1.5)',
+            'str.chunk_split("abc",1.5)', 'round(1.23,1.5)', 'seedRandom(1.5)',
+            'math.toBaseString(2.5,2)', 'math.toBaseString(2,2.5)', 'math.toBaseString(2,2,1.5)',
+            'math.parseBaseInt("10",2.5)', 'bp(1.5)',
+        ];
+        foreach ($cases as $expression) {
             $result = (new \JPScripterInterpreter('value = ' . $expression . ';'))
                 ->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $expression);

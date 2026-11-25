@@ -26,6 +26,14 @@ defined('MOODLE_INTERNAL') || die();
 
 $observers = [
     [
+        'eventname' => \mod_quiz\event\attempt_started::class,
+        'callback' => \qtype_numericaljps\local\attempt_initializer::class . '::quiz_attempt_saved',
+    ],
+    [
+        'eventname' => \mod_quiz\event\attempt_preview_started::class,
+        'callback' => \qtype_numericaljps\local\attempt_initializer::class . '::quiz_attempt_saved',
+    ],
+    [
         'eventname' => \mod_quiz\event\attempt_question_restarted::class,
         'callback' => \qtype_numericaljps\local\attempt_initializer::class . '::question_restarted',
     ],

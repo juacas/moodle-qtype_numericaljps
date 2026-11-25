@@ -16,6 +16,7 @@
 
 namespace qtype_numericaljps;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\plotbindings::class)]
 /**
  *
  * Tests for plot definition extraction and embedding.
@@ -26,7 +27,6 @@ namespace qtype_numericaljps;
  *
  * @covers \qtype_numericaljps\plotbindings
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\plotbindings::class)]
 final class plotdefs_test extends \advanced_testcase {
     /**
      * Verify persistent plots round trip and bind to final vars.

@@ -1,5 +1,5 @@
 /** Render a web page as an external URL plot. */
-define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
+define(['qtype_numericaljps/jps/plotFullscreen'], function (PlotFullscreen) {
     'use strict';
 
     const allowedProtocols = ['http:', 'https:'];
@@ -10,7 +10,7 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
      * @param {Object} definition Plot definition.
      */
     function aspectRatioFor(definition) {
-        const value = String(definition && definition['aspect-ratio'] || '16:9').trim();
+        const value = String((definition && definition['aspect-ratio']) || '16:9').trim();
         const match = value.match(/^([0-9]+(?:\.[0-9]+)?)\s*[:/]\s*([0-9]+(?:\.[0-9]+)?)$/);
         if (!match || Number(match[1]) <= 0 || Number(match[2]) <= 0) {
             throw new Error(text('iframeratioinvalid'));
@@ -40,10 +40,14 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         if (!params || typeof params !== 'object' || (Array.isArray(params) && params.length > 0)) {
             throw new Error(text('iframeparamsobject'));
         }
-        Object.keys(params).forEach(key => {
-            if (!key.trim()) { throw new Error(text('iframeparamname')); }
+        Object.keys(params).forEach((key) => {
+            if (!key.trim()) {
+                throw new Error(text('iframeparamname'));
+            }
             const value = params[key];
-            if (value === null || value === undefined) { return; }
+            if (value === null || value === undefined) {
+                return;
+            }
             url.searchParams.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
         });
         return url.href;
@@ -62,8 +66,12 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         const wrapper = document.createElement('div');
         wrapper.className = 'jps-iframe-plot-wrapper';
         Object.assign(wrapper.style, {
-            position: 'relative', width: '100%', height: 'auto', aspectRatio: aspectRatio.css,
-            background: '#fff', margin: '0 auto'
+            position: 'relative',
+            width: '100%',
+            height: 'auto',
+            aspectRatio: aspectRatio.css,
+            background: '#fff',
+            margin: '0 auto'
         });
         const iframe = document.createElement('iframe');
         iframe.className = 'jps-iframe-plot';
@@ -78,17 +86,27 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         wrapper.appendChild(iframe);
         container.style.height = 'auto';
         container.replaceChildren(wrapper);
-        const fit = expanded => {
+        const fit = (expanded) => {
             if (expanded) {
                 Object.assign(iframe.style, {
-                    position: 'absolute', inset: '0', left: '0', top: '0', transform: '',
-                    width: '100%', height: '100%'
+                    position: 'absolute',
+                    inset: '0',
+                    left: '0',
+                    top: '0',
+                    transform: '',
+                    width: '100%',
+                    height: '100%'
                 });
                 return;
             }
             Object.assign(iframe.style, {
-                position: 'absolute', inset: '0', left: '0', top: '0', transform: '',
-                width: '100%', height: '100%'
+                position: 'absolute',
+                inset: '0',
+                left: '0',
+                top: '0',
+                transform: '',
+                width: '100%',
+                height: '100%'
             });
             wrapper.style.width = '100%';
             wrapper.style.height = 'auto';
@@ -98,8 +116,10 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         const handle = {
             engine: 'iframe',
             instance: iframe,
-            destroy: function() {
-                if (instances.get(container) !== handle) { return; }
+            destroy: function () {
+                if (instances.get(container) !== handle) {
+                    return;
+                }
                 PlotFullscreen.destroy(wrapper);
                 wrapper.remove();
                 instances.delete(container);
@@ -116,8 +136,11 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
      */
     function destroy(container) {
         const current = instances.get(container);
-        if (current) { current.destroy(); }
-        else { container.replaceChildren(); }
+        if (current) {
+            current.destroy();
+        } else {
+            container.replaceChildren();
+        }
     }
 
     return {render: render, urlFor: urlFor, aspectRatioFor: aspectRatioFor, destroy: destroy};

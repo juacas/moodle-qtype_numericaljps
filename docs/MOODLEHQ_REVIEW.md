@@ -172,12 +172,20 @@ cuando se publique una versión estable que incorpore el sanitizador corregido.
 
 Se aplicó PHPCBF al PHP de ambos plugins y se corrigieron las reglas que no
 podía arreglar automáticamente. Los tests ahora declaran cobertura mediante
-atributos PHPUnit, compatibles con la versión usada por Moodle. Los pocos
+atributos PHPUnit y anotaciones PHPDoc: PHPUnit 9 y el CodeChecker de Moodle
+4.5 leen las anotaciones, mientras que PHPUnit 11 conserva los atributos.
+Los pocos
 `phpcs` ignorados documentan las clases relacionadas que Moodle carga juntas
 desde archivos convencionales del tipo de pregunta.
 
 **Estado:** corregido. `moodle-plugin-ci phpcs --max-warnings 0` termina con
 código 0 para NumericalJPS y MAJPScript.
+
+El workflow de NumericalJPS fija `moodlehq/moodle-plugin-ci` en `4.5.13`.
+Para repetir el mismo CodeChecker localmente, instale esa versión y ejecute
+`moodle-plugin-ci phpcs --max-warnings 0 .` desde el directorio del plugin.
+Las versiones anteriores de Plugin CI usan otras reglas de PHPCS y pueden
+dar un resultado distinto sobre el mismo código.
 
 ### M05-A. Auditoría de cadenas de interfaz
 

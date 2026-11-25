@@ -24,6 +24,7 @@ global $CFG;
 require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer::class)]
 /**
  *
  * Unit tests for the numericaljps question definition class.
@@ -35,7 +36,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
  *
  * @covers \qtype_numericaljps_answer
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer::class)]
 final class answer_test extends \advanced_testcase {
     /**
      * Verify within tolerance nominal.

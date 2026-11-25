@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps\output;
+
 use plugin_renderer_base;
 
 /**

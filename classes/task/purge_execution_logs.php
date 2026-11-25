@@ -24,7 +24,6 @@
 
 namespace qtype_numericaljps\task;
 
-
 /**
  * Describes the purge execution logs.
  *

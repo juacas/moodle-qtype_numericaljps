@@ -1,24 +1,24 @@
-define([], function() {
+define([], function () {
     'use strict';
 
     const DEFAULT_ENGINE = 'mathplot';
     const renderers = {};
 
-    const normalizeEngine = function(definition) {
+    const normalizeEngine = function (definition) {
         if (!definition || !definition.engine) {
             return DEFAULT_ENGINE;
         }
         return String(definition.engine).toLowerCase();
     };
 
-    const registerRenderer = function(engine, renderer) {
+    const registerRenderer = function (engine, renderer) {
         if (!engine || !renderer || typeof renderer.render !== 'function') {
             throw new Error('Invalid plot renderer registration.');
         }
         renderers[String(engine).toLowerCase()] = renderer;
     };
 
-    const loadBuiltinRenderer = function(engine) {
+    const loadBuiltinRenderer = function (engine) {
         const modules = {
             mathplot: 'qtype_numericaljps/jps/mathPlotRenderer',
             plotly: 'qtype_numericaljps/jps/plotlyRenderer',
@@ -28,22 +28,22 @@ define([], function() {
         if (!moduleName) {
             return Promise.reject(new Error('Unknown plot engine: ' + engine));
         }
-        return new Promise(function(resolve, reject) {
-            require([moduleName], function(renderer) {
+        return new Promise(function (resolve, reject) {
+            require([moduleName], function (renderer) {
                 registerRenderer(engine, renderer);
                 resolve(renderer);
             }, reject);
         });
     };
 
-    const getRenderer = function(engine) {
+    const getRenderer = function (engine) {
         if (renderers[engine]) {
             return Promise.resolve(renderers[engine]);
         }
         return loadBuiltinRenderer(engine);
     };
 
-    const render = async function(container, definition, functionScope, functionDefinitions) {
+    const render = async function (container, definition, functionScope, functionDefinitions) {
         if (!container) {
             throw new Error('Plot container is required.');
         }
@@ -55,12 +55,15 @@ define([], function() {
         return renderer.render(container, definition || {}, functionScope || {}, functionDefinitions);
     };
 
-    const destroy = async function(container, definition) {
-        if (!container) { return; }
+    const destroy = async function (container, definition) {
+        if (!container) {
+            return;
+        }
         const engine = normalizeEngine(definition);
         const renderer = await getRenderer(engine);
         if (typeof renderer.destroy === 'function') {
-            return renderer.destroy(container, definition || {});
+            await renderer.destroy(container, definition || {});
+            return;
         }
         container.innerHTML = '';
     };

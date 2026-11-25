@@ -1,4 +1,4 @@
-define([], function() {
+define([], function () {
     'use strict';
 
     const VERSION = '2.27.0';
@@ -10,7 +10,7 @@ define([], function() {
      * @returns {string} Runtime URL.
      */
     function localUrl() {
-        const wwwroot = (window.M && M.cfg && M.cfg.wwwroot) ? M.cfg.wwwroot : '';
+        const wwwroot = window.M && M.cfg && M.cfg.wwwroot ? M.cfg.wwwroot : '';
         return wwwroot + '/question/type/numericaljps/javascript/plotly-' + VERSION + '.min.js';
     }
 
@@ -29,12 +29,12 @@ define([], function() {
      * @returns {Promise<Object>} Loaded Plotly runtime.
      */
     function requireUrl(url) {
-        return new Promise(function(resolve, reject) {
+        return new Promise(function (resolve, reject) {
             if (typeof require !== 'function') {
                 reject(new Error('RequireJS is not available to load Plotly.'));
                 return;
             }
-            require([url], function(Plotly) {
+            require([url], function (Plotly) {
                 if (!validRuntime(Plotly)) {
                     reject(new Error('Plotly module loaded from ' + url + ' but did not expose the expected API.'));
                     return;
@@ -56,7 +56,7 @@ define([], function() {
             return runtimePromise;
         }
 
-        runtimePromise = (async function() {
+        runtimePromise = (async function () {
             let localError = null;
             try {
                 const local = await requireUrl(localUrl());
@@ -72,9 +72,14 @@ define([], function() {
                 return remote;
             } catch (remoteError) {
                 const error = new Error(
-                    'Unable to load Plotly ' + VERSION + ' locally or from CDN. ' +
-                    'Local error: ' + (localError && localError.message ? localError.message : String(localError)) + '. ' +
-                    'CDN error: ' + (remoteError && remoteError.message ? remoteError.message : String(remoteError))
+                    'Unable to load Plotly ' +
+                        VERSION +
+                        ' locally or from CDN. ' +
+                        'Local error: ' +
+                        (localError && localError.message ? localError.message : String(localError)) +
+                        '. ' +
+                        'CDN error: ' +
+                        (remoteError && remoteError.message ? remoteError.message : String(remoteError))
                 );
                 error.localError = localError;
                 error.remoteError = remoteError;

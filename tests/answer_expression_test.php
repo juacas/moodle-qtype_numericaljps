@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/AnswerExpression.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptAnswerExpression::class)]
 /**
  *  Security and resource limits of context-free answer expressions.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/AnswerExpress
  * @package qtype_numericaljps
  * @covers \JPScriptAnswerExpression
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptAnswerExpression::class)]
 final class answer_expression_test extends \advanced_testcase {
     /**
      * Verify scalar arithmetic and functions are evaluated.
@@ -58,6 +58,7 @@ final class answer_expression_test extends \advanced_testcase {
      * This test exercises the restricted answer-expression evaluator using the concrete fixture values below.
      * Its assertions protect against student expressions escaping the scalar-only sandbox or bypassing size and
      * function limits.
+     * @dataProvider forbidden_expression_provider
      */
     public function test_context_state_and_collections_are_rejected(string $expression): void {
         $this->expectException(\InvalidArgumentException::class);

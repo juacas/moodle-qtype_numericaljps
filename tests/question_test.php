@@ -29,6 +29,7 @@ global $CFG;
 require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 
 
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *
  * Unit tests for the numericaljps question definition class.
@@ -39,7 +40,6 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
  *
  * @coversNothing
  */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class question_test extends \advanced_testcase {
     /**
      * Vector placeholders in answers use print()'s plain representation.

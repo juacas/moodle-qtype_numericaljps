@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
 /**
  *  Tests JPScript's ^ exponentiation operator and its precedence.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \JPScripterInterpreter
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
 final class power_operator_test extends \basic_testcase {
     /**
      * Verify power precedence and associativity.
@@ -96,10 +96,11 @@ final class power_operator_test extends \basic_testcase {
      * Its assertions protect against operator precedence or Complex-number power semantics changing silently.
      */
     public function test_zero_power_indeterminacy_and_negative_exponents_report_errors(): void {
-        foreach (
-            ['0^0', 'pow(0,0)', 'math.pow(0,0)', '0^-1', 'pow(0,-1)', 'math.pow(0,-1)',
-                'pow(0,1i)'] as $expression
-        ) {
+        $cases = [
+            '0^0', 'pow(0,0)', 'math.pow(0,0)', '0^-1', 'pow(0,-1)', 'math.pow(0,-1)',
+            'pow(0,1i)',
+        ];
+        foreach ($cases as $expression) {
             $result = (new \JPScripterInterpreter('value = ' . $expression . ';'))
                 ->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $expression);

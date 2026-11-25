@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 /**
  *  Tests for the cross product builtin.
  *
@@ -31,7 +32,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @package qtype_numericaljps
  * @covers \BuiltinFunctions
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
 final class vec_cross_test extends \basic_testcase {
     /**
      * Verify orientations and order.
@@ -41,13 +41,12 @@ final class vec_cross_test extends \basic_testcase {
      * Its assertions protect against operand order, orientation or Complex arithmetic regressions.
      */
     public function test_orientations_and_order(): void {
-        foreach (
-            [
+        $cases = [
             [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
             [[[0, 1, 0]], [[1], [0], [0]], [0, 0, -1]],
             [[1, 2, 3], [2, 4, 6], [0, 0, 0]],
-            ] as [$x, $y, $expected]
-        ) {
+        ];
+        foreach ($cases as [$x, $y, $expected]) {
             $result = \BuiltinFunctions::vec_cross($x, $y);
             $this->assertEquals($expected, \JPScripter::tonumber($result));
         }
@@ -77,10 +76,11 @@ final class vec_cross_test extends \basic_testcase {
      * Its assertions protect against operand order, orientation or Complex arithmetic regressions.
      */
     public function test_invalid_vectors_are_rejected(): void {
-        foreach (
-            [[], [1, 2], [1, 2, 3, 4], [[1, 2], [3, 4]], [[1], [2, 3], [4]],
-                [1, '2', 3], [1, INF, 3], [1, null, 3]] as $invalid
-        ) {
+        $cases = [
+            [], [1, 2], [1, 2, 3, 4], [[1, 2], [3, 4]], [[1], [2, 3], [4]],
+            [1, '2', 3], [1, INF, 3], [1, null, 3],
+        ];
+        foreach ($cases as $invalid) {
             try {
                 \BuiltinFunctions::vec_cross($invalid, [1, 2, 3]);
                 $this->fail('Invalid vector was accepted.');

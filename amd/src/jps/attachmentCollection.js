@@ -1,5 +1,5 @@
 /** Canonical attachment maps for context comparisons. */
-define([], function() {
+define([], function () {
     'use strict';
 
     /**
@@ -8,7 +8,9 @@ define([], function() {
      * @returns {Object} Named attachment map.
      */
     function normalize(value) {
-        if (!value || typeof value !== 'object') { return {}; }
+        if (!value || typeof value !== 'object') {
+            return {};
+        }
         return Array.isArray(value) ? Object.assign({}, value) : value;
     }
 

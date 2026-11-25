@@ -20,13 +20,17 @@
  * @copyright  2023-2024 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextcard'],
-    function($, notification, Ajax, ContextCard) {
+define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextcard'], function (
+    $,
+    notification,
+    Ajax,
+    ContextCard
+) {
     'use strict';
 
     const el = (id) => document.getElementById(id);
     const t = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
-    const variableError = error => {
+    const variableError = (error) => {
         if (typeof error?.message === 'string') {
             return error.message;
         }
@@ -232,27 +236,31 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
 
         // Create new request.
         const promise = new Promise((resolve, reject) => {
-            const callvars = Ajax.call([{
-                methodname: 'qtype_numericaljps_get_output_varnames',
-                args: {context: String(ctxid), courseid: courseid}
-            }]);
+            const callvars = Ajax.call([
+                {
+                    methodname: 'qtype_numericaljps_get_output_varnames',
+                    args: {context: String(ctxid), courseid: courseid}
+                }
+            ]);
 
-            callvars[0].then((data) => {
-                const cacheEntry = {
-                    vars: data.vars,
-                    plotdefs: data.plotdefs
-                };
+            callvars[0]
+                .then((data) => {
+                    const cacheEntry = {
+                        vars: data.vars,
+                        plotdefs: data.plotdefs
+                    };
 
-                // Store in cache.
-                varsCache[ctxid] = cacheEntry;
-                delete pendingRequests[ctxid];
+                    // Store in cache.
+                    varsCache[ctxid] = cacheEntry;
+                    delete pendingRequests[ctxid];
 
-                resolve(cacheEntry);
-                return cacheEntry;
-            }).catch((err) => {
-                delete pendingRequests[ctxid];
-                reject(err);
-            });
+                    resolve(cacheEntry);
+                    return cacheEntry;
+                })
+                .catch((err) => {
+                    delete pendingRequests[ctxid];
+                    reject(err);
+                });
         });
 
         pendingRequests[ctxid] = promise;
@@ -278,13 +286,17 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
      * @returns {string} HTML-safe text.
      */
     function escapeHtml(value) {
-        return String(value ?? '').replace(/[&<>'"]/g, character => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            "'": '&#39;',
-            '"': '&quot;',
-        })[character]);
+        return String(value ?? '').replace(
+            /[&<>'"]/g,
+            (character) =>
+                ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                })[character]
+        );
     }
 
     /**
@@ -440,16 +452,18 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
             return '';
         }
 
-        return Object.values(plotdefs).map((v) => {
-            const varname = `plot-${v}`;
-            const insertBtn = generateInsertButton(varname, targetEditorId);
-            const safeName = escapeHtml(varname);
-            const graphIcon = `<i class="fa fa-chart-line" aria-hidden="true"></i>`;
-            // Function badge with insert button and graph icon.
-            return `<span class="badge badgejpsfunction"
+        return Object.values(plotdefs)
+            .map((v) => {
+                const varname = `plot-${v}`;
+                const insertBtn = generateInsertButton(varname, targetEditorId);
+                const safeName = escapeHtml(varname);
+                const graphIcon = `<i class="fa fa-chart-line" aria-hidden="true"></i>`;
+                // Function badge with insert button and graph icon.
+                return `<span class="badge badgejpsfunction"
                 style="margin-right: 12px; display: inline-flex; align-items: center;">
                 ${graphIcon} ${safeName}${insertBtn}</span>`;
-        }).join(' ');
+            })
+            .join(' ');
     }
 
     /**
@@ -545,18 +559,20 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         }
 
         output.textContent = t('loading');
-        fetchVarsData(ctxid, globalCourseId).then((data) => {
-            // The modal can be rebuilt while the request is in progress.
-            if (output.isConnected && selectEl.value === ctxid) {
-                renderInspectorOutput(output, output.dataset.targetEditor, data);
-            }
-            return data;
-        }).catch((err) => {
-            if (output.isConnected && selectEl.value === ctxid) {
-                output.textContent = variableError(err);
-            }
-            window.console.warn('Error fetching vars:', err);
-        });
+        fetchVarsData(ctxid, globalCourseId)
+            .then((data) => {
+                // The modal can be rebuilt while the request is in progress.
+                if (output.isConnected && selectEl.value === ctxid) {
+                    renderInspectorOutput(output, output.dataset.targetEditor, data);
+                }
+                return data;
+            })
+            .catch((err) => {
+                if (output.isConnected && selectEl.value === ctxid) {
+                    output.textContent = variableError(err);
+                }
+                window.console.warn('Error fetching vars:', err);
+            });
     }
 
     /**
@@ -766,7 +782,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                         renderInspectorOutput(outputDiv, textareaId, data);
                         return data;
                     })
-                    .catch(err => {
+                    .catch((err) => {
                         outputDiv.textContent = variableError(err);
                     });
             }
@@ -799,7 +815,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
      * @param {number} courseid id of the course where contexts are managed.
      */
     function initVarInspector(selectid, courseid) {
-        const ATTR_INSPECTOR = "data-jpsvarinspector";
+        const ATTR_INSPECTOR = 'data-jpsvarinspector';
         const selectEl = document.getElementById(selectid);
         const outputDivs = document.querySelectorAll(`[${ATTR_INSPECTOR}]`);
 
@@ -862,14 +878,14 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
         const editorUrl = manageBtn ? manageBtn.getAttribute('data-editor-url') : null;
         let selectedMeta = card && card.dataset.contextMeta ? JSON.parse(card.dataset.contextMeta) : {};
         if (!selectEl) {
- throw new Error(t('missingfield'));
-}
+            throw new Error(t('missingfield'));
+        }
         const originalContextId = String(selectEl.value || '');
         let savedContextNotice = false;
         window.addEventListener('focus', () => {
             if (!savedContextNotice) {
- return;
-}
+                return;
+            }
             savedContextNotice = false;
             if (String(selectEl.value) === originalContextId) {
                 notification.alert(t('idesavedtitle'), t('idesavedmessage'), t('close'));
@@ -881,7 +897,7 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
          * @param {object} ctx Saved context.
          */
         function noticeIDESave(ctx) {
-            const id = String(ctx && (ctx.ctx_id || ctx.id) || '');
+            const id = String((ctx && (ctx.ctx_id || ctx.id)) || '');
             if (hasContextId(originalContextId) && id === originalContextId && String(selectEl.value) === id) {
                 savedContextNotice = true;
             }
@@ -897,8 +913,8 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
          */
         function renderCard(ctx) {
             if (!card) {
- return;
-}
+                return;
+            }
             if (!ctx) {
                 selectedMeta = {};
                 delete card.dataset.contextMeta;
@@ -907,8 +923,8 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
             }
             const id = ctx.id || ctx.ctx_id;
             if (String(id) !== String(selectedMeta.id)) {
- selectedMeta = {};
-}
+                selectedMeta = {};
+            }
             selectedMeta = ContextCard.mergeMetadata(selectedMeta, Object.assign({}, ctx, {id}));
             card.dataset.contextMeta = JSON.stringify(selectedMeta);
             ContextCard.render(card, selectedMeta, {
@@ -916,9 +932,10 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                 // Clicks are handled by the delegated listener below. Supplying
                 // this callback makes detail metrics accessible buttons.
                 onDetail: () => null,
-                onEditDetails: anchor => require(['qtype_numericaljps/contextmanager'], Manager => {
-                    Manager.editContextDetails(courseid, selectedMeta, anchor, applyResult);
-                })
+                onEditDetails: (anchor) =>
+                    require(['qtype_numericaljps/contextmanager'], (Manager) => {
+                        Manager.editContextDetails(courseid, selectedMeta, anchor, applyResult);
+                    })
             });
         }
         /**
@@ -944,19 +961,20 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
          * Open the collection of contexts.
          */
         function openManager() {
-            require(['qtype_numericaljps/contextmanager'], Manager => Manager.open({
+            require(['qtype_numericaljps/contextmanager'], (Manager) =>
+                Manager.open({
                     courseid,
                     cmid,
                     selected: hasContextId(selectEl.value) ? selectEl.value : null,
                     editorUrl,
-                    onSelect: ctx => applyResult(ctx),
-                    onSaved: ctx => {
+                    onSelect: (ctx) => applyResult(ctx),
+                    onSaved: (ctx) => {
                         if (selectEl.value === String(ctx.ctx_id)) {
                             applyResult(ctx);
                         }
                     },
                     onIDESave: noticeIDESave,
-                    onDeleted: id => {
+                    onDeleted: (id) => {
                         invalidateCache(id);
                         if (selectEl.value === String(id)) {
                             selectEl.value = '';
@@ -964,22 +982,22 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                             selectEl.dispatchEvent(new Event('change'));
                         }
                     }
-            }));
+                }));
         }
         if (manageBtn) {
-            manageBtn.addEventListener('click', event => {
+            manageBtn.addEventListener('click', (event) => {
                 event.preventDefault();
                 openManager();
             });
         }
         if (card) {
-            card.addEventListener('click', event => {
+            card.addEventListener('click', (event) => {
                 const edit = event.target.closest('[data-jps-action="edit"]');
                 if (edit && hasContextId(selectEl.value) && editorUrl) {
                     event.preventDefault();
                     const url = new URL(editorUrl, window.location.origin);
                     url.searchParams.set('jpscontextid', selectEl.value);
-                    openEditor(url.toString(), ctx => {
+                    openEditor(url.toString(), (ctx) => {
                         applyResult(ctx);
                         noticeIDESave(ctx);
                     });
@@ -989,32 +1007,39 @@ define(['jquery', 'core/notification', 'core/ajax', 'qtype_numericaljps/contextc
                 const upload = event.target.closest('[data-jps-action="import"]');
                 if (upload && hasContextId(selectEl.value)) {
                     event.preventDefault();
-                    require(['qtype_numericaljps/contextmanager'], Manager => Manager.importContext({
-                        courseid, context: selectedMeta, opener: upload, onSaved: applyResult
-                    }));
+                    require(['qtype_numericaljps/contextmanager'], (Manager) =>
+                        Manager.importContext({
+                            courseid,
+                            context: selectedMeta,
+                            opener: upload,
+                            onSaved: applyResult
+                        }));
                     return;
                 }
                 const download = event.target.closest('[data-jps-action="export"]');
                 if (download && hasContextId(selectEl.value)) {
                     event.preventDefault();
-                    require(['qtype_numericaljps/contextmanager'], Manager => Manager.exportContext({
-                        courseid, context: selectedMeta, opener: download
-                    }));
+                    require(['qtype_numericaljps/contextmanager'], (Manager) =>
+                        Manager.exportContext({
+                            courseid,
+                            context: selectedMeta,
+                            opener: download
+                        }));
                     return;
                 }
                 if (detail && hasContextId(selectEl.value)) {
                     event.preventDefault();
-                    require(['qtype_numericaljps/contextmanager'], Manager => Manager.openDetail({
-                        courseid,
-                        cmid,
-                        type: detail.dataset.jpsDetail,
-                        context: {id: Number(selectEl.value), name: selectedMeta.name},
-                        opener: detail
-                    }));
+                    require(['qtype_numericaljps/contextmanager'], (Manager) =>
+                        Manager.openDetail({
+                            courseid,
+                            cmid,
+                            type: detail.dataset.jpsDetail,
+                            context: {id: Number(selectEl.value), name: selectedMeta.name},
+                            opener: detail
+                        }));
                 }
             });
         }
-
     }
 
     return {

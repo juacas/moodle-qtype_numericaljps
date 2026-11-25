@@ -16,6 +16,7 @@
 
 namespace qtype_numericaljps;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\execution_statistics::class)]
 /**
  *  Statistics must reflect all saved-context executions and concurrent-safe event rows.
  *
@@ -26,7 +27,6 @@ namespace qtype_numericaljps;
  * @package qtype_numericaljps
  * @covers \qtype_numericaljps\execution_statistics
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\execution_statistics::class)]
 final class execution_statistics_test extends \advanced_testcase {
     /**
      * Verify runner records a saved context execution.
@@ -208,11 +208,8 @@ final class execution_statistics_test extends \advanced_testcase {
         $ctx = new jpscontext();
         $ctx->name = 'Shared in another course';
         $ctx = jpscontextmanager::store_as_new_version($ctx, $USER, (int)$origin->id);
-        $qbank = $this->getDataGenerator()->get_plugin_generator('mod_qbank')->create_instance([
-            'course' => $target->id,
-        ]);
         $category = $this->getDataGenerator()->get_plugin_generator('core_question')->create_question_category([
-            'contextid' => \context_module::instance($qbank->cmid)->id,
+            'contextid' => \context_course::instance($target->id)->id,
         ]);
         $question = $this->getDataGenerator()->get_plugin_generator('core_question')->create_question(
             'numericaljps',

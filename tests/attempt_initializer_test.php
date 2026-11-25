@@ -18,6 +18,7 @@ namespace qtype_numericaljps;
 
 use qtype_numericaljps\local\attempt_initializer;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\local\attempt_initializer::class)]
 /**
  * Checks that all JPS questions in a quiz receive the saved usage ID.
  *
@@ -26,7 +27,6 @@ use qtype_numericaljps\local\attempt_initializer;
  * @package qtype_numericaljps
  * @covers \qtype_numericaljps\local\attempt_initializer
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\local\attempt_initializer::class)]
 final class attempt_initializer_test extends \advanced_testcase {
     /**
      * Verify quiz without jps uses only the type check.

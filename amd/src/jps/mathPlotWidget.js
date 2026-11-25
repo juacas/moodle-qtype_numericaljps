@@ -1,5 +1,5 @@
 /**
- * mathPlotWidget.js
+ * MathPlotWidget.js
  * Plotting library developed ad-hoc for numericaljps question type.
  * It is based on d3.js and math.js libraries.
  * It is used to render plots in the JPScript IDE and in the question preview.
@@ -12,7 +12,7 @@ define([
     'qtype_numericaljps/jps/mathPlotRenderer',
     'qtype_numericaljps/jps/plotlyRenderer',
     'qtype_numericaljps/jps/iframePlotRenderer'
-], function(mathPlotRenderer, plotlyRenderer, iframePlotRenderer) {
+], function (mathPlotRenderer, plotlyRenderer, iframePlotRenderer) {
     'use strict';
 
     /**

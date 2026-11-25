@@ -16,6 +16,7 @@
 
 namespace qtype_numericaljps;
 
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *  Tests for JPScript context collection metadata.
  *
@@ -26,7 +27,6 @@ namespace qtype_numericaljps;
  * @package qtype_numericaljps
  * @coversNothing
  */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class context_collection_test extends \advanced_testcase {
     /**
      * Verify question form defines hidden context id for javascript.

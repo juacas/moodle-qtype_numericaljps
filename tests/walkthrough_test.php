@@ -26,6 +26,7 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
 
 
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *
  * Unit tests for the numericaljps question type.
@@ -36,7 +37,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
  *
  * @coversNothing
  */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     /**
      * Exercise a currency question through Moodle's interactive behaviour.

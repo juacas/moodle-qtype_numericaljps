@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_qtype_numericaljps_plugin::class)]
 /**
  * Tests for Moodle backup and restore support.
  *
@@ -29,7 +30,6 @@ use qtype_numericaljps\jpscontextmanager;
  * @package qtype_numericaljps
  * @covers \restore_qtype_numericaljps_plugin
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\restore_qtype_numericaljps_plugin::class)]
 final class restore_test extends \advanced_testcase {
     /**
      * Verify that a question and its JPScript context survive cross-course restore.
@@ -52,11 +52,8 @@ final class restore_test extends \advanced_testcase {
         $generator = $this->getDataGenerator();
         $questiongenerator = $generator->get_plugin_generator('core_question');
         $course1 = $generator->create_course();
-        $qbank1 = $generator->get_plugin_generator('mod_qbank')->create_instance([
-            'course' => $course1->id,
-        ]);
         $category = $questiongenerator->create_question_category([
-            'contextid' => \context_module::instance($qbank1->cmid)->id,
+            'contextid' => \context_course::instance($course1->id)->id,
         ]);
         $question = $questiongenerator->create_question('numericaljps', 'pi', [
             'category' => $category->id,
@@ -144,6 +141,7 @@ final class restore_test extends \advanced_testcase {
      * backups from silently changing grading boundaries after import.
      *
      * @param array $plugindata Question-type plugin data from the backup converter.
+     * @dataProvider backup_layout_provider
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('backup_layout_provider')]
     public function test_convert_backup_layouts(array $plugindata): void {

@@ -24,7 +24,6 @@
 
 namespace qtype_numericaljps;
 
-
 /**
  * Describes the execution logs table.
  *

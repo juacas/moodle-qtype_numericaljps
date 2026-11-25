@@ -19,7 +19,6 @@ namespace qtype_numericaljps\local;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 
-
 /**
  * Stable public service for using JPScript contexts outside numericaljps internals.
  *
@@ -291,8 +290,10 @@ class jps_context_service {
         if (!$context) {
             return $data;
         }
-        $savedcontextid = (int)$oldstep->get_qt_var(attempt_render_snapshot::FIELD_CONTEXT_ID);
-        $savedversion = (int)$oldstep->get_qt_var(attempt_render_snapshot::FIELD_VERSION);
+        $savedcontextid = (int)($data[attempt_render_snapshot::FIELD_CONTEXT_ID] ??
+            $oldstep->get_qt_var(attempt_render_snapshot::FIELD_CONTEXT_ID));
+        $savedversion = (int)($data[attempt_render_snapshot::FIELD_VERSION] ??
+            $oldstep->get_qt_var(attempt_render_snapshot::FIELD_VERSION));
         if ($savedcontextid === $contextid && $savedversion >= (int)$context->version) {
             return $data;
         }

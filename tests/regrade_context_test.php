@@ -22,6 +22,7 @@ global $CFG;
 require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
 
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *
  * Context edits must be applied when a quiz attempt is regraded.
@@ -34,7 +35,6 @@ require_once($CFG->dirroot . '/question/type/numericaljps/tests/helper.php');
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @coversNothing
  */
-#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
     /**
      * Create and persist the JPScript context used by the fixture questions.
@@ -81,11 +81,18 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
 
         $context->script = 'value = 2.5;';
         jpscontextmanager::store_as_new_version($context, $USER, SITEID);
+        $newquestion = $this->make_numerical_question((int)$context->id);
+        $converted = $newquestion->update_attempt_state_data_for_new_version(
+            $oldstep,
+            $this->get_question_attempt()->get_question()
+        );
+        $this->assertSame(2, (int)$converted['_jps_version']);
+        $this->assertEquals(2.5, json_decode($converted['_jps_vars'], true)['value']);
         $this->quba->regrade_question(
             $this->slot,
             true,
             null,
-            $this->make_numerical_question((int)$context->id)
+            $newquestion
         );
 
         $step = $this->get_question_attempt()->get_step(0);
@@ -119,11 +126,18 @@ final class regrade_context_test extends \qbehaviour_walkthrough_test_base {
         $newcontext->name = 'Replacement regrade context';
         $newcontext->script = 'value = 2.5;';
         $newcontext = jpscontextmanager::store_as_new_version($newcontext, $USER, SITEID);
+        $newquestion = $this->make_numerical_question((int)$newcontext->id);
+        $converted = $newquestion->update_attempt_state_data_for_new_version(
+            $this->get_question_attempt()->get_step(0),
+            $this->get_question_attempt()->get_question()
+        );
+        $this->assertSame((int)$newcontext->id, (int)$converted['_jpscontextid']);
+        $this->assertEquals(2.5, json_decode($converted['_jps_vars'], true)['value']);
         $this->quba->regrade_question(
             $this->slot,
             true,
             null,
-            $this->make_numerical_question((int)$newcontext->id)
+            $newquestion
         );
 
         $step = $this->get_question_attempt()->get_step(0);

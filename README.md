@@ -342,6 +342,12 @@ The JSON input accepts `script` or `scriptFile`, and optionally `context.vars` a
 - [`JPScript/Lexer.php`](JPScript/Lexer.php), [`JPScript/Parser.php`](JPScript/Parser.php), and [`JPScript/JPScripter.php`](JPScript/JPScripter.php): language and execution.
 - [`amd/src/jps/jpscriptIDE.js`](amd/src/jps/jpscriptIDE.js): IDE interface.
 
+### AMD formatting and lint
+
+The AMD sources in `amd/src` use the pinned Prettier configuration in `.prettierrc.json` and Moodle's ESLint rules. From this plugin checkout inside a Moodle source tree, run `tools/format-amd.sh` before committing JavaScript changes. The script applies safe ESLint fixes, formats the sources with Prettier 3.10.1, and checks for zero ESLint warnings. It uses Moodle's root `node_modules`, so install Moodle's Node dependencies first.
+
+CI checks the same format with `npx --yes prettier@3.10.1 --check "plugin/amd/src/**/*.js" --config plugin/.prettierrc.json` and runs Moodle Grunt with `--max-lint-warnings 0`. The plugin's `.eslintrc` keeps Moodle's formatting rules while limiting exceptions for existing non-formatting patterns to the affected files.
+
 ## Appendix: JPScript built-in function catalog
 
 This catalog documents the names returned by `info("functions")` in this release. Each entry includes the signature, description, example, and output supplied by its function package's `help.en.json`. An optional argument has `?`; `...` accepts multiple values. Array indices start at zero. Attachment examples assume the named file content. `str.*`, `date.*`, and `math.*` delegate to corresponding PHP functions and may report the same errors for invalid arguments.

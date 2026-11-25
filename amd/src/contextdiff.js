@@ -1,26 +1,32 @@
 /** Shared JPScript context comparison and review dialog. */
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
-define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/monacoLoader'],
-        function(Attachments, MonacoLoader) {
+define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/monacoLoader'], function (
+    Attachments,
+    MonacoLoader
+) {
     'use strict';
 
     const node = (tag, className, text) => {
         const element = document.createElement(tag);
         if (className) {
- element.className = className;
-}
+            element.className = className;
+        }
         if (text !== undefined) {
- element.textContent = text;
-}
+            element.textContent = text;
+        }
         return element;
     };
 
     function stableValue(value) {
         if (Array.isArray(value)) {
- return value.map(stableValue);
-}
+            return value.map(stableValue);
+        }
         if (value && typeof value === 'object') {
-            return Object.fromEntries(Object.keys(value).sort().map(key => [key, stableValue(value[key])]));
+            return Object.fromEntries(
+                Object.keys(value)
+                    .sort()
+                    .map((key) => [key, stableValue(value[key])])
+            );
         }
         return value;
     }
@@ -32,20 +38,22 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
     /** Compare the persisted fields that determine whether a context needs saving. */
     function areEqual(left, right) {
         if (!left || !right) {
- return false;
-}
+            return false;
+        }
         const keys = ['script', 'name', 'description'];
         const maps = ['input_vars', 'plots'];
-        return keys.every(key => sameValue(left[key], right[key])) &&
-            maps.every(key => sameValue(entries(left[key]), entries(right[key]))) &&
-            sameValue(Attachments.normalize(left.files), Attachments.normalize(right.files));
+        return (
+            keys.every((key) => sameValue(left[key], right[key])) &&
+            maps.every((key) => sameValue(entries(left[key]), entries(right[key]))) &&
+            sameValue(Attachments.normalize(left.files), Attachments.normalize(right.files))
+        );
     }
 
     function entries(value) {
         if (Array.isArray(value)) {
-            return Object.fromEntries(value.map((item, index) => [
-                item && item.name !== undefined ? String(item.name) : String(index), item
-            ]));
+            return Object.fromEntries(
+                value.map((item, index) => [item && item.name !== undefined ? String(item.name) : String(index), item])
+            );
         }
         return value && typeof value === 'object' ? value : {};
     }
@@ -58,37 +66,46 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         const consumedAfter = new Set();
         const changes = [];
         renames.forEach(({previousName, name}) => {
-            if (previousName === name || consumedBefore.has(previousName) || consumedAfter.has(name) ||
-                    !Object.prototype.hasOwnProperty.call(before, previousName) ||
-                    !Object.prototype.hasOwnProperty.call(after, name)) {
- return;
-}
+            if (
+                previousName === name ||
+                consumedBefore.has(previousName) ||
+                consumedAfter.has(name) ||
+                !Object.prototype.hasOwnProperty.call(before, previousName) ||
+                !Object.prototype.hasOwnProperty.call(after, name)
+            ) {
+                return;
+            }
             consumedBefore.add(previousName);
             consumedAfter.add(name);
-            changes.push({name, previousName, kind: 'renamed', modified: !sameValue(before[previousName], after[name])});
+            changes.push({
+                name,
+                previousName,
+                kind: 'renamed',
+                modified: !sameValue(before[previousName], after[name])
+            });
         });
         const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-        keys.forEach(name => {
+        keys.forEach((name) => {
             const hadBefore = !consumedBefore.has(name) && Object.prototype.hasOwnProperty.call(before, name);
             const hasAfter = !consumedAfter.has(name) && Object.prototype.hasOwnProperty.call(after, name);
             let kind;
             if (!hadBefore && hasAfter) {
- kind = 'added';
-} else if (hadBefore && !hasAfter) {
- kind = 'removed';
-} else if (hadBefore && hasAfter && !sameValue(before[name], after[name])) {
- kind = 'changed';
-}
+                kind = 'added';
+            } else if (hadBefore && !hasAfter) {
+                kind = 'removed';
+            } else if (hadBefore && hasAfter && !sameValue(before[name], after[name])) {
+                kind = 'changed';
+            }
             if (kind) {
- changes.push({name, kind});
-}
+                changes.push({name, kind});
+            }
         });
         return changes;
     }
 
     /** Combine stored plots with legacy inline plot definitions for context comparisons. */
     function plotEntries(context, inlineLabel) {
-        const plots = Object.assign({}, context && context.plots || {});
+        const plots = Object.assign({}, (context && context.plots) || {});
         const inline = context && context.output_vars && context.output_vars.plotdefs;
         if (Array.isArray(inline)) {
             inline.forEach((definition, index) => {
@@ -118,34 +135,34 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         let dismissed = false;
         const dismiss = () => {
             if (dismissed) {
- return;
-}
+                return;
+            }
             dismissed = true;
             document.removeEventListener('keydown', onKeydown);
             if (onDismiss) {
- onDismiss();
-}
+                onDismiss();
+            }
             overlay.remove();
             if (previousFocus && previousFocus.isConnected) {
- previousFocus.focus();
-}
+                previousFocus.focus();
+            }
         };
         function onKeydown(event) {
             if (event.key === 'Escape' && document.body.lastElementChild === overlay) {
- dismiss();
-}
+                dismiss();
+            }
         }
         document.addEventListener('keydown', onKeydown);
-        overlay.addEventListener('click', event => {
+        overlay.addEventListener('click', (event) => {
             if (event.target === overlay) {
- dismiss();
-}
+                dismiss();
+            }
         });
         return {body, dismiss};
     }
 
     function loadMonaco() {
-        return MonacoLoader.load().then(monaco => {
+        return MonacoLoader.load().then((monaco) => {
             if (!monaco.editor.createDiffEditor) {
                 throw new Error('Monaco diff editor unavailable');
             }
@@ -154,17 +171,21 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
     }
 
     function registerLanguage(monaco) {
-        if (monaco.languages.getLanguages().some(language => language.id === 'jpscript')) {
- return;
-}
+        if (monaco.languages.getLanguages().some((language) => language.id === 'jpscript')) {
+            return;
+        }
         monaco.languages.register({id: 'jpscript'});
-        monaco.languages.setMonarchTokensProvider('jpscript', {tokenizer: {root: [
-            [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/, 'keyword'],
-            [/\/\/.*$|#.*$/, 'comment'],
-            [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, 'string'],
-            [/\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/, 'number'],
-            [/[{}()[\]]/, '@brackets']
-        ]}});
+        monaco.languages.setMonarchTokensProvider('jpscript', {
+            tokenizer: {
+                root: [
+                    [/\b(?:func|function|global|var|return|if|else|while|for|foreach|print|halt|unset)\b/, 'keyword'],
+                    [/\/\/.*$|#.*$/, 'comment'],
+                    [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, 'string'],
+                    [/\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/, 'number'],
+                    [/[{}()[\]]/, '@brackets']
+                ]
+            }
+        });
     }
 
     function setReviewTheme(monaco) {
@@ -199,7 +220,7 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
             container.appendChild(node('p', 'jps-import-review-unchanged', translate('nochanges')));
         } else {
             const list = node('ul');
-            changes.forEach(change => {
+            changes.forEach((change) => {
                 const {name, previousName, kind, modified} = change;
                 const item = node('li', 'jps-import-review-' + kind);
                 const select = node('button', 'jps-import-review-change-select');
@@ -229,31 +250,32 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         let selectedDiff;
         let resolveResult;
         let settled = false;
-        const result = new Promise(resolve => {
- resolveResult = resolve;
-});
+        const result = new Promise((resolve) => {
+            resolveResult = resolve;
+        });
         const view = createDialog(options.title, options.opener, () => {
             if (diffEditor) {
- diffEditor.dispose();
-}
+                diffEditor.dispose();
+            }
             if (originalModel) {
- originalModel.dispose();
-}
+                originalModel.dispose();
+            }
             if (modifiedModel) {
- modifiedModel.dispose();
-}
+                modifiedModel.dispose();
+            }
             if (!settled) {
- settled = true; resolveResult(null);
-}
+                settled = true;
+                resolveResult(null);
+            }
         });
         const content = node('div', 'jps-import-review-layout');
         const details = node('div', 'jps-import-review-details');
         if (options.message) {
- details.appendChild(node('p', 'jps-import-review-operation', options.message));
-}
+            details.appendChild(node('p', 'jps-import-review-operation', options.message));
+        }
         if (options.warning) {
- details.appendChild(node('div', 'alert alert-warning', options.warning));
-}
+            details.appendChild(node('div', 'alert alert-warning', options.warning));
+        }
         const code = node('section', 'jps-import-review-code');
         const codeTitle = node('h3', '', options.scriptTitle || translate('scriptdiff'));
         code.appendChild(codeTitle);
@@ -298,12 +320,12 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         code.appendChild(host);
         let renderSideBySide = true;
         let currentChangeIndex = -1;
-        const changedLines = () => diffEditor && diffEditor.getLineChanges ? diffEditor.getLineChanges() || [] : [];
-        const moveChange = direction => {
+        const changedLines = () => (diffEditor && diffEditor.getLineChanges ? diffEditor.getLineChanges() || [] : []);
+        const moveChange = (direction) => {
             const changes = changedLines();
             if (!changes.length) {
- return;
-}
+                return;
+            }
             if (currentChangeIndex < 0) {
                 currentChangeIndex = direction > 0 ? 0 : changes.length - 1;
             } else {
@@ -341,34 +363,38 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
             }
         };
         linearTab.onclick = () => {
- renderSideBySide = false; updateView();
-};
+            renderSideBySide = false;
+            updateView();
+        };
         columnsTab.onclick = () => {
- renderSideBySide = true; updateView();
-};
+            renderSideBySide = true;
+            updateView();
+        };
         updateView();
 
         /** Return source text for one selected comparison item. */
         const serialize = (value, format) => {
             if (format === 'jpscript') {
- return value === null || value === undefined ? '' : String(value);
-}
+                return value === null || value === undefined ? '' : String(value);
+            }
             if (format === 'attachment') {
- return value && typeof value.content === 'string' ? value.content : '';
-}
+                return value && typeof value.content === 'string' ? value.content : '';
+            }
             if (typeof value === 'string' && format === 'text') {
- return value;
-}
+                return value;
+            }
             return JSON.stringify(value === undefined ? null : value, null, 2);
         };
-        const languageFor = format => ({json: 'json', jpscript: 'jpscript'})[format] || 'plaintext';
+        const languageFor = (format) => ({json: 'json', jpscript: 'jpscript'})[format] || 'plaintext';
         const renderSelectedDiff = () => {
             if (!selectedDiff) {
- return;
-}
+                return;
+            }
             codeTitle.textContent = selectedDiff.title;
-            previousLabel.textContent = selectedDiff.previousLabel || options.previousLabel || translate('currentscript');
-            incomingLabel.textContent = selectedDiff.incomingLabel || options.incomingLabel || translate('importedscript');
+            previousLabel.textContent =
+                selectedDiff.previousLabel || options.previousLabel || translate('currentscript');
+            incomingLabel.textContent =
+                selectedDiff.incomingLabel || options.incomingLabel || translate('importedscript');
             if (originalModel && modifiedModel) {
                 originalModel.setValue(selectedDiff.previous);
                 modifiedModel.setValue(selectedDiff.incoming);
@@ -427,16 +453,19 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
                     }
                 }
             }
-            const language = format === 'attachment' &&
-                ((incoming && incoming.format) || (previous && previous.format)) === 'json' ? 'json' : format;
+            const language =
+                format === 'attachment' && ((incoming && incoming.format) || (previous && previous.format)) === 'json'
+                    ? 'json'
+                    : format;
             selectedDiff = {
                 previous: serialize(previous, format),
                 incoming: serialize(incoming, format),
                 format: language,
                 title
             };
-            details.querySelectorAll('.jps-import-review-section-select, .jps-import-review-change-select')
-                .forEach(button => button.classList.remove('active'));
+            details
+                .querySelectorAll('.jps-import-review-section-select, .jps-import-review-change-select')
+                .forEach((button) => button.classList.remove('active'));
             if (change === undefined) {
                 section.heading.classList.add('active');
             } else {
@@ -444,17 +473,17 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
             }
             renderSelectedDiff();
         };
-        (options.sections || []).forEach(section => {
+        (options.sections || []).forEach((section) => {
             if (section.format === 'csv') {
                 section.previous = Attachments.normalize(section.previous);
                 section.incoming = Attachments.normalize(section.incoming);
             }
             section.changeButtons = new Map();
             const originalOnSelect = section.onSelect;
-            section.onSelect = change => {
+            section.onSelect = (change) => {
                 if (originalOnSelect) {
- originalOnSelect(change && change.name);
-}
+                    originalOnSelect(change && change.name);
+                }
                 selectSection(section, change);
             };
             const controls = addChangeSummary(details, section, translate);
@@ -463,12 +492,16 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
         });
         const oldCode = options.previous && typeof options.previous.script === 'string' ? options.previous.script : '';
         const newCode = options.incoming && typeof options.incoming.script === 'string' ? options.incoming.script : '';
-        selectedDiff = {previous: oldCode, incoming: newCode, format: 'jpscript',
-            title: options.scriptTitle || translate('scriptdiff')};
+        selectedDiff = {
+            previous: oldCode,
+            incoming: newCode,
+            format: 'jpscript',
+            title: options.scriptTitle || translate('scriptdiff')
+        };
         content.append(details, code);
         const controls = node('div', 'jps-import-review-controls');
         const actionButtons = [];
-        (options.buttons || []).forEach(buttonSpec => {
+        (options.buttons || []).forEach((buttonSpec) => {
             const button = node('button', buttonSpec.className || 'btn btn-outline-secondary', buttonSpec.label);
             button.type = 'button';
             button.disabled = buttonSpec.value !== 'cancel';
@@ -482,50 +515,57 @@ define(['qtype_numericaljps/jps/attachmentCollection', 'qtype_numericaljps/jps/m
             controls.appendChild(button);
             actionButtons.push(button);
         });
-        const enableActions = () => actionButtons.forEach(button => {
- button.disabled = false;
-});
+        const enableActions = () =>
+            actionButtons.forEach((button) => {
+                button.disabled = false;
+            });
         view.body.append(content, controls);
         const cancelButton = controls.querySelector('button');
         if (cancelButton) {
- cancelButton.focus();
-}
-        loadMonaco().then(monaco => {
-            if (!host.isConnected) {
-                return null;
-}
-            registerLanguage(monaco);
-            setReviewTheme(monaco);
-            monacoInstance = monaco;
-            host.replaceChildren();
-            originalModel = monaco.editor.createModel(selectedDiff.previous, languageFor(selectedDiff.format));
-            modifiedModel = monaco.editor.createModel(selectedDiff.incoming, languageFor(selectedDiff.format));
-            diffEditor = monaco.editor.createDiffEditor(host, {
-                automaticLayout: true, readOnly: true, originalEditable: false,
-                renderSideBySide, useInlineViewWhenSpaceIsLimited: false,
-                minimap: {enabled: false}, scrollBeyondLastLine: false
+            cancelButton.focus();
+        }
+        loadMonaco()
+            .then((monaco) => {
+                if (!host.isConnected) {
+                    return null;
+                }
+                registerLanguage(monaco);
+                setReviewTheme(monaco);
+                monacoInstance = monaco;
+                host.replaceChildren();
+                originalModel = monaco.editor.createModel(selectedDiff.previous, languageFor(selectedDiff.format));
+                modifiedModel = monaco.editor.createModel(selectedDiff.incoming, languageFor(selectedDiff.format));
+                diffEditor = monaco.editor.createDiffEditor(host, {
+                    automaticLayout: true,
+                    readOnly: true,
+                    originalEditable: false,
+                    renderSideBySide,
+                    useInlineViewWhenSpaceIsLimited: false,
+                    minimap: {enabled: false},
+                    scrollBeyondLastLine: false
+                });
+                if (diffEditor.onDidUpdateDiff) {
+                    diffEditor.onDidUpdateDiff(updateNavigation);
+                }
+                diffEditor.setModel({original: originalModel, modified: modifiedModel});
+                updateNavigation();
+                updateView();
+                renderSelectedDiff();
+                enableActions();
+                return monaco;
+            })
+            .catch(() => {
+                if (!host.isConnected) {
+                    return;
+                }
+                host.replaceChildren();
+                host.classList.add('jps-import-review-fallback');
+                const previous = node('pre', 'jps-import-review-removed', selectedDiff.previous);
+                const incoming = node('pre', 'jps-import-review-added', selectedDiff.incoming);
+                fallbackPanels = {previous, incoming};
+                host.append(previous, incoming);
+                enableActions();
             });
-            if (diffEditor.onDidUpdateDiff) {
- diffEditor.onDidUpdateDiff(updateNavigation);
-}
-            diffEditor.setModel({original: originalModel, modified: modifiedModel});
-            updateNavigation();
-            updateView();
-            renderSelectedDiff();
-            enableActions();
-            return monaco;
-        }).catch(() => {
-            if (!host.isConnected) {
- return;
-}
-            host.replaceChildren();
-            host.classList.add('jps-import-review-fallback');
-            const previous = node('pre', 'jps-import-review-removed', selectedDiff.previous);
-            const incoming = node('pre', 'jps-import-review-added', selectedDiff.incoming);
-            fallbackPanels = {previous, incoming};
-            host.append(previous, incoming);
-            enableActions();
-        });
         return result;
     }
 

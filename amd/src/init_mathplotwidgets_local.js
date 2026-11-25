@@ -1,9 +1,9 @@
-define([], function() {
+define([], function () {
     'use strict';
 
     var configured = false;
 
-    var ensureLocalPaths = function() {
+    var ensureLocalPaths = function () {
         if (configured) {
             return;
         }
@@ -13,7 +13,7 @@ define([], function() {
             return;
         }
 
-        var wwwroot = (window.M && M.cfg && M.cfg.wwwroot) ? M.cfg.wwwroot : '';
+        var wwwroot = window.M && M.cfg && M.cfg.wwwroot ? M.cfg.wwwroot : '';
         require.config({
             paths: {
                 d3: wwwroot + '/question/type/numericaljps/javascript/d3.min',
@@ -22,9 +22,9 @@ define([], function() {
         });
     };
 
-    var init = function() {
+    var init = function () {
         ensureLocalPaths();
-        require(['qtype_numericaljps/init_mathplotwidgets'], function(module) {
+        require(['qtype_numericaljps/init_mathplotwidgets'], function (module) {
             if (module && typeof module.init === 'function') {
                 module.init();
             }
