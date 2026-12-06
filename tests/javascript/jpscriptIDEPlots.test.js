@@ -10,7 +10,7 @@ const plugin = path.resolve(__dirname, '../..');
 
 test('renaming, editing and saving plots keeps one card per definition', async () => {
   const template = fs.readFileSync(path.join(plugin, 'templates/jpseditor.mustache'), 'utf8');
-  document.body.innerHTML = template.match(/<body[^>]*>([\s\S]*)<\/body>/)[1];
+  document.body.innerHTML = template;
   window.__monaco_ready__ = true;
   window.requestAnimationFrame = callback => callback();
   window.alert = jest.fn();

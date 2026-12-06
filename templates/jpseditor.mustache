@@ -1,31 +1,39 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>{{#str}} jpscontext_editor_title, qtype_numericaljps {{/str}}</title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-</head>
-<body id="jpsEditorBody">
+{{!
+    @template qtype_numericaljps/jpseditor
+
+    Main JPScript IDE interface.
+
+    Context variables required for this template:
+    * jpscontextjsonenc - JSON-encoded context data.
+    * sharedwarning - Optional warning shown for shared contexts.
+
+    Example context (json):
+    {
+        "jpscontextjsonenc": "%7B%22uuid%22%3A%22example-context%22%7D",
+        "sharedwarning": ""
+    }
+}}
+<div id="jpsEditorRoot">
   <div id="toolbar">
     <div class="jps-toolbar-fields">
       <button id="contextSharedWarningIcon" type="button" class="jps-context-shared-warning-icon"
             aria-label="{{#str}} contextui_sharedwarningicon, qtype_numericaljps {{/str}}"
             title="{{sharedwarning}}" data-bs-toggle="tooltip" data-bs-placement="bottom"
             {{^sharedwarning}}hidden{{/sharedwarning}}>⚠️</button>
-      <span id="jpscontext_uuid_badge" class="badge" title="Context UUID">UUID:</span>
+      <span id="jpscontext_uuid_badge" class="badge" title="{{#str}} jpside_uuidtitle, qtype_numericaljps {{/str}}">UUID:</span>
       <label class="badge" for="jpsContextName">{{#str}} contextui_name_label, qtype_numericaljps {{/str}}</label>
-      <input id="jpsContextName" type="text" placeholder="{{#str}} contextui_nameplaceholder, qtype_numericaljps {{/str}}" />
+      <input id="jpsContextName" type="text" placeholder="{{#str}} contextui_nameplaceholder, qtype_numericaljps {{/str}}">
       <label class="badge" for="jpsContextDescription">{{#str}} contextui_description_label, qtype_numericaljps {{/str}}</label>
-      <input id="jpsContextDescription" type="text" placeholder="{{#str}} contextui_descriptionplaceholder, qtype_numericaljps {{/str}}" />
+      <input id="jpsContextDescription" type="text" placeholder="{{#str}} contextui_descriptionplaceholder, qtype_numericaljps {{/str}}">
     </div>
     <div class="jps-toolbar-actions">
-      <button id="saveBtn" class="jps-toolbar-button" title="{{#str}} jpside_save, qtype_numericaljps {{/str}}">{{#str}} jpside_save, qtype_numericaljps {{/str}}</button>
+      <button id="saveBtn" class="jps-toolbar-button" title="{{#str}} jpside_save, qtype_numericaljps {{/str}}">{{#pix}}icons8-save-48, qtype_numericaljps{{/pix}}{{#str}} jpside_save, qtype_numericaljps {{/str}}</button>
       <button id="saveCopyBtn" class="jps-toolbar-button" title="{{#str}} jpside_savecopy, qtype_numericaljps {{/str}}">{{#str}} jpside_savecopy, qtype_numericaljps {{/str}}</button>
       <button id="dirtyIndicator" type="button" class="jps-dirty-indicator"
             title="{{#str}} contextui_dirtyindicator, qtype_numericaljps {{/str}}"
             aria-label="{{#str}} contextui_dirtyindicator, qtype_numericaljps {{/str}}" hidden>⚠</button>
-      <button id="exitBtn" class="jps-toolbar-button" title="{{#str}} jpside_exit, qtype_numericaljps {{/str}}">{{#str}} jpside_exit, qtype_numericaljps {{/str}}</button>
-      <button id="themeToggleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="{{#str}} jpside_changetheme, qtype_numericaljps {{/str}}">{{#pix}}icons8-change-theme-48, qtype_numericaljps {{/pix}}</button>
+      <button id="exitBtn" class="jps-toolbar-button" title="{{#str}} jpside_exit, qtype_numericaljps {{/str}}">{{#pix}}icons8-close-window-48, qtype_numericaljps{{/pix}}{{#str}} jpside_exit, qtype_numericaljps {{/str}}</button>
+      <button id="themeToggleBtn" class="jps-toolbar-button jps-toolbar-button-icon" title="{{#str}} jpside_changetheme, qtype_numericaljps {{/str}}" aria-label="{{#str}} jpside_changetheme, qtype_numericaljps {{/str}}">{{#pix}}theme-sun-moon, qtype_numericaljps{{/pix}}</button>
     </div>
   </div>
 
@@ -53,7 +61,7 @@
         </div>
 
         <div id="varsGroup" style="display:flex; flex:1; overflow:hidden; flex-direction:column;">
-            <div id="inputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
+            <div id="inputVarsPanelContainer" class="panel" style="flex:1; display:flex; flex-direction:column;">
                 <h2 class="panel-heading vars-heading">
                     <span>{{#str}} jpside_inputvars, qtype_numericaljps {{/str}}</span>
                     <span class="vars-actions">
@@ -62,21 +70,23 @@
                     </span>
                 </h2>
                 <div class="panel-body">
-                    <table id="inputVarsTable">
-                        <thead>
-                        <tr>
-                            <th style="width:30%">{{#str}} jpside_name, qtype_numericaljps {{/str}}</th>
-                            <th style="width:15%">{{#str}} jpside_type, qtype_numericaljps {{/str}}</th>
-                            <th>{{#str}} jpside_value, qtype_numericaljps {{/str}}</th>
-                            <th style="width:50px">{{#str}} jpside_delete, qtype_numericaljps {{/str}}</th>
-                        </tr>
-                        </thead>
-                        <tbody id="inputVarsBody"></tbody>
-                    </table>
+                    <div id="inputVarsPanel">
+                        <table id="inputVarsTable">
+                            <thead>
+                            <tr>
+                                <th style="width:30%">{{#str}} jpside_name, qtype_numericaljps {{/str}}</th>
+                                <th style="width:15%">{{#str}} jpside_type, qtype_numericaljps {{/str}}</th>
+                                <th>{{#str}} jpside_value, qtype_numericaljps {{/str}}</th>
+                                <th style="width:50px">{{#str}} jpside_delete, qtype_numericaljps {{/str}}</th>
+                            </tr>
+                            </thead>
+                            <tbody id="inputVarsBody"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
-            <div id="outputVarsPanel" class="panel" style="flex:1; display:flex; flex-direction:column;">
+            <div id="outputVarsPanelContainer" class="panel" style="flex:1; display:flex; flex-direction:column;">
                 <h2 class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
                     <span>{{#str}} jpside_outputvars, qtype_numericaljps {{/str}}</span>
                 </h2>
@@ -111,16 +121,16 @@
             <span class="console-actions">
                 <button id="consoleClearBtn" class="icon-btn" title="{{#str}} jpside_clearconsole, qtype_numericaljps {{/str}}">🗑</button>
                 <label>
-                    <input type="checkbox" id="preserveConsoleChk" />
+                    <input type="checkbox" id="preserveConsoleChk">
                     {{#str}} jpside_preserveconsole, qtype_numericaljps {{/str}}
                 </label>
             </span>
         </h2>
         <div id="consoleToolbar">
             <div class="console-command-wrapper">
-                <input id="consoleCmd" type="text" autocomplete="off" aria-autocomplete="list"
+                <input id="consoleCmd" type="text" role="combobox" autocomplete="off" aria-autocomplete="list"
                     aria-controls="consoleSuggestions" aria-expanded="false"
-                    placeholder="{{#str}} jpside_commandplaceholder, qtype_numericaljps {{/str}}" />
+                    placeholder="{{#str}} jpside_commandplaceholder, qtype_numericaljps {{/str}}">
                 <div id="consoleCompletion" hidden>
                     <div id="consoleSuggestions" role="listbox"></div>
                     <div id="consoleCompletionHelp" role="status" aria-live="polite" hidden></div>
@@ -134,9 +144,4 @@
     </div>
 </div>
 
-<script>
-    // Optional: fail-safe hide spinner after long delay.
-    setTimeout(function(){ var el = document.getElementById('jpsLoading'); if (el) { el.classList.add('hide'); } }, 20000);
-</script>
-</body>
-</html>
+</div>

@@ -8,15 +8,13 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps\local;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Finish JPScript initialisation after Moodle has persisted a question usage.
@@ -26,6 +24,8 @@ defined('MOODLE_INTERNAL') || die();
  * populated as built-in variable for the JPScript as "attemptid" and "attemptstepid".
  *
  * @package qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class attempt_initializer {
     /**
@@ -67,18 +67,27 @@ class attempt_initializer {
             if (!$stepid) {
                 throw new \coding_exception('Cannot initialise JPScript before the question attempt step is saved.');
             }
-            if ((int)$step->get_qt_var('_jps_attemptid') === $usageid &&
-                    (int)$step->get_qt_var('_jps_attemptstepid') === $stepid) {
+            if (
+                (int)$step->get_qt_var('_jps_attemptid') === $usageid &&
+                    (int)$step->get_qt_var('_jps_attemptstepid') === $stepid
+            ) {
                 continue;
             }
 
             // Loaded steps are read-only. Keep the saved step ID in a mutable
             // copy while running the script, then persist its output below.
             $workingstep = new \question_attempt_step(
-                $step->get_all_data(), $step->get_timecreated(), $step->get_user_id(), $stepid
+                $step->get_all_data(),
+                $step->get_timecreated(),
+                $step->get_user_id(),
+                $stepid
             );
             $context = jps_context_service::run_for_attempt(
-                $question, $workingstep, $qa->get_variant(), 0, $usageid
+                $question,
+                $workingstep,
+                $qa->get_variant(),
+                0,
+                $usageid
             );
             if ($context === null) {
                 continue;
@@ -121,18 +130,24 @@ class attempt_initializer {
     }
 
     /**
-     * Called after a quiz attempt is saved and enters the in-progress state.
+     * Initialise a quiz usage after Moodle saves its attempt and question steps.
      *
-     * @param \mod_quiz\hook\attempt_state_changed $hook Quiz state change.
+     * Both the normal and preview start events carry a snapshot of the saved
+     * attempt. The state-change hook in Moodle 4.5 fires before this point, when
+     * uniqueid has not yet been assigned.
+     *
+     * @param \core\event\base $event Started quiz attempt event.
      */
-    public static function quiz_attempt_started(\mod_quiz\hook\attempt_state_changed $hook): void {
-        $attempt = $hook->get_updated_attempt();
-        $previous = $hook->get_original_attempt();
-        if (!$attempt || $attempt->state !== \mod_quiz\quiz_attempt::IN_PROGRESS ||
-                ($previous && $previous->state === \mod_quiz\quiz_attempt::IN_PROGRESS)) {
-            return;
+    public static function quiz_attempt_saved(\core\event\base $event): void {
+        global $DB;
+
+        $attempt = $event->get_record_snapshot('quiz_attempts', $event->objectid);
+        if (!$attempt) {
+            $attempt = $DB->get_record('quiz_attempts', ['id' => $event->objectid], 'id, uniqueid');
         }
-        self::initialise_usage((int)$attempt->uniqueid);
+        if ($attempt && !empty($attempt->uniqueid)) {
+            self::initialise_usage((int)$attempt->uniqueid);
+        }
     }
 
     /**

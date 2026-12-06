@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('./ideStringsHelper');
 
 test('saving a shared context succeeds and updates a single non-blocking warning', async () => {
   document.body.innerHTML = '<div id="app"></div><button id="contextSharedWarningIcon" hidden></button>';
@@ -13,11 +14,13 @@ test('saving a shared context succeeds and updates a single non-blocking warning
   let launcher;
   const filename = path.resolve(__dirname, '../../amd/src/jpseditor_launcher.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    define: (dependencies, factory) => { launcher = factory(ajax, notification, ide); },
-    window, document, console
+    define: (dependencies, factory) => {
+      launcher = factory(ajax, notification, ide, null, {load: () => Promise.resolve({})});
+    },
+    window, document, console, M
   }, {filename});
   window.applyContextResult = jest.fn();
-  launcher.init('app', '/controller.php', 3);
+  await launcher.init('app', '/controller.php', 3);
   const callback = ide.init.mock.calls[0][2];
   const ctx = {toJSON: () => JSON.stringify({ctx_id: 7, uuid: 'shared-uuid', script: 'x=1;'})};
   await expect(callback(ctx, 'save')).resolves.toEqual(result);
@@ -44,15 +47,17 @@ test('a failed parent refresh is reported as a warning after a successful save',
   let launcher;
   const filename = path.resolve(__dirname, '../../amd/src/jpseditor_launcher.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    define: (dependencies, factory) => { launcher = factory(ajax, notification, ide); },
-    window, document, console
+    define: (dependencies, factory) => {
+      launcher = factory(ajax, notification, ide, null, {load: () => Promise.resolve({})});
+    },
+    window, document, console, M
   }, {filename});
   window.applyContextResult = jest.fn().mockRejectedValue(new Error('Refresh failed'));
   const warn = jest.spyOn(window.console, 'warn').mockImplementation(() => {});
-  launcher.init('app', '/controller.php', 3);
+  await launcher.init('app', '/controller.php', 3);
   const callback = ide.init.mock.calls[0][2];
   await expect(callback({toJSON: () => JSON.stringify({ctx_id: 7})}, 'save')).resolves.toEqual(saved);
-  expect(notification.alert).toHaveBeenCalledWith('Advertencia', expect.stringContaining('se guardó'), 'Cerrar');
+  expect(notification.alert).toHaveBeenCalledWith('Aviso', expect.stringContaining('guardó'), 'Cerrar');
   expect(ide.showToast).toHaveBeenCalledWith('JPScript guardado.', 'success', 1000);
   warn.mockRestore();
   delete window.applyContextResult;
@@ -68,11 +73,13 @@ test('a failed server save remains an error and does not update the parent', asy
   let launcher;
   const filename = path.resolve(__dirname, '../../amd/src/jpseditor_launcher.js');
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    define: (dependencies, factory) => { launcher = factory(ajax, notification, ide); },
-    window, document, console
+    define: (dependencies, factory) => {
+      launcher = factory(ajax, notification, ide, null, {load: () => Promise.resolve({})});
+    },
+    window, document, console, M
   }, {filename});
   window.applyContextResult = jest.fn();
-  launcher.init('app', '/controller.php', 3);
+  await launcher.init('app', '/controller.php', 3);
   const callback = ide.init.mock.calls[0][2];
   await expect(callback({toJSON: () => JSON.stringify({ctx_id: 7})}, 'save')).rejects.toThrow('Server error');
   expect(window.applyContextResult).not.toHaveBeenCalled();

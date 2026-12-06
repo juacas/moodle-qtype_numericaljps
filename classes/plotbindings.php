@@ -8,17 +8,35 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
 namespace qtype_numericaljps;
 
-/** Bind plot values to output variables without persisting duplicate series. */
+/**
+ * Describes the plotbindings.
+ *
+ * Bind plot values to output variables without persisting duplicate series.
+ */
 final class plotbindings {
+    /**
+     * Defines the ref value.
+     */
     public const REF = 'ref';
+    /**
+     * Defines the legacyref value.
+     */
     private const LEGACYREF = '$jpsref';
 
     /**
@@ -36,9 +54,11 @@ final class plotbindings {
         }
         $expression = null;
         foreach ($ast as $statement) {
-            if (($statement['type'] ?? '') === 'assign' &&
+            if (
+                ($statement['type'] ?? '') === 'assign' &&
                     ($statement['target']['type'] ?? '') === 'var' &&
-                    ($statement['target']['name'] ?? '') === 'plotdefs') {
+                    ($statement['target']['name'] ?? '') === 'plotdefs'
+            ) {
                 $expression = $statement['expr'];
             }
         }
@@ -48,7 +68,11 @@ final class plotbindings {
         return $vars;
     }
 
-    /** @return mixed */
+    /**
+     * Handles compactvalue.
+     *
+     * @return mixed
+     */
     private static function compactvalue($value, array $node, array $vars) {
         $path = self::referencepath($node);
         if ($path !== null && $path[0] !== 'plotdefs') {
@@ -78,7 +102,11 @@ final class plotbindings {
         return $value;
     }
 
-    /** @return array|null */
+    /**
+     * Handles referencepath.
+     *
+     * @return array|null
+     */
     private static function referencepath(array $node): ?array {
         if (($node['type'] ?? '') === 'var') {
             return [$node['name']];
@@ -93,7 +121,11 @@ final class plotbindings {
         return null;
     }
 
-    /** @return mixed */
+    /**
+     * Handles lookup.
+     *
+     * @return mixed
+     */
     private static function lookup(array $vars, array $path, ?bool &$found = null) {
         $value = $vars;
         foreach ($path as $segment) {
@@ -110,10 +142,16 @@ final class plotbindings {
         return $value;
     }
 
-    /** Resolve references immediately before a plot is embedded in a page. */
+    /**
+     * Handles materialize.
+     *
+     * Resolve references immediately before a plot is embedded in a page.
+     */
     public static function materialize($value, array $vars) {
-        if (is_array($value) && count($value) === 1 &&
-                (isset($value[self::REF]) || isset($value[self::LEGACYREF]))) {
+        if (
+            is_array($value) && count($value) === 1 &&
+                (isset($value[self::REF]) || isset($value[self::LEGACYREF]))
+        ) {
             $reference = $value[self::REF] ?? $value[self::LEGACYREF];
             if (!is_string($reference)) {
                 return $value;
@@ -131,7 +169,11 @@ final class plotbindings {
         return $value;
     }
 
-    /** List unresolved references in a stored plot definition. */
+    /**
+     * Handles missingrefs.
+     *
+     * List unresolved references in a stored plot definition.
+     */
     public static function missingrefs($value, array $vars): array {
         if (is_array($value) && count($value) === 1 && isset($value[self::REF]) && is_string($value[self::REF])) {
             $found = false;

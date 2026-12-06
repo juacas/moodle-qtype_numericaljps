@@ -17,21 +17,20 @@
 /**
  * Version information for the numericaljps question type.
  *
- * @package    qtype
- * @subpackage numericaljps
- * @copyright  1999 onwards Martin Dougiamas {@link http://moodle.com}
+ * @package    qtype_numericaljps
+ * @copyright  1999 onwards Martin Dougiamas {@link https://moodle.com}
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'qtype_numericaljps';
-$plugin->version   = 2026102700;
-$plugin->requires  = 2024100100;
+$plugin->version   = 2026120600;
+$plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->release   = '1.0.0';
-
 $plugin->maturity  = MATURITY_STABLE;
+
 $plugin->dependencies = [
     'qtype_numerical' => 2024100700,
-    // 'qtype_majpscript' => 2025112700,
 ];

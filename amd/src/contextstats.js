@@ -1,5 +1,5 @@
 /** Read-only context cards for the JPScript administration statistics page. */
-define(['qtype_numericaljps/contextcard'], function(ContextCard) {
+define(['qtype_numericaljps/contextcard'], function (ContextCard) {
     'use strict';
 
     /**
@@ -7,14 +7,20 @@ define(['qtype_numericaljps/contextcard'], function(ContextCard) {
      */
     function init() {
         const container = document.querySelector('[data-jps-contexts]');
-        if (!container) { return; }
+        if (!container) {
+            return;
+        }
         const contexts = JSON.parse(container.dataset.jpsContexts);
-        const byId = new Map(contexts.map(context => [String(context.id), context]));
-        document.addEventListener('click', event => {
+        const byId = new Map(contexts.map((context) => [String(context.id), context]));
+        document.addEventListener('click', (event) => {
             const button = event.target.closest('[data-jps-context-id]');
-            if (!button) { return; }
+            if (!button) {
+                return;
+            }
             const context = byId.get(button.dataset.jpsContextId);
-            if (!context) { return; }
+            if (!context) {
+                return;
+            }
             const overlay = document.createElement('div');
             overlay.className = 'jps-context-overlay';
             const dialog = document.createElement('section');
@@ -37,6 +43,13 @@ define(['qtype_numericaljps/contextcard'], function(ContextCard) {
             const card = document.createElement('article');
             card.className = 'jps-context-card';
             ContextCard.render(card, context, {readOnly: true});
+            if (context.owner) {
+                const owner = document.createElement('div');
+                owner.className = 'jps-context-owner';
+                owner.textContent =
+                    M.util.get_string('executionstats_owner', 'qtype_numericaljps') + ': ' + context.owner;
+                card.appendChild(owner);
+            }
             body.appendChild(card);
             dialog.append(header, body);
             overlay.appendChild(dialog);
@@ -51,11 +64,15 @@ define(['qtype_numericaljps/contextcard'], function(ContextCard) {
              * @param {KeyboardEvent} keyevent Key press.
              */
             function onKeydown(keyevent) {
-                if (keyevent.key === 'Escape') { dismiss(); }
+                if (keyevent.key === 'Escape') {
+                    dismiss();
+                }
             }
             close.onclick = dismiss;
-            overlay.onclick = clickevent => {
-                if (clickevent.target === overlay) { dismiss(); }
+            overlay.onclick = (clickevent) => {
+                if (clickevent.target === overlay) {
+                    dismiss();
+                }
             };
             document.addEventListener('keydown', onKeydown);
             close.focus();

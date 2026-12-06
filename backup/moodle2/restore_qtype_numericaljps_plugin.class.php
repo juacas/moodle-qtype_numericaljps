@@ -22,6 +22,7 @@
  * @copyright  2025 onwards Juan Pablo de Castro
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 
@@ -33,7 +34,6 @@ use qtype_numericaljps\jpscontextmanager;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
-
     /**
      * Returns the paths to be handled by the plugin at question level.
      *
@@ -195,7 +195,7 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         $userid = !empty($data->userid) ? $this->get_mappingid('user', $data->userid) : false;
         $user = $userid ? core_user::get_user($userid) : $USER;
 
-        // contextjson is the canonical representation. Some older backups
+        // Contextjson is the canonical representation. Some older backups.
         // did not include uuid as a separate field, so never overwrite a
         // valid UUID from the JSON with an empty XML field.
         $contextjson = trim((string)($data->contextjson ?? ''));
@@ -408,8 +408,10 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         if (!is_array($records) || $records === []) {
             return [];
         }
-        if (array_key_exists('id', $records) || array_key_exists('answer', $records)
-                || array_key_exists('questionid', $records)) {
+        if (
+            array_key_exists('id', $records) || array_key_exists('answer', $records)
+                || array_key_exists('questionid', $records)
+        ) {
             return [$records];
         }
         return array_values(array_filter($records, 'is_array'));

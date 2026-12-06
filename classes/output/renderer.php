@@ -17,9 +17,6 @@
 namespace qtype_numericaljps\output;
 
 use qtype_numericaljps\jpscripter;
-
-defined('MOODLE_INTERNAL') || die();
-
 use plugin_renderer_base;
 use qtype_renderer;
 use question_attempt;
@@ -44,6 +41,9 @@ use qtype_numericaljps;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class renderer extends qtype_renderer {
+    /**
+     * Handles formulation and controls.
+     */
     public function formulation_and_controls(
         question_attempt $qa,
         question_display_options $options
@@ -58,14 +58,14 @@ class renderer extends qtype_renderer {
         }
 
         $inputname = $qa->get_qt_field_name('answer');
-        $inputattributes = array(
+        $inputattributes = [
             'type' => 'text',
             'name' => $inputname,
             'value' => $currentanswer,
             'id' => $inputname,
             'size' => 30,
             'class' => 'form-control d-inline',
-        );
+        ];
         if ($question->allowanswerexpressions) {
             $inputattributes['maxlength'] = 250;
         }
@@ -103,29 +103,41 @@ class renderer extends qtype_renderer {
 
         if ($question->has_separate_unit_field()) {
             if ($question->unitdisplay == qtype_numericaljps::UNITRADIO) {
-                $choices = array();
+                $choices = [];
                 $i = 1;
                 foreach ($question->ap->get_unit_options() as $unit) {
                     $id = $qa->get_qt_field_name('unit') . '_' . $i++;
-                    $radioattrs = array('type' => 'radio', 'id' => $id, 'value' => $unit,
-                            'name' => $qa->get_qt_field_name('unit'));
+                    $radioattrs = ['type' => 'radio', 'id' => $id, 'value' => $unit,
+                            'name' => $qa->get_qt_field_name('unit')];
                     if ($unit == $selectedunit) {
                         $radioattrs['checked'] = 'checked';
                     }
-                    $choices[] = html_writer::tag('label',
-                            html_writer::empty_tag('input', $radioattrs) . $unit,
-                            array('for' => $id, 'class' => 'unitchoice'));
+                    $choices[] = html_writer::tag(
+                        'label',
+                        html_writer::empty_tag('input', $radioattrs) . $unit,
+                        ['for' => $id, 'class' => 'unitchoice']
+                    );
                 }
 
-                $unitchoice = html_writer::tag('span', implode(' ', $choices),
-                        array('class' => 'unitchoices'));
-
+                $unitchoice = html_writer::tag(
+                    'span',
+                    implode(' ', $choices),
+                    ['class' => 'unitchoices']
+                );
             } else if ($question->unitdisplay == qtype_numericaljps::UNITSELECT) {
-                $unitchoice = html_writer::label(get_string('selectunit', 'qtype_numericaljps'),
-                        'menu' . $qa->get_qt_field_name('unit'), false, array('class' => 'accesshide'));
-                $unitchoice .= html_writer::select($question->ap->get_unit_options(),
-                        $qa->get_qt_field_name('unit'), $selectedunit, array(''=>'choosedots'),
-                        array('disabled' => $options->readonly));
+                $unitchoice = html_writer::label(
+                    get_string('selectunit', 'qtype_numericaljps'),
+                    'menu' . $qa->get_qt_field_name('unit'),
+                    false,
+                    ['class' => 'accesshide']
+                );
+                $unitchoice .= html_writer::select(
+                    $question->ap->get_unit_options(),
+                    $qa->get_qt_field_name('unit'),
+                    $selectedunit,
+                    ['' => 'choosedots'],
+                    ['disabled' => $options->readonly]
+                );
             }
 
             if ($question->ap->are_units_before()) {
@@ -136,27 +148,38 @@ class renderer extends qtype_renderer {
         }
 
         if ($placeholder) {
-            $inputinplace = html_writer::tag('label', $options->add_question_identifier_to_label(get_string('answer')),
-                    array('for' => $inputattributes['id'], 'class' => 'sr-only'));
+            $inputinplace = html_writer::tag(
+                'label',
+                $options->add_question_identifier_to_label(get_string('answer')),
+                ['for' => $inputattributes['id'], 'class' => 'sr-only']
+            );
             $inputinplace .= $input;
-            $questiontext = substr_replace($questiontext, $inputinplace,
-                    strpos($questiontext, $placeholder), strlen($placeholder));
+            $questiontext = substr_replace(
+                $questiontext,
+                $inputinplace,
+                strpos($questiontext, $placeholder),
+                strlen($placeholder)
+            );
         }
 
-        $result = html_writer::tag('div', $questiontext, array('class' => 'qtext'));
+        $result = html_writer::tag('div', $questiontext, ['class' => 'qtext']);
 
         if (!$placeholder) {
             $result .= html_writer::start_tag('div', ['class' => 'ablock d-flex flex-wrap align-items-center']);
             $label = $options->add_question_identifier_to_label(get_string('answercolon', 'qtype_numericaljps'), true);
-            $result .= html_writer::tag('label', $label,
-                array('for' => $inputattributes['id']));
-            $result .= html_writer::tag('span', $input, array('class' => 'answer'));
+            $result .= html_writer::tag(
+                'label',
+                $label,
+                ['for' => $inputattributes['id']]
+            );
+            $result .= html_writer::tag('span', $input, ['class' => 'answer']);
             $result .= html_writer::end_tag('div');
         }
 
         if ($qa->get_state() == question_state::$invalid) {
-            $result .= html_writer::nonempty_tag('div',
-                $question->get_validation_error(array('answer' => $currentanswer, 'unit' => $selectedunit)),
+            $result .= html_writer::nonempty_tag(
+                'div',
+                $question->get_validation_error(['answer' => $currentanswer, 'unit' => $selectedunit]),
                 ['class' => 'validationerror']
             );
         }
@@ -166,6 +189,9 @@ class renderer extends qtype_renderer {
         return $result;
     }
 
+    /**
+     * Handles specific feedback.
+     */
     public function specific_feedback(question_attempt $qa) {
         $question = $qa->get_question();
 
@@ -174,14 +200,22 @@ class renderer extends qtype_renderer {
         } else {
             $selectedunit = null;
         }
-        list($value, $unit, $multiplier) = $question->process_response_value(
-                $qa->get_last_qt_var('answer'), $selectedunit);
+        [$value, $unit, $multiplier] = $question->process_response_value(
+            $qa->get_last_qt_var('answer'),
+            $selectedunit
+        );
         $complexvalue = \Complex::parse((string)$value, false);
         $answer = $question->get_matching_answer($complexvalue, $multiplier);
 
         if ($answer && $answer->feedback) {
-            $feedback = $question->format_text($answer->feedback, $answer->feedbackformat,
-                    $qa, 'question', 'answerfeedback', $answer->id);
+            $feedback = $question->format_text(
+                $answer->feedback,
+                $answer->feedbackformat,
+                $qa,
+                'question',
+                'answerfeedback',
+                $answer->id
+            );
         } else {
             $feedback = '';
         }
@@ -193,6 +227,9 @@ class renderer extends qtype_renderer {
         return $feedback;
     }
 
+    /**
+     * Handles correct response.
+     */
     public function correct_response(question_attempt $qa) {
         $question = $qa->get_question();
         $answer = $question->get_correct_answer();

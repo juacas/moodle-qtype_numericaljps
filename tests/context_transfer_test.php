@@ -5,13 +5,32 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
-defined('MOODLE_INTERNAL') || die();
-
-/** JSON transfer uses the context API without executing scripts or expanding references. */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
+/**
+ *  JSON transfer uses the context API without executing scripts or expanding references.
+ *
+ * @copyright 2026 Juan Pablo de Castro
+ *
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
+ * @package qtype_numericaljps
+ * @coversNothing
+ */
 final class context_transfer_test extends \advanced_testcase {
+    /**
+     * Build a context with a script, attachment and plot for transfer checks.
+     */
     private function context(): jpscontext {
         $ctx = new jpscontext();
         $ctx->id = '98765';
@@ -34,6 +53,14 @@ final class context_transfer_test extends \advanced_testcase {
         return $ctx;
     }
 
+    /**
+     * Verify complete JSON round trip preserves execution data and plot refs.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_complete_json_round_trip_preserves_execution_data_and_plot_refs(): void {
         $ctx = $this->context();
         $json = $ctx->to_json();
@@ -50,6 +77,14 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame($ctx->plots, jpscontext::from_import_json($ctx->to_json())->plots);
     }
 
+    /**
+     * Verify import rejects invalid contexts and attachment data.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_import_rejects_invalid_contexts_and_attachment_data(): void {
         $invalid = [
             'not JSON', '[]', '{}', '{"name":"x","script":[]}',
@@ -68,6 +103,14 @@ final class context_transfer_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * Verify transfer services keep UUID and use local ids and versions.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_transfer_services_keep_uuid_and_use_local_ids_and_versions(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -80,7 +123,9 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame(1, $first['context_version']);
         $export = $service::load_jpscontext((string)$first['ctx_id'], SITEID);
         $this->assertSame($export, \core_external\external_api::clean_returnvalue(
-            $service::load_jpscontext_returns(), $export));
+            $service::load_jpscontext_returns(),
+            $export
+        ));
         $decoded = json_decode($export, true);
         $this->assertSame($ctx->files, $decoded['files']);
         $this->assertSame($ctx->plots, $decoded['plots']);
@@ -91,18 +136,36 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertCount(1, jpscontextmanager::get_user_collection((int)$USER->id));
     }
 
+    /**
+     * Verify regular save preserves persistent plot definitions.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_regular_save_preserves_persistent_plot_definitions(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         $context = $this->context();
         $saved = json_decode(\qtype_numericaljps\external\controller_jps::save_jpscontext(
-            SITEID, $context->to_json()), true, 512, JSON_THROW_ON_ERROR);
+            SITEID,
+            $context->to_json()
+        ), true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertSame(json_decode($context->to_json(), true)['plots'], $saved['plots']);
         $reloaded = jpscontextmanager::get_context_by_id((int)$saved['ctx_id']);
         $this->assertSame($context->plots, $reloaded->plots);
     }
 
+    /**
+     * Verify each saved context content change increments version.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_each_saved_context_content_change_increments_version(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -124,8 +187,12 @@ final class context_transfer_test extends \advanced_testcase {
         $version = 1;
         foreach ($changes as $field => $value) {
             $saved[$field] = $value;
-            $saved = json_decode($service::save_jpscontext(SITEID, json_encode($saved, JSON_THROW_ON_ERROR)),
-                true, 512, JSON_THROW_ON_ERROR);
+            $saved = json_decode(
+                $service::save_jpscontext(SITEID, json_encode($saved, JSON_THROW_ON_ERROR)),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
             $version++;
             $this->assertSame($version, $saved['context_version'], $field);
             $reloaded = json_decode($service::load_jpscontext((string)$id, SITEID), true, 512, JSON_THROW_ON_ERROR);
@@ -134,6 +201,14 @@ final class context_transfer_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * Verify save and run keep empty named collections as JSON objects.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_save_and_run_keep_empty_named_collections_as_json_objects(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -143,14 +218,20 @@ final class context_transfer_test extends \advanced_testcase {
         $service = \qtype_numericaljps\external\controller_jps::class;
         $saved = json_decode($service::save_jpscontext(SITEID, $context->to_json()), false, 512, JSON_THROW_ON_ERROR);
         $run = json_decode($service::run_jpscontext($context->to_json(), SITEID), false, 512, JSON_THROW_ON_ERROR);
-        // Existing service parameter declaration emits this Moodle developer notice.
-        $this->assertDebuggingCalled('External function parameters: invalid OPTIONAL value specified.');
         foreach ([$saved, $run] as $response) {
             $this->assertInstanceOf(\stdClass::class, $response->files);
             $this->assertInstanceOf(\stdClass::class, $response->plots);
         }
     }
 
+    /**
+     * Verify import cannot replace another users context.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_import_cannot_replace_another_users_context(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -160,6 +241,14 @@ final class context_transfer_test extends \advanced_testcase {
         \qtype_numericaljps\external\controller_jps::save_jpscontext(SITEID, $ctx->to_json(), true);
     }
 
+    /**
+     * Verify targeted import replaces all contents and preserves target UUID.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_targeted_import_replaces_all_contents_and_preserves_target_uuid(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -182,13 +271,24 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertSame($target->timecreated, $saved['timecreated']);
         $reloaded = json_decode($service::load_jpscontext((string)$target->id, SITEID), true);
         $expected = json_decode($sourcejson, true);
-        foreach (['name', 'description', 'script', 'input_vars', 'output_vars', 'files', 'plots',
-                'output_console', 'output_plots', 'runtimeinfo', 'last_run'] as $field) {
+        $cases = [
+            'name', 'description', 'script', 'input_vars', 'output_vars', 'files', 'plots',
+            'output_console', 'output_plots', 'runtimeinfo', 'last_run',
+        ];
+        foreach ($cases as $field) {
             $this->assertSame($expected[$field], $reloaded[$field], $field);
         }
         $this->assertSame($sourcejson, jpscontextmanager::get_context_by_id((int)$source->id)->to_json());
     }
 
+    /**
+     * Verify foreign UUID can be imported as a separate owned context.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_foreign_uuid_can_be_imported_as_a_separate_owned_context(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -206,23 +306,46 @@ final class context_transfer_test extends \advanced_testcase {
         $this->assertNotSame($source->uuid, $copy['uuid']);
         $this->assertNotSame((int)$source->id, (int)$copy['ctx_id']);
         $this->assertSame(1, $copy['context_version']);
-        $this->assertSame((int)$USER->id, (int)$DB->get_field('qtype_numericaljps_context', 'userid',
-            ['id' => $copy['ctx_id']]));
+        $this->assertSame((int)$USER->id, (int)$DB->get_field(
+            'qtype_numericaljps_context',
+            'userid',
+            ['id' => $copy['ctx_id']]
+        ));
         $this->assertSame($source->files, $copy['files']);
         $this->assertSame($source->plots, $copy['plots']);
         $this->assertSame(1, jpscontextmanager::get_context_by_id((int)$source->id)->version);
     }
 
+    /**
+     * Verify targeted import cannot replace another users context.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_targeted_import_cannot_replace_another_users_context(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         $other = $this->getDataGenerator()->create_user();
         $target = jpscontextmanager::store_as_new_version($this->context(), $other, SITEID);
         $this->expectException(\moodle_exception::class);
-        \qtype_numericaljps\external\controller_jps::save_jpscontext(SITEID,
-            $this->context()->to_json(), true, (int)$target->id);
+        \qtype_numericaljps\external\controller_jps::save_jpscontext(
+            SITEID,
+            $this->context()->to_json(),
+            true,
+            (int)$target->id
+        );
     }
 
+    /**
+     * Verify import identity options cannot be mixed or used for normal saves.
+     *
+     * This test exercises context JSON import, export, replacement, identity and versioning using the concrete fixture
+     * values below.
+     * Its assertions protect against portable UUIDs or persistent plots being overwritten or transferred across owners
+     * incorrectly.
+     */
     public function test_import_identity_options_cannot_be_mixed_or_used_for_normal_saves(): void {
         $this->resetAfterTest();
         $this->setAdminUser();

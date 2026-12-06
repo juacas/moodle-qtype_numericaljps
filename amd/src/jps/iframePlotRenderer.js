@@ -1,18 +1,19 @@
 /** Render a web page as an external URL plot. */
-define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
+define(['qtype_numericaljps/jps/plotFullscreen'], function (PlotFullscreen) {
     'use strict';
 
     const allowedProtocols = ['http:', 'https:'];
     const instances = new WeakMap();
+    const text = (key, params) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', params);
 
     /**
      * @param {Object} definition Plot definition.
      */
     function aspectRatioFor(definition) {
-        const value = String(definition && definition['aspect-ratio'] || '16:9').trim();
+        const value = String((definition && definition['aspect-ratio']) || '16:9').trim();
         const match = value.match(/^([0-9]+(?:\.[0-9]+)?)\s*[:/]\s*([0-9]+(?:\.[0-9]+)?)$/);
         if (!match || Number(match[1]) <= 0 || Number(match[2]) <= 0) {
-            throw new Error('La proporción del plot iframe debe ser ancho:alto, por ejemplo 16:9.');
+            throw new Error(text('iframeratioinvalid'));
         }
         return {css: match[1] + ' / ' + match[2], value: Number(match[1]) / Number(match[2])};
     }
@@ -24,25 +25,29 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
      */
     function urlFor(definition) {
         if (typeof definition.url !== 'string' || !definition.url.trim()) {
-            throw new Error('Indica una URL para el plot iframe.');
+            throw new Error(text('iframeurlrequired'));
         }
         let url;
         try {
             url = new URL(definition.url.trim(), document.baseURI);
         } catch (error) {
-            throw new Error('La URL del plot iframe no es válida.');
+            throw new Error(text('iframeurlinvalid'));
         }
         if (!allowedProtocols.includes(url.protocol)) {
-            throw new Error('El plot iframe solo admite URL HTTP o HTTPS.');
+            throw new Error(text('iframeprotocolinvalid'));
         }
         const params = definition.params || {};
         if (!params || typeof params !== 'object' || (Array.isArray(params) && params.length > 0)) {
-            throw new Error('Los parámetros del plot iframe deben ser un objeto.');
+            throw new Error(text('iframeparamsobject'));
         }
-        Object.keys(params).forEach(key => {
-            if (!key.trim()) { throw new Error('Los parámetros del plot iframe necesitan nombre.'); }
+        Object.keys(params).forEach((key) => {
+            if (!key.trim()) {
+                throw new Error(text('iframeparamname'));
+            }
             const value = params[key];
-            if (value === null || value === undefined) { return; }
+            if (value === null || value === undefined) {
+                return;
+            }
             url.searchParams.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
         });
         return url.href;
@@ -61,12 +66,16 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         const wrapper = document.createElement('div');
         wrapper.className = 'jps-iframe-plot-wrapper';
         Object.assign(wrapper.style, {
-            position: 'relative', width: '100%', height: 'auto', aspectRatio: aspectRatio.css,
-            background: '#fff', margin: '0 auto'
+            position: 'relative',
+            width: '100%',
+            height: 'auto',
+            aspectRatio: aspectRatio.css,
+            background: '#fff',
+            margin: '0 auto'
         });
         const iframe = document.createElement('iframe');
         iframe.className = 'jps-iframe-plot';
-        iframe.title = definition.title || definition.name || 'Plot externo';
+        iframe.title = definition.title || definition.name || text('externalplot');
         iframe.loading = 'lazy';
         iframe.referrerPolicy = 'no-referrer';
         iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
@@ -77,17 +86,27 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         wrapper.appendChild(iframe);
         container.style.height = 'auto';
         container.replaceChildren(wrapper);
-        const fit = expanded => {
+        const fit = (expanded) => {
             if (expanded) {
                 Object.assign(iframe.style, {
-                    position: 'absolute', inset: '0', left: '0', top: '0', transform: '',
-                    width: '100%', height: '100%'
+                    position: 'absolute',
+                    inset: '0',
+                    left: '0',
+                    top: '0',
+                    transform: '',
+                    width: '100%',
+                    height: '100%'
                 });
                 return;
             }
             Object.assign(iframe.style, {
-                position: 'absolute', inset: '0', left: '0', top: '0', transform: '',
-                width: '100%', height: '100%'
+                position: 'absolute',
+                inset: '0',
+                left: '0',
+                top: '0',
+                transform: '',
+                width: '100%',
+                height: '100%'
             });
             wrapper.style.width = '100%';
             wrapper.style.height = 'auto';
@@ -97,8 +116,10 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
         const handle = {
             engine: 'iframe',
             instance: iframe,
-            destroy: function() {
-                if (instances.get(container) !== handle) { return; }
+            destroy: function () {
+                if (instances.get(container) !== handle) {
+                    return;
+                }
                 PlotFullscreen.destroy(wrapper);
                 wrapper.remove();
                 instances.delete(container);
@@ -115,8 +136,11 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function(PlotFullscreen) {
      */
     function destroy(container) {
         const current = instances.get(container);
-        if (current) { current.destroy(); }
-        else { container.replaceChildren(); }
+        if (current) {
+            current.destroy();
+        } else {
+            container.replaceChildren();
+        }
     }
 
     return {render: render, urlFor: urlFor, aspectRatioFor: aspectRatioFor, destroy: destroy};

@@ -17,14 +17,12 @@
 /**
  * Upgrade library code for the numericaljps question type.
  *
- * @package    qtype
- * @subpackage numericaljps
+ * @package    qtype_numericaljps
  * @copyright  2010 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 
-defined('MOODLE_INTERNAL') || die();
 
 
 /**
@@ -37,6 +35,9 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_numericaljps_qe2_attempt_updater extends question_qtype_attempt_updater {
+    /**
+     * Handles right answer.
+     */
     public function right_answer() {
         foreach ($this->question->options->answers as $ans) {
             if ($ans->fraction > 0.999) {
@@ -57,12 +58,15 @@ class qtype_numericaljps_qe2_attempt_updater extends question_qtype_attempt_upda
         }
     }
 
+    /**
+     * Handles response summary.
+     */
     public function response_summary($state) {
         if (strpos($state->answer, '|||||') === false) {
             $answer = $state->answer;
             $unit = '';
         } else {
-            list($answer, $unit) = explode('|||||', $state->answer, 2);
+            [$answer, $unit] = explode('|||||', $state->answer, 2);
         }
 
         if (empty($answer) && empty($unit)) {
@@ -82,18 +86,30 @@ class qtype_numericaljps_qe2_attempt_updater extends question_qtype_attempt_upda
         return $resp;
     }
 
+    /**
+     * Handles was answered.
+     */
     public function was_answered($state) {
         return !empty($state->answer);
     }
 
+    /**
+     * Sets first step data elements.
+     */
     public function set_first_step_data_elements($state, &$data) {
         $data['_separators'] = '.$,';
     }
 
+    /**
+     * Handles supply missing first step data.
+     */
     public function supply_missing_first_step_data(&$data) {
         $data['_separators'] = '.$,';
     }
 
+    /**
+     * Sets data elements for step.
+     */
     public function set_data_elements_for_step($state, &$data) {
         if (empty($state->answer)) {
             return;
@@ -101,9 +117,11 @@ class qtype_numericaljps_qe2_attempt_updater extends question_qtype_attempt_upda
         if (strpos($state->answer, '|||||') === false) {
             $data['answer'] = $state->answer;
         } else {
-            list($answer, $unit) = explode('|||||', $state->answer, 2);
-            if (!empty($this->question->options->showunits) &&
-                    $this->question->options->showunits == 1) {
+            [$answer, $unit] = explode('|||||', $state->answer, 2);
+            if (
+                !empty($this->question->options->showunits) &&
+                    $this->question->options->showunits == 1
+            ) {
                 // Multichoice units.
                 $data['answer'] = $answer;
                 $data['unit'] = $unit;

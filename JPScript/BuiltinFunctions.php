@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Class with static methods for built-in functions in JPScript. These functions are available in the JPScript code and are implemented in PHP.
+ * Static methods implementing functions available to JPScript programs.
  *
  * @package    qtype_numericaljps
  * @copyright  2026 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
@@ -54,7 +54,10 @@ class BuiltinFunctions {
                 $arrx[] = $obj['x'];
                 $arry[] = $obj['y'];
             } else {
-                throw new RuntimeException("fromPoints() espera un array de objetos con propiedades 'x' y 'y'. Se encontró un elemento inválido: " . self::toString($obj));
+                throw new RuntimeException(
+                    "fromPoints() espera objetos con propiedades 'x' e 'y'. Elemento inválido: " .
+                    self::tostring($obj)
+                );
             }
         }
         return ['x_data' => $arrx, 'y_data' => $arry];
@@ -72,13 +75,13 @@ class BuiltinFunctions {
         $total = Complex::create(0, 0);
         foreach ($arr as $v) {
             if (is_array($v)) {
-                // fila de matriz
+                // Fila de matriz.
                 foreach ($v as $vv) {
                     $total = Complex::add($total, $vv);
                 }
                 continue;
             } else {
-                // elemento de vector
+                // Elemento de vector.
                 $total = Complex::add($total, $v);
             }
         }
@@ -94,7 +97,7 @@ class BuiltinFunctions {
      * @return Complex Arithmetic mean.
      */
     public static function vec_mean(array $values): Complex {
-        $numbers = self::realSeries($values, 'vec.mean');
+        $numbers = self::realseries($values, 'vec.mean');
         return Complex::create(array_sum($numbers) / count($numbers), 0);
     }
 
@@ -105,7 +108,7 @@ class BuiltinFunctions {
      * @return Complex Median.
      */
     public static function vec_median(array $values): Complex {
-        $numbers = self::realSeries($values, 'vec.median');
+        $numbers = self::realseries($values, 'vec.median');
         sort($numbers, SORT_NUMERIC);
         $middle = intdiv(count($numbers), 2);
         $median = count($numbers) % 2
@@ -122,7 +125,7 @@ class BuiltinFunctions {
      * @return Complex Variance.
      */
     public static function vec_variance(array $values, bool $sample = false): Complex {
-        $numbers = self::realSeries($values, 'vec.variance');
+        $numbers = self::realseries($values, 'vec.variance');
         $count = count($numbers);
         if ($sample && $count < 2) {
             throw new InvalidArgumentException('vec.variance requiere al menos dos valores para la varianza muestral.');
@@ -145,7 +148,7 @@ class BuiltinFunctions {
      */
     public static function vec_stddev(array $values, bool $sample = false): Complex {
         $variance = self::vec_variance($values, $sample);
-        return Complex::create(sqrt($variance->getReal()), 0);
+        return Complex::create(sqrt($variance->getreal()), 0);
     }
 
     /**
@@ -155,7 +158,7 @@ class BuiltinFunctions {
      * @return Complex Minimum.
      */
     public static function vec_min(array $values): Complex {
-        return Complex::create(min(self::realSeries($values, 'vec.min')), 0);
+        return Complex::create(min(self::realseries($values, 'vec.min')), 0);
     }
 
     /**
@@ -165,21 +168,27 @@ class BuiltinFunctions {
      * @return Complex Maximum.
      */
     public static function vec_max(array $values): Complex {
-        return Complex::create(max(self::realSeries($values, 'vec.max')), 0);
+        return Complex::create(max(self::realseries($values, 'vec.max')), 0);
     }
 
-    /** Validate and convert a non-empty numeric vector for real-valued statistics. */
-    private static function realSeries(array $values, string $function): array {
+    /**
+     * Handles real series.
+     *
+     * Validate and convert a non-empty numeric vector for real-valued statistics.
+     */
+    private static function realseries(array $values, string $function): array {
         if ($values === []) {
             throw new InvalidArgumentException("$function requiere una serie no vacía.");
         }
         $numbers = [];
         foreach ($values as $index => $value) {
-            if (is_array($value) || is_bool($value) || $value === null ||
-                    (!is_int($value) && !is_float($value) && !$value instanceof Complex)) {
+            if (
+                is_array($value) || is_bool($value) || $value === null ||
+                    (!is_int($value) && !is_float($value) && !$value instanceof Complex)
+            ) {
                 throw new InvalidArgumentException("$function espera valores numéricos escalares; elemento $index no válido.");
             }
-            $number = JPScripter::toNumber($value);
+            $number = JPScripter::tonumber($value);
             if (!is_finite((float)$number)) {
                 throw new InvalidArgumentException("$function no admite valores no finitos; elemento $index no válido.");
             }
@@ -246,7 +255,7 @@ class BuiltinFunctions {
                 if (is_int($value) || is_float($value)) {
                     $value = Complex::create($value, 0);
                 }
-                if (!($value instanceof Complex) || !is_finite($value->getReal()) || !is_finite($value->getIm())) {
+                if (!($value instanceof Complex) || !is_finite($value->getreal()) || !is_finite($value->getim())) {
                     throw new InvalidArgumentException('vec.det requires finite real or complex matrix elements.');
                 }
                 $converted[] = $value;
@@ -258,16 +267,18 @@ class BuiltinFunctions {
             return $matrix[0][0];
         }
         if ($size === 2) {
-            return Complex::sub(Complex::mult($matrix[0][0], $matrix[1][1]),
-                Complex::mult($matrix[0][1], $matrix[1][0]));
+            return Complex::sub(
+                Complex::mult($matrix[0][0], $matrix[1][1]),
+                Complex::mult($matrix[0][1], $matrix[1][0])
+            );
         }
 
         $determinant = Complex::create(1, 0);
         for ($column = 0; $column < $size; $column++) {
             $pivotrow = $column;
-            $pivotmagnitude = hypot($matrix[$column][$column]->getReal(), $matrix[$column][$column]->getIm());
+            $pivotmagnitude = hypot($matrix[$column][$column]->getreal(), $matrix[$column][$column]->getim());
             for ($row = $column + 1; $row < $size; $row++) {
-                $magnitude = hypot($matrix[$row][$column]->getReal(), $matrix[$row][$column]->getIm());
+                $magnitude = hypot($matrix[$row][$column]->getreal(), $matrix[$row][$column]->getim());
                 if ($magnitude > $pivotmagnitude) {
                     $pivotrow = $row;
                     $pivotmagnitude = $magnitude;
@@ -321,7 +332,7 @@ class BuiltinFunctions {
                 if (is_int($cell) || is_float($cell)) {
                     $cell = Complex::create($cell, 0);
                 }
-                if (!($cell instanceof Complex) || !is_finite($cell->getReal()) || !is_finite($cell->getIm())) {
+                if (!($cell instanceof Complex) || !is_finite($cell->getreal()) || !is_finite($cell->getim())) {
                     throw new InvalidArgumentException('vec.cross requires finite real or complex vector elements.');
                 }
                 $vector[] = $cell;
@@ -337,7 +348,9 @@ class BuiltinFunctions {
     }
 
     /**
-     * Vector dot product: vec.dot(a, b) returns the dot product of two vectors a and b. If a and b are matrices, it returns the sum of element-wise products.
+     * vec.dot(a, b) returns the dot product of two vectors.
+     *
+     * For matrices, it returns the sum of element-wise products.
      * Inner product of a vector or a matrix with itself or another one.
      * Vector: array of numbers (rows).
      * Matrix: array of arrays of numbers (rows).
@@ -355,18 +368,18 @@ class BuiltinFunctions {
         $matrixb = [];
         // If any of the arrays is a vector, convert to single-row matrix.
         if (array_keys($arra) === range(0, count($arra) - 1) && !is_array($arra[0])) {
-            // arrayA is a vector
+            // ArrayA is a vector.
             $matrixa[] = $arra;
         } else {
             $matrixa = $arra;
         }
         if (array_keys($arrb) === range(0, count($arrb) - 1) && !is_array($arrb[0])) {
-            // arrayB is a vector
+            // ArrayB is a vector.
             $matrixb[] = $arrb;
         } else {
             $matrixb = $arrb;
         }
-        // Validate dimensions
+        // Validate dimensions.
         $rowsa = count($matrixa);
         $colsa = count($matrixa[0]);
         $rowsb = count($matrixb);
@@ -374,7 +387,7 @@ class BuiltinFunctions {
         if ($colsa !== $rowsb) {
             throw new RuntimeException("dot() dimensiones incompatibles: ({$rowsa}x{$colsa}) · ({$rowsb}x{$colsb})");
         }
-                // Compute product
+                // Compute product.
                 $result = [];
         for ($i = 0; $i < $rowsa; $i++) {
             $resultrow = [];
@@ -387,14 +400,16 @@ class BuiltinFunctions {
             }
             $result[] = $resultrow;
         }
-                // If result is 1x1, return single number
+                // If result is 1x1, return single number.
         if (count($result) === 1 && count($result[0]) === 1) {
             return $result[0][0];
         }
         return $result;
     }
     /**
-     * vec.flip vec.traspose: vec.flip(a) or vec.transpose(a) returns the transpose of a vector or matrix. If a is a vector, it converts it to a single-column matrix.
+     * vec.flip(a) and vec.transpose(a) transpose a vector or matrix.
+     *
+     * A vector is converted to a single-column matrix.
      * Traspose a vector or matrix.
      * Vector: array of numbers.
      * Matrix: array of arrays of numbers (rows).
@@ -406,7 +421,7 @@ class BuiltinFunctions {
         $matrix = [];
         // If the array is a vector, convert to single-row matrix.
         if (array_keys($arr) === range(0, count($arr) - 1) && !is_array($arr[0])) {
-            // array is a vector
+            // Array is a vector.
             $matrix[] = $arr;
         } else {
             $matrix = $arr;
@@ -426,8 +441,8 @@ class BuiltinFunctions {
             throw new InvalidArgumentException('vec.select espera una matriz o un vector.');
         }
         if ($data === []) {
-            self::selectIndices($rows, 0, 'rows');
-            self::selectIndices($cols, 0, 'cols');
+            self::selectindices($rows, 0, 'rows');
+            self::selectindices($cols, 0, 'cols');
             return [];
         }
         $isvector = !is_array(reset($data));
@@ -448,8 +463,8 @@ class BuiltinFunctions {
             }
             $width = count($row);
         }
-        $selectedrows = self::selectIndices($rows, count($matrix), 'rows');
-        $selectedcols = self::selectIndices($cols, $width, 'cols');
+        $selectedrows = self::selectindices($rows, count($matrix), 'rows');
+        $selectedcols = self::selectindices($cols, $width, 'cols');
         $result = [];
         foreach ($selectedrows as $i) {
             $selectedrow = [];
@@ -464,8 +479,12 @@ class BuiltinFunctions {
         return $result;
     }
 
-    /** Validate and retain the order of a list of indices. */
-    private static function selectIndices($indices, int $size, string $axis): array {
+    /**
+     * Handles select indices.
+     *
+     * Validate and retain the order of a list of indices.
+     */
+    private static function selectindices($indices, int $size, string $axis): array {
         if ($indices === '*') {
             return $size ? range(0, $size - 1) : [];
         }
@@ -478,12 +497,14 @@ class BuiltinFunctions {
                 throw new InvalidArgumentException("Los índices $axis de vec.select deben ser enteros.");
             }
             try {
-                $number = JPScripter::toNumber($index);
+                $number = JPScripter::tonumber($index);
             } catch (Complex_Exception $e) {
                 throw new InvalidArgumentException("Los índices $axis de vec.select deben ser enteros reales.", 0, $e);
             }
-            if (!is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
-                    $number > PHP_INT_MAX || (float)$number !== (float)(int)$number || $number >= $size) {
+            if (
+                !is_numeric($number) || !is_finite((float)$number) || $number < 0 ||
+                    $number > PHP_INT_MAX || (float)$number !== (float)(int)$number || $number >= $size
+            ) {
                 throw new OutOfRangeException("Índice $axis fuera de rango en vec.select.");
             }
             $result[] = (int)$number;
@@ -510,7 +531,9 @@ class BuiltinFunctions {
         return $transposed;
     }
     /**
-     * range(start, end, step): generate array of numbers from start to end (exclusive) with given step. If step is 0, treat as 1. If only one argument, treat as end with start=0.
+     * Generates numbers from start to end (exclusive) with the given step.
+     *
+     * A zero step is treated as one. One argument supplies the end and uses zero as the start.
      */
     public static function range($start = 0, $end = null, $step = null) {
         foreach (['inicio' => $start, 'fin' => $end, 'paso' => $step] as $name => $value) {
@@ -523,13 +546,13 @@ class BuiltinFunctions {
                 throw new TypeError("range() espera un número escalar para {$name}; se recibió {$type}.");
             }
         }
-        $start = JPScripter::toNumber($start);
+        $start = JPScripter::tonumber($start);
         if ($end === null) {
             $end = $start;
-            }
-        $end = JPScripter::toNumber($end);
+        }
+        $end = JPScripter::tonumber($end);
         if ($step !== null) {
-            $step = JPScripter::toNumber($step);
+            $step = JPScripter::tonumber($step);
         }
         if ($step === null || $step == 0) {
             if ($start > $end) {
@@ -554,26 +577,26 @@ class BuiltinFunctions {
      * Cast to string.
      */
     public static function to_string($value) {
-        return JPScripter::toString($value);
+        return JPScripter::tostring($value);
     }
     /**
      * Cast to number (complex).
      */
     public static function to_number($value) {
-        return JPScripter::toNumber($value);
+        return JPScripter::tonumber($value);
     }
     /**
      * Minimum of arguments.
      */
     public static function min(...$args) {
-        $args = JPScripter::toNumber($args);
+        $args = JPScripter::tonumber($args);
         return min(...$args);
     }
     /**
      * Maximum of arguments.
      */
     public static function max(...$args) {
-        $args =  JPScripter::toNumber($args);
+        $args = JPScripter::tonumber($args);
         return max(...$args);
     }
     /**
@@ -582,7 +605,7 @@ class BuiltinFunctions {
      * @param mixed $args
      */
     public static function round($num, $precision = 0) {
-        $precision = isset($precision) ? JPScripter::toInteger($precision, 'round: precisión') : 0;
+        $precision = isset($precision) ? JPScripter::tointeger($precision, 'round: precisión') : 0;
         if (is_array($num)) {
             $result = [];
             foreach ($num as $n) {

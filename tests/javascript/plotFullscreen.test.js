@@ -2,12 +2,13 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('./ideStringsHelper');
 
 function loadFullscreen() {
   const file = path.resolve(__dirname, '../../amd/src/jps/plotFullscreen.js');
   let api;
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { api = factory(); }, document, window, Promise
+    define: (deps, factory) => { api = factory(); }, document, window, Promise, M
   }, {filename: file});
   return api;
 }

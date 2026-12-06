@@ -25,7 +25,7 @@
  * Web services declaration for numericaljps question type.
  *
  * @package    qtype_numericaljps
- * @license    GPL3
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  */
 defined('MOODLE_INTERNAL') || die();
@@ -59,7 +59,7 @@ $functions = [
         'classname'   => qtype_numericaljps\external\controller_jps::class,
         'methodname'  => 'run_jpscontextid',
         'description' => 'Run a JPScript by context id and return the updated jpscontext.',
-        'type'        => 'read',
+        'type'        => 'write',
         'capabilities' => 'qtype/numericaljps:execjpscripts',
         'ajax'        => true,
     ],
@@ -67,7 +67,7 @@ $functions = [
         'classname'   => qtype_numericaljps\external\controller_jps::class,
         'methodname'  => 'run_jpscontext',
         'description' => 'Run a JPScript and return the updated jpscontext.',
-        'type'        => 'read',
+        'type'        => 'write',
         'capabilities' => 'qtype/numericaljps:execjpscripts',
         'ajax'        => true,
     ],
@@ -75,7 +75,7 @@ $functions = [
         'classname'   => qtype_numericaljps\external\controller_jps::class,
         'methodname'  => 'get_output_varnames',
         'description' => 'Get the "plained" output variable names from a jpscontext id.',
-        'type'        => 'read',
+        'type'        => 'write',
         'capabilities' => 'qtype/numericaljps:execjpscripts',
         'ajax'        => true,
     ],
@@ -115,7 +115,7 @@ $functions = [
         'classname' => qtype_numericaljps\external\controller_jps::class,
         'methodname' => 'get_jpscontext_plots',
         'description' => 'Load the plots of a JPScript context.',
-        'type' => 'read',
+        'type' => 'write',
         'capabilities' => 'qtype/numericaljps:managecontexts',
         'ajax' => true,
     ],
@@ -126,27 +126,5 @@ $functions = [
         'type' => 'write',
         'capabilities' => 'qtype/numericaljps:managecontexts',
         'ajax' => true,
-    ],
-];
-
-$services = [
-    'qtype_numericaljps_service' => [
-        'functions' => [
-            'qtype_numericaljps_save_jpscontext',
-            'qtype_numericaljps_load_jpscontext',
-            'qtype_numericaljps_delete_jpscontext',
-            'qtype_numericaljps_run_jpscontextid',
-            'qtype_numericaljps_run_jpscontext',
-            'qtype_numericaljps_get_output_varnames',
-            'qtype_numericaljps_get_jpscontexts',
-            'qtype_numericaljps_get_jpscontext_collection',
-            'qtype_numericaljps_get_jpscontext_usages',
-            'qtype_numericaljps_get_jpscontext_definitions',
-            'qtype_numericaljps_get_jpscontext_plots',
-            'qtype_numericaljps_update_jpscontext_description',
-        ],
-        'restrictedusers' => 0,
-        'enabled' => 1,
-        'shortname' => 'numericaljps',
     ],
 ];

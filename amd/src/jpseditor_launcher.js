@@ -34,17 +34,28 @@
  * - Updates the context selector in the parent (opener) and closes the popup.
  * @module qtype_numericaljps/jpseditor_launcher
  */
-define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 'jquery'], (Ajax, Notification, IDE) => {
+// The JPScript context wire format uses snake_case JSON properties.
+/* eslint-disable camelcase */
+define([
+    'core/ajax',
+    'core/notification',
+    'qtype_numericaljps/jps/jpscriptIDE',
+    'jquery',
+    'qtype_numericaljps/jps/monacoLoader'
+], (Ajax, Notification, IDE, $, MonacoLoader) => {
     'use strict';
-    /* eslint-disable no-unused-vars */
+
     const el = (id) => document.getElementById(id);
+    const str = (key, params) => M.util.get_string('jpside_' + key, 'qtype_numericaljps', params);
     window.jpslauncher = this;
     let courseid = 0;
     // Guardar cierre accidental de la ventana (solo permitir cuando se sale vía onExit).
-    const CLOSE_MESSAGE = 'Si cierras esta ventana perderás los cambios no guardados.';
+    const CLOSE_MESSAGE = str('closewarning');
     let canClose = false;
     const beforeUnloadHandler = (e) => {
-        if (canClose) { return; }
+        if (canClose) {
+            return undefined;
+        }
         e.preventDefault();
         e.returnValue = CLOSE_MESSAGE;
         return CLOSE_MESSAGE;
@@ -60,10 +71,12 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
      * @returns
      */
     async function saveContext(ctx) {
-        const calls = Ajax.call([{
-            methodname: 'qtype_numericaljps_save_jpscontext',
-        args: { context: ctx.toJSON(), courseid: courseid }
-        }]);
+        const calls = Ajax.call([
+            {
+                methodname: 'qtype_numericaljps_save_jpscontext',
+                args: {context: ctx.toJSON(), courseid: courseid}
+            }
+        ]);
         window.console.log('Saving JPScript context via AJAX...', ctx);
         return calls[0]
             .then((saved) => JSON.parse(saved))
@@ -88,16 +101,18 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
      * @returns {Promise} Promise that resolves when the context
      */
     async function runJPScript(jpscontext) {
-        const calls = Ajax.call([{
-            methodname: 'qtype_numericaljps_run_jpscontext',
-            args: { context: jpscontext.toJSON(), courseid: courseid }
-        }]);
+        const calls = Ajax.call([
+            {
+                methodname: 'qtype_numericaljps_run_jpscontext',
+                args: {context: jpscontext.toJSON(), courseid: courseid}
+            }
+        ]);
         window.console.log('Running JPScript via AJAX...', jpscontext);
         return calls[0].then((resultjson) => {
-                window.console.log('JPScript run completed.', resultjson);
-                const ctx = JSON.parse(resultjson);
-                return ctx;
-            });
+            window.console.log('JPScript run completed.', resultjson);
+            const ctx = JSON.parse(resultjson);
+            return ctx;
+        });
     }
     /**
      * Initializes the JPScript editor in this window.
@@ -109,8 +124,8 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
         courseid = courseidparam;
         const dataholder = el(dataholderid);
         if (!dataholder || !dataholder.getAttribute('data-jpscontext')) {
-            Notification.alert('Error', 'No se encontró el contexto inicial del editor JPScript.', '');
-            return;
+            Notification.alert(str('errortitle'), str('missingcontext'), '');
+            return Promise.resolve();
         }
         const jpsContextData = dataholder.getAttribute('data-jpscontext');
         // Decode jpscontext data into UTF-8 string.
@@ -133,9 +148,9 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
          *
          */
         const IDEcallback = (finalCtx, action) => {
-            const exit = (action === 'exit');
-            const save = (action === 'save');
-            const dirty = (action === 'dirty');
+            const exit = action === 'exit';
+            const save = action === 'save';
+            const dirty = action === 'dirty';
             if (dirty) {
                 window.console.log('JPScript context modified.', finalCtx);
                 enableCloseGuard();
@@ -143,65 +158,71 @@ define(['core/ajax', 'core/notification', 'qtype_numericaljps/jps/jpscriptIDE', 
             if (save) {
                 window.console.log('Saving JPScript context...', finalCtx);
                 if (finalCtx !== null && typeof finalCtx === 'object') {
-                    IDE.showToast('Guardando JPScript...', 'info', 1000);
+                    IDE.showToast(str('saving'), 'info', 1000);
 
                     return saveContext(finalCtx)
-                    .then(async(savedCtx) => {
-                        const warning = el('contextSharedWarningIcon');
-                        if (warning) {
-                            warning.title = savedCtx.sharedwarning || '';
-                            warning.setAttribute('aria-label', savedCtx.sharedwarning || '');
-                            warning.hidden = !savedCtx.sharedwarning;
-                        }
-                        // Tell opener to update with the saved context.
-                        try {
-                            if (typeof window.applyContextResult !== 'function') {
-                                throw new Error('No se encontró la función de actualización de la ventana de origen.');
+                        .then(async (savedCtx) => {
+                            const warning = el('contextSharedWarningIcon');
+                            if (warning) {
+                                warning.title = savedCtx.sharedwarning || '';
+                                warning.setAttribute('aria-label', savedCtx.sharedwarning || '');
+                                warning.hidden = !savedCtx.sharedwarning;
                             }
-                            await window.applyContextResult(savedCtx);
-                        } catch (error) {
-                            window.console.warn('JPScript guardado; no se pudo actualizar la ventana de origen.', error);
-                            Notification.alert('Advertencia', 'El contexto JPScript se guardó, pero no se pudo actualizar '
-                                + 'la ventana de origen. Recárgala para ver los cambios.', 'Cerrar');
-                        }
-                        // Desactiva el guard hasta nueva modificación.
-                        disableCloseGuard();
-                        IDE.showToast('JPScript guardado.', 'success', 1000);
-                        return savedCtx;
-                    })
-                    .catch((err) => {
-                        // Keep window open to allow retry.
-                        window.console.log('JPScript context modified.', finalCtx);
+                            // Tell opener to update with the saved context.
+                            try {
+                                if (typeof window.applyContextResult !== 'function') {
+                                    throw new Error(str('openerupdatefunctionmissing'));
+                                }
+                                await window.applyContextResult(savedCtx);
+                            } catch (error) {
+                                window.console.warn(
+                                    'JPScript guardado; no se pudo actualizar la ventana de origen.',
+                                    error
+                                );
+                                Notification.alert(str('warningtitle'), str('openerupdatefailed'), str('close'));
+                            }
+                            // Desactiva el guard hasta nueva modificación.
+                            disableCloseGuard();
+                            IDE.showToast(str('saved'), 'success', 1000);
+                            return savedCtx;
+                        })
+                        .catch((err) => {
+                            // Keep window open to allow retry.
+                            window.console.log('JPScript context modified.', finalCtx);
 
-                        // Notify the reason of the failure.
-                        Notification.alert('Error', 'No se pudo guardar el contexto JPScript.'
-                            + (err && err.message ? err.message : err), 'Cerrar');
-                        throw err;
+                            // Notify the reason of the failure.
+                            Notification.alert(
+                                str('errortitle'),
+                                str('savefailed', err && err.message ? err.message : String(err)),
+                                str('close')
+                            );
+                            throw err;
                         });
 
-                        // throw new Error('Save failed');
+                    // Throw new Error('Save failed');
                 } else {
-                    Notification.alert('Error', 'No se pudo guardar el contexto JPScript. Datos inválidos.', 'Cerrar');
+                    Notification.alert(str('errortitle'), str('invalidcontext'), str('close'));
+                    return Promise.reject(new Error(str('invalidcontext')));
                 }
-
             }
             if (exit) {
                 disableCloseGuard();
-                IDE.showToast('JPScript guardando.', 'info', 1000);
+                IDE.showToast(str('savingexit'), 'info', 1000);
                 window.close();
-                return;
+                return Promise.resolve();
             }
+            return Promise.resolve();
         };
 
-        try {
-            IDE.init(jpscontext, runJPScript, IDEcallback);
-        } catch (e) {
-            Notification.alert('Error', 'No se pudo iniciar el editor JPScript: ' + (e && e.message ? e.message : e), '');
-        }
+        return MonacoLoader.load()
+            .then(() => {
+                return IDE.init(jpscontext, runJPScript, IDEcallback);
+            })
+            .catch((e) => {
+                Notification.alert(str('errortitle'), str('editorstartfailed', e && e.message ? e.message : e), '');
+                throw e;
+            });
     };
 
-    return { init };
+    return {init};
 });
-
-
-

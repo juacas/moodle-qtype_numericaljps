@@ -20,7 +20,7 @@ Feature: Test creating a numericaljps question
 
   Scenario: Create a numericaljps question
     When I am on the "Course 1" "core_question > course question bank" page logged in as teacher
-    And I add a "numericaljps" question filling the form with:
+    And I add a Numerical JPScript question with a test context filling the form with:
       | Question name                      | numericaljps-001                          |
       | Question text                      | What is the average of 4, 5, 6 and 10? |
       | Default mark                       | 1                                      |
@@ -36,10 +36,9 @@ Feature: Test creating a numericaljps question
       | id_fraction_2                      | 100%                                   |
     Then I should see "numericaljps-001"
 
-  @javascript
   Scenario: Create a numericaljps question with required units
     When I am on the "Course 1" "core_question > course question bank" page logged in as teacher
-    And I add a "numericaljps" question filling the form with:
+    And I add a Numerical JPScript question with a test context filling the form with:
       | Question name                      | numericaljps-002                               |
       | Question text                      | How many meter is 1m + 20cm + 50mm?         |
       | Default mark                       | 1                                           |
@@ -61,9 +60,7 @@ Feature: Test creating a numericaljps question
       | id_unit_0                          | m                                           |
     Then I should see "numericaljps-002"
     # Checking that the next new question form displays user preferences settings.
-    And I press "Create a new question ..."
-    And I set the field "item_qtype_numericaljps" to "1"
-    And I click on "Add" "button" in the "Choose a question type to add" "dialogue"
+    And I open a new Numerical JPScript question form
     And the following fields match these values:
       | id_unitrole                        | The unit must be given, and will be graded. |
       | id_unitpenalty                     | 0#15                                        |
@@ -74,7 +71,7 @@ Feature: Test creating a numericaljps question
   Scenario: Create a numericaljps question with optional units
     Given I am on the "Course 1" "core_question > course question bank" page logged in as teacher
     # Add the numericaljps question with optional units.
-    And I add a "numericaljps" question filling the form with:
+    And I add a Numerical JPScript question with a test context filling the form with:
       | Question name    | numericaljps Question (optional)              |
       | Question text    | How many meter is 1m + 20cm + 50mm?        |
       | Default mark     | 1                                          |

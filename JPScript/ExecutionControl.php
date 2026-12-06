@@ -1,47 +1,89 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-/** Limits one JPScript execution by steps, elapsed wall-clock time, or both. */
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/**
+ * Describes the jpscript execution control.
+ *
+ * Limits one JPScript execution by steps, elapsed wall-clock time, or both.
+ */
 final class JPScriptExecutionControl {
+    /** @var int Executed steps. */
     private int $steps = 0;
-    private ?float $startedAt = null;
+    /** @var float|null First-step timestamp. */
+    private ?float $startedat = null;
 
+    /**
+     * Handles construct.
+     */
     private function __construct(
-        private readonly ?int $maxSteps,
-        private readonly ?float $maxSeconds,
-        private readonly int $maxGeneratedSize
+        /** @var int|null Maximum step count. */
+        private readonly ?int $maxsteps,
+        /** @var float|null Maximum duration in seconds. */
+        private readonly ?float $maxseconds,
+        /** @var int Maximum generated value size. */
+        private readonly int $maxgeneratedsize
     ) {
     }
 
-    /** Create a control from independent limits. Zero or null disables that limit. */
-    public static function fromLimits(?int $maxSteps, ?float $maxSeconds, float $timeMultiplier = 1.0,
-            ?int $maxGeneratedSize = null): self {
-        if (!is_finite($timeMultiplier) || $timeMultiplier <= 0) {
+    /**
+     * Handles from limits.
+     *
+     * Create a control from independent limits. Zero or null disables that limit.
+     */
+    public static function fromlimits(
+        ?int $maxsteps,
+        ?float $maxseconds,
+        float $timemultiplier = 1.0,
+        ?int $maxgeneratedsize = null
+    ): self {
+        if (!is_finite($timemultiplier) || $timemultiplier <= 0) {
             throw new InvalidArgumentException('El multiplicador de tiempo debe ser positivo.');
         }
-        if ($maxSteps !== null && $maxSteps < 0) {
+        if ($maxsteps !== null && $maxsteps < 0) {
             throw new InvalidArgumentException('El límite de pasos no puede ser negativo.');
         }
-        if ($maxSeconds !== null && (!is_finite($maxSeconds) || $maxSeconds < 0)) {
+        if ($maxseconds !== null && (!is_finite($maxseconds) || $maxseconds < 0)) {
             throw new InvalidArgumentException('El límite de tiempo no puede ser negativo.');
         }
-        $maxSteps = $maxSteps ?: null;
-        $maxSeconds = $maxSeconds ? $maxSeconds * $timeMultiplier : null;
-        if ($maxSteps === null && $maxSeconds === null) {
+        $maxsteps = $maxsteps ?: null;
+        $maxseconds = $maxseconds ? $maxseconds * $timemultiplier : null;
+        if ($maxsteps === null && $maxseconds === null) {
             throw new InvalidArgumentException('Debe definirse al menos un límite de ejecución.');
         }
-        $maxGeneratedSize ??= self::configuredGeneratedSizeLimit();
-        if ($maxGeneratedSize < 1) {
+        $maxgeneratedsize ??= self::configuredgeneratedsizelimit();
+        if ($maxgeneratedsize < 1) {
             throw new InvalidArgumentException('El límite de datos generados debe ser positivo.');
         }
-        return new self($maxSteps, $maxSeconds, $maxGeneratedSize);
+        return new self($maxsteps, $maxseconds, $maxgeneratedsize);
     }
 
     /**
      * A bare positive integer means steps; a positive number followed by ms or s means time.
      * The multiplier only applies to time limits, never to step limits.
      */
-    public static function fromSetting(string $setting, float $timeMultiplier = 1.0): self {
-        if (!is_finite($timeMultiplier) || $timeMultiplier <= 0) {
+    public static function fromsetting(string $setting, float $timemultiplier = 1.0): self {
+        if (!is_finite($timemultiplier) || $timemultiplier <= 0) {
             throw new InvalidArgumentException('El multiplicador de tiempo debe ser positivo.');
         }
         $setting = trim($setting);
@@ -50,58 +92,81 @@ final class JPScriptExecutionControl {
             if ($steps === false) {
                 throw new InvalidArgumentException('El límite de pasos no es válido.');
             }
-            return self::fromLimits($steps, null, $timeMultiplier);
+            return self::fromlimits($steps, null, $timemultiplier);
         }
         if (preg_match('/^([0-9]+(?:\.[0-9]+)?)(ms|s)$/D', $setting, $match)) {
             $seconds = (float)$match[1] * ($match[2] === 'ms' ? 0.001 : 1);
             if (is_finite($seconds) && $seconds > 0) {
-                return self::fromLimits(null, $seconds, $timeMultiplier);
+                return self::fromlimits(null, $seconds, $timemultiplier);
             }
         }
         throw new InvalidArgumentException('Use un número positivo de pasos, o un tiempo como 500ms o 2s.');
     }
 
+    /**
+     * Handles step.
+     */
     public function step(): void {
-        if ($this->startedAt === null) {
-            $this->startedAt = microtime(true);
+        if ($this->startedat === null) {
+            $this->startedat = microtime(true);
         }
         $this->steps++;
-        if ($this->maxSteps !== null && $this->steps > $this->maxSteps) {
+        if ($this->maxsteps !== null && $this->steps > $this->maxsteps) {
             throw new RuntimeException('Límite de pasos excedido');
         }
-        if ($this->maxSeconds !== null && microtime(true) - $this->startedAt >= $this->maxSeconds) {
+        if ($this->maxseconds !== null && microtime(true) - $this->startedat >= $this->maxseconds) {
             throw new RuntimeException('Tiempo máximo de ejecución excedido');
         }
     }
 
-    public function getStepCount(): int {
+    /**
+     * Gets step count.
+     */
+    public function getstepcount(): int {
         return $this->steps;
     }
 
-    public function getMaxSteps(): ?int {
-        return $this->maxSteps;
+    /**
+     * Gets max steps.
+     */
+    public function getmaxsteps(): ?int {
+        return $this->maxsteps;
     }
 
-    public function getMaxSeconds(): ?float {
-        return $this->maxSeconds;
+    /**
+     * Gets max seconds.
+     */
+    public function getmaxseconds(): ?float {
+        return $this->maxseconds;
     }
 
-    public function getMaxGeneratedSize(): int {
-        return $this->maxGeneratedSize;
+    /**
+     * Gets max generated size.
+     */
+    public function getmaxgeneratedsize(): int {
+        return $this->maxgeneratedsize;
     }
 
-    /** Reject an allocation before a function or operator creates it. */
-    public function assertGeneratedSize(int $size): void {
-        if ($size < 0 || $size > $this->maxGeneratedSize) {
-            throw new RuntimeException("Límite de datos generados excedido ({$this->maxGeneratedSize}).");
+    /**
+     * Handles or.
+     *
+     * Reject an allocation before a function or operator creates it.
+     */
+    public function assertgeneratedsize(int $size): void {
+        if ($size < 0 || $size > $this->maxgeneratedsize) {
+            throw new RuntimeException("Límite de datos generados excedido ({$this->maxgeneratedsize}).");
         }
     }
 
-    /** Check strings and collection results at the runtime boundary. */
-    public function assertValueWithinLimits($value): void {
+    /**
+     * Handles assert value within limits.
+     *
+     * Check strings and collection results at the runtime boundary.
+     */
+    public function assertvaluewithinlimits($value): void {
         if (is_string($value)) {
             $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
-            $this->assertGeneratedSize($length);
+            $this->assertgeneratedsize($length);
             return;
         }
         if (is_array($value)) {
@@ -111,19 +176,22 @@ final class JPScriptExecutionControl {
                 $current = array_pop($pending);
                 foreach ($current as $item) {
                     $count++;
-                    $this->assertGeneratedSize($count);
+                    $this->assertgeneratedsize($count);
                     if (is_array($item)) {
                         $pending[] = $item;
                     } else if (is_string($item)) {
                         $length = function_exists('mb_strlen') ? mb_strlen($item, 'UTF-8') : strlen($item);
-                        $this->assertGeneratedSize($length);
+                        $this->assertgeneratedsize($length);
                     }
                 }
             }
         }
     }
 
-    private static function configuredGeneratedSizeLimit(): int {
+    /**
+     * Handles configured generated size limit.
+     */
+    private static function configuredgeneratedsizelimit(): int {
         if (defined('MOODLE_INTERNAL') && function_exists('get_config')) {
             $configured = get_config('qtype_numericaljps', 'executionmaxgeneratedsize');
             if ($configured !== false && (int)$configured > 0) {

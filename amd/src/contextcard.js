@@ -1,16 +1,20 @@
 /** Shared JPScript context card for the collection and the question form. */
-define([], function() {
+define([], function () {
     'use strict';
 
     const t = (key, value) => M.util.get_string('contextui_' + key, 'qtype_numericaljps', value);
     const node = (tag, className, value) => {
         const element = document.createElement(tag);
-        if (className) { element.className = className; }
-        if (value !== undefined) { element.textContent = value; }
+        if (className) {
+            element.className = className;
+        }
+        if (value !== undefined) {
+            element.textContent = value;
+        }
         return element;
     };
-    const date = value => value ? new Date(value * 1000).toLocaleString() : '—';
-    const size = bytes => bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB';
+    const date = (value) => (value ? new Date(value * 1000).toLocaleString() : '—');
+    const size = (bytes) => (bytes < 1024 ? bytes + ' B' : (bytes / 1024).toFixed(1) + ' KB');
 
     /**
      * Count plots stored in legacy output variables.
@@ -31,22 +35,39 @@ define([], function() {
      * @param {object} saved Saved context.
      * @returns {object} Card metadata.
      */
+    // Legacy and current context payloads have several independently optional metadata fields.
+    // eslint-disable-next-line complexity
     function mergeMetadata(previous, saved) {
         const metadata = Object.assign({}, previous, saved);
         metadata.id = Number(saved.ctx_id ?? saved.id ?? previous.id);
         metadata.version = Number(saved.context_version ?? saved.version ?? previous.version ?? 1);
         metadata.timecreated = saved.timecreated ?? previous.timecreated ?? Math.floor(Date.now() / 1000);
         metadata.timemodified = saved.timemodified ?? Math.floor(Date.now() / 1000);
-        metadata.scriptsize = typeof saved.scriptsize === 'number' ? saved.scriptsize :
-            typeof saved.script === 'string' ? new TextEncoder().encode(saved.script).length :
-                previous.scriptsize ?? 0;
-        metadata.outputvars = typeof saved.outputvars === 'number' ? saved.outputvars :
-            saved.output_vars ? Object.keys(saved.output_vars).length : previous.outputvars ?? 0;
+        metadata.scriptsize = previous.scriptsize ?? 0;
+        if (typeof saved.script === 'string') {
+            metadata.scriptsize = new TextEncoder().encode(saved.script).length;
+        }
+        if (typeof saved.scriptsize === 'number') {
+            metadata.scriptsize = saved.scriptsize;
+        }
+        metadata.outputvars = previous.outputvars ?? 0;
+        if (saved.output_vars) {
+            metadata.outputvars = Object.keys(saved.output_vars).length;
+        }
+        if (typeof saved.outputvars === 'number') {
+            metadata.outputvars = saved.outputvars;
+        }
         const persistedPlots = saved.plots && Object.keys(saved.plots).length;
-        const hasPlotData = Object.prototype.hasOwnProperty.call(saved, 'plots') ||
+        const hasPlotData =
+            Object.prototype.hasOwnProperty.call(saved, 'plots') ||
             Object.prototype.hasOwnProperty.call(saved, 'output_vars');
-        metadata.outputplots = typeof saved.outputplots === 'number' ? saved.outputplots :
-            hasPlotData ? (persistedPlots || legacyPlotCount(saved.output_vars)) : previous.outputplots ?? 0;
+        metadata.outputplots = previous.outputplots ?? 0;
+        if (hasPlotData) {
+            metadata.outputplots = persistedPlots || legacyPlotCount(saved.output_vars);
+        }
+        if (typeof saved.outputplots === 'number') {
+            metadata.outputplots = saved.outputplots;
+        }
         metadata.usecount = saved.usecount ?? previous.usecount ?? 0;
         metadata.definitioncount = saved.definitioncount ?? previous.definitioncount ?? metadata.usecount;
         metadata.activitycount = saved.activitycount ?? previous.activitycount ?? 0;
@@ -68,11 +89,10 @@ define([], function() {
             edit.type = 'button';
             edit.title = t('editdetails');
             edit.setAttribute('aria-label', t('editdetails'));
-            edit.onclick = event => options.onEditDetails(event.currentTarget);
+            edit.onclick = (event) => options.onEditDetails(event.currentTarget);
             heading.appendChild(edit);
         }
-        wrapper.append(heading, node('small', 'jps-context-uuid',
-            (ctx.uuid || '') + ' · v' + (ctx.version || 1)));
+        wrapper.append(heading, node('small', 'jps-context-uuid', (ctx.uuid || '') + ' · v' + (ctx.version || 1)));
         if (options.selected) {
             wrapper.appendChild(node('span', 'badge bg-primary jps-context-selected-badge', t('selected')));
         }
@@ -95,12 +115,18 @@ define([], function() {
         const button = node('button', 'jps-context-metric', label + ': ' + (count ?? 0));
         button.type = 'button';
         button.dataset.jpsDetail = kind;
-        const title = kind === 'variables' ? t('viewvariables') :
-            kind === 'definitions' ? t('viewdefinitions') :
-                kind === 'activityuses' ? t('viewactivityuses') : t('viewplots');
+        const titles = {
+            variables: 'viewvariables',
+            definitions: 'viewdefinitions',
+            activityuses: 'viewactivityuses',
+            plots: 'viewplots'
+        };
+        const title = t(titles[kind] || 'viewplots');
         button.title = title;
         button.setAttribute('aria-label', title);
-        if (onDetail) { button.onclick = event => onDetail(kind, event.currentTarget); }
+        if (onDetail) {
+            button.onclick = (event) => onDetail(kind, event.currentTarget);
+        }
         return button;
     }
 
@@ -118,8 +144,11 @@ define([], function() {
         }
         card.classList.toggle('jps-context-current', Boolean(options.selected));
         card.classList.toggle('jps-context-recently-edited', Boolean(options.recent));
-        if (options.selected) { card.setAttribute('aria-current', 'true'); }
-        else { card.removeAttribute('aria-current'); }
+        if (options.selected) {
+            card.setAttribute('aria-current', 'true');
+        } else {
+            card.removeAttribute('aria-current');
+        }
         card.appendChild(identity(ctx, options));
         card.appendChild(node('div', '', t('created') + ': ' + date(ctx.timecreated)));
         card.appendChild(node('div', '', t('modified') + ': ' + date(ctx.timemodified)));
@@ -132,7 +161,9 @@ define([], function() {
             metric('plots', t('plots'), ctx.outputplots, options.onDetail)
         );
         card.appendChild(stats);
-        if (options.readOnly) { return; }
+        if (options.readOnly) {
+            return;
+        }
         const actions = node('div', 'jps-context-actions');
         if (options.onSelect) {
             const select = node('button', 'btn btn-primary btn-sm', t('select'));
@@ -144,7 +175,9 @@ define([], function() {
         edit.type = 'button';
         edit.dataset.jpsAction = 'edit';
         edit.title = usageWarning(ctx) || t('edit');
-        if (options.onEdit) { edit.onclick = options.onEdit; }
+        if (options.onEdit) {
+            edit.onclick = options.onEdit;
+        }
         actions.appendChild(edit);
         actions.appendChild(downloadButton(options.onExport));
         actions.appendChild(uploadButton(options.onImport));
@@ -165,8 +198,10 @@ define([], function() {
      * @returns {string} Advisory, or an empty string for an unshared context.
      */
     function usageWarning(ctx) {
-        const counts = {definitions: Number(ctx.definitioncount ?? ctx.usecount ?? 0),
-            activities: Number(ctx.activitycount || 0)};
+        const counts = {
+            definitions: Number(ctx.definitioncount ?? ctx.usecount ?? 0),
+            activities: Number(ctx.activitycount || 0)
+        };
         return counts.definitions > 1 || counts.activities > 1 ? t('sharedwarning', counts) : '';
     }
 
@@ -184,7 +219,9 @@ define([], function() {
         const icon = node('i', 'fa fa-download');
         icon.setAttribute('aria-hidden', 'true');
         button.appendChild(icon);
-        if (onExport) { button.onclick = event => onExport(event.currentTarget); }
+        if (onExport) {
+            button.onclick = (event) => onExport(event.currentTarget);
+        }
         return button;
     }
 
@@ -202,7 +239,9 @@ define([], function() {
         const icon = node('i', 'fa fa-upload');
         icon.setAttribute('aria-hidden', 'true');
         button.appendChild(icon);
-        if (onImport) { button.onclick = event => onImport(event.currentTarget); }
+        if (onImport) {
+            button.onclick = (event) => onImport(event.currentTarget);
+        }
         return button;
     }
 

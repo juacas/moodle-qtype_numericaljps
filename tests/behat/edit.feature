@@ -20,6 +20,7 @@ Feature: Test editing a numericaljps question
     And the following "questions" exist:
       | questioncategory | qtype     | name                  | template |
       | Test questions   | numericaljps | numericaljps for editing | pi       |
+    And the Numerical JPScript question "numericaljps for editing" has a test context
 
   Scenario: Edit a numericaljps question when using a custom decimal separator
     Given the following "language customisations" exist:

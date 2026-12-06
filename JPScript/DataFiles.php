@@ -1,27 +1,61 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
 /**
  * Text data attachments carried by a JPScript context.
  *
  * @package qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class JPScriptDataFiles {
+    /**
+     * Defines the max_files value.
+     */
     public const MAX_FILES = 20;
+    /**
+     * Defines the max_file_bytes value.
+     */
     public const MAX_FILE_BYTES = 262144;
+    /**
+     * Defines the max_total_bytes value.
+     */
     public const MAX_TOTAL_BYTES = 1048576;
 
-    /** Validate the serialized files without touching the filesystem. */
+    /**
+     * Handles validate.
+     *
+     * Validate the serialized files without touching the filesystem.
+     */
     public static function validate(array $files): void {
         if (count($files) > self::MAX_FILES) {
             throw new InvalidArgumentException('Demasiados adjuntos de datos (máximo 20).');
         }
         $total = 0;
         foreach ($files as $name => $file) {
-            if (!is_string($name) || $name === '' || strlen($name) > 120 ||
-                    preg_match('~[\\/\x00-\x1f\x7f]~', $name)) {
+            if (
+                !is_string($name) || $name === '' || strlen($name) > 120 ||
+                    preg_match('~[\\/\x00-\x1f\x7f]~', $name)
+            ) {
                 throw new InvalidArgumentException('Nombre de adjunto no válido.');
             }
-            if (!is_array($file) || !isset($file['format'], $file['content']) ||
-                    !is_string($file['format']) || !is_string($file['content'])) {
+            if (
+                !is_array($file) || !isset($file['format'], $file['content']) ||
+                    !is_string($file['format']) || !is_string($file['content'])
+            ) {
                 throw new InvalidArgumentException("Adjunto '$name' no válido.");
             }
             $format = strtolower(pathinfo($name, PATHINFO_EXTENSION));
@@ -37,14 +71,18 @@ class JPScriptDataFiles {
                 throw new InvalidArgumentException("El adjunto '$name' debe estar codificado en UTF-8.");
             }
             if ($format === 'json') {
-                json_decode(self::withoutBom($file['content']), true, 128, JSON_THROW_ON_ERROR);
+                json_decode(self::withoutbom($file['content']), true, 128, JSON_THROW_ON_ERROR);
             } else {
-                self::parseCsv($file['content']);
+                self::parsecsv($file['content']);
             }
         }
     }
 
-    /** Load one attachment as a CSV matrix or a JSON value. */
+    /**
+     * Handles load.
+     *
+     * Load one attachment as a CSV matrix or a JSON value.
+     */
     public static function load(array $files, string $name, bool $header = false) {
         if (!array_key_exists($name, $files)) {
             throw new RuntimeException("Adjunto '$name' no encontrado.");
@@ -54,16 +92,20 @@ class JPScriptDataFiles {
             if ($header) {
                 throw new InvalidArgumentException('La opción de cabecera solo se aplica a CSV.');
             }
-            return json_decode(self::withoutBom($file['content']), true, 128, JSON_THROW_ON_ERROR);
+            return json_decode(self::withoutbom($file['content']), true, 128, JSON_THROW_ON_ERROR);
         }
-        $rows = self::parseCsv($file['content']);
+        $rows = self::parsecsv($file['content']);
         if ($header && $rows) {
             array_shift($rows);
         }
         return $rows;
     }
 
-    /** Extract a zero-based column from every row of a matrix. */
+    /**
+     * Handles column.
+     *
+     * Extract a zero-based column from every row of a matrix.
+     */
     public static function column($matrix, int $index): array {
         if (!is_array($matrix) || $index < 0) {
             throw new InvalidArgumentException('data.column espera una matriz y un índice de columna no negativo.');
@@ -78,8 +120,12 @@ class JPScriptDataFiles {
         return $result;
     }
 
-    /** Read a one-based CSV column ordinal directly and convert its values to numbers. */
-    public static function loadNumber(array $files, string $name, int $column, bool $header = false): array {
+    /**
+     * Handles load number.
+     *
+     * Read a one-based CSV column ordinal directly and convert its values to numbers.
+     */
+    public static function loadnumber(array $files, string $name, int $column, bool $header = false): array {
         if (!isset($files[$name]) || $files[$name]['format'] !== 'csv') {
             throw new InvalidArgumentException("data.loadNumber requiere un adjunto CSV: '$name'.");
         }
@@ -107,14 +153,14 @@ class JPScriptDataFiles {
      * @param bool $header Whether to skip the first row.
      * @return string[] Parsed timestamps in ISO 8601 UTC format.
      */
-    public static function loadTimes(array $files, string $name, int $column, string $format, bool $header = false): array {
+    public static function loadtimes(array $files, string $name, int $column, string $format, bool $header = false): array {
         if (!isset($files[$name]) || $files[$name]['format'] !== 'csv') {
             throw new InvalidArgumentException("data.loadTimes requiere un adjunto CSV: '$name'.");
         }
         if ($column < 1) {
             throw new InvalidArgumentException('data.loadTimes espera un ordinal de columna CSV que empiece en 1.');
         }
-        return self::parseTimes(self::column(self::load($files, $name, $header), $column - 1), $format);
+        return self::parsetimes(self::column(self::load($files, $name, $header), $column - 1), $format);
     }
 
     /**
@@ -128,7 +174,7 @@ class JPScriptDataFiles {
      * @param string|null $timezone Optional PHP timezone name; defaults to Moodle's timezone.
      * @return string[] Parsed values as ISO 8601 UTC strings.
      */
-    public static function parseTimes(array $values, string $format, ?string $timezone = null): array {
+    public static function parsetimes(array $values, string $format, ?string $timezone = null): array {
         if ($format === '') {
             throw new InvalidArgumentException('data.parseTimes requiere un formato de fecha.');
         }
@@ -136,8 +182,8 @@ class JPScriptDataFiles {
             $parsed = [];
             foreach ($values as $index => $value) {
                 if ($value instanceof Complex) {
-                    $number = $value->getReal();
-                    $valid = $value->getIm() == 0.0 && is_finite($number) && floor($number) == $number;
+                    $number = $value->getreal();
+                    $valid = $value->getim() == 0.0 && is_finite($number) && floor($number) == $number;
                 } else if (is_int($value)) {
                     $number = $value;
                     $valid = true;
@@ -153,9 +199,13 @@ class JPScriptDataFiles {
                 try {
                     $date = new DateTimeImmutable('@' . sprintf('%.0f', $number));
                 } catch (Throwable $error) {
-                    throw new InvalidArgumentException("Timestamp fuera de rango en el elemento $index de data.parseTimes.", 0, $error);
+                    throw new InvalidArgumentException(
+                        "Timestamp fuera de rango en el elemento $index de data.parseTimes.",
+                        0,
+                        $error
+                    );
                 }
-                $parsed[] = self::toIso8601($date);
+                $parsed[] = self::toiso8601($date);
             }
             return $parsed;
         }
@@ -175,17 +225,25 @@ class JPScriptDataFiles {
             if ($date === false || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))) {
                 throw new InvalidArgumentException("Fecha no válida en el elemento $index de data.parseTimes.");
             }
-            $parsed[] = self::toIso8601($date);
+            $parsed[] = self::toiso8601($date);
         }
         return $parsed;
     }
 
-    /** Format a date as an ISO 8601 instant in UTC with millisecond precision. */
-    private static function toIso8601(DateTimeImmutable $date): string {
+    /**
+     * Handles to iso8601.
+     *
+     * Format a date as an ISO 8601 instant in UTC with millisecond precision.
+     */
+    private static function toiso8601(DateTimeImmutable $date): string {
         return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\\TH:i:s.v\\Z');
     }
 
-    /** Extract an attribute, including a dotted nested path, from every object. */
+    /**
+     * Handles attribute.
+     *
+     * Extract an attribute, including a dotted nested path, from every object.
+     */
     public static function attribute($objects, string $path): array {
         if (!is_array($objects) || $path === '') {
             throw new InvalidArgumentException('data.attribute espera un array de objetos y un atributo.');
@@ -204,21 +262,29 @@ class JPScriptDataFiles {
         return $result;
     }
 
-    /** Read an attribute directly from a JSON array of objects. */
-    public static function loadAttribute(array $files, string $name, string $path): array {
+    /**
+     * Handles load attribute.
+     *
+     * Read an attribute directly from a JSON array of objects.
+     */
+    public static function loadattribute(array $files, string $name, string $path): array {
         if (!isset($files[$name]) || $files[$name]['format'] !== 'json') {
             throw new InvalidArgumentException("data.loadAttribute requiere un adjunto JSON: '$name'.");
         }
         return self::attribute(self::load($files, $name), $path);
     }
 
-    /** Parse RFC-style CSV with quoted delimiters and newlines. */
-    private static function parseCsv(string $content): array {
-        $content = self::withoutBom($content);
+    /**
+     * Handles parse csv.
+     *
+     * Parse RFC-style CSV with quoted delimiters and newlines.
+     */
+    private static function parsecsv(string $content): array {
+        $content = self::withoutbom($content);
         if ($content === '') {
             return [];
         }
-        $delimiter = self::csvDelimiter($content);
+        $delimiter = self::csvdelimiter($content);
         $stream = fopen('php://temp', 'w+');
         fwrite($stream, $content);
         rewind($stream);
@@ -244,12 +310,19 @@ class JPScriptDataFiles {
         return $rows;
     }
 
-    private static function withoutBom(string $content): string {
+    /**
+     * Handles without bom.
+     */
+    private static function withoutbom(string $content): string {
         return str_starts_with($content, "\xEF\xBB\xBF") ? substr($content, 3) : $content;
     }
 
-    /** Select comma or semicolon from the first CSV record, ignoring quoted separators. */
-    private static function csvDelimiter(string $content): string {
+    /**
+     * Handles csv delimiter.
+     *
+     * Select comma or semicolon from the first CSV record, ignoring quoted separators.
+     */
+    private static function csvdelimiter(string $content): string {
         $quoted = false;
         $commas = 0;
         $semicolons = 0;

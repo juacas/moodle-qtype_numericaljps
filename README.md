@@ -4,11 +4,17 @@
 
 **JPScript — JavaScript for Problem Scripting.** A JavaScript-like scripting language interpreted securely in PHP for generating parametric Moodle questions.
 
-Other Moodle components should integrate JPScript contexts through the [shared context API](docs/context-api.md), without accessing its tables or persistence classes directly. The [attempt snapshot architecture](docs/attempt-snapshot-architecture.md) explains the structural change in commit `e479200`, its majpscript integration, and the remaining dependencies.
 
 Numerical JPS is a Moodle numerical question type that runs a **JPScript** program when an attempt starts. The program receives input variables and produces values that can be inserted into the question text, answers, feedback, and hints. It can also define interactive plots. Grading follows Moodle's numerical question model: answer fractions, tolerances, and optional units.
 
+A pretty visual presentation of the project capabilities and examples is available on the project website.
+The project website is [https://juacas.github.io/moodle-qtype_numericaljps](https://juacas.github.io/moodle-qtype_numericaljps).
+
 This README describes the current plugin. The [older JPScripter README](https://github.com/juacas/JPScripter) belongs to the standalone interpreter and describes syntax and functions that have since changed.
+
+### Use for other modules
+
+Other Moodle components should integrate JPScript contexts through the [shared context API](docs/context-api.md), without accessing its tables or persistence classes directly. The [attempt snapshot architecture](docs/attempt-snapshot-architecture.md) explains the structural change in commit `e479200`, its majpscript integration, and the remaining dependencies.
 
 ## Installation and use in Moodle
 
@@ -335,6 +341,12 @@ The JSON input accepts `script` or `scriptFile`, and optionally `context.vars` a
 - [`classes/jpscontext.php`](classes/jpscontext.php) and [`classes/jpscontextmanager.php`](classes/jpscontextmanager.php): context data and persistence.
 - [`JPScript/Lexer.php`](JPScript/Lexer.php), [`JPScript/Parser.php`](JPScript/Parser.php), and [`JPScript/JPScripter.php`](JPScript/JPScripter.php): language and execution.
 - [`amd/src/jps/jpscriptIDE.js`](amd/src/jps/jpscriptIDE.js): IDE interface.
+
+### AMD formatting and lint
+
+The AMD sources in `amd/src` use the pinned Prettier configuration in `.prettierrc.json` and Moodle's ESLint rules. From this plugin checkout inside a Moodle source tree, run `tools/format-amd.sh` before committing JavaScript changes. The script applies safe ESLint fixes, formats the sources with Prettier 3.10.1, and checks for zero ESLint warnings. It uses Moodle's root `node_modules`, so install Moodle's Node dependencies first.
+
+CI checks the same format with `npx --yes prettier@3.10.1 --check "plugin/amd/src/**/*.js" --config plugin/.prettierrc.json` and runs Moodle Grunt with `--max-lint-warnings 0`. The plugin's `.eslintrc` keeps Moodle's formatting rules while limiting exceptions for existing non-formatting patterns to the affected files.
 
 ## Appendix: JPScript built-in function catalog
 

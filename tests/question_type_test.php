@@ -28,6 +28,8 @@ require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
 require_once($CFG->dirroot . '/question/type/edit_question_form.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/edit_numericaljps_form.php');
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\question_type::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps::class)]
 /**
  * Unit tests for question/type/numericaljps/questiontype.php.
  *
@@ -36,10 +38,18 @@ require_once($CFG->dirroot . '/question/type/numericaljps/edit_numericaljps_form
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @covers \question_type
- * @covers \qtype_numericaljps
  */
 final class question_type_test extends \advanced_testcase {
+    /**
+     * Tolerance used by answer grading assertions.
+     * @var float
+     */
     protected $tolerance = 0.00000001;
+
+    /**
+     * Question type instance under test.
+     * @var qtype_numericaljps
+     */
     protected $qtype;
 
     protected function setUp(): void {
@@ -52,75 +62,128 @@ final class question_type_test extends \advanced_testcase {
         parent::tearDown();
     }
 
-    protected function get_test_question_data() {
-        $q = new \stdClass;
+    /**
+     * Build the standard question options fixture used by this test class.
+     */
+    protected function get_test_question_data(): \stdClass {
+        $q = new \stdClass();
         $q->id = 1;
         $q->options = new \stdClass();
         $q->options->unitpenalty = 0;
-        $q->options->answers[13] = (object) array(
+        $q->options->answers[13] = (object) [
             'id' => 13,
             'answer' => 42,
             'fraction' => 1,
             'feedback' => 'yes',
             'feedbackformat' => FORMAT_MOODLE,
-            'tolerance' => 0.5
-        );
-        $q->options->answers[14] = (object) array(
+            'tolerance' => 0.5,
+        ];
+        $q->options->answers[14] = (object) [
             'id' => 14,
             'answer' => '*',
             'fraction' => 0.1,
             'feedback' => 'no',
             'feedbackformat' => FORMAT_MOODLE,
-            'tolerance' => ''
-        );
+            'tolerance' => '',
+        ];
 
-        $q->options->units = array(
-            (object) array('unit' => 'm', 'multiplier' => 1),
-            (object) array('unit' => 'cm', 'multiplier' => 0.01)
-        );
+        $q->options->units = [
+            (object) ['unit' => 'm', 'multiplier' => 1],
+            (object) ['unit' => 'cm', 'multiplier' => 0.01],
+        ];
 
         return $q;
     }
 
+    /**
+     * Verify that the question type exposes the `numericaljps` component name.
+     *
+     * This test exercises the qtype integration layer used when Moodle saves and analyses questions using the concrete
+     * fixture values below.
+     * Its assertions protect against question metadata, possible responses or save-time validation changing
+     * unexpectedly.
+     */
     public function test_name(): void {
         $this->assertEquals($this->qtype->name(), 'numericaljps');
     }
 
+    /**
+     * Verify that Moodle can request response analysis from this question type.
+     *
+     * This test exercises the qtype integration layer used when Moodle saves and analyses questions using the concrete
+     * fixture values below.
+     * Its assertions protect against question metadata, possible responses or save-time validation changing
+     * unexpectedly.
+     */
     public function test_can_analyse_responses(): void {
         $this->assertTrue($this->qtype->can_analyse_responses());
     }
 
+    /**
+     * Verify the random-guess score reported to Moodle statistics.
+     *
+     * This test exercises the qtype integration layer used when Moodle saves and analyses questions using the concrete
+     * fixture values below.
+     * Its assertions protect against question metadata, possible responses or save-time validation changing
+     * unexpectedly.
+     */
     public function test_get_random_guess_score(): void {
         $q = $this->get_test_question_data();
         $this->assertEquals(0.1, $this->qtype->get_random_guess_score($q));
     }
 
+    /**
+     * Verify response-analysis alternatives when a wildcard answer exists.
+     *
+     * This test exercises the qtype integration layer used when Moodle saves and analyses questions using the concrete
+     * fixture values below.
+     * Its assertions protect against question metadata, possible responses or save-time validation changing
+     * unexpectedly.
+     */
     public function test_get_possible_responses(): void {
         $q = $this->get_test_question_data();
 
-        $this->assertEquals(array(
-            $q->id => array(
+        $this->assertEquals([
+            $q->id => [
                 13 => new question_possible_response('42 m (41.5..42.5)', 1),
                 14 => new question_possible_response('*', 0.1),
-                null => question_possible_response::no_response()
-            ),
-        ), $this->qtype->get_possible_responses($q));
+                null => question_possible_response::no_response(),
+            ],
+        ], $this->qtype->get_possible_responses($q));
     }
 
+    /**
+     * Verify response-analysis alternatives without a wildcard answer.
+     *
+     * This test exercises the qtype integration layer used when Moodle saves and analyses questions using the concrete
+     * fixture values below.
+     * Its assertions protect against question metadata, possible responses or save-time validation changing
+     * unexpectedly.
+     */
     public function test_get_possible_responses_no_star(): void {
         $q = $this->get_test_question_data();
         unset($q->options->answers[14]);
 
-        $this->assertEquals(array(
-            $q->id => array(
+        $this->assertEquals([
+            $q->id => [
                 13 => new question_possible_response('42 m (41.5..42.5)', 1),
                 0 => new question_possible_response(
-                        get_string('didnotmatchanyanswer', 'question'), 0),
-                null => question_possible_response::no_response()
-            ),
-        ), $this->qtype->get_possible_responses($q));
+                    get_string('didnotmatchanyanswer', 'question'),
+                    0
+                ),
+                null => question_possible_response::no_response(),
+            ],
+        ], $this->qtype->get_possible_responses($q));
     }
 
+    /**
+     * Verify that saving the representative pi question persists all qtype options.
+     *
+     * This test exercises the qtype integration layer used when Moodle saves and analyses questions using the concrete
+     * fixture values below.
+     * Its assertions protect against question metadata, possible responses or save-time validation changing
+     * unexpectedly.
+     */
     public function test_question_saving_pi(): void {
         $this->resetAfterTest(true);
         $this->setAdminUser();
@@ -129,7 +192,7 @@ final class question_type_test extends \advanced_testcase {
         $formdata = \test_question_maker::get_question_form_data('numericaljps');
 
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
-        $cat = $generator->create_question_category(array());
+        $cat = $generator->create_question_category([]);
 
         $formdata->category = "{$cat->id},{$cat->contextid}";
         qtype_numericaljps_edit_form::mock_submit((array)$formdata);
@@ -145,13 +208,13 @@ final class question_type_test extends \advanced_testcase {
         $actualquestiondata = end($actualquestionsdata);
 
         foreach ($questiondata as $property => $value) {
-            if (!in_array($property, array('options'))) {
+            if (!in_array($property, ['options'])) {
                 $this->assertEquals($value, $actualquestiondata->$property);
             }
         }
 
         foreach ($questiondata->options as $optionname => $value) {
-            if (!in_array($optionname, array('answers'))) {
+            if (!in_array($optionname, ['answers'])) {
                 $this->assertEquals($value, $actualquestiondata->options->$optionname);
             }
         }
@@ -160,13 +223,21 @@ final class question_type_test extends \advanced_testcase {
             $actualanswer = array_shift($actualquestiondata->options->answers);
             foreach ($answer as $ansproperty => $ansvalue) {
                 // This question does not use 'answerformat', will ignore it.
-                if (!in_array($ansproperty, array('id', 'question', 'answerformat'))) {
+                if (!in_array($ansproperty, ['id', 'question', 'answerformat'])) {
                     $this->assertEquals($ansvalue, $actualanswer->$ansproperty);
                 }
             }
         }
     }
 
+    /**
+     * Verify accepted numeric, placeholder and expression answer syntax.
+     *
+     * This test exercises the qtype integration layer used when Moodle saves and analyses questions using the concrete
+     * fixture values below.
+     * Its assertions protect against question metadata, possible responses or save-time validation changing
+     * unexpectedly.
+     */
     public function test_is_valid_number(): void {
         $this->assertTrue(qtype_numericaljps::is_valid_number('1,001'));
         $this->assertTrue(qtype_numericaljps::is_valid_number('1.001'));

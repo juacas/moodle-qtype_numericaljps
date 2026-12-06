@@ -17,8 +17,7 @@
 /**
  * numericaljps question type upgrade code.
  *
- * @package    qtype
- * @subpackage numericaljps
+ * @package    qtype_numericaljps
  * @copyright  1999 onwards Martin Dougiamas {@link http://moodle.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -63,8 +62,10 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
         $maxtimems = 0;
         if (is_string($legacy) && preg_match('/^[1-9][0-9]*$/D', trim($legacy))) {
             $maxsteps = (int)$legacy;
-        } else if (is_string($legacy)
-                && preg_match('/^([0-9]+(?:\.[0-9]+)?)(ms|s)$/D', trim($legacy), $matches)) {
+        } else if (
+            is_string($legacy)
+                && preg_match('/^([0-9]+(?:\.[0-9]+)?)(ms|s)$/D', trim($legacy), $matches)
+        ) {
             $maxsteps = 0;
             $maxtimems = (int)ceil((float)$matches[1] * ($matches[2] === 's' ? 1000 : 1));
         }
@@ -92,8 +93,16 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
     if ($oldversion < 2026102700) {
         $dbman = $DB->get_manager();
         $table = new xmldb_table('question_numericaljps_options');
-        $field = new xmldb_field('allowanswerexpressions', XMLDB_TYPE_INTEGER, '1', null,
-            XMLDB_NOTNULL, null, '0', 'jpscontextid');
+        $field = new xmldb_field(
+            'allowanswerexpressions',
+            XMLDB_TYPE_INTEGER,
+            '1',
+            null,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'jpscontextid'
+        );
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
         }
@@ -101,6 +110,108 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
             set_config('executionmaxgeneratedsize', 20000, 'qtype_numericaljps');
         }
         upgrade_plugin_savepoint(true, 2026102700, 'qtype', 'numericaljps');
+    }
+    if ($oldversion < 2026111800) {
+        $dbman = $DB->get_manager();
+        $contexttable = new xmldb_table('qtype_numericaljps_context');
+
+        // UUIDs are the portable identity. Preserve existing records while
+        // assigning a fresh identity to any historical duplicate.
+        $seen = [];
+        $records = $DB->get_records('qtype_numericaljps_context', [], 'id ASC', 'id,uuid');
+        foreach ($records as $record) {
+            if (isset($seen[$record->uuid])) {
+                $DB->set_field(
+                    'qtype_numericaljps_context',
+                    'uuid',
+                    \qtype_numericaljps\jpscontext::uuidv4(),
+                    ['id' => $record->id]
+                );
+            } else {
+                $seen[$record->uuid] = true;
+            }
+        }
+        $uuidindex = new xmldb_index('uuid_uq', XMLDB_INDEX_UNIQUE, ['uuid']);
+        if (!$dbman->index_exists($contexttable, $uuidindex)) {
+            $dbman->add_index($contexttable, $uuidindex);
+        }
+        $userkey = new xmldb_key('userfk', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        if (!$dbman->find_key_name($contexttable, $userkey)) {
+            $dbman->add_key($contexttable, $userkey);
+        }
+
+        $maptable = new xmldb_table('qtype_numericaljps_context_map');
+        $DB->delete_records_select(
+            'qtype_numericaljps_context_map',
+            'contextid NOT IN (SELECT id FROM {qtype_numericaljps_context})'
+        );
+        $DB->delete_records_select(
+            'qtype_numericaljps_context_map',
+            'questionid NOT IN (SELECT id FROM {question})'
+        );
+        $mapcontextkey = new xmldb_key(
+            'contextfk',
+            XMLDB_KEY_FOREIGN,
+            ['contextid'],
+            'qtype_numericaljps_context',
+            ['id']
+        );
+        if (!$dbman->find_key_name($maptable, $mapcontextkey)) {
+            $dbman->add_key($maptable, $mapcontextkey);
+        }
+        $mapquestionkey = new xmldb_key(
+            'questionfk',
+            XMLDB_KEY_FOREIGN,
+            ['questionid'],
+            'question',
+            ['id']
+        );
+        if (!$dbman->find_key_name($maptable, $mapquestionkey)) {
+            $dbman->add_key($maptable, $mapquestionkey);
+        }
+        upgrade_plugin_savepoint(true, 2026111800, 'qtype', 'numericaljps');
+    }
+    if ($oldversion < 2026111801) {
+        $dbman = $DB->get_manager();
+
+        // Existing installations predate the foreign-key indexes declared in
+        // install.xml. Add them explicitly so upgraded and clean schemas match.
+        $optionstable = new xmldb_table('question_numericaljps_options');
+        $questionindex = new xmldb_index('questionfk', XMLDB_INDEX_NOTUNIQUE, ['questionid']);
+        if (!$dbman->index_exists($optionstable, $questionindex)) {
+            $dbman->add_index($optionstable, $questionindex);
+        }
+        $contextindex = new xmldb_index('jpscontextfk', XMLDB_INDEX_NOTUNIQUE, ['jpscontextid']);
+        if (!$dbman->index_exists($optionstable, $contextindex)) {
+            $dbman->add_index($optionstable, $contextindex);
+        }
+
+        $maptable = new xmldb_table('qtype_numericaljps_context_map');
+        $seenmappings = [];
+        $mappings = $DB->get_records(
+            'qtype_numericaljps_context_map',
+            [],
+            'id ASC',
+            'id,questionid,contextid'
+        );
+        foreach ($mappings as $mapping) {
+            $mappingkey = $mapping->questionid . ':' . $mapping->contextid;
+            if (isset($seenmappings[$mappingkey])) {
+                $DB->delete_records('qtype_numericaljps_context_map', ['id' => $mapping->id]);
+                continue;
+            }
+            $seenmappings[$mappingkey] = true;
+        }
+        $mapuniqueindex = new xmldb_index(
+            'questionid_contextid',
+            XMLDB_INDEX_UNIQUE,
+            ['questionid', 'contextid']
+        );
+        if (!$dbman->index_exists($maptable, $mapuniqueindex)) {
+            $dbman->add_index($maptable, $mapuniqueindex);
+        }
+
+        upgrade_plugin_savepoint(true, 2026111801, 'qtype', 'numericaljps');
     }
     // Automatically generated Moodle v4.1.0 release upgrade line.
     // Put any upgrade step following this.

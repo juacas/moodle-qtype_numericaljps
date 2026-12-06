@@ -1,4 +1,27 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 /**
  * Resolves only explicitly declared JPScript names and owns function metadata.
  */
@@ -6,20 +29,27 @@ final class JPScriptFunctionRegistry {
     /** @var array<string, array{package:JPScriptFunctionPackage,reflection:?ReflectionFunctionAbstract,special:bool}> */
     private array $functions = [];
     /** @var array<string, int> */
-    private array $packageCounts = [];
+    private array $packagecounts = [];
     /** @var array<string, bool> Names claimed even by an unavailable optional extension. */
-    private array $declaredNames = [];
+    private array $declarednames = [];
 
-    /** @param iterable<JPScriptFunctionPackage> $packages */
+    /**
+     * Handles construct.
+     *
+     * @param iterable<JPScriptFunctionPackage> $packages
+     */
     public function __construct(iterable $packages) {
         foreach ($packages as $package) {
             $this->register($package);
         }
     }
 
+    /**
+     * Handles register.
+     */
     public function register(JPScriptFunctionPackage $package): void {
         $id = $package->id();
-        if (array_key_exists($id, $this->packageCounts)) {
+        if (array_key_exists($id, $this->packagecounts)) {
             throw new LogicException("Paquete de funciones duplicado: {$id}");
         }
         $declarations = $package->definitions();
@@ -33,7 +63,7 @@ final class JPScriptFunctionRegistry {
         }
         $pending = [];
         foreach ($declarations as $name => $definition) {
-            if (isset($this->declaredNames[$name])) {
+            if (isset($this->declarednames[$name])) {
                 throw new LogicException("Función JPScript duplicada: {$name}");
             }
             if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $name)) {
@@ -68,43 +98,65 @@ final class JPScriptFunctionRegistry {
             $pending[$name] = ['package' => $package, 'reflection' => $reflection, 'special' => $special,
                 'allowedinanswerexpression' => (bool)$allowed, 'answerexpressionreason' => (string)$reason];
         }
-        foreach ($declarations as $name => $_) {
-            $this->declaredNames[$name] = true;
+        foreach ($declarations as $name => $unused) {
+            $this->declarednames[$name] = true;
         }
         foreach ($pending as $name => $entry) {
             $this->functions[$name] = $entry;
         }
-        $this->packageCounts[$id] = count($pending);
+        $this->packagecounts[$id] = count($pending);
     }
 
-    /** @return array{package:JPScriptFunctionPackage,reflection:?ReflectionFunctionAbstract,special:bool}|null */
+    /**
+     * Handles get.
+     *
+     * @return array{package:JPScriptFunctionPackage,reflection:?ReflectionFunctionAbstract,special:bool}|null
+     */
     public function get(string $name): ?array {
         return $this->functions[$name] ?? null;
     }
 
-    /** @return string[] */
+    /**
+     * Handles names.
+     *
+     * @return string[]
+     */
     public function names(): array {
         return array_keys($this->functions);
     }
 
-    public function isAllowedInAnswerExpression(string $name): bool {
+    /**
+     * Checks whether allowed in answer expression.
+     */
+    public function isallowedinanswerexpression(string $name): bool {
         return isset($this->functions[$name]) && $this->functions[$name]['allowedinanswerexpression'];
     }
 
-    public function answerExpressionReason(string $name): string {
+    /**
+     * Handles answer expression reason.
+     */
+    public function answerexpressionreason(string $name): string {
         return (string)($this->functions[$name]['answerexpressionreason'] ?? '');
     }
 
-    /** @return array<int, array{pack:string,function_count:int}> */
+    /**
+     * Handles packages.
+     *
+     * @return array<int, array{pack:string,function_count:int}>
+     */
     public function packages(): array {
         $result = [];
-        foreach ($this->packageCounts as $id => $count) {
+        foreach ($this->packagecounts as $id => $count) {
             $result[] = ['pack' => $id, 'function_count' => $count];
         }
         return $result;
     }
 
-    /** @return array<string, array<string, mixed>> */
+    /**
+     * Handles help.
+     *
+     * @return array<string, array<string, mixed>>
+     */
     public function help(string $language): array {
         $help = [];
         foreach ($this->functions as $name => $entry) {
@@ -117,10 +169,18 @@ final class JPScriptFunctionRegistry {
         return $help;
     }
 
-    /** @param array<string, mixed> $definition */
+    /**
+     * Handles resolve.
+     *
+     * @param array<string, mixed> $definition
+     */
     private function resolve(array $definition): ?ReflectionFunctionAbstract {
         if (isset($definition['method'])) {
-            $reflection = new ReflectionMethod($definition['method']);
+            $parts = explode('::', $definition['method'], 2);
+            if (count($parts) !== 2) {
+                throw new LogicException("El método {$definition['method']} debe tener el formato Clase::método.");
+            }
+            $reflection = new ReflectionMethod($parts[0], $parts[1]);
             if (!$reflection->isStatic() || !$reflection->isPublic()) {
                 throw new LogicException("El método {$definition['method']} debe ser público y estático.");
             }

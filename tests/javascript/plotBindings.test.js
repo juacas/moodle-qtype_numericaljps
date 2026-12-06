@@ -1,13 +1,15 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('./ideStringsHelper');
 
 function loadAmd(relativePath, dependencies = {}, bodyId = 'test') {
   const filename = path.resolve(__dirname, '../../amd/src/jps/', relativePath);
   let api;
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     define: (names, factory) => { api = factory(...names.map(name => dependencies[name])); },
-    document: {body: {id: bodyId}}
+    document: {body: {id: bodyId, classList: {contains: className => className === 'jps-editor-page' && bodyId === 'jpsEditorBody'}}},
+    M
   }, {filename});
   return api;
 }

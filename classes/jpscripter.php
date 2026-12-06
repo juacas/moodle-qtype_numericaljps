@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
+
 defined('MOODLE_INTERNAL') || die();
 global $CFG;
 // Carga la clase como librería.
@@ -37,22 +38,22 @@ class jpscripter {
      * Timestamp startTime
      * @var int
      */
-    private int $startTime;
+    private int $starttime;
     /**
      * Timestamp endTime
      * @var int
      */
-    private int $endTime;
+    private int $endtime;
     /**
      * Execution time in microseconds
      * @var float
      */
-    private float $executionTimeMs;
+    private float $executiontimems;
     /**
      * Parse time in microseconds
      * @var float
      */
-    private float $parseTime;
+    private float $parsetime;
 
     /**
      * Constructor.
@@ -63,15 +64,16 @@ class jpscripter {
     /**
      * Runs a JPScript script with the given context.
      * Modify the context to include output variables and console output.
-     * @param bool $isSytemRun Whether this is automatic question-attempt generation or interactive use.
+     * @param bool $issystemrun Whether this is automatic question-attempt generation or interactive use.
      * @return object The result of the script execution. Not a jpscontext, but an object with 'vars' and 'output' properties.
      */
-    public function run_script(bool $isSytemRun = false): object {
-        require_once($GLOBALS['CFG']->dirroot . '/question/type/numericaljps/JPScript/DataFiles.php');
+    public function run_script(bool $issystemrun = false): object {
+        global $CFG;
+        require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/DataFiles.php');
         // Timer start in microseconds.
         $starttime = microtime(true);
         // Store start time in seconds as timestamp.
-        $this->startTime = $starttime * 1000000;
+        $this->starttime = $starttime * 1000000;
         \JPScriptDataFiles::validate($this->context->files);
 
         $script = $this->context->script;
@@ -82,12 +84,12 @@ class jpscripter {
         // Create a new interpreter instance and load the script.
         $interp = new \JPScripterInterpreter($script);
         // Parse time in milliseconds.
-        $this->parseTime = (int) ((microtime(true) - $starttime) * 1000);
-        $result = $interp->runScript($env, $isSytemRun ? 2.0 : 1.0);
+        $this->parsetime = (int) ((microtime(true) - $starttime) * 1000);
+        $result = $interp->runscript($env, $issystemrun ? 2.0 : 1.0);
         // Timer end.
         $endtime = microtime(true);
-        $this->endTime = (int) (microtime(true)*1000000); // Store end time in seconds as timestamp.
-        $this->executionTimeMs = (int) ((microtime(true) - $starttime) * 1000); // Execution time in milliseconds.
+        $this->endtime = (int) (microtime(true) * 1000000); // Store end time in seconds as timestamp.
+        $this->executiontimems = (int) ((microtime(true) - $starttime) * 1000); // Execution time in milliseconds.
         // Build a new jpscontext with updated vars.
         $ctx = $this->context;
         $outputvars = [];
@@ -107,23 +109,30 @@ class jpscripter {
         }
 
         $ctx->outputconsole = $result->output;
-        $ctx->lastrun = $this->endTime;
+        $ctx->lastrun = $this->endtime;
         $ctx->runtimeinfo = (object)[
             'terminated' => $result->terminated,
             'steps' => $result->steps,
             'lastValue' => $lastvalue,
             'line' => $result->line,
             'col' => $result->col,
-            'executionTimeMs' => $this->executionTimeMs,
-            'parseTime' => $this->parseTime,
-            'lastrun' => $this->endTime,
+            'executionTimeMs' => $this->executiontimems,
+            'parseTime' => $this->parsetime,
+            'lastrun' => $this->endtime,
             'error' => $result->error ?? null,
             'reason' => $result->reason ?? null,
         ];
         if (!empty($ctx->id)) {
             // Record only executions tied to a persisted context. The row contains no variables or script text.
-            execution_statistics::record((int)$ctx->id, $ctx->uuid, (int)$ctx->version,
-                $endtime - $starttime, (int)$result->steps, !empty($result->error), $result->error ?? null);
+            execution_statistics::record(
+                (int)$ctx->id,
+                $ctx->uuid,
+                (int)$ctx->version,
+                $endtime - $starttime,
+                (int)$result->steps,
+                !empty($result->error),
+                $result->error ?? null
+            );
         }
         return $ctx;
     }

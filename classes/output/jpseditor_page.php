@@ -1,7 +1,20 @@
 <?php
-namespace qtype_numericaljps\output;
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-defined('MOODLE_INTERNAL') || die();
+namespace qtype_numericaljps\output;
 
 use renderable;
 use templatable;
@@ -14,6 +27,7 @@ use qtype_numericaljps\local\jps_context_service;
  * Page class for the JPS Context Editor.
  * @package qtype_numericaljps
  * @copyright 2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class jpseditor_page implements renderable, templatable {
     /** @var int */
@@ -43,7 +57,7 @@ class jpseditor_page implements renderable, templatable {
             $this->jpscontext->name = $newcontextname === '' ? "new jpscript 🫢" :
                 \core_text::substr($newcontextname, 0, 255);
             $this->jpscontext->script = "// Write your JPScript code here\n" .
-                "test_var = 42;\n".
+                "test_var = 42;\n" .
                 "print('Hello, JPScript! test_var=' + test_var);\n";
         } else {
             $this->jpscontext = jps_context_service::load((int)$jpscontextid, true, (int)$USER->id);
@@ -75,7 +89,8 @@ class jpseditor_page implements renderable, templatable {
         $contextdata = json_decode($this->jpscontext->to_json(), false, 512, JSON_THROW_ON_ERROR);
         $plotdata = $this->jpscontext->get_plot_render_data();
         $contextdata->available_plot_functions = (new \qtype_numericaljps\jpscript_mathjs_compiler(
-            $this->jpscontext->script ?? ''))->compile_all();
+            $this->jpscontext->script ?? ''
+        ))->compile_all();
         $contextdata->plot_function_definitions = (object)$plotdata['functiondefinitions'];
         return [
             'courseid' => $this->courseid,
@@ -91,8 +106,7 @@ class jpseditor_page implements renderable, templatable {
      * Retrieved 2025-12-04, License - CC BY-SA 3.0
      */
     public static function encodeURIComponent($str) { // phpcs:ignore
-        $revert = array('%21'=>'!', '%2A'=>'*', '%27'=>"'", '%28'=>'(', '%29'=>')');
+        $revert = ['%21' => '!', '%2A' => '*', '%27' => "'", '%28' => '(', '%29' => ')'];
         return strtr(rawurlencode($str), $revert);
     }
-
 }

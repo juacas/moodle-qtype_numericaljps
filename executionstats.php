@@ -1,5 +1,27 @@
 <?php
 // This file is part of Moodle - http://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 require_once(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
@@ -17,8 +39,10 @@ $PAGE->set_heading($title);
 $PAGE->set_pagelayout('admin');
 $PAGE->navbar->ignore_active();
 if ($origin === 'settings') {
-    $PAGE->navbar->add(get_string('pluginname', 'qtype_numericaljps'),
-        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps']));
+    $PAGE->navbar->add(
+        get_string('pluginname', 'qtype_numericaljps'),
+        new moodle_url('/admin/settings.php', ['section' => 'qtypesettingnumericaljps'])
+    );
 } else {
     $PAGE->navbar->add(get_string('reports'), new moodle_url('/admin/category.php', ['category' => 'reports']));
 }
@@ -29,7 +53,7 @@ $PAGE->requires->strings_for_js([
     'contextui_created', 'contextui_modified', 'contextui_script',
     'contextui_outputvars', 'contextui_definitions', 'contextui_activityuses',
     'contextui_plots', 'contextui_viewvariables', 'contextui_viewdefinitions',
-    'contextui_viewactivityuses', 'contextui_viewplots',
+    'contextui_viewactivityuses', 'contextui_viewplots', 'executionstats_owner',
 ], 'qtype_numericaljps');
 
 echo $OUTPUT->header();
@@ -56,10 +80,28 @@ if ($overview && $overview->runs) {
     $table->out(25, false);
     $tablehtml = ob_get_clean();
     $cards = [];
-    foreach ($table->context_ids() as $id) {
+    $contextids = $table->context_ids();
+    $owners = [];
+    if ($contextids) {
+        [$insql, $params] = $DB->get_in_or_equal($contextids, SQL_PARAMS_NAMED, 'contextid');
+        $ownerrecords = $DB->get_records_sql(
+            "SELECT c.id AS contextid, u.id AS userid, u.firstname, u.lastname,
+                    u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename, u.username
+               FROM {qtype_numericaljps_context} c
+               JOIN {user} u ON u.id = c.userid
+              WHERE c.id $insql",
+            $params
+        );
+        foreach ($ownerrecords as $ownerrecord) {
+            $owners[(int)$ownerrecord->contextid] = fullname($ownerrecord);
+        }
+    }
+    foreach ($contextids as $id) {
         $ctx = \qtype_numericaljps\jpscontextmanager::get_context_by_id($id, true);
         if ($ctx) {
-            $cards[] = \qtype_numericaljps\jpscontextmanager::context_metadata($ctx);
+            $metadata = \qtype_numericaljps\jpscontextmanager::context_metadata($ctx);
+            $metadata['owner'] = $owners[(int)$id] ?? get_string('unknownuser');
+            $cards[] = $metadata;
         }
     }
     $chartdata = \qtype_numericaljps\execution_statistics::execution_points_for_contexts($table->context_ids());

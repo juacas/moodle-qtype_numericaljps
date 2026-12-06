@@ -5,7 +5,9 @@ module.exports = {
   rootDir: editorDir,
   roots: ['<rootDir>/../tests/javascript'],
   testEnvironment: 'node',
-  moduleDirectories: ['<rootDir>/node_modules', 'node_modules'],
+  // Keep the test runtime and environment from the charteditor package together.
+  // A fallback to Moodle's root node_modules can load a different Jest major.
+  moduleDirectories: ['<rootDir>/node_modules'],
   transform: {
     '^.+\\.[jt]sx?$': [
       '<rootDir>/node_modules/babel-jest',

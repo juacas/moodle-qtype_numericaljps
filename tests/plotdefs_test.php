@@ -5,19 +5,36 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
-defined('MOODLE_INTERNAL') || die();
-
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\plotbindings::class)]
 /**
+ *
  * Tests for plot definition extraction and embedding.
  *
  * @package qtype_numericaljps
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ *
+ * @covers \qtype_numericaljps\plotbindings
  */
 final class plotdefs_test extends \advanced_testcase {
+    /**
+     * Verify persistent plots round trip and bind to final vars.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_persistent_plots_round_trip_and_bind_to_final_vars(): void {
         $context = new jpscontext();
         $context->script = 'xs = [1, 2];';
@@ -32,9 +49,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertArrayNotHasKey('plotdefs', $context->outputvars);
         $series = $context->get_plots()['chart']['figure']['data'][0]['x'];
         $this->assertContainsOnlyInstancesOf(\Complex::class, $series);
-        $this->assertSame([1.0, 2.0], array_map(static fn(\Complex $value): float => $value->toNumber(), $series));
-        $this->assertSame([1, 2], json_decode(json_encode($series, JSON_THROW_ON_ERROR), true,
-            512, JSON_THROW_ON_ERROR));
+        $this->assertSame([1.0, 2.0], array_map(static fn(\Complex $value): float => $value->tonumber(), $series));
+        $this->assertSame([1, 2], json_decode(
+            json_encode($series, JSON_THROW_ON_ERROR),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        ));
         $copy = jpscontext::from_json($context->to_json());
         $this->assertSame($context->plots, $copy->plots);
         $copy->outputvars['xs'] = [8, 9];
@@ -48,6 +69,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertStringContainsString('data.series', $copy->get_plots()['chart']['__error']);
     }
 
+    /**
+     * Verify extract plots keeps legacy definition compatible.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_extract_plots_keeps_legacy_definition_compatible(): void {
         $vars = [
             'plotdefs' => [
@@ -67,6 +95,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame([0, 1], $plots['legacy']['samples'][0]['x_data']);
     }
 
+    /**
+     * Verify plot scope includes scalars used by numeric literal expressions.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_plot_scope_includes_scalars_used_by_numeric_literal_expressions(): void {
         $scope = jpscontext::plot_scope([
             'plotmax' => 12,
@@ -89,6 +124,13 @@ final class plotdefs_test extends \advanced_testcase {
         ], $scope);
     }
 
+    /**
+     * Verify plot function definitions are serialized as lists for the IDE.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_plot_function_definitions_are_serialized_as_lists_for_the_ide(): void {
         $context = new jpscontext();
         $context->script = 'func f1(t) { return t; } func s(t) { return f1(t) + 1; }';
@@ -106,6 +148,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame(['f1(t) = t', 's(t) = (f1(t) + 1)'], $definitions['signal']);
     }
 
+    /**
+     * Verify question attempt plot snapshot keeps function definitions for question rendering.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_question_attempt_plot_snapshot_keeps_function_definitions_for_question_rendering(): void {
         global $CFG;
         require_once($CFG->dirroot . '/question/type/numericaljps/question.php');
@@ -122,8 +171,13 @@ final class plotdefs_test extends \advanced_testcase {
         $state = \qtype_numericaljps_question::context_attempt_state($context);
         $definitions = json_decode($state['_jps_plot_function_definitions'], true, 512, JSON_THROW_ON_ERROR);
         $scopes = json_decode($state['_jps_plot_function_vars'], true, 512, JSON_THROW_ON_ERROR);
-        $html = \qtype_numericaljps_question::apply_mathplot_widgets('[plot-signal]', $context->get_plots(),
-            $context->outputvars, $definitions, $scopes);
+        $html = \qtype_numericaljps_question::apply_mathplot_widgets(
+            '[plot-signal]',
+            $context->get_plots(),
+            $context->outputvars,
+            $definitions,
+            $scopes
+        );
 
         $this->assertSame(['s(t) = t'], $definitions['signal']);
         $this->assertSame([], $scopes['signal']);
@@ -135,6 +189,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame(['s(t) = t'], $widgetdefinition['jpsFunctionDefinitions']);
     }
 
+    /**
+     * Verify question render recovers empty function metadata from older attempts.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_question_render_recovers_empty_function_metadata_from_older_attempts(): void {
         global $CFG, $USER;
         $this->resetAfterTest();
@@ -160,12 +221,22 @@ final class plotdefs_test extends \advanced_testcase {
         $step->set_qt_var('_jps_plot_function_vars', json_encode(['signal' => ['Ts' => 0.25]]));
 
         $renderdata = \qtype_numericaljps_question::get_step_plot_render_data_for_context(
-            $step, (int)$saved->id, $context->outputvars);
+            $step,
+            (int)$saved->id,
+            $context->outputvars
+        );
 
         $this->assertSame(['s(t) = (amplitude * t)'], $renderdata['functiondefinitions']['signal']);
         $this->assertSame(['amplitude' => 4], $renderdata['functionvars']['signal']);
     }
 
+    /**
+     * Verify iframe plot uses final URL and parameter variables.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_iframe_plot_uses_final_url_and_parameter_variables(): void {
         $context = new jpscontext();
         $context->outputvars = ['page' => 'https://example.org/chart', 'points' => [2, 4]];
@@ -190,6 +261,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertStringContainsString('page', $context->get_plots()['external']['__error']);
     }
 
+    /**
+     * Verify empty iframe params are serialized as array for the browser.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_empty_iframe_params_are_serialized_as_array_for_the_browser(): void {
         $context = new jpscontext();
         $context->plots = [
@@ -202,6 +280,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame([], $plots['external']['params']);
     }
 
+    /**
+     * Verify extract plots preserves plotly figure.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_extract_plots_preserves_plotly_figure(): void {
         $plotly = [
             'name' => 'plotly-example',
@@ -231,6 +316,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame($plotly['figure'], $plots['plotly-example']['figure']);
     }
 
+    /**
+     * Verify plot bindings store references and materialize on render.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_plot_bindings_store_references_and_materialize_on_render(): void {
         $context = new jpscontext();
         $context->script = 'xs = [0, 1, 2]; plotdefs = [{name: "dynamic", engine: "plotly", ' .
@@ -239,7 +331,8 @@ final class plotdefs_test extends \advanced_testcase {
 
         $this->assertSame(['ref' => 'xs'], $context->outputvars['plotdefs'][0]['figure']['data'][0]['x']);
         $this->assertSame([4, 5, 6], json_decode(json_encode(
-            $context->outputvars['plotdefs'][0]['figure']['data'][0]['y']), true));
+            $context->outputvars['plotdefs'][0]['figure']['data'][0]['y']
+        ), true));
         $plots = $context->get_plots();
         $this->assertSame([0, 1, 2], json_decode(json_encode($plots['dynamic']['figure']['data'][0]['x']), true));
 
@@ -247,6 +340,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame([7, 8, 9], $context->get_plots()['dynamic']['figure']['data'][0]['x']);
     }
 
+    /**
+     * Verify changed variable does not replace earlier plot value.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_changed_variable_does_not_replace_earlier_plot_value(): void {
         $context = new jpscontext();
         $context->script = 'xs = [0, 1]; plotdefs = [{name: "snapshot", ' .
@@ -254,11 +354,20 @@ final class plotdefs_test extends \advanced_testcase {
         (new jpscripter($context))->run_script();
 
         $this->assertSame([0, 1], json_decode(json_encode(
-            $context->outputvars['plotdefs'][0]['samples'][0]['x_data']), true));
+            $context->outputvars['plotdefs'][0]['samples'][0]['x_data']
+        ), true));
         $this->assertSame([0, 1], json_decode(json_encode(
-            $context->get_plots()['snapshot']['samples'][0]['x_data']), true));
+            $context->get_plots()['snapshot']['samples'][0]['x_data']
+        ), true));
     }
 
+    /**
+     * Verify plot name reference is resolved before indexing.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_plot_name_reference_is_resolved_before_indexing(): void {
         $context = new jpscontext();
         $context->script = 'plotname = "named"; plotdefs = [{name: plotname, samples: []}];';
@@ -268,6 +377,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame('named', $context->get_plots()['named']['name']);
     }
 
+    /**
+     * Verify legacy plot binding is still readable.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_legacy_plot_binding_is_still_readable(): void {
         $plots = jpscontext::extract_plots([
             'xs' => [1, 2],
@@ -277,6 +393,13 @@ final class plotdefs_test extends \advanced_testcase {
         $this->assertSame([1, 2], $plots['legacy']['samples'][0]['x_data']);
     }
 
+    /**
+     * Verify embed plot preserves plotly definition.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_embed_plot_preserves_plotly_definition(): void {
         global $CFG;
         require_once(__DIR__ . '/../question.php');
@@ -305,10 +428,19 @@ final class plotdefs_test extends \advanced_testcase {
             'piecewiseFunctions' => [['expr' => 'Ac * cos(2 * fc * pi * x)']],
         ], ['Ac' => 5, 'fc' => 100, 'secret' => 999]);
         preg_match('/data-jpsplotvars="([^"]+)"/', $scopehtml, $scopematches);
-        $this->assertSame(['Ac' => 5, 'fc' => 100],
-            json_decode(rawurldecode($scopematches[1]), true, 512, JSON_THROW_ON_ERROR));
+        $this->assertSame(
+            ['Ac' => 5, 'fc' => 100],
+            json_decode(rawurldecode($scopematches[1]), true, 512, JSON_THROW_ON_ERROR)
+        );
     }
 
+    /**
+     * Verify inline plot widget is rendered with saved image properties.
+     *
+     * This test exercises persistent plot definitions, bindings and attempt render snapshots using the concrete
+     * fixture values below.
+     * Its assertions protect against IDE, preview and final question rendering materializing different plot data.
+     */
     public function test_inline_plot_widget_is_rendered_with_saved_image_properties(): void {
         require_once(__DIR__ . '/../question.php');
         $source = '<p>Before <span class="jps-inline-plot" data-jps-plot="chart" '

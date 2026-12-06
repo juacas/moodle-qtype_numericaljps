@@ -1,0 +1,12 @@
+This file describes upgrade considerations for qtype_numericaljps.
+
+From 1.0.0 to 1.0.1
+--------------------
+
+The upgrade adds uniqueness and foreign-key constraints to saved JPScript
+contexts. Historical duplicate UUIDs receive a new UUID while retaining their
+content and database ID. Orphaned context-map rows are removed.
+
+Privacy erasure now removes contexts owned by the erased user. Questions linked
+to those contexts are detached first so that Moodle does not retain hidden
+copies of the user's script, attachments, variables or plots.

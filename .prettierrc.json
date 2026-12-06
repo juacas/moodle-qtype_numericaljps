@@ -1,0 +1,9 @@
+{
+    "bracketSpacing": false,
+    "endOfLine": "lf",
+    "printWidth": 120,
+    "quoteProps": "preserve",
+    "singleQuote": true,
+    "tabWidth": 4,
+    "trailingComma": "none"
+}

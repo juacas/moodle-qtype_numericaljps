@@ -1,5 +1,5 @@
 /** Track identities of named context objects between saves. */
-define([], function() {
+define([], function () {
     'use strict';
 
     /**
@@ -19,7 +19,9 @@ define([], function() {
                 Object.entries(groups || {}).forEach(([group, items]) => {
                     const identities = new WeakMap();
                     Object.entries(items || {}).forEach(([name, item]) => {
-                        if (item && typeof item === 'object') { identities.set(item, name); }
+                        if (item && typeof item === 'object') {
+                            identities.set(item, name);
+                        }
                     });
                     collections.set(group, identities);
                 });
@@ -32,7 +34,9 @@ define([], function() {
              */
             getRenames(group, items) {
                 const identities = collections.get(group);
-                if (!identities) { return []; }
+                if (!identities) {
+                    return [];
+                }
                 return Object.entries(items || {}).flatMap(([name, item]) => {
                     const previousName = item && typeof item === 'object' ? identities.get(item) : undefined;
                     return previousName !== undefined && previousName !== name ? [{previousName, name}] : [];

@@ -8,18 +8,29 @@
 //
 // Moodle is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle. If not, see <http://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig) {
-    $ADMIN->add('reports', new admin_externalpage('qtype_numericaljps_executionstats',
+    $ADMIN->add('reports', new admin_externalpage(
+        'qtype_numericaljps_executionstats',
         get_string('executionstats_title', 'qtype_numericaljps'),
-        new moodle_url('/question/type/numericaljps/executionstats.php'), 'moodle/site:config'));
+        new moodle_url('/question/type/numericaljps/executionstats.php'),
+        'moodle/site:config'
+    ));
 }
 
 if ($ADMIN->fulltree) {
@@ -68,11 +79,17 @@ if ($ADMIN->fulltree) {
         180 * DAYSECS
     ));
     if ($hassiteconfig) {
-        $link = html_writer::link(new moodle_url('/question/type/numericaljps/executionstats.php', [
+        $link = html_writer::link(
+            new moodle_url('/question/type/numericaljps/executionstats.php', [
             'origin' => 'settings',
-        ]),
-            get_string('executionstats_open', 'qtype_numericaljps'), ['class' => 'btn btn-secondary']);
-        $settings->add(new admin_setting_description('qtype_numericaljps/executionstatslink',
-            get_string('executionstats_title', 'qtype_numericaljps'), $link));
+            ]),
+            get_string('executionstats_open', 'qtype_numericaljps'),
+            ['class' => 'btn btn-secondary']
+        );
+        $settings->add(new admin_setting_description(
+            'qtype_numericaljps/executionstatslink',
+            get_string('executionstats_title', 'qtype_numericaljps'),
+            $link
+        ));
     }
 }

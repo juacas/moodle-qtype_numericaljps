@@ -1,5 +1,31 @@
 <?php
-require_once 'ComplexException.php';
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Numerical JPScript component implementation.
+ *
+ * @package    qtype_numericaljps
+ * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+// Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
+// phpcs:disable moodle.Files.MoodleInternal
+
+require_once(__DIR__ . '/Complex_Exception.php');
 
 /**
  * Complex numbers for JPScripter project.
@@ -16,20 +42,23 @@ require_once 'ComplexException.php';
  * utilities. Methods return Complex objects or native floats where appropriate.
  */
 class Complex implements JsonSerializable {
-
     /**
      * The real part of the complex number.
      *
      * Stored as a float. Use getReal() to read and constructors to set.
+     *
+     * @var float
      */
-    var $_r;
+    private float $real;
 
     /**
      * The imaginary part of the complex number.
      *
      * Stored as a float. Use getIm() to read and constructors to set.
+     *
+     * @var float
      */
-    var $_im;
+    private float $imaginary;
 
     /**
      * Construct a Complex value.
@@ -38,8 +67,8 @@ class Complex implements JsonSerializable {
      * Use create(), createFromPolar() or createFromArray() for clarity.
      */
     public function __construct($real, $im) {
-        $this->_r = floatval($real);
-        $this->_im = floatval($im);
+        $this->real = floatval($real);
+        $this->imaginary = floatval($im);
     }
 
     /**
@@ -48,9 +77,9 @@ class Complex implements JsonSerializable {
      * Returns the real component as float when imag is exactly 0.0.
      * Throws if the imaginary part is non-zero to prevent silent loss.
      */
-    public function toNumber() {
-        if ($this->_im == 0.0) {
-            return $this->_r;
+    public function tonumber() {
+        if ($this->imaginary == 0.0) {
+            return $this->real;
         } else {
             throw new Complex_Exception('Cannot convert complex number with non-zero imaginary part to real number');
         }
@@ -63,8 +92,8 @@ class Complex implements JsonSerializable {
      * Useful for logging or output channels in JPScripter.
      */
     public function jsonSerialize(): mixed {
-        if ($this->_im == 0.0) {
-            return $this->_r;
+        if ($this->imaginary == 0.0) {
+            return $this->real;
         } else {
             return (string)$this;
         }
@@ -73,12 +102,12 @@ class Complex implements JsonSerializable {
     /**
      * String representation "a+bi".
      *
-      * Builds a canonical form with sign and optional imaginary part.
-      * Used by JPScripter output and JSON serialization.
+     * Builds a canonical form with sign and optional imaginary part.
+     * Used by JPScripter output and JSON serialization.
      */
     public function __toString(): string {
-        $r = $this->getReal();
-        $i = $this->getIm();
+        $r = $this->getreal();
+        $i = $this->getim();
         $str = $r;
         if ($i == 0) {
             return $str;
@@ -95,7 +124,7 @@ class Complex implements JsonSerializable {
      * Faster than abs() for comparisons.
      */
     public function abs2() {
-        return ($this->_r * $this->_r + $this->_im * $this->_im);
+        return ($this->real * $this->real + $this->imaginary * $this->imaginary);
     }
 
     /**
@@ -125,7 +154,7 @@ class Complex implements JsonSerializable {
      * Useful for polar conversions and exponential forms.
      */
     public function arg() {
-        $arg = atan2($this->_im, $this->_r);
+        $arg = atan2($this->imaginary, $this->real);
         if (M_PI < $arg || $arg < -1 * M_PI) {
             throw new Complex_Exception('Argument has an impossible value');
         } else {
@@ -149,8 +178,8 @@ class Complex implements JsonSerializable {
      * Returns the real component of the complex number as float.
      * Does not modify internal state.
      */
-    public function getReal() {
-        return $this->_r;
+    public function getreal() {
+        return $this->real;
     }
 
     /**
@@ -159,8 +188,8 @@ class Complex implements JsonSerializable {
      * Returns the imaginary component of the complex number as float.
      * Does not modify internal state.
      */
-    public function getIm() {
-        return $this->_im;
+    public function getim() {
+        return $this->imaginary;
     }
 
     /**
@@ -169,7 +198,7 @@ class Complex implements JsonSerializable {
      * Returns true if the argument is a Complex instance or subclass.
      * Used by static operations for validation.
      */
-    public static function isComplex(Complex $c1) {
+    public static function iscomplex(Complex $c1) {
         if (function_exists('is_a')) {
             return is_a($c1, 'Complex');
         } else {
@@ -184,7 +213,7 @@ class Complex implements JsonSerializable {
      * Converts r·exp(i·θ) to rectangular a+bi using cos and sin.
      * Inputs are coerced to float.
      */
-    public static function createFromPolar($r, $theta): Complex {
+    public static function createfrompolar($r, $theta): Complex {
         $r = floatval($r);
         $theta = floatval($theta);
         $a = $r * cos($theta);
@@ -208,7 +237,7 @@ class Complex implements JsonSerializable {
      * Accepts a two-element array with [a, b] components.
      * Inputs are coerced to float.
      */
-    public static function createFromArray(array $arr): Complex {
+    public static function createfromarray(array $arr): Complex {
         return new Complex(floatval($arr[0]), floatval($arr[1]));
     }
 
@@ -256,8 +285,8 @@ class Complex implements JsonSerializable {
      * Round to given precision.
      */
     public static function round(Complex $c1, int $precision): Complex {
-        $r = round($c1->getReal(), $precision);
-        $i = round($c1->getIm(), $precision);
+        $r = round($c1->getreal(), $precision);
+        $i = round($c1->getim(), $precision);
         return new Complex($r, $i);
     }
     /**
@@ -266,7 +295,7 @@ class Complex implements JsonSerializable {
      * Returns abs() of the provided Complex. Kept for naming consistency.
      * Used by JPScripter math ops.
      */
-    public static function absOp(Complex $c1) {
+    public static function absop(Complex $c1) {
         return $c1->abs();
     }
 
@@ -276,7 +305,7 @@ class Complex implements JsonSerializable {
      * Returns abs2() of the provided Complex. Kept for naming consistency.
      * Useful in comparisons without sqrt.
      */
-    public static function abs2Op(Complex $c1) {
+    public static function abs2op(Complex $c1) {
         return $c1->abs2();
     }
 
@@ -286,7 +315,7 @@ class Complex implements JsonSerializable {
      * Returns arg() of the provided Complex. Kept for naming consistency.
      * Useful in polar conversions.
      */
-    public static function argOp(Complex $c1) {
+    public static function argop(Complex $c1) {
         return $c1->arg();
     }
 
@@ -296,8 +325,8 @@ class Complex implements JsonSerializable {
      * Returns getReal() of the provided Complex. Kept for naming consistency.
      * Useful in projections.
      */
-    public static function realOp(Complex $c1) {
-        return $c1->getReal();
+    public static function realop(Complex $c1) {
+        return $c1->getreal();
     }
 
     /**
@@ -306,8 +335,8 @@ class Complex implements JsonSerializable {
      * Returns getIm() of the provided Complex. Kept for naming consistency.
      * Useful in projections.
      */
-    public static function imagOp(Complex $c1) {
-        return $c1->getIm();
+    public static function imagop(Complex $c1) {
+        return $c1->getim();
     }
 
     /**
@@ -317,8 +346,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function sqrt(Complex $c1): Complex {
-        $x = abs($c1->getReal());
-        $y = abs($c1->getIm());
+        $x = abs($c1->getreal());
+        $y = abs($c1->getim());
         if ($x == 0.0  && $y == 0) {
             $r = $i = 0.0;
         } else {
@@ -330,12 +359,12 @@ class Complex implements JsonSerializable {
                 $w = sqrt($y) * sqrt(0.5 * ($t + sqrt(1.0 + $t * $t)));
             }
 
-            if ($c1->getReal() >= 0.0) {
+            if ($c1->getreal() >= 0.0) {
                 $r = $w;
-                $i = $c1->getIm() / (2.0 * $w);
+                $i = $c1->getim() / (2.0 * $w);
             } else {
-                $i = ($c1->getIm() >= 0) ? $w : -1 * $w;
-                $r = $c1->getIm() / (2.0 * $i);
+                $i = ($c1->getim() >= 0) ? $w : -1 * $w;
+                $r = $c1->getim() / (2.0 * $i);
             }
         }
         return new Complex($r, $i);
@@ -347,7 +376,7 @@ class Complex implements JsonSerializable {
      * Returns sqrt(real) for non-negative reals as (sqrt, 0).
      * Returns i·sqrt(-real) for negative reals as (0, sqrt).
      */
-    public static function sqrtReal($realnum): Complex {
+    public static function sqrtreal($realnum): Complex {
         if ($realnum >= 0) {
             $r = sqrt($realnum);
             $i = 0.0;
@@ -365,8 +394,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function exp(Complex $c1): Complex {
-        $rho = exp($c1->getReal());
-        $theta = $c1->getIm();
+        $rho = exp($c1->getreal());
+        $theta = $c1->getim();
 
         $r = $rho * cos($theta);
         $i = $rho * sin($theta);
@@ -392,8 +421,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function log10(Complex $c1): Complex {
-        $log = Complex::log($c1);
-        return Complex::multReal($log, 1 / log(10));
+        $log = self::log($c1);
+        return self::multreal($log, 1 / log(10));
     }
 
     /**
@@ -403,10 +432,10 @@ class Complex implements JsonSerializable {
      * Validates input is Complex.
      */
     public static function conjugate(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        return new Complex($c1->getReal(), -1 * $c1->getIm());
+        return new Complex($c1->getreal(), -1 * $c1->getim());
     }
 
     /**
@@ -416,10 +445,10 @@ class Complex implements JsonSerializable {
      * Validates input is Complex.
      */
     public static function negative(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         } else {
-            return new Complex(-1 * $c1->getReal(), -1 * $c1->getIm());
+            return new Complex(-1 * $c1->getreal(), -1 * $c1->getim());
         }
     }
 
@@ -430,7 +459,7 @@ class Complex implements JsonSerializable {
      * Throws on division by zero.
      */
     public static function inverse(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
         $abs = $c1->abs();
@@ -438,8 +467,8 @@ class Complex implements JsonSerializable {
             throw new Complex_Exception('Complex object\'s norm is zero');
         }
         $temp = 1.0 / $c1->abs();
-        $r = $c1->getReal() * $temp * $temp;
-        $i = -1 * $c1->getIm() * $temp * $temp;
+        $r = $c1->getreal() * $temp * $temp;
+        $i = -1 * $c1->getim() * $temp * $temp;
         return new Complex($r, $i);
     }
 
@@ -450,8 +479,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function sin(Complex $c1): Complex {
-        $a = $c1->getReal();
-        $b = $c1->getIm();
+        $a = $c1->getreal();
+        $b = $c1->getim();
         $r = sin($a) * cosh($b);
         $i = cos($a) * sinh($b);
         return new Complex($r, $i);
@@ -464,8 +493,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function cos(Complex $c1): Complex {
-        $a = $c1->getReal();
-        $b = $c1->getIm();
+        $a = $c1->getreal();
+        $b = $c1->getim();
         $r = cos($a) * cosh($b);
         $i = sin($a) * sinh($b);
         return new Complex($r, $i);
@@ -478,7 +507,7 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function tan(Complex $c1): Complex {
-        return Complex::div(Complex::sin($c1), Complex::cos($c1));
+        return self::div(self::sin($c1), self::cos($c1));
     }
 
     /**
@@ -488,8 +517,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function sec(Complex $c1): Complex {
-        $z = Complex::cos($c1);
-        return Complex::inverse($z);
+        $z = self::cos($c1);
+        return self::inverse($z);
     }
 
     /**
@@ -499,8 +528,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function csc(Complex $c1): Complex {
-        $z = Complex::sin($c1);
-        return Complex::inverse($z);
+        $z = self::sin($c1);
+        return self::inverse($z);
     }
 
     /**
@@ -510,8 +539,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function cot(Complex $c1): Complex {
-        $z = Complex::tan($c1);
-        return Complex::inverse($z);
+        $z = self::tan($c1);
+        return self::inverse($z);
     }
 
     /**
@@ -521,15 +550,15 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function asin(Complex $c1): Complex {
-        $t = Complex::mult($c1, $c1);
-        $v = Complex::sub(new Complex(1, 0), $t);
-        $t = Complex::sqrt($v);
+        $t = self::mult($c1, $c1);
+        $v = self::sub(new Complex(1, 0), $t);
+        $t = self::sqrt($v);
         $v = new Complex(
-            $t->getReal() - $c1->getIm(),
-            $t->getIm() + $c1->getReal()
+            $t->getreal() - $c1->getim(),
+            $t->getim() + $c1->getreal()
         );
-        $z = Complex::log($v);
-        return new Complex($z->getIm(), -1 * $z->getReal());
+        $z = self::log($v);
+        return new Complex($z->getim(), -1 * $z->getreal());
     }
 
     /**
@@ -538,14 +567,14 @@ class Complex implements JsonSerializable {
      * Uses a numerically stable algorithm for wide ranges.
      * Returns a Complex value.
      */
-    public static function asinAlt(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+    public static function asinalt(Complex $c1): Complex {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        $r = $c1->getReal();
-        $i = $c1->getIm();
+        $r = $c1->getreal();
+        $i = $c1->getim();
         if ($i == 0) {
-            return Complex::asinReal($r);
+            return self::asinreal($r);
         } else {
             $x = abs($r);
             $y = abs($i);
@@ -592,7 +621,7 @@ class Complex implements JsonSerializable {
      * Returns asin(r) for |r|<=1. For |r|>1 returns complex continuation.
      * Returns a Complex value.
      */
-    public static function asinReal($r): Complex {
+    public static function asinreal($r): Complex {
         $r = floatval($r);
         if (abs($r) <= 1.0) {
             return new Complex(asin($r), 0.0);
@@ -612,15 +641,15 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function acos(Complex $c1): Complex {
-        $t = Complex::mult($c1, $c1);
-        $v = Complex::sub(new Complex(1, 0), $t);
-        $t = Complex::sqrt($v);
+        $t = self::mult($c1, $c1);
+        $v = self::sub(new Complex(1, 0), $t);
+        $t = self::sqrt($v);
         $v = new Complex(
-            $c1->getReal() - $t->getIm(),
-            $c1->getIm() + $t->getReal()
+            $c1->getreal() - $t->getim(),
+            $c1->getim() + $t->getreal()
         );
-        $z = Complex::log($v);
-        return new Complex($z->getIm(), -1 * $z->getReal());
+        $z = self::log($v);
+        return new Complex($z->getim(), -1 * $z->getreal());
     }
 
     /**
@@ -630,13 +659,13 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function atan(Complex $c1): Complex {
-        $u = new Complex(-1 * $c1->getIm(), $c1->getReal());
+        $u = new Complex(-1 * $c1->getim(), $c1->getreal());
         $t = new Complex(1, 0);
-        $d1 = Complex::sub($t, $u);
-        $d2 = Complex::add($t, $u);
-        $u = Complex::div($d1, $d2);
+        $d1 = self::sub($t, $u);
+        $d2 = self::add($t, $u);
+        $u = self::div($d1, $d2);
 
-        return Complex::multIm(Complex::log($u), 0.5);
+        return self::multim(self::log($u), 0.5);
     }
 
     /**
@@ -646,8 +675,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function asec(Complex $c1): Complex {
-        $z = Complex::inverse($c1);
-        return Complex::acos($z);
+        $z = self::inverse($c1);
+        return self::acos($z);
     }
 
     /**
@@ -657,8 +686,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function acsc(Complex $c1): Complex {
-        $z = Complex::inverse($c1);
-        return Complex::asin($z);
+        $z = self::inverse($c1);
+        return self::asin($z);
     }
 
     /**
@@ -668,8 +697,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function acot(Complex $c1): Complex {
-        $z = Complex::inverse($c1);
-        return Complex::atan($z);
+        $z = self::inverse($c1);
+        return self::atan($z);
     }
 
     /**
@@ -679,8 +708,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function sinh(Complex $c1): Complex {
-        $r = $c1->getReal();
-        $i = $c1->getIm();
+        $r = $c1->getreal();
+        $i = $c1->getim();
         return new Complex(sinh($r) * cos($i), cosh($r) * sin($i));
     }
 
@@ -691,8 +720,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function cosh(Complex $c1): Complex {
-        $r = $c1->getReal();
-        $i = $c1->getIm();
+        $r = $c1->getreal();
+        $i = $c1->getim();
         return new Complex(cosh($r) * cos($i), sinh($r) * sin($i));
     }
 
@@ -703,8 +732,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function tanh(Complex $c1): Complex {
-        $r = $c1->getReal();
-        $i = $c1->getIm();
+        $r = $c1->getreal();
+        $i = $c1->getim();
         $d = cos($i) * cos($i) + sinh($r) * sinh($r);
         return new Complex(sinh($r) * cosh($r) / $d, 0.5 * sin(2 * $i) / $d);
     }
@@ -716,8 +745,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function sech(Complex $c1): Complex {
-        $c2 = Complex::cosh($c1);
-        return Complex::inverse($c2);
+        $c2 = self::cosh($c1);
+        return self::inverse($c2);
     }
 
     /**
@@ -727,8 +756,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function csch(Complex $c1): Complex {
-        $c2 = Complex::sinh($c1);
-        return Complex::inverse($c2);
+        $c2 = self::sinh($c1);
+        return self::inverse($c2);
     }
 
     /**
@@ -738,8 +767,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function coth(Complex $c1): Complex {
-        $c2 = Complex::tanh($c1);
-        return Complex::inverse($c2);
+        $c2 = self::tanh($c1);
+        return self::inverse($c2);
     }
 
     /**
@@ -749,12 +778,12 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function asinh(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        $z = Complex::multIm($c1, 1.0);
-        $z = Complex::asin($z);
-        return Complex::multIm($z, -1.0);
+        $z = self::multim($c1, 1.0);
+        $z = self::asin($z);
+        return self::multim($z, -1.0);
     }
 
     /**
@@ -764,11 +793,11 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function acosh(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        $z = Complex::acos($c1);
-        return Complex::multIm($z, (($z->getIm() > 0) ? 1.0 : -1.0));
+        $z = self::acos($c1);
+        return self::multim($z, (($z->getim() > 0) ? 1.0 : -1.0));
     }
 
     /**
@@ -778,20 +807,20 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function atanh(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        if ($c1->getIm() == 0.0) {
-            $r = $c1->getReal();
+        if ($c1->getim() == 0.0) {
+            $r = $c1->getreal();
             if ($r > -1.0 && $r < 1.0) {
-                return Complex::create(atanh($r), 0.0);
+                return self::create(atanh($r), 0.0);
             } else {
-                return Complex::create(atanh(1 / $r), (($r < 0) ? M_PI_2 : -1 * M_PI_2));
+                return self::create(atanh(1 / $r), (($r < 0) ? M_PI_2 : -1 * M_PI_2));
             }
         } else {
-            $z = Complex::multIm($c1, 1.0);
-            $z = Complex::atan($z);
-            return Complex::multIm($z, -1.0);
+            $z = self::multim($c1, 1.0);
+            $z = self::atan($z);
+            return self::multim($z, -1.0);
         }
     }
 
@@ -802,11 +831,11 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function asech(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        $z = Complex::inverse($c1);
-        return Complex::acosh($z);
+        $z = self::inverse($c1);
+        return self::acosh($z);
     }
 
     /**
@@ -816,11 +845,11 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function acsch(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        $z = Complex::inverse($c1);
-        return Complex::asinh($z);
+        $z = self::inverse($c1);
+        return self::asinh($z);
     }
 
     /**
@@ -830,11 +859,11 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function acoth(Complex $c1): Complex {
-        if (!Complex::isComplex($c1)) {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('argument is not a Complex object');
         }
-        $z = Complex::inverse($c1);
-        return Complex::atanh($z);
+        $z = self::inverse($c1);
+        return self::atanh($z);
     }
 
     /**
@@ -843,17 +872,17 @@ class Complex implements JsonSerializable {
      * Compares class type, real and imaginary parts for exact equality.
      * Returns a boolean.
      */
-    public static function areEqual(Complex $c1, Complex $c2) {
+    public static function areequal(Complex $c1, Complex $c2) {
         if (
-            !Complex::isComplex($c1)
-            || !Complex::isComplex($c2)
+            !self::iscomplex($c1)
+            || !self::iscomplex($c2)
         ) {
             throw new InvalidArgumentException('Both arguments must be Complex objects');
         } else {
-            $same_class = (strtolower(get_class($c1)) == strtolower(get_class($c2)));
-            $same_r = ($c1->getReal() == $c2->getReal());
-            $same_im = ($c1->getIm() == $c2->getIm());
-            return ($same_class && $same_r && $same_im);
+            $sameclass = (strtolower(get_class($c1)) == strtolower(get_class($c2)));
+            $samer = ($c1->getreal() == $c2->getreal());
+            $sameim = ($c1->getim() == $c2->getim());
+            return ($sameclass && $samer && $sameim);
         }
     }
 
@@ -864,10 +893,10 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function add(Complex $c1, Complex $c2): Complex {
-        if (!Complex::isComplex($c1) || !Complex::isComplex($c2)) {
+        if (!self::iscomplex($c1) || !self::iscomplex($c2)) {
             throw new InvalidArgumentException('Both arguments must be Complex objects');
         }
-        return new Complex($c1->getReal() + $c2->getReal(), $c1->getIm() + $c2->getIm());
+        return new Complex($c1->getreal() + $c2->getreal(), $c1->getim() + $c2->getim());
     }
 
     /**
@@ -877,8 +906,8 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function sub(Complex $c1, Complex $c2): Complex {
-        $nc2 = Complex::negative($c2);
-        return Complex::add($c1, $nc2);
+        $nc2 = self::negative($c2);
+        return self::add($c1, $nc2);
     }
 
     /**
@@ -888,11 +917,11 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function mult(Complex $c1, Complex $c2): Complex {
-        if (!Complex::isComplex($c1) || !Complex::isComplex($c2)) {
+        if (!self::iscomplex($c1) || !self::iscomplex($c2)) {
             throw new InvalidArgumentException('Both arguments must be Complex objects');
         }
-        $r = ($c1->getReal() * $c2->getReal()) - ($c1->getIm() * $c2->getIm());
-        $i = ($c1->getReal() * $c2->getIm()) + ($c2->getReal() * $c1->getIm());
+        $r = ($c1->getreal() * $c2->getreal()) - ($c1->getim() * $c2->getim());
+        $i = ($c1->getreal() * $c2->getim()) + ($c2->getreal() * $c1->getim());
         return new Complex($r, $i);
     }
 
@@ -903,13 +932,13 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function div(Complex $c1, Complex $c2): Complex {
-        if (!Complex::isComplex($c1) || !Complex::isComplex($c2)) {
+        if (!self::iscomplex($c1) || !self::iscomplex($c2)) {
             throw new InvalidArgumentException('Both arguments must be Complex objects');
         }
-        $a = $c1->getReal();
-        $b = $c1->getIm();
-        $c = $c2->getReal();
-        $d = $c2->getIm();
+        $a = $c1->getreal();
+        $b = $c1->getim();
+        $c = $c2->getreal();
+        $d = $c2->getim();
         $div = $c * $c + $d * $d;
         if ($div == 0.0) {
             throw new Complex_Exception('Division by zero in Complex::div()');
@@ -927,13 +956,13 @@ class Complex implements JsonSerializable {
      * Returns a Complex value.
      */
     public static function pow(Complex $c1, Complex $c2): Complex {
-        if (!Complex::isComplex($c1) || !Complex::isComplex($c2)) {
+        if (!self::iscomplex($c1) || !self::iscomplex($c2)) {
             throw new InvalidArgumentException('Both arguments must be Complex objects');
         }
-        $ar = $c1->getReal();
-        $ai = $c1->getIm();
-        $br = $c2->getReal();
-        $bi = $c2->getIm();
+        $ar = $c1->getreal();
+        $ai = $c1->getim();
+        $br = $c2->getreal();
+        $bi = $c2->getim();
 
         if ($ar == 0.0 && $ai == 0.0) {
             if ($br == 0.0 && $bi == 0.0) {
@@ -954,7 +983,9 @@ class Complex implements JsonSerializable {
                     $result = self::mult($result, $factor);
                 }
                 $exponent = floor($exponent / 2.0);
-                if ($exponent >= 1.0) { $factor = self::mult($factor, $factor); }
+                if ($exponent >= 1.0) {
+                    $factor = self::mult($factor, $factor);
+                }
             }
             return $result;
         }
@@ -978,11 +1009,11 @@ class Complex implements JsonSerializable {
      * Computes log_{c2}(c1) using change of base.
      * Returns a Complex value.
      */
-    public static function logBase(Complex $c1, Complex $c2): Complex {
-        if (!Complex::isComplex($c1) || !Complex::isComplex($c2)) {
+    public static function logbase(Complex $c1, Complex $c2): Complex {
+        if (!self::iscomplex($c1) || !self::iscomplex($c2)) {
             throw new InvalidArgumentException('Both arguments must be Complex objects');
         }
-        return Complex::div(Complex::log($c1), Complex::log($c2));
+        return self::div(self::log($c1), self::log($c2));
     }
 
     /**
@@ -991,15 +1022,15 @@ class Complex implements JsonSerializable {
      * Scales both real and imaginary parts by a real value.
      * Returns a Complex value.
      */
-    public static function multReal(Complex $c1, $real): Complex {
-        if (!Complex::isComplex($c1)) {
+    public static function multreal(Complex $c1, $real): Complex {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('First argument is not a Complex object');
         }
         if (!is_numeric($real)) {
             throw new InvalidArgumentException('Second argument is not valid real number');
         }
-        $r = $c1->getReal() * $real;
-        $i = $c1->getIm() * $real;
+        $r = $c1->getreal() * $real;
+        $i = $c1->getim() * $real;
         return new Complex($r, $i);
     }
 
@@ -1009,14 +1040,14 @@ class Complex implements JsonSerializable {
      * Scales by i·k where k is real and returns rotated/scaled Complex.
      * Returns a Complex value.
      */
-    public static function multIm(Complex $c1, $im): Complex {
-        if (!Complex::isComplex($c1)) {
+    public static function multim(Complex $c1, $im): Complex {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('First arguments must be Complex object');
-        } elseif (!is_numeric($im)) {
+        } else if (!is_numeric($im)) {
             throw new InvalidArgumentException("An imaginary coefficient is needed as second parameter");
         } else {
-            $r = -1 * $c1->getIm() * $im;
-            $i = $c1->getReal() * $im;
+            $r = -1 * $c1->getim() * $im;
+            $i = $c1->getreal() * $im;
             return new Complex($r, $i);
         }
     }
@@ -1027,10 +1058,10 @@ class Complex implements JsonSerializable {
      * Computes z^x where x is real via polar form.
      * Returns a Complex value.
      */
-    public static function powReal(Complex $c1, $real): Complex {
-        if (!Complex::isComplex($c1)) {
+    public static function powreal(Complex $c1, $real): Complex {
+        if (!self::iscomplex($c1)) {
             throw new InvalidArgumentException('First arguments must be Complex object');
-        } elseif (!is_numeric($real)) {
+        } else if (!is_numeric($real)) {
             throw new InvalidArgumentException("An real number is needed as second parameter");
         } else {
             return self::pow($c1, new Complex($real, 0));

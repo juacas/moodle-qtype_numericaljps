@@ -38,8 +38,13 @@ class jpscontextmanager {
      * @param bool $newuuid Import a separate context with a freshly generated UUID.
      * @return jpscontext Saved context.
      */
-    public static function import_context(string $json, $user, ?int $courseid, int $targetid = 0,
-            bool $newuuid = false): jpscontext {
+    public static function import_context(
+        string $json,
+        $user,
+        ?int $courseid,
+        int $targetid = 0,
+        bool $newuuid = false
+    ): jpscontext {
         global $USER;
         if ($targetid < 0 || ($targetid && $newuuid)) {
             throw new \invalid_parameter_exception('Choose either a target context or a new UUID.');
@@ -120,7 +125,8 @@ class jpscontextmanager {
             return $ctx;
         } catch (\dml_exception $e) {
             // Handle DB errors.
-            if (strpos($e->getMessage(), 'Duplicate entry') !== false) { // Duplicated name error.
+            // Duplicated name error.
+            if (strpos($e->getMessage(), 'Duplicate entry') !== false) {
                 throw new \moodle_exception(
                     'duplicated_name',
                     'qtype_numericaljps',
@@ -176,7 +182,7 @@ class jpscontextmanager {
         $context->id = $record->id;
         $context->uuid = $record->uuid;
         $context->name = $record->name;
-        $context->version = $record->version;
+        $context->version = (int)$record->version;
         $context->timecreated = (int)$record->timecreated;
         $context->timemodified = (int)$record->timemodified;
         if ($countuse) {
@@ -208,7 +214,7 @@ class jpscontextmanager {
         $context->id = $record->id;
         $context->uuid = $record->uuid;
         $context->name = $record->name;
-        $context->version = $record->version;
+        $context->version = (int)$record->version;
         $context->timecreated = (int)$record->timecreated;
         $context->timemodified = (int)$record->timemodified;
         if ($countuse) {
@@ -233,7 +239,7 @@ class jpscontextmanager {
             $ctx = jpscontext::from_json($record->contextjson);
             $ctx->id = $record->id;
             $ctx->name = $record->name;
-            $ctx->version = $record->version;
+            $ctx->version = (int)$record->version;
             $ctx->timecreated = (int)$record->timecreated;
             $ctx->timemodified = (int)$record->timemodified;
             $counts = self::get_context_reference_counts((int)$record->id);
@@ -245,7 +251,11 @@ class jpscontextmanager {
         return $result;
     }
 
-    /** Metadata shared by the collection card and the question form card. */
+    /**
+     * Handles context metadata.
+     *
+     * Metadata shared by the collection card and the question form card.
+     */
     public static function context_metadata(jpscontext $ctx): array {
         return [
             'id' => (int)$ctx->id,
@@ -265,7 +275,11 @@ class jpscontextmanager {
         ];
     }
 
-    /** Advisory for a shared context; references only prevent deletion. */
+    /**
+     * Handles shared usage warning.
+     *
+     * Advisory for a shared context; references only prevent deletion.
+     */
     public static function shared_usage_warning(jpscontext $ctx): string {
         $counts = (object)[
             'definitions' => (int)($ctx->definitioncount ?? $ctx->usecount ?? 0),
@@ -277,7 +291,11 @@ class jpscontextmanager {
         return get_string('contextui_sharedwarning', 'qtype_numericaljps', $counts);
     }
 
-    /** Count question definitions and non-preview activity usages referencing a context. */
+    /**
+     * Handles get context reference counts.
+     *
+     * Count question definitions and non-preview activity usages referencing a context.
+     */
     private static function get_context_reference_counts(int $contextid): array {
         global $DB;
         $references = self::question_references_sql();
@@ -300,14 +318,22 @@ class jpscontextmanager {
         return ['definitions' => $definitions, 'activities' => $activities];
     }
 
-    /** Include embedded majpscript parents and older numericaljps definitions without a map. */
+    /**
+     * Handles question references sql.
+     *
+     * Include embedded majpscript parents and older numericaljps definitions without a map.
+     */
     private static function question_references_sql(): string {
         return 'SELECT questionid, jpscontextid AS contextid FROM {question_numericaljps_options}
                 UNION
                 SELECT questionid, contextid FROM {qtype_numericaljps_context_map}';
     }
 
-    /** List question definitions directly referencing a context. */
+    /**
+     * Handles get context definitions.
+     *
+     * List question definitions directly referencing a context.
+     */
     public static function get_context_definitions(int $contextid): array {
         global $DB;
         $references = self::question_references_sql();
@@ -384,7 +410,11 @@ class jpscontextmanager {
         return $result;
     }
 
-    /** Activity usages for linked question definitions; question previews are excluded. */
+    /**
+     * Handles get context usages.
+     *
+     * Activity usages for linked question definitions; question previews are excluded.
+     */
     public static function get_context_usages(int $contextid): array {
         global $DB;
         $references = self::question_references_sql();
@@ -437,7 +467,12 @@ class jpscontextmanager {
      * @param int $selected ctxid currently selected in the form. May not be of $userid nor $courseid.
      * @return array List of contexts with optional use count.
      */
-    public static function get_contexts_by_user_course(int $userid, ?int $courseid, bool $countuse = false, $selected = null): array {
+    public static function get_contexts_by_user_course(
+        int $userid,
+        ?int $courseid,
+        bool $countuse = false,
+        $selected = null
+    ): array {
         global $DB;
         $contexts = [];
         $recordscourse = $DB->get_records('qtype_numericaljps_context', conditions: ['courseid' => $courseid]);

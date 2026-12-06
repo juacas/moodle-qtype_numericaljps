@@ -4,7 +4,7 @@
  * @copyright Copyright (c) 2026, Juan Pablo de Castro <juan.pablo.decastro@gmail.com>
  * @license GNU General Public License v3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
  */
-define([], function() {
+define([], function () {
     'use strict';
 
     const REF = 'ref';
@@ -18,17 +18,23 @@ define([], function() {
      */
     function materialize(value, vars) {
         if (Array.isArray(value)) {
-            return value.map(child => materialize(child, vars));
+            return value.map((child) => materialize(child, vars));
         }
         if (value && typeof value === 'object') {
             const keys = Object.keys(value);
-            if (keys.length === 1 && (keys[0] === REF || keys[0] === LEGACY_REF) &&
-                    typeof value[keys[0]] === 'string') {
+            if (
+                keys.length === 1 &&
+                (keys[0] === REF || keys[0] === LEGACY_REF) &&
+                typeof value[keys[0]] === 'string'
+            ) {
                 const path = value[keys[0]].split('.');
                 let resolved = vars;
                 for (const segment of path) {
-                    if (!resolved || typeof resolved !== 'object' ||
-                        !Object.prototype.hasOwnProperty.call(resolved, segment)) {
+                    if (
+                        !resolved ||
+                        typeof resolved !== 'object' ||
+                        !Object.prototype.hasOwnProperty.call(resolved, segment)
+                    ) {
                         return null;
                     }
                     resolved = resolved[segment];
@@ -36,7 +42,9 @@ define([], function() {
                 return resolved;
             }
             const copy = {};
-            keys.forEach(key => { copy[key] = materialize(value[key], vars); });
+            keys.forEach((key) => {
+                copy[key] = materialize(value[key], vars);
+            });
             return copy;
         }
         return value;

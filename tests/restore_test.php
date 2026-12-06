@@ -5,6 +5,14 @@
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace qtype_numericaljps;
 
@@ -13,16 +21,22 @@ defined('MOODLE_INTERNAL') || die();
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_qtype_numericaljps_plugin::class)]
 /**
  * Tests for Moodle backup and restore support.
  *
+ * @copyright 2026 Juan Pablo de Castro
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
  * @covers \restore_qtype_numericaljps_plugin
  */
 final class restore_test extends \advanced_testcase {
-
     /**
-     * A question and its JPS context survive a restore into another course.
+     * Verify that a question and its JPScript context survive cross-course restore.
+     *
+     * The test backs up a linked question, restores it into another course and checks
+     * that the restored mapping points to a valid copied context. It protects UUID,
+     * ownership and question-link reconstruction in Moodle's restore API.
      */
     public function test_restore_question_with_jps_context(): void {
         global $DB, $CFG, $USER;
@@ -38,11 +52,8 @@ final class restore_test extends \advanced_testcase {
         $generator = $this->getDataGenerator();
         $questiongenerator = $generator->get_plugin_generator('core_question');
         $course1 = $generator->create_course();
-        $qbank1 = $generator->get_plugin_generator('mod_qbank')->create_instance([
-            'course' => $course1->id,
-        ]);
         $category = $questiongenerator->create_question_category([
-            'contextid' => \context_module::instance($qbank1->cmid)->id,
+            'contextid' => \context_course::instance($course1->id)->id,
         ]);
         $question = $questiongenerator->create_question('numericaljps', 'pi', [
             'category' => $category->id,
@@ -123,11 +134,16 @@ final class restore_test extends \advanced_testcase {
     }
 
     /**
-     * Both the current and the legacy XML layouts keep answer tolerances.
+     * Verify conversion of current and legacy backup XML layouts.
      *
+     * Both layouts must retain answer tolerances while normalizing their records into
+     * the structure consumed by restore. This prevents older Numerical JPScript
+     * backups from silently changing grading boundaries after import.
+     *
+     * @param array $plugindata Question-type plugin data from the backup converter.
      * @dataProvider backup_layout_provider
-     * @param array $plugindata qtype plugin data.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('backup_layout_provider')]
     public function test_convert_backup_layouts(array $plugindata): void {
         global $CFG;
         require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
@@ -147,6 +163,8 @@ final class restore_test extends \advanced_testcase {
     }
 
     /**
+     * Provide backup layout and answer option data for restore tests.
+     *
      * @return array<string, array{0: array}>
      */
     public static function backup_layout_provider(): array {

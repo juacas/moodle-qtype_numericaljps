@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const M = require('./ideStringsHelper');
 
 function load(name, dependencies = {}) {
   if (name === 'iframePlotRenderer.js') {
@@ -11,7 +12,7 @@ function load(name, dependencies = {}) {
   const file = path.resolve(__dirname, '../../amd/src/jps/', name);
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
     define: (names, factory) => { api = factory(...names.map(dep => dependencies[dep])); },
-    document, window, URL, console, Promise
+    document, window, URL, console, Promise, M
   }, {filename: file});
   return api;
 }

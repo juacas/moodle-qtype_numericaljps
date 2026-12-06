@@ -36,7 +36,7 @@ function loadContextDiff() {
   };
   window.monaco = monaco;
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    define: (deps, factory) => { api = factory(loadAttachments()); },
+    define: (deps, factory) => { api = factory(loadAttachments(), {load: () => Promise.resolve(monaco)}); },
     document,
     window,
     M: {cfg: {wwwroot: '/moodle'}},

@@ -27,6 +27,7 @@ namespace qtype_numericaljps;
 
 use qtype_numericaljps_answer_processor;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps_answer_processor::class)]
 /**
  * Unit test for the numericaljps questions answers processor.
  *
@@ -34,7 +35,7 @@ use qtype_numericaljps_answer_processor;
  * @category   test
  * @copyright  2008 The Open University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \qtype_numericaljps_answer_processor
+ * @covers \qtype_numericaljps_answer_processor
  */
 final class answerprocessor_test extends \advanced_testcase {
     /**
@@ -48,13 +49,17 @@ final class answerprocessor_test extends \advanced_testcase {
     }
 
     /**
-     * Test the parse_response function.
+     * Verify locale-aware parsing of raw numerical responses.
      *
-     * @covers ::parse_response
+     * The provider covers signs, decimal and grouping separators, exponents,
+     * non-numeric text and values that contain units. Each case must split into
+     * the normalized numeric text and the unconsumed remainder expected by grading.
+     *
+     * @param array $expected Expected normalized response components.
+     * @param mixed $args Raw response and parsing options supplied by the provider.
      * @dataProvider parse_response_provider
-     * @param array $expected
-     * @param mixed $args
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('parse_response_provider')]
     public function test_parse_response(array $expected, $args): void {
         $ap = new qtype_numericaljps_answer_processor([
             'm' => 1,
@@ -151,15 +156,19 @@ final class answerprocessor_test extends \advanced_testcase {
     }
 
     /**
-     * Test the apply_units function with various parameters.
+     * Verify separation and normalization of values entered without configured units.
      *
-     * @covers \qtype_numericaljps_answer_processor::apply_units
-     * @dataProvider apply_units_provider
+     * Provider cases cover empty input, localized decimals, scientific notation and
+     * trailing text. The processor must return the normalized numeric portion, any
+     * residual unit text and a null multiplier when no known unit can be applied.
+     *
      * @param mixed $expectedvalue
      * @param string|null $expectedunit
      * @param float|int|null $expectedmultiplier
      * @param string|null $input
+     * @dataProvider apply_units_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('apply_units_provider')]
     public function test_apply_units(
         $expectedvalue,
         $expectedunit,
@@ -170,7 +179,7 @@ final class answerprocessor_test extends \advanced_testcase {
             [
                 'm/s' => 1,
                 'c' => 3.3356409519815E-9,
-                'mph' => 2.2369362920544
+                'mph' => 2.2369362920544,
             ],
             false,
             '.',
@@ -206,7 +215,13 @@ final class answerprocessor_test extends \advanced_testcase {
         ];
     }
 
-    /** Placeholders must retain their full path and case when stored as answers. */
+    /**
+     * Verify that answer placeholders retain their complete path and letter case.
+     *
+     * Object paths are resolved later against JPScript output. Unit parsing must
+     * therefore leave a marker such as `[Object.Value]` intact rather than treating
+     * part of it as a unit or normalizing its identifier.
+     */
     public function test_apply_units_preserves_placeholder_paths(): void {
         $ap = new qtype_numericaljps_answer_processor([], false, '.', ',');
         foreach (['[result]', '[param.m]', '[param.tolerances.0]', '[param.E3]'] as $placeholder) {
@@ -215,16 +230,20 @@ final class answerprocessor_test extends \advanced_testcase {
     }
 
     /**
-     * Test the apply_units function with various parameters and different units.
+     * Verify parsing and conversion when several units are configured.
      *
-     * @covers \qtype_numericaljps_answer_processor::apply_units
-     * @dataProvider apply_units_provider_with_units
+     * The cases exercise attached and spaced unit names, prefixes and multipliers.
+     * They ensure that the processor identifies only configured units and returns
+     * the multiplier used later to compare the response with the canonical answer.
+     *
      * @param mixed $expectedvalue
      * @param string|null $expectedunit
      * @param float|int|null $expectedmultiplier
      * @param string|null $input
      * @param string $units
+     * @dataProvider apply_units_provider_with_units
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('apply_units_provider_with_units')]
     public function test_apply_units_with_unit(
         $expectedvalue,
         $expectedunit,
@@ -236,7 +255,7 @@ final class answerprocessor_test extends \advanced_testcase {
             [
                 'm/s' => 1,
                 'c' => 3.3356409519815E-9,
-                'mph' => 2.2369362920544
+                'mph' => 2.2369362920544,
             ],
             false,
             '.',
@@ -271,13 +290,17 @@ final class answerprocessor_test extends \advanced_testcase {
     }
 
     /**
-     * Test apply_units with a comma float unit.
+     * Verify unit parsing with European decimal and grouping separators.
      *
-     * @covers \qtype_numericaljps_answer_processor::apply_units
-     * @dataProvider euro_provider
+     * Values written with a comma decimal separator and period grouping must be
+     * normalized without confusing punctuation with a unit. Unknown text remains
+     * available for validation instead of being silently discarded.
+     *
      * @param array $expected
      * @param string $params
+     * @dataProvider euro_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('euro_provider')]
     public function test_euro_style(array $expected, string $params): void {
         $ap = new qtype_numericaljps_answer_processor([], false, ',', ' ');
         $this->assertEquals($expected, $ap->apply_units($params));
@@ -296,13 +319,17 @@ final class answerprocessor_test extends \advanced_testcase {
     }
 
     /**
-     * Test apply_units with percentage values.
+     * Verify percentage parsing and conversion to the configured multiplier.
      *
-     * @covers \qtype_numericaljps_answer_processor::apply_units
-     * @dataProvider percent_provider
+     * Ordinary and scientific-notation percentages must receive multiplier `0.01`,
+     * while a value without `%` remains unitless. This protects the distinction
+     * between the displayed percentage and the canonical numeric answer.
+     *
      * @param array $expected
      * @param string $params
+     * @dataProvider percent_provider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('percent_provider')]
     public function test_percent(array $expected, string $params): void {
         $ap = new qtype_numericaljps_answer_processor(['%' => 100], false, '.', ',');
         $this->assertEquals($expected, $ap->apply_units($params));
@@ -322,13 +349,18 @@ final class answerprocessor_test extends \advanced_testcase {
     }
 
     /**
-     * Test apply_units with currency values.
+     * Parse currency-prefixed responses into value, unit and multiplier.
      *
-     * @covers \qtype_numericaljps_answer_processor::apply_units
+     * Each data-provider row verifies how a left-side unit configuration handles
+     * grouping separators, decimal digits, a trailing decimal separator, a
+     * missing unit and an unknown prefix. Recognized `$` and `£` prefixes have
+     * multiplier 1; unknown or absent units return a null multiplier.
+     *
+     * @param array $expected Expected `[numeric text, unit text, multiplier]` tuple.
+     * @param string $params Raw response entered by the student.
      * @dataProvider currency_provider
-     * @param array $expected
-     * @param string $params
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('currency_provider')]
     public function test_currency(array $expected, string $params): void {
         $ap = new qtype_numericaljps_answer_processor([
             '$' => 1,
@@ -337,6 +369,12 @@ final class answerprocessor_test extends \advanced_testcase {
         $this->assertEquals($expected, $ap->apply_units($params));
     }
 
+    /**
+     * Verify that unit parsing preserves a Complex numeric value.
+     *
+     * This test exercises the numerical answer processor and its unit parser using the concrete fixture values below.
+     * Its assertions protect against normalization of student-entered values and units changing unexpectedly.
+     */
     public function test_apply_units_complex_value_and_unit(): void {
         $ap = new qtype_numericaljps_answer_processor(['m' => 1], false, '.', ',');
 
@@ -344,18 +382,19 @@ final class answerprocessor_test extends \advanced_testcase {
     }
 
     /**
-     * Data provider for apply_units with currency values.
+     * Supply representative left-side currency responses for unit parsing.
      *
-     * @return array
+     * @return array<string, array{0: array{0: string, 1: string, 2: int|null}, 1: string}>
+     *     Expected parse tuple and raw response for each case.
      */
     public static function currency_provider(): array {
         return [
-            [['1234.56', '£', 1], '£1,234.56'],
-            [['100', '$', 1], '$100'],
-            [['100', '$', 1], '$100.'],
-            [['100.00', '$', 1], '$100.00'],
-            [['100', '', null], '100'],
-            [['100', 'frog', null], 'frog 100'],
+            'grouped pounds' => [['1234.56', '£', 1], '£1,234.56'],
+            'whole dollars' => [['100', '$', 1], '$100'],
+            'trailing decimal separator' => [['100', '$', 1], '$100.'],
+            'decimal dollars' => [['100.00', '$', 1], '$100.00'],
+            'missing currency' => [['100', '', null], '100'],
+            'unknown prefix' => [['100', 'frog', null], 'frog 100'],
         ];
     }
 }

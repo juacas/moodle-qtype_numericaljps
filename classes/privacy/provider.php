@@ -24,33 +24,28 @@
 
 namespace qtype_numericaljps\privacy;
 
-use \core_privacy\local\metadata\collection;
-use \core_privacy\local\request\transform;
-use \core_privacy\local\request\user_preference_provider;
-use \core_privacy\local\request\writer;
-
-defined('MOODLE_INTERNAL') || die();
+use core_privacy\local\metadata\collection;
+use core_privacy\local\request\transform;
+use core_privacy\local\request\user_preference_provider;
+use core_privacy\local\request\writer;
 
 /**
- * Privacy Subsystem for qtype_numericaljps implementing user_preference_provider.
+ * Numerical JPScript privacy provider and its question-specific preferences.
+ *
+ * Context ownership and execution records are handled by the shared base class.
  *
  * @copyright  2018 Andrew Nicols <andrew@nicols.co.uk>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class provider implements
-        // This component has data.
-        // We need to return default options that have been set a user preferences.
-        \core_privacy\local\metadata\provider,
-        \core_privacy\local\request\user_preference_provider
-{
-
+class provider extends jpscript_context_privacy_base implements user_preference_provider {
     /**
-     * Returns meta data about this system.
+     * Add Numerical JPScript preferences to the shared context metadata.
      *
-     * @param   collection     $collection The initialised collection to add items to.
-     * @return  collection     A listing of user data stored through this system.
+     * @param collection $collection Metadata collection.
+     * @return collection Metadata for this component.
      */
     public static function get_metadata(collection $collection): collection {
+        parent::get_metadata($collection);
         $collection->add_user_preference('qtype_numericaljps_defaultmark', 'privacy:preference:defaultmark');
         $collection->add_user_preference('qtype_numericaljps_penalty', 'privacy:preference:penalty');
         $collection->add_user_preference('qtype_numericaljps_unitrole', 'privacy:preference:unitrole');

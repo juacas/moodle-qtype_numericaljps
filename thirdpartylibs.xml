@@ -3,10 +3,17 @@
     <library>
         <location>javascript/monaco</location>
         <name>Monaco Editor</name>
-        <!-- The bundled loader and worker report different versions; the editor build has no version metadata. -->
-        <version>n/a</version>
+        <version>0.57.0</version>
         <license>MIT</license>
         <repository>https://github.com/microsoft/monaco-editor</repository>
+    </library>
+    <library>
+        <location>javascript/dompurify</location>
+        <name>DOMPurify</name>
+        <version>3.4.18</version>
+        <license>Apache</license>
+        <licenseversion>2.0</licenseversion>
+        <repository>https://github.com/cure53/DOMPurify</repository>
     </library>
     <library>
         <location>javascript/plotly-chart-editor.bundle.js</location>
