@@ -2,7 +2,17 @@
 define([], function () {
     'use strict';
 
-    const text = (key) => M.util.get_string('jpside_' + key, 'qtype_numericaljps');
+    const websiteStrings = {
+        en: {plotfullscreen: 'Fullscreen', plotrestore: 'Restore size'},
+        es: {plotfullscreen: 'Pantalla completa', plotrestore: 'Restaurar tamaño'}
+    };
+    const text = (key) => {
+        if (typeof M !== 'undefined' && M.util && typeof M.util.get_string === 'function') {
+            return M.util.get_string('jpside_' + key, 'qtype_numericaljps');
+        }
+        const language = document.documentElement.lang === 'es' ? 'es' : 'en';
+        return websiteStrings[language][key];
+    };
 
     const controls = new WeakMap();
 
