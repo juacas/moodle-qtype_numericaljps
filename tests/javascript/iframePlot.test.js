@@ -4,18 +4,59 @@ const path = require('path');
 const vm = require('vm');
 const M = require('./ideStringsHelper');
 
-function load(name, dependencies = {}) {
+function load(name, dependencies = {}, moodle = true) {
   if (name === 'iframePlotRenderer.js') {
-    dependencies['qtype_numericaljps/jps/plotFullscreen'] = load('plotFullscreen.js');
+    dependencies['qtype_numericaljps/jps/plotFullscreen'] = load('plotFullscreen.js', {}, moodle);
   }
   let api;
   const file = path.resolve(__dirname, '../../amd/src/jps/', name);
-  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+  const context = {
     define: (names, factory) => { api = factory(...names.map(dep => dependencies[dep])); },
-    document, window, URL, console, Promise, M
-  }, {filename: file});
+    document, window, URL, console, Promise
+  };
+  if (moodle) {
+    context.M = M;
+  }
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), context, {filename: file});
   return api;
 }
+
+test('external plot renders on a static website without Moodle globals', () => {
+  const originalLanguage = document.documentElement.lang;
+  document.documentElement.lang = 'es';
+  try {
+    const renderer = load('iframePlotRenderer.js', {}, false);
+    const host = document.createElement('div');
+    const handle = renderer.render(host, {url: 'https://example.org/view'});
+    expect(host.querySelector('iframe').title).toBe('Plot externo');
+    expect(host.querySelector('button').getAttribute('aria-label')).toBe('Pantalla completa');
+    expect(() => renderer.urlFor({url: 'javascript:alert(1)'})).toThrow(/HTTP/);
+    handle.destroy();
+  } finally {
+    document.documentElement.lang = originalLanguage;
+  }
+});
+
+test('published website bundles render without Moodle globals', () => {
+  const modules = {};
+  const context = {
+    define: (name, dependencies, factory) => {
+      modules[name] = factory(...dependencies.map(dependency => modules[dependency]));
+    },
+    document, window, URL, Promise
+  };
+  ['plotFullscreen', 'iframePlotRenderer'].forEach(name => {
+    const file = path.resolve(__dirname, '../../website/assets/amd/', name + '.min.js');
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), context, {filename: file});
+  });
+  const host = document.createElement('div');
+  const handle = modules['qtype_numericaljps/jps/iframePlotRenderer'].render(host, {
+    url: 'https://example.org/view', title: 'External example'
+  });
+  expect(host.querySelector('iframe').src).toBe('https://example.org/view');
+  expect(host.querySelector('button').getAttribute('aria-label')).toBe('Fullscreen');
+  handle.destroy();
+});
 
 test('iframe URL uses the current output variables and encodes query parameters', () => {
   const renderer = load('iframePlotRenderer.js');
