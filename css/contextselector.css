@@ -89,6 +89,27 @@
 .jps-context-list { overflow: auto; }
 .jps-context-table { min-width: 750px; }
 .jps-context-table th { white-space: nowrap; }
+.jps-context-definitions-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.jps-context-definitions-table {
+    width: 100%;
+    min-width: 640px;
+    table-layout: auto;
+}
+.jps-context-definitions-table tr {
+    height: auto;
+}
+.jps-context-definitions-table th,
+.jps-context-definitions-table td {
+    height: auto;
+    padding: .65rem .75rem;
+    line-height: 1.5;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 .jps-context-table tr.jps-context-current > td,
 .jps-context-card.jps-context-current {
     --bs-table-bg: transparent;
