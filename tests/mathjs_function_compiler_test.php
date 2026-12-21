@@ -18,7 +18,6 @@ namespace qtype_numericaljps;
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once(__DIR__ . '/../classes/jpscript_mathjs_compiler.php');
 
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\jpscript_mathjs_compiler::class)]
 /**

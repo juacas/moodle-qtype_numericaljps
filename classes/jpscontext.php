@@ -364,7 +364,6 @@ class jpscontext {
      * Return all data required by renderers for the current plots.
      */
     public function get_plot_render_data(): array {
-        require_once(__DIR__ . '/jpscript_mathjs_compiler.php');
         $compiler = new jpscript_mathjs_compiler($this->script ?? '');
         $plots = $this->get_plots();
         $definitions = [];
@@ -414,7 +413,6 @@ class jpscontext {
             }
         }
         if ($script !== '') {
-            require_once(__DIR__ . '/jpscript_mathjs_compiler.php');
             foreach ((new jpscript_mathjs_compiler($script))->variables_for_plot($definition) as $name) {
                 $used[$name] = true;
             }
