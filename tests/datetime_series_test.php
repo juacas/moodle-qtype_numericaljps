@@ -73,8 +73,8 @@ final class datetime_series_test extends \basic_testcase {
      */
     public function test_parse_times_rejects_invalid_dates_and_non_text_values(): void {
         $cases = [
-            ['script' => 'times = data.parseTimes(["2026-02-30"], "Y-m-d");', 'message' => 'Fecha no válida'],
-            ['script' => 'times = data.parseTimes([20260101], "Ymd");', 'message' => 'espera texto'],
+            ['script' => 'times = data.parseTimes(["2026-02-30"], "Y-m-d");', 'message' => 'Invalid date'],
+            ['script' => 'times = data.parseTimes([20260101], "Ymd");', 'message' => 'expects text'],
         ];
         foreach ($cases as $case) {
             $result = (new JPScripterInterpreter($case['script']))->runscript((object)['vars' => []]);

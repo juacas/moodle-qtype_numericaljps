@@ -306,7 +306,7 @@ define([
                       definition: {
                           figure: {
                               data: [{type: 'scatter', mode: 'lines+markers', x: [0, 1, 2, 3], y: [0, 1, 4, 9]}],
-                              layout: {title: {text: 'New Plotly chart'}},
+                              layout: {title: {text: ideString('newplotlychart')}},
                               config: {responsive: true, displaylogo: false}
                           }
                       }
@@ -684,7 +684,8 @@ define([
                         const key = '__inline_' + index + '_' + field;
                         dataSources[key] = trace[field];
                         dataSourceOptions.push({
-                            label: 'Inline: ' + (trace.name || 'Serie ' + (index + 1)) + '.' + field,
+                            label: ideString('inlineprefix') + (trace.name || ideString('editor_seriesnumber', index + 1)) +
+                                '.' + field,
                             value: key
                         });
                         trace[field + 'src'] = key;

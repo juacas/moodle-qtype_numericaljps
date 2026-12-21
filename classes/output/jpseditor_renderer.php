@@ -41,6 +41,7 @@ class jpseditor_renderer extends plugin_renderer_base {
             'jpside_openerupdatefailed', 'jpside_savefailed', 'jpside_invalidcontext', 'jpside_editorstartfailed',
             'jpside_controllerconnectionerror', 'jpside_plotfullscreen', 'jpside_plotrestore',
             'jpside_externalplot', 'jpside_plotlyeditortitle', 'jpside_iframeratioinvalid',
+            'jpside_insertpi', 'jpside_newplotlychart', 'jpside_inlineprefix',
             'jpside_iframeurlrequired', 'jpside_iframeurlinvalid', 'jpside_iframeprotocolinvalid',
             'jpside_iframeparamsobject', 'jpside_iframeparamname', 'jpside_plotdisplayerror',
             'jpside_editor_plot', 'jpside_editor_jsonobject', 'jpside_editor_addparameter',

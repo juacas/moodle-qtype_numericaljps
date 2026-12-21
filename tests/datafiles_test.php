@@ -76,7 +76,7 @@ final class datafiles_test extends \advanced_testcase {
      */
     public function test_missing_column_reports_the_row(): void {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('fila 1');
+        $this->expectExceptionMessage('row 1');
         JPScriptDataFiles::column([['a', 'b'], ['c']], 1);
     }
 

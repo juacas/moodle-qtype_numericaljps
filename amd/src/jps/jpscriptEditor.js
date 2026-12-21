@@ -181,7 +181,7 @@ define('jpscriptEditor', ['qtype_numericaljps/jps/jpscriptFormatter'], function 
         const piKeybinding = combineKeys();
         editor.addAction({
             id: 'insert-pi',
-            label: 'Insert π',
+            label: M.util.get_string('jpside_insertpi', 'qtype_numericaljps'),
             keybindings: [piKeybinding],
             contextMenuGroupId: 'navigation',
             run: (ed) => {
