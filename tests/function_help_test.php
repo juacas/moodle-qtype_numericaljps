@@ -109,6 +109,8 @@ final class function_help_test extends \advanced_testcase {
      * Its assertions protect against public built-ins being undocumented or differently named across languages.
      */
     public function test_moodle_language_keys_are_exported_from_package_catalogs(): void {
+        global $CFG;
+
         $english = [];
         $spanish = [];
         \qtype_numericaljps\jpscript\qtype_numericaljps_add_function_help_strings($english, 'en');
@@ -117,6 +119,15 @@ final class function_help_test extends \advanced_testcase {
         $this->assertCount(4 * count(JPScriptDefaultFunctionPackages::registry()->names()), $english);
         $this->assertSame(array_keys($english), array_keys($spanish));
         $this->assertNotSame($english['jpshelp_vec_mean_description'], $spanish['jpshelp_vec_mean_description']);
+
+        foreach (['en' => $english, 'es' => $spanish] as $language => $catalog) {
+            $string = [];
+            require($CFG->dirroot . '/question/type/numericaljps/lang/' . $language . '/qtype_numericaljps.php');
+            foreach ($catalog as $key => $value) {
+                $formatted = preg_replace('/`([^`]+)`/', '<code>$1</code>', $value);
+                $this->assertSame($formatted, $string[$key] ?? null, $language . ': ' . $key);
+            }
+        }
     }
 
     /**
