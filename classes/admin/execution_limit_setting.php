@@ -62,7 +62,7 @@ final class execution_limit_setting extends \admin_setting_configtext {
 
         // Admin settings are submitted together. Check the paired field before either value is written.
         $pairedfield = 's_' . str_replace('/', '_', $this->pairedsetting);
-        $pairedvalue = $_POST[$pairedfield] ?? null;
+        $pairedvalue = optional_param($pairedfield, null, PARAM_INT);
         if ($pairedvalue === null) {
             [$component, $settingname] = explode('/', $this->pairedsetting, 2);
             $pairedvalue = get_config($component, $settingname);
