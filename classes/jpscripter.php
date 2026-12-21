@@ -74,7 +74,7 @@ class jpscripter {
         $starttime = microtime(true);
         // Store start time in seconds as timestamp.
         $this->starttime = $starttime * 1000000;
-        \JPScriptDataFiles::validate($this->context->files);
+        \qtype_numericaljps\jpscript\JPScriptDataFiles::validate($this->context->files);
 
         $script = $this->context->script;
         $env = (object)[
@@ -82,7 +82,7 @@ class jpscripter {
             'files' => $this->context->files,
         ];
         // Create a new interpreter instance and load the script.
-        $interp = new \JPScripterInterpreter($script);
+        $interp = new \qtype_numericaljps\jpscript\JPScripterInterpreter($script);
         // Parse time in milliseconds.
         $this->parsetime = (int) ((microtime(true) - $starttime) * 1000);
         $result = $interp->runscript($env, $issystemrun ? 2.0 : 1.0);

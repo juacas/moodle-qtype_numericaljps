@@ -780,4 +780,4 @@ $string['xmustbenumeric'] = '{$a} must be a number.';
 $string['xmustnotbenumeric'] = '{$a} cannot be a number.';
 $string['youmustenteramultiplierhere'] = 'You must enter a multiplier here.';
 require_once(__DIR__ . '/../../JPScript/FunctionPackages/LanguageStrings.php');
-jpscript_add_function_help_strings($string, 'en'); // phpcs:ignore moodle.Files.LangFilesOrdering.UnexpectedSyntax -- Adds shared interpreter help strings to Moodle's language array.
+\qtype_numericaljps\jpscript\qtype_numericaljps_add_function_help_strings($string, 'en'); // phpcs:ignore moodle.Files.LangFilesOrdering.UnexpectedSyntax -- Adds shared interpreter help strings to Moodle's language array.

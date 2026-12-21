@@ -16,13 +16,19 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\Environment;
+use qtype_numericaljps\jpscript\JPScriptDefaultFunctionPackages;
+use qtype_numericaljps\jpscript\JPScriptExecutionControl;
+use qtype_numericaljps\jpscript\JPScripter;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 require_once($CFG->libdir . '/adminlib.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptExecutionControl::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(JPScriptExecutionControl::class)]
 /**
  *  Execution limits for JPScript.
  *
@@ -31,7 +37,7 @@ require_once($CFG->libdir . '/adminlib.php');
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \JPScriptExecutionControl
+ * @covers \qtype_numericaljps\jpscript\JPScriptExecutionControl
  */
 final class execution_control_test extends \advanced_testcase {
     /**
@@ -42,7 +48,7 @@ final class execution_control_test extends \advanced_testcase {
      * Its assertions protect against resource limits being bypassed in authoring or attempt execution.
      */
     public function test_step_limit_is_reported_by_api(): void {
-        $runner = new \JPScripterInterpreter('value = 1;');
+        $runner = new JPScripterInterpreter('value = 1;');
         $runner->executionlimit = '1';
         $result = $runner->runscript((object)['vars' => []]);
 
@@ -63,7 +69,7 @@ final class execution_control_test extends \advanced_testcase {
         set_config('executionmaxsteps', '1', 'qtype_numericaljps');
         set_config('executionmaxtimems', '0', 'qtype_numericaljps');
 
-        $result = (new \JPScripterInterpreter('value = 1;'))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter('value = 1;'))->runscript((object)['vars' => []]);
         $this->assertSame('Límite de pasos excedido', $result->error);
     }
 
@@ -75,7 +81,7 @@ final class execution_control_test extends \advanced_testcase {
      * Its assertions protect against resource limits being bypassed in authoring or attempt execution.
      */
     public function test_timeout_begins_on_first_step(): void {
-        $control = \JPScriptExecutionControl::fromsetting('1ms');
+        $control = JPScriptExecutionControl::fromsetting('1ms');
         usleep(20000);
         $control->step();
         $this->assertSame(1, $control->getstepcount());
@@ -93,8 +99,8 @@ final class execution_control_test extends \advanced_testcase {
      * Its assertions protect against resource limits being bypassed in authoring or attempt execution.
      */
     public function test_attempt_multiplier_only_extends_time_limits(): void {
-        $editor = \JPScriptExecutionControl::fromlimits(10000, 0.25);
-        $attempt = \JPScriptExecutionControl::fromlimits(10000, 0.25, 2.0);
+        $editor = JPScriptExecutionControl::fromlimits(10000, 0.25);
+        $attempt = JPScriptExecutionControl::fromlimits(10000, 0.25, 2.0);
 
         $this->assertEqualsWithDelta(0.25, $editor->getmaxseconds(), 0.000001);
         $this->assertEqualsWithDelta(0.5, $attempt->getmaxseconds(), 0.000001);
@@ -102,7 +108,7 @@ final class execution_control_test extends \advanced_testcase {
         $this->assertSame(10000, $attempt->getmaxsteps());
 
         // The legacy single-value API used by the CLI must apply the multiplier exactly once.
-        $legacyattempt = \JPScriptExecutionControl::fromsetting('250ms', 2.0);
+        $legacyattempt = JPScriptExecutionControl::fromsetting('250ms', 2.0);
         $this->assertEqualsWithDelta(0.5, $legacyattempt->getmaxseconds(), 0.000001);
     }
 
@@ -115,7 +121,7 @@ final class execution_control_test extends \advanced_testcase {
      */
     public function test_invalid_time_multiplier_is_rejected(): void {
         $this->expectException(\InvalidArgumentException::class);
-        \JPScriptExecutionControl::fromsetting('1s', 0);
+        JPScriptExecutionControl::fromsetting('1s', 0);
     }
 
     /**
@@ -127,7 +133,7 @@ final class execution_control_test extends \advanced_testcase {
      */
     public function test_invalid_setting_is_rejected(): void {
         $this->expectException(\InvalidArgumentException::class);
-        \JPScriptExecutionControl::fromsetting('0s');
+        JPScriptExecutionControl::fromsetting('0s');
     }
 
     /**
@@ -139,7 +145,7 @@ final class execution_control_test extends \advanced_testcase {
      */
     public function test_at_least_one_limit_is_required(): void {
         $this->expectException(\InvalidArgumentException::class);
-        \JPScriptExecutionControl::fromlimits(0, 0.0);
+        JPScriptExecutionControl::fromlimits(0, 0.0);
     }
 
     /**
@@ -150,14 +156,14 @@ final class execution_control_test extends \advanced_testcase {
      * Its assertions protect against resource limits being bypassed in authoring or attempt execution.
      */
     public function test_generated_data_limit_is_checked_before_expanding_functions(): void {
-        $runner = new \JPScripterInterpreter('value = str.repeat("x", 11);');
+        $runner = new JPScripterInterpreter('value = str.repeat("x", 11);');
         $runner->executionmaxsteps = 100;
         $runner->executionmaxseconds = 0;
-        $runner->functionregistry = \JPScriptDefaultFunctionPackages::registry();
+        $runner->functionregistry = JPScriptDefaultFunctionPackages::registry();
 
-        $control = \JPScriptExecutionControl::fromlimits(100, null, 1.0, 10);
+        $control = JPScriptExecutionControl::fromlimits(100, null, 1.0, 10);
         $output = [];
-        $runtime = new \JPScripter(new \Environment([]), $output, $control, [], $runner->functionregistry);
+        $runtime = new JPScripter(new Environment([]), $output, $control, [], $runner->functionregistry);
         $this->expectException(\RuntimeException::class);
         $runtime->execprogram($runner->ast);
     }

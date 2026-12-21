@@ -23,6 +23,7 @@
  */
 
 use qtype_numericaljps\local\jps_context_service;
+use qtype_numericaljps\jpscript\Complex;
 
 defined('MOODLE_INTERNAL') || die();
 

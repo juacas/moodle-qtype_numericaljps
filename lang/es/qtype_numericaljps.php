@@ -673,4 +673,4 @@ $string['settingsarchitecture_more'] = 'Consultar la guía para administradores'
 $string['taskpurgeexecutionlogs'] = 'Eliminar registros de ejecución JPScript caducados';
 $string['taskpurgeexecutionlogs_result'] = 'Se han eliminado {$a} registros de ejecución JPScript caducados.';
 require_once(__DIR__ . '/../../JPScript/FunctionPackages/LanguageStrings.php');
-jpscript_add_function_help_strings($string, 'es'); // phpcs:ignore moodle.Files.LangFilesOrdering.UnexpectedSyntax -- Adds shared interpreter help strings to Moodle's language array.
+\qtype_numericaljps\jpscript\qtype_numericaljps_add_function_help_strings($string, 'es'); // phpcs:ignore moodle.Files.LangFilesOrdering.UnexpectedSyntax -- Adds shared interpreter help strings to Moodle's language array.

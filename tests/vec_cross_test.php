@@ -16,12 +16,16 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\BuiltinFunctions;
+use qtype_numericaljps\jpscript\JPScripter;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(BuiltinFunctions::class)]
 /**
  *  Tests for the cross product builtin.
  *
@@ -30,7 +34,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \BuiltinFunctions
+ * @covers \qtype_numericaljps\jpscript\BuiltinFunctions
  */
 final class vec_cross_test extends \basic_testcase {
     /**
@@ -47,8 +51,8 @@ final class vec_cross_test extends \basic_testcase {
             [[1, 2, 3], [2, 4, 6], [0, 0, 0]],
         ];
         foreach ($cases as [$x, $y, $expected]) {
-            $result = \BuiltinFunctions::vec_cross($x, $y);
-            $this->assertEquals($expected, \JPScripter::tonumber($result));
+            $result = BuiltinFunctions::vec_cross($x, $y);
+            $this->assertEquals($expected, JPScripter::tonumber($result));
         }
     }
 
@@ -61,7 +65,7 @@ final class vec_cross_test extends \basic_testcase {
      */
     public function test_complex_vector_in_interpreter(): void {
         $script = 'v = vec.cross([1i, 0, 0], [0, 1, 0]);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => []]);
         $this->assertFalse($result->terminated);
         $this->assertNull($result->error ?? null);
         $this->assertEquals(0, $result->vars['v'][2]->getreal());
@@ -82,7 +86,7 @@ final class vec_cross_test extends \basic_testcase {
         ];
         foreach ($cases as $invalid) {
             try {
-                \BuiltinFunctions::vec_cross($invalid, [1, 2, 3]);
+                BuiltinFunctions::vec_cross($invalid, [1, 2, 3]);
                 $this->fail('Invalid vector was accepted.');
             } catch (\InvalidArgumentException $e) {
                 $this->assertStringContainsString('vec.cross', $e->getMessage());

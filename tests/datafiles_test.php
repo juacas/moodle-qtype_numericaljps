@@ -16,20 +16,24 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\Complex;
+use qtype_numericaljps\jpscript\JPScriptDataFiles;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/DataFiles.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptDataFiles::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(JPScriptDataFiles::class)]
 /**
  * Data files tests.
  *
  * @copyright 2026 Juan Pablo de Castro
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @package qtype_numericaljps
- * @covers \JPScriptDataFiles
+ * @covers \qtype_numericaljps\jpscript\JPScriptDataFiles
  */
 final class datafiles_test extends \advanced_testcase {
     /**
@@ -54,13 +58,13 @@ final class datafiles_test extends \advanced_testcase {
                 'content' => '[{"profile":{"city":"Madrid"}},{"profile":{"city":"Lugo"}}]',
             ],
         ];
-        \JPScriptDataFiles::validate($files);
-        $matrix = \JPScriptDataFiles::load($files, 'points.csv', true);
+        JPScriptDataFiles::validate($files);
+        $matrix = JPScriptDataFiles::load($files, 'points.csv', true);
         $this->assertSame([['1,2', "first\npoint"], ['3', 'second']], $matrix);
-        $this->assertSame(['1,2', '3'], \JPScriptDataFiles::column($matrix, 0));
-        $this->assertSame([['first', '2']], \JPScriptDataFiles::load($files, 'semicolon.csv', true));
-        $people = \JPScriptDataFiles::load($files, 'people.json');
-        $this->assertSame(['Madrid', 'Lugo'], \JPScriptDataFiles::attribute($people, 'profile.city'));
+        $this->assertSame(['1,2', '3'], JPScriptDataFiles::column($matrix, 0));
+        $this->assertSame([['first', '2']], JPScriptDataFiles::load($files, 'semicolon.csv', true));
+        $people = JPScriptDataFiles::load($files, 'people.json');
+        $this->assertSame(['Madrid', 'Lugo'], JPScriptDataFiles::attribute($people, 'profile.city'));
     }
 
     /**
@@ -73,7 +77,7 @@ final class datafiles_test extends \advanced_testcase {
     public function test_missing_column_reports_the_row(): void {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('fila 1');
-        \JPScriptDataFiles::column([['a', 'b'], ['c']], 1);
+        JPScriptDataFiles::column([['a', 'b'], ['c']], 1);
     }
 
     /**
@@ -88,15 +92,15 @@ final class datafiles_test extends \advanced_testcase {
             'numbers.csv' => ['format' => 'csv', 'content' => "name,value\na,1.5\nb,-2e1\n"],
             'people.json' => ['format' => 'json', 'content' => '[{"profile":{"city":"Madrid"}}]'],
         ];
-        $this->assertSame([1.5, -20.0], \JPScriptDataFiles::loadnumber($files, 'numbers.csv', 2, true));
-        $this->assertSame(['Madrid'], \JPScriptDataFiles::loadattribute($files, 'people.json', 'profile.city'));
+        $this->assertSame([1.5, -20.0], JPScriptDataFiles::loadnumber($files, 'numbers.csv', 2, true));
+        $this->assertSame(['Madrid'], JPScriptDataFiles::loadattribute($files, 'people.json', 'profile.city'));
 
         $script = 'values = data.loadNumber("numbers.csv", 2, true); '
             . 'cities = data.loadAttribute("people.json", "profile.city");';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => [], 'files' => $files]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => [], 'files' => $files]);
         $this->assertFalse($result->terminated);
         $this->assertEquals([1.5, -20.0], array_map(
-            static fn(\Complex $value) => $value->tonumber(),
+            static fn(Complex $value) => $value->tonumber(),
             $result->vars['values']
         ));
         $this->assertSame(['Madrid'], $result->vars['cities']);
@@ -111,13 +115,13 @@ final class datafiles_test extends \advanced_testcase {
      */
     public function test_invalid_json_and_oversized_files_are_rejected(): void {
         try {
-            \JPScriptDataFiles::validate(['bad.json' => ['format' => 'json', 'content' => '{']]);
+            JPScriptDataFiles::validate(['bad.json' => ['format' => 'json', 'content' => '{']]);
             $this->fail('Expected invalid JSON to be rejected.');
         } catch (\JsonException $expected) {
             $this->assertNotEmpty($expected->getMessage());
         }
         $this->expectException(\InvalidArgumentException::class);
-        \JPScriptDataFiles::validate([
+        JPScriptDataFiles::validate([
             'large.csv' => ['format' => 'csv', 'content' => str_repeat('x', 262145)],
         ]);
     }
@@ -154,7 +158,7 @@ final class datafiles_test extends \advanced_testcase {
                 'people.json' => ['format' => 'json', 'content' => '[{"name":"Ana"},{"name":"Luis"}]'],
             ],
         ];
-        $result = (new \JPScripterInterpreter($script))->runscript($context);
+        $result = (new JPScripterInterpreter($script))->runscript($context);
         $this->assertFalse($result->terminated);
         $this->assertSame(['10', '20'], $result->vars['values']);
         $this->assertSame(['Ana', 'Luis'], $result->vars['names']);

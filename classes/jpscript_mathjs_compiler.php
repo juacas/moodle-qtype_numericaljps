@@ -44,7 +44,7 @@ class jpscript_mathjs_compiler {
      */
     public function __construct(string $script) {
         try {
-            $parser = new \Parser(new \Lexer($script));
+            $parser = new \qtype_numericaljps\jpscript\Parser(new \qtype_numericaljps\jpscript\Lexer($script));
             foreach ($parser->parseprogram() as $statement) {
                 if (($statement['type'] ?? '') === 'funcDef') {
                     $this->functions[$statement['name']] = $statement;
@@ -231,7 +231,7 @@ class jpscript_mathjs_compiler {
                 if (is_bool($node['value'])) {
                     return $node['value'] ? 'true' : 'false';
                 }
-                if ($node['value'] instanceof \Complex && abs($node['value']->getim()) < 1.0e-12) {
+                if ($node['value'] instanceof \qtype_numericaljps\jpscript\Complex && abs($node['value']->getim()) < 1.0e-12) {
                     return (string)$node['value']->getreal();
                 }
                 if (is_numeric($node['value'])) {

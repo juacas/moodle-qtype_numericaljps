@@ -22,6 +22,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
+use Throwable;
+
 // This entry point accepts scripts and local file paths from standard input.
 // It must never be exposed through a web server, including PHP's built-in one.
 

@@ -16,12 +16,15 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\BuiltinFunctions;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(BuiltinFunctions::class)]
 /**
  *  Tests for the determinant builtin.
  *
@@ -30,7 +33,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \BuiltinFunctions
+ * @covers \qtype_numericaljps\jpscript\BuiltinFunctions
  */
 final class vec_det_test extends \basic_testcase {
     /**
@@ -50,7 +53,7 @@ final class vec_det_test extends \basic_testcase {
             [[[1, 2], [2, 4]], 0],
         ];
         foreach ($cases as [$matrix, $expected]) {
-            $result = \BuiltinFunctions::vec_det($matrix);
+            $result = BuiltinFunctions::vec_det($matrix);
             $this->assertEqualsWithDelta($expected, $result->getreal(), 1e-10);
             $this->assertEqualsWithDelta(0, $result->getim(), 1e-10);
         }
@@ -65,7 +68,7 @@ final class vec_det_test extends \basic_testcase {
      */
     public function test_complex_determinant_via_interpreter(): void {
         $script = 'd = vec.det([[1 + 1i, 2], [3, 4 - 1i]]);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => []]);
         $this->assertFalse($result->terminated);
         $this->assertNull($result->error ?? null);
         $this->assertEqualsWithDelta(-1, $result->vars['d']->getreal(), 1e-10);
@@ -86,7 +89,7 @@ final class vec_det_test extends \basic_testcase {
         ];
         foreach ($cases as $matrix) {
             try {
-                \BuiltinFunctions::vec_det($matrix);
+                BuiltinFunctions::vec_det($matrix);
                 $this->fail('Invalid matrix was accepted.');
             } catch (\InvalidArgumentException $e) {
                 $this->assertStringContainsString('vec.det', $e->getMessage());

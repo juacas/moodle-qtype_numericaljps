@@ -16,6 +16,8 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\Complex;
+
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *  Tests for JPScript context collection metadata.
@@ -345,8 +347,8 @@ final class context_collection_test extends \advanced_testcase {
             'samples' => [],
             'piecewiseFunctions' => [['expr' => 'Ac * cos(2 * fc * pi * x)']],
         ]]];
-        $ctx->outputvars = ['Ac' => \Complex::create(5, 0), 'fc' => \Complex::create(10, 0),
-            'items' => [1, 2], 'text' => 'skip', 'imaginary' => \Complex::create(1, 2)];
+        $ctx->outputvars = ['Ac' => Complex::create(5, 0), 'fc' => Complex::create(10, 0),
+            'items' => [1, 2], 'text' => 'skip', 'imaginary' => Complex::create(1, 2)];
         $saved = jpscontextmanager::store_as_new_version($ctx, $USER, $course->id);
 
         $service = \qtype_numericaljps\external\controller_jps::class;

@@ -22,6 +22,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
+use InvalidArgumentException;
+use JsonSerializable;
+
 // Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
 // phpcs:disable moodle.Files.MoodleInternal
 
@@ -199,12 +204,7 @@ class Complex implements JsonSerializable {
      * Used by static operations for validation.
      */
     public static function iscomplex(Complex $c1) {
-        if (function_exists('is_a')) {
-            return is_a($c1, 'Complex');
-        } else {
-            return (strtolower(get_class($c1)) == 'Complex'
-                || is_subclass_of($c1, 'Complex'));
-        }
+        return $c1 instanceof self;
     }
 
     /**

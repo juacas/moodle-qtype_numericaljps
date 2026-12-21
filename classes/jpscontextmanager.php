@@ -82,7 +82,7 @@ class jpscontextmanager {
     public static function store_as_new_version(jpscontext $ctx, $user, ?int $courseid): jpscontext {
         global $DB, $USER;
         require_once(__DIR__ . '/../JPScript/DataFiles.php');
-        \JPScriptDataFiles::validate($ctx->files);
+        \qtype_numericaljps\jpscript\JPScriptDataFiles::validate($ctx->files);
         // Ensure has uuid.
         if (empty($ctx->uuid)) {
             $ctx->uuid = jpscontext::uuidv4();

@@ -16,12 +16,15 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\BuiltinFunctions;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(BuiltinFunctions::class)]
 /**
  *  Bitwise operations and their numeric conversion in JPScript.
  *
@@ -30,7 +33,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \BuiltinFunctions
+ * @covers \qtype_numericaljps\jpscript\BuiltinFunctions
  */
 final class bit_functions_test extends \basic_testcase {
     /**
@@ -43,7 +46,7 @@ final class bit_functions_test extends \basic_testcase {
         $script = 'a = bit.and(12,10); b = bit.or(12,10); c = bit.xor(12,10); '
             . 'd = bit.not(12); mask = bit.and(bit.not(12),255); '
             . 'negative = bit.and(-1,10); zero = bit.xor(0,0);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => []]);
         $this->assertFalse($result->terminated, $result->error ?? '');
         $cases = [
             'a' => 8.0, 'b' => 14.0, 'c' => 6.0, 'd' => -13.0,
@@ -66,7 +69,7 @@ final class bit_functions_test extends \basic_testcase {
             'bit.not(9007199254740991)',
         ];
         foreach ($cases as $expression) {
-            $result = (new \JPScripterInterpreter('value = ' . $expression . ';'))
+            $result = (new JPScripterInterpreter('value = ' . $expression . ';'))
                 ->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $expression);
             $this->assertNotEmpty($result->error, $expression);

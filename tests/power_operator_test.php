@@ -16,12 +16,14 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScripterInterpreter::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(JPScripterInterpreter::class)]
 /**
  *  Tests JPScript's ^ exponentiation operator and its precedence.
  *
@@ -30,7 +32,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \JPScripterInterpreter
+ * @covers \qtype_numericaljps\jpscript\JPScripterInterpreter
  */
 final class power_operator_test extends \basic_testcase {
     /**
@@ -43,7 +45,7 @@ final class power_operator_test extends \basic_testcase {
     public function test_power_precedence_and_associativity(): void {
         $script = 'right = 2^3^2; negative = -2^2; grouped = (-2)^2; '
             . 'negative_exponent = 2^-2; product = 3*2^2;';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => []]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
         $this->assertSame(512.0, $result->vars['right']->getreal());
@@ -66,7 +68,7 @@ final class power_operator_test extends \basic_testcase {
             . 'h = pow(-4,0.5); root = (-4)^0.5; j = math.pow(2,4); k = 0^3; '
             . 'complexfunc = pow(1+1i,1+1i); complexop = (1+1i)^(1+1i); '
             . 'quotient = intdiv(226,2^4); zeropower = pow(5,0); realroot = pow(9,0.5);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => []]);
         $this->assertFalse($result->terminated, $result->error ?? '');
         $this->assertSame(16.0, $result->vars['a']->tonumber());
         $this->assertSame(16.0, $result->vars['b']->tonumber());
@@ -101,7 +103,7 @@ final class power_operator_test extends \basic_testcase {
             'pow(0,1i)',
         ];
         foreach ($cases as $expression) {
-            $result = (new \JPScripterInterpreter('value = ' . $expression . ';'))
+            $result = (new JPScripterInterpreter('value = ' . $expression . ';'))
                 ->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $expression);
             $this->assertStringContainsString(in_array($expression, ['0^0', 'pow(0,0)', 'math.pow(0,0)']) ?

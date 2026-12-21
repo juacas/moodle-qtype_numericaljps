@@ -16,12 +16,17 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\BuiltinFunctions;
+use qtype_numericaljps\jpscript\JPScriptPhpMathPackage;
+use qtype_numericaljps\jpscript\JPScripter;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(BuiltinFunctions::class)]
 /**
  *  Tests for integer conversion helpers in the math package.
  *
@@ -30,7 +35,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \BuiltinFunctions
+ * @covers \qtype_numericaljps\jpscript\BuiltinFunctions
  */
 final class math_base_conversion_test extends \advanced_testcase {
     /**
@@ -41,7 +46,7 @@ final class math_base_conversion_test extends \advanced_testcase {
      * Its assertions protect against sign, padding, digit validation or native-integer overflow regressions.
      */
     public function test_base_conversion_functions_run_from_jpscript(): void {
-        $result = (new \JPScripterInterpreter(
+        $result = (new JPScripterInterpreter(
             'binary = math.toBaseString(13, 2, 8); hex = math.toBaseString(255, 16); ' .
             'decimal = math.parseBaseInt("ff", 16); negative = math.parseBaseInt("-101", 2);'
         ))->runscript((object)['vars' => []]);
@@ -49,8 +54,8 @@ final class math_base_conversion_test extends \advanced_testcase {
         $this->assertFalse($result->terminated, $result->error ?? '');
         $this->assertSame('00001101', $result->vars['binary']);
         $this->assertSame('ff', $result->vars['hex']);
-        $this->assertSame(255.0, \JPScripter::tonumber($result->vars['decimal']));
-        $this->assertSame(-5.0, \JPScripter::tonumber($result->vars['negative']));
+        $this->assertSame(255.0, JPScripter::tonumber($result->vars['decimal']));
+        $this->assertSame(-5.0, JPScripter::tonumber($result->vars['negative']));
     }
 
     /**
@@ -61,10 +66,10 @@ final class math_base_conversion_test extends \advanced_testcase {
      * Its assertions protect against sign, padding, digit validation or native-integer overflow regressions.
      */
     public function test_conversion_handles_sign_and_native_integer_limits(): void {
-        $minimum = \JPScriptPhpMathPackage::tobasestring(PHP_INT_MIN, 16);
-        $this->assertSame(PHP_INT_MIN, \JPScriptPhpMathPackage::parsebaseint($minimum, 16));
-        $this->assertSame('-00000101', \JPScriptPhpMathPackage::tobasestring(-5, 2, 8));
-        $this->assertSame(PHP_INT_MAX, \JPScriptPhpMathPackage::parsebaseint((string)PHP_INT_MAX, 10));
+        $minimum = JPScriptPhpMathPackage::tobasestring(PHP_INT_MIN, 16);
+        $this->assertSame(PHP_INT_MIN, JPScriptPhpMathPackage::parsebaseint($minimum, 16));
+        $this->assertSame('-00000101', JPScriptPhpMathPackage::tobasestring(-5, 2, 8));
+        $this->assertSame(PHP_INT_MAX, JPScriptPhpMathPackage::parsebaseint((string)PHP_INT_MAX, 10));
     }
 
     /**
@@ -77,7 +82,7 @@ final class math_base_conversion_test extends \advanced_testcase {
     public function test_parser_rejects_invalid_digits_bases_and_overflow(): void {
         foreach ([['102', 2], ['1', 1], ['1', 37], [(string)PHP_INT_MAX . '0', 10]] as [$text, $base]) {
             try {
-                \JPScriptPhpMathPackage::parsebaseint($text, $base);
+                JPScriptPhpMathPackage::parsebaseint($text, $base);
                 $this->fail('Expected invalid integer/base to raise an error.');
             } catch (\InvalidArgumentException $exception) {
                 $this->assertNotSame('', $exception->getMessage());

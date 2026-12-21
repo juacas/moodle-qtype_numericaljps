@@ -16,12 +16,17 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\JPScriptAbstractFunctionPackage;
+use qtype_numericaljps\jpscript\JPScriptAnswerExpression;
+use qtype_numericaljps\jpscript\JPScriptFunctionRegistry;
+use qtype_numericaljps\jpscript\JPScripter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/AnswerExpression.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptAnswerExpression::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(JPScriptAnswerExpression::class)]
 /**
  *  Security and resource limits of context-free answer expressions.
  *
@@ -30,7 +35,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/AnswerExpress
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \JPScriptAnswerExpression
+ * @covers \qtype_numericaljps\jpscript\JPScriptAnswerExpression
  */
 final class answer_expression_test extends \advanced_testcase {
     /**
@@ -43,11 +48,11 @@ final class answer_expression_test extends \advanced_testcase {
     public function test_scalar_arithmetic_and_functions_are_evaluated(): void {
         $this->assertEqualsWithDelta(
             2 * M_PI,
-            \JPScripter::tonumber(\JPScriptAnswerExpression::evaluateresponse('=2*pi')),
+            JPScripter::tonumber(JPScriptAnswerExpression::evaluateresponse('=2*pi')),
             1e-12
         );
-        $this->assertSame('5', \JPScriptAnswerExpression::totext(
-            \JPScriptAnswerExpression::evaluateresponse('=sqrt(25)')
+        $this->assertSame('5', JPScriptAnswerExpression::totext(
+            JPScriptAnswerExpression::evaluateresponse('=sqrt(25)')
         ));
     }
 
@@ -62,7 +67,7 @@ final class answer_expression_test extends \advanced_testcase {
      */
     public function test_context_state_and_collections_are_rejected(string $expression): void {
         $this->expectException(\InvalidArgumentException::class);
-        \JPScriptAnswerExpression::evaluateresponse($expression);
+        JPScriptAnswerExpression::evaluateresponse($expression);
     }
 
     /**
@@ -88,14 +93,14 @@ final class answer_expression_test extends \advanced_testcase {
      */
     public function test_input_and_generated_text_are_limited(): void {
         try {
-            \JPScriptAnswerExpression::evaluateresponse('=' . str_repeat('1', 250));
+            JPScriptAnswerExpression::evaluateresponse('=' . str_repeat('1', 250));
             $this->fail('An input over 250 characters was accepted.');
         } catch (\InvalidArgumentException $error) {
             $this->assertStringContainsString('250', $error->getMessage());
         }
 
         $this->expectException(\RuntimeException::class);
-        \JPScriptAnswerExpression::evaluateresponse('=str.repeat("a", 251)');
+        JPScriptAnswerExpression::evaluateresponse('=str.repeat("a", 251)');
     }
 
     /**
@@ -106,7 +111,7 @@ final class answer_expression_test extends \advanced_testcase {
      * function limits.
      */
     public function test_registry_requires_a_reason_for_forbidden_functions(): void {
-        $package = new class extends \JPScriptAbstractFunctionPackage {
+        $package = new class extends JPScriptAbstractFunctionPackage {
             /**
              * Return this package's registry identifier.
              */
@@ -130,6 +135,6 @@ final class answer_expression_test extends \advanced_testcase {
             }
         };
         $this->expectException(\LogicException::class);
-        new \JPScriptFunctionRegistry([$package]);
+        new JPScriptFunctionRegistry([$package]);
     }
 }

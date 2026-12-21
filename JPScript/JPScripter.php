@@ -22,6 +22,14 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
+use InvalidArgumentException;
+use OutOfRangeException;
+use ReflectionFunctionAbstract;
+use RuntimeException;
+use TypeError;
+
 // Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
 // phpcs:disable moodle.Files.MoodleInternal
 
@@ -1098,7 +1106,7 @@ class JPScripter implements JPScriptFunctionContext {
             if ($integerrequired) {
                 $args[$i] = self::tointeger($args[$i], "{$name}: argumento " . ($i + 1) . " ({$param->getName()})");
             } else if ($numericdetected) {
-                if ($args[$i] instanceof \Complex) {
+                if ($args[$i] instanceof Complex) {
                     $args[$i] = self::tonumber($args[$i]);
                 }
             }
@@ -1110,7 +1118,7 @@ class JPScripter implements JPScriptFunctionContext {
      * Ensures complex library.
      */
     private function ensurecomplexlibrary(): void {
-        if (!class_exists('\Complex') || !class_exists('\Complex')) {
+        if (!class_exists(Complex::class)) {
             throw new RuntimeException('Math-Complex no está disponible en este entorno PHP.');
         }
     }
@@ -1125,25 +1133,25 @@ class JPScripter implements JPScriptFunctionContext {
      * @param mixed $value Argument for a Complex parameter.
      * @return Complex The argument in the method's required representation.
      */
-    private function tocomplexvalue($value): \Complex {
+    private function tocomplexvalue($value): Complex {
         $this->ensurecomplexlibrary();
 
-        if ($value instanceof \Complex) {
+        if ($value instanceof Complex) {
             return $value;
         }
 
         if (is_array($value)) {
             $real = self::tonumber($value['real'] ?? $value[0] ?? 0);
             $imag = self::tonumber($value['imag'] ?? $value[1] ?? 0);
-            return new \Complex($real, $imag);
+            return new Complex($real, $imag);
         }
 
         if (is_string($value)) {
-            $parsed = \Complex::parse($value);
-            if ($parsed instanceof \Complex) {
+            $parsed = Complex::parse($value);
+            if ($parsed instanceof Complex) {
                 return $parsed;
             }
         }
-        return new \Complex(self::tonumber($value), 0.0);
+        return new Complex(self::tonumber($value), 0.0);
     }
 }

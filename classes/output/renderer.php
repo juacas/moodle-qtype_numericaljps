@@ -80,7 +80,7 @@ class renderer extends qtype_renderer {
                 $currentanswer,
                 $selectedunit
             );
-            $complexvalue = \Complex::parse((string)$value, false);
+            $complexvalue = \qtype_numericaljps\jpscript\Complex::parse((string)$value, false);
             $answer = $question->get_matching_answer($complexvalue, $multiplier);
             if ($answer) {
                 $unitisright = $question->is_unit_right($answer, $complexvalue, $multiplier);
@@ -204,7 +204,7 @@ class renderer extends qtype_renderer {
             $qa->get_last_qt_var('answer'),
             $selectedunit
         );
-        $complexvalue = \Complex::parse((string)$value, false);
+        $complexvalue = \qtype_numericaljps\jpscript\Complex::parse((string)$value, false);
         $answer = $question->get_matching_answer($complexvalue, $multiplier);
 
         if ($answer && $answer->feedback) {

@@ -21,6 +21,19 @@
  * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+namespace qtype_numericaljps\jpscript;
+
+use DateTime;
+use DateTimeImmutable;
+use DateTimeZone;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Validates attached data files and exposes CSV and JSON data to the interpreter.
+ */
 class JPScriptDataFiles {
     /**
      * Defines the max_files value.
