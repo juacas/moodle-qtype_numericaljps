@@ -324,7 +324,7 @@ class jpscontextmanager {
      * Include embedded majpscript parents and older numericaljps definitions without a map.
      */
     private static function question_references_sql(): string {
-        return 'SELECT questionid, jpscontextid AS contextid FROM {question_numericaljps_options}
+        return 'SELECT questionid, jpscontextid AS contextid FROM {qtype_numericaljps_options}
                 UNION
                 SELECT questionid, contextid FROM {qtype_numericaljps_context_map}';
     }

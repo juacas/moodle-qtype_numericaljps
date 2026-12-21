@@ -67,7 +67,7 @@ final class restore_test extends \advanced_testcase {
         $context->script = 'x = 3.14;';
         $context->inputvars = ['x' => 3.14];
         $storedcontext = jpscontextmanager::store_as_new_version($context, $USER, $course1->id);
-        $DB->set_field('question_numericaljps_options', 'jpscontextid', $storedcontext->id, [
+        $DB->set_field('qtype_numericaljps_options', 'jpscontextid', $storedcontext->id, [
             'questionid' => $question->id,
         ]);
         jpscontextmanager::map_question_to_jpscontext($question->id, $storedcontext->id);
@@ -112,7 +112,7 @@ final class restore_test extends \advanced_testcase {
         // last one created by the restore operation.
         $restoredquestion = end($restoredquestions);
 
-        $restoredoption = $DB->get_record('question_numericaljps_options', [
+        $restoredoption = $DB->get_record('qtype_numericaljps_options', [
             'questionid' => $restoredquestion->id,
         ]);
         $this->assertNotEmpty($restoredoption->jpscontextid);
@@ -128,7 +128,7 @@ final class restore_test extends \advanced_testcase {
         $this->assertSame(5, $DB->count_records('question_answers', [
             'question' => $restoredquestion->id,
         ]));
-        $this->assertSame(5, $DB->count_records('question_numericaljps_answer', [
+        $this->assertSame(5, $DB->count_records('qtype_numericaljps_answers', [
             'question' => $restoredquestion->id,
         ]));
     }

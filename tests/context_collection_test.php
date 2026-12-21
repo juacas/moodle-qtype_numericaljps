@@ -301,7 +301,7 @@ final class context_collection_test extends \advanced_testcase {
         $question = $generator->create_question('numericaljps', 'pi', ['category' => $category->id]);
         jpscontextmanager::map_question_to_jpscontext($question->id, (int)$saved->id);
         $DB->set_field(
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             'jpscontextid',
             $saved->id,
             ['questionid' => $question->id]
@@ -317,7 +317,7 @@ final class context_collection_test extends \advanced_testcase {
             $this->assertNotNull(jpscontextmanager::get_context_by_id((int)$saved->id));
         }
         $DB->set_field(
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             'jpscontextid',
             null,
             ['questionid' => $question->id]
@@ -396,7 +396,7 @@ final class context_collection_test extends \advanced_testcase {
             if ($i === 0) {
                 // A definition present in both sources must only be counted once.
                 $DB->set_field(
-                    'question_numericaljps_options',
+                    'qtype_numericaljps_options',
                     'jpscontextid',
                     $saved->id,
                     ['questionid' => $question->id]

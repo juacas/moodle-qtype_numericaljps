@@ -218,7 +218,7 @@ final class execution_statistics_test extends \advanced_testcase {
         );
         jpscontextmanager::map_question_to_jpscontext((int)$question->id, (int)$ctx->id);
         $DB->set_field(
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             'jpscontextid',
             $ctx->id,
             ['questionid' => $question->id]

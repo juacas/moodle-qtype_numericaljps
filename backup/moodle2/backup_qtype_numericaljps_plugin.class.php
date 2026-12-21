@@ -49,7 +49,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
         $this->add_question_question_answers($pluginwrapper);
         // This qtype uses standard numerical units, add them here.
         $this->add_question_numerical_units($pluginwrapper);
-        $this->add_question_numericaljps_options($pluginwrapper);
+        $this->add_qtype_numericaljps_options($pluginwrapper);
 
         // Now create the qtype own structures.
         // $Numericaljpsrecords = new backup_nested_element('numericaljps_records');.
@@ -61,7 +61,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
 
         // Set source to populate the data.
         $numericaljpsrecord->set_source_table(
-            'question_numericaljps_answer',
+            'qtype_numericaljps_answers',
             ['question' => backup::VAR_PARENTID]
         );
 
@@ -76,10 +76,10 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
      * for question_numerical_options for a given question
      * Used both by calculated and numerical qtypes
      */
-    protected function add_question_numericaljps_options($element) {
+    protected function add_qtype_numericaljps_options($element) {
         // Check $element is one nested_backup_element.
         if (! $element instanceof backup_nested_element) {
-            throw new backup_step_exception('question_numericaljps_options_bad_parent_element', $element);
+            throw new backup_step_exception('qtype_numericaljps_options_bad_parent_element', $element);
         }
 
         // Define the elements.
@@ -100,7 +100,7 @@ class backup_qtype_numericaljps_plugin extends backup_qtype_plugin {
         $element->add_child($numericaljpsoption);
         // Set the sources.
         $numericaljpsoption->set_source_table(
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             ['questionid' => backup::VAR_PARENTID]
         );
 

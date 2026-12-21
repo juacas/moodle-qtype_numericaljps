@@ -216,7 +216,7 @@ final class execution_statistics {
         if (!$contextids) {
             return [];
         }
-        $references = 'SELECT questionid, jpscontextid AS contextid FROM {question_numericaljps_options}
+        $references = 'SELECT questionid, jpscontextid AS contextid FROM {qtype_numericaljps_options}
                        UNION SELECT questionid, contextid FROM {qtype_numericaljps_context_map}';
         [$insql, $inparams] = $DB->get_in_or_equal($contextids, SQL_PARAMS_NAMED, 'ctxid');
         $params = $inparams + ['modulelevel' => CONTEXT_MODULE, 'courselevel' => CONTEXT_COURSE];

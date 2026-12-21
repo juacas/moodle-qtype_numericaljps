@@ -102,7 +102,7 @@ class qtype_numericaljps extends question_type {
             !$question->options->answers = $DB->get_records_sql(
                 "SELECT a.*, n.tolerance " .
                                 "FROM {question_answers} a, " .
-                                "     {question_numericaljps_answer} n " .
+                                "     {qtype_numericaljps_answers} n " .
                                 "WHERE a.question = ? " .
                                 "    AND   a.id = n.answer " .
                 "ORDER BY a.id ASC",
@@ -148,7 +148,7 @@ class qtype_numericaljps extends question_type {
 
         if (
             $units = $DB->get_records(
-                'question_numericaljps_units',
+                'qtype_numericaljps_units',
                 ['question' => $question->id],
                 'id ASC'
             )
@@ -185,7 +185,7 @@ class qtype_numericaljps extends question_type {
      */
     public function get_numericaljps_options($question) {
         global $DB;
-        if (!$options = $DB->get_record('question_numericaljps_options', ['questionid' => $question->id])) {
+        if (!$options = $DB->get_record('qtype_numericaljps_options', ['questionid' => $question->id])) {
             // Old question, set defaults.
             $question->options->unitgradingtype = 0;
             $question->options->unitpenalty = 0.1;
@@ -234,7 +234,7 @@ class qtype_numericaljps extends question_type {
             'id ASC'
         );
         $oldoptions = $DB->get_records(
-            'question_numericaljps_answer',
+            'qtype_numericaljps_answers',
             ['question' => $question->id],
             'answer ASC'
         );
@@ -317,9 +317,9 @@ class qtype_numericaljps extends question_type {
                 $options->tolerance = (string)$question->tolerance[$key];
             }
             if (isset($options->id)) {
-                $DB->update_record('question_numericaljps_answer', $options);
+                $DB->update_record('qtype_numericaljps_answers', $options);
             } else {
-                $DB->insert_record('question_numericaljps_answer', $options);
+                $DB->insert_record('qtype_numericaljps_answers', $options);
             }
         }
 
@@ -330,7 +330,7 @@ class qtype_numericaljps extends question_type {
             $DB->delete_records('question_answers', ['id' => $oldanswer->id]);
         }
         foreach ($oldoptions as $oldoption) {
-            $DB->delete_records('question_numericaljps_answer', ['id' => $oldoption->id]);
+            $DB->delete_records('qtype_numericaljps_answers', ['id' => $oldoption->id]);
         }
 
         $result = $this->save_numericaljps_options($question);
@@ -362,14 +362,14 @@ class qtype_numericaljps extends question_type {
 
         $update = true;
         $options = $DB->get_record(
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             conditions: ['questionid' => $question->id]
         );
         if (!$options) {
             $options = new stdClass();
             $options->questionid = $question->id;
             $options->jpscontextid = $jpscontextid;
-            $options->id = $DB->insert_record('question_numericaljps_options', $options);
+            $options->id = $DB->insert_record('qtype_numericaljps_options', $options);
         }
 
         if (isset($question->unitpenalty)) {
@@ -405,7 +405,7 @@ class qtype_numericaljps extends question_type {
 
         $options->unitsleft = !empty($question->unitsleft);
 
-        $DB->update_record('question_numericaljps_options', $options);
+        $DB->update_record('qtype_numericaljps_options', $options);
 
         // Report any problems.
         if (!empty($result->notice)) {
@@ -471,7 +471,7 @@ class qtype_numericaljps extends question_type {
         $result = new stdClass();
 
         // Delete the units previously saved for this question.
-        $DB->delete_records('question_numericaljps_units', ['question' => $question->id]);
+        $DB->delete_records('qtype_numericaljps_units', ['question' => $question->id]);
 
         // Nothing to do.
         if (!isset($question->multiplier)) {
@@ -497,7 +497,7 @@ class qtype_numericaljps extends question_type {
                     false
                 );
                 $units[$i]->unit = $question->unit[$i];
-                $DB->insert_record('question_numericaljps_units', $units[$i]);
+                $DB->insert_record('qtype_numericaljps_units', $units[$i]);
             }
         }
         unset($question->multiplier, $question->unit);
@@ -571,9 +571,9 @@ class qtype_numericaljps extends question_type {
      */
     public function delete_question($questionid, $contextid) {
         global $DB;
-        $DB->delete_records('question_numericaljps_answer', ['question' => $questionid]);
-        $DB->delete_records('question_numericaljps_options', ['questionid' => $questionid]);
-        $DB->delete_records('question_numericaljps_units', ['question' => $questionid]);
+        $DB->delete_records('qtype_numericaljps_answers', ['question' => $questionid]);
+        $DB->delete_records('qtype_numericaljps_options', ['questionid' => $questionid]);
+        $DB->delete_records('qtype_numericaljps_units', ['question' => $questionid]);
         jps_context_service::unmap_question($questionid);
         parent::delete_question($questionid, $contextid);
     }
@@ -709,7 +709,7 @@ class qtype_numericaljps extends question_type {
      */
     public function extra_question_fields() {
         return [
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             'unitgradingtype',
             'unitpenalty',
             'showunits',
