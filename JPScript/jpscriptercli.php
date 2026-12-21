@@ -95,7 +95,7 @@ try {
 
     echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n";
 } catch (HaltExecution $e) {
-    // Terminación explícita por halt().
+    // Explicit termination via halt().
     $result = [
         'terminated' => true,
         'reason'     => $e->getMessage(),

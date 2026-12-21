@@ -78,7 +78,7 @@ class JPScripter implements JPScriptFunctionContext {
     private array $functions = [];
 
     /**
-     * Pila de contextos de función:
+     * Function context stack:
      * cada elemento: ['locals' => [name=>true], 'globals' => [name=>true]]
      *
      * @var array<int, array{locals: array<string, bool>, globals: array<string, bool>}>
@@ -312,7 +312,7 @@ class JPScripter implements JPScriptFunctionContext {
                 }
                 foreach ($sequence as $v) {
                     $this->step();
-                    // Asignar variable de iteración (respeta scoping).
+                    // Assign the iteration variable in its current scope.
                     $this->assigntarget(['type' => 'var', 'name' => $node['var']], $v);
                     $this->execstmt($node['body']);
                 }
@@ -351,7 +351,7 @@ class JPScripter implements JPScriptFunctionContext {
             throw new RuntimeException("global '{$name}' no permitido fuera de funciones (línea {$line}, columna {$col})");
         }
 
-        // Comprueba que la variable global existe.
+        // Check that the global variable exists.
         $globals = $this->env->allglobals();
         if (!array_key_exists($name, $globals)) {
             throw new RuntimeException("Variable global '{$name}' no existe (línea {$line}, columna {$col})");
@@ -366,7 +366,7 @@ class JPScripter implements JPScriptFunctionContext {
             );
         }
 
-        // Añadir al conjunto de globales (repetido es benigno).
+        // Add to the global set; duplicates are harmless.
         $ctx['globals'][$name] = true;
     }
 
@@ -380,17 +380,17 @@ class JPScripter implements JPScriptFunctionContext {
             if ($this->infunction()) {
                 $ctx =& $this->currentfunccontext();
                 if (isset($ctx['globals'][$name])) {
-                    // Asignación al global.
+                    // Assign to the global variable.
                     $this->env->setglobal($name, $value);
                     return;
                 }
-                // Asignación local (y registrar como local).
+                // Assign locally and register the local variable.
                 $this->env->setlocal($name, $value);
                 $ctx['locals'][$name] = true;
                 return;
             }
 
-            // Fuera de función: sólo scope global.
+            // Outside a function, only global scope exists.
             $this->env->setlocal($name, $value);
             return;
         }
@@ -414,14 +414,14 @@ class JPScripter implements JPScriptFunctionContext {
             return;
         }
 
-        // NEW: asignación a propiedad en cadena.
+        // Assign to a property in a nested chain.
         if ($target['type'] === 'prop') {
             $baseval = $this->evalexpr($target['object']);
             if (!is_array($baseval)) {
                 $baseval = [];
             }
             $baseval[$target['name']] = $value;
-            // Reasignar recursivamente la base si no es variable simple.
+            // Recursively reassign the base when it is not a simple variable.
             if ($target['object']['type'] === 'var') {
                 $this->assigntarget($target['object'], $baseval);
             } else {
@@ -750,7 +750,7 @@ class JPScripter implements JPScriptFunctionContext {
      * @return bool Whether the value is truthy.
      */
     public static function istruthy($v): bool {
-        // FIX: asegurar evaluación booleana consistente.
+        // Ensure consistent boolean evaluation.
         if ($v === null) {
             return false;
         }
@@ -865,7 +865,7 @@ class JPScripter implements JPScriptFunctionContext {
             $locals[$pname] = true;
         }
 
-        // Contexto de función.
+        // Function context.
         $this->funccontextstack[] = [
             'locals'  => $locals,
             'globals' => [],

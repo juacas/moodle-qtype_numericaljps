@@ -140,7 +140,7 @@ class JPScripterInterpreter {
 
             return (object)$result;
         } catch (HaltExecution $e) {
-            // Terminación explícita por halt().
+            // Explicit termination via halt().
             $result = [
                 'terminated' => true,
                 'reason'     => $e->getMessage(),
