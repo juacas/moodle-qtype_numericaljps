@@ -10,8 +10,10 @@ The pages are generated from the bilingual content in `build.py` and published
 by `.github/workflows/pages.yml` to GitHub Pages.
 The canonical AI authoring skill and its complete Markdown reference pack live in
 `../docs/ai/`. The website build copies them to `skills/numericaljps-author/` and
-creates a downloadable archive; the teacher guide links to that subsection for
-AI-assisted authoring of coordinated majpscript quizzes.
+creates a downloadable archive. The dedicated `ai-authoring.html` page under
+For teachers introduces the workflow for non-programmers and links directly to
+the skill, references, complete examples and downloads; `es/ai-authoring.html`
+is its Spanish mirror.
 The language reference function tables come from the English and Spanish help
 catalogs beside each class in `JPScript/FunctionPackages/`.
 
