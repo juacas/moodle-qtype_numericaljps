@@ -321,6 +321,7 @@ class jpseditor_renderer extends plugin_renderer_base {
             'jpside_editor_help_autoscaley',
             'jpside_editor_help_aspectratio',
             'jpside_editor_help_pointlabels',
+            'jpside_editor_help_pointseries',
             'jpside_editor_help_cursorreadout',
             'jpside_editor_help_zoompan',
             'jpside_editor_help_highlightaxes',

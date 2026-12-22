@@ -924,6 +924,7 @@ $string['jpside_editor_help_pointattributes'] = 'JSON object with additional poi
 $string['jpside_editor_help_pointcoordinate'] = '{$a} coordinate of this point.';
 $string['jpside_editor_help_pointlabel'] = 'Optional point label.';
 $string['jpside_editor_help_pointlabels'] = 'Show point labels when they are defined.';
+$string['jpside_editor_help_pointseries'] = 'Choose a final output variable containing an array of points, or use points defined directly in this series.';
 $string['jpside_editor_help_query_parameter'] = 'Name of the query parameter.';
 $string['jpside_editor_help_query_value'] = 'Text to add to the URL.';
 $string['jpside_editor_help_samples'] = 'Without Step, this is the number of points. With Step, it limits the maximum calculated points. The safety limit is 20000.';
