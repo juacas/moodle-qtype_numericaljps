@@ -22,6 +22,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
+use InvalidArgumentException;
+use Throwable;
+
 // Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
 // phpcs:disable moodle.Files.MoodleInternal
 

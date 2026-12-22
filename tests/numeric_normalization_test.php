@@ -16,6 +16,10 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\Complex;
+use qtype_numericaljps\jpscript\JPScripter;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
@@ -41,7 +45,7 @@ final class numeric_normalization_test extends \basic_testcase {
      * Its assertions protect against numeric types being truncated, wrapped inconsistently or accepted when non-real.
      */
     public function test_nested_inputs_work_in_scalar_and_vector_operations(): void {
-        $complex = \Complex::create(2, 3);
+        $complex = Complex::create(2, 3);
         $inputs = [
             'integer' => 2,
             'decimal' => 1.5,
@@ -52,18 +56,18 @@ final class numeric_normalization_test extends \basic_testcase {
         $script = 'total = integer + decimal; sum = vec.sum(matrix); '
             . 'product = vec.dot(matrix, [[1], [2]]); value = -object.value; '
             . 'func identity(value) { return value; } copy = identity(matrix);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => $inputs]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => $inputs]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
         $this->assertSame(3.5, $result->vars['total']->tonumber());
         $this->assertSame(10.5, $result->vars['sum']->tonumber());
-        $this->assertSame([[6.0], [11.0]], \JPScripter::tonumber($result->vars['product']));
+        $this->assertSame([[6.0], [11.0]], JPScripter::tonumber($result->vars['product']));
         $this->assertSame(-4.0, $result->vars['value']->tonumber());
         $this->assertSame($complex, $result->vars['complex']);
         $this->assertSame('12', $result->vars['object']['text']);
         $this->assertFalse($result->vars['object']['enabled']);
         $this->assertNull($result->vars['object']['empty']);
-        $this->assertInstanceOf(\Complex::class, $result->vars['copy'][0][1]);
+        $this->assertInstanceOf(Complex::class, $result->vars['copy'][0][1]);
         $this->assertSame([[1, 2.5], [3, 4]], $inputs['matrix']);
     }
 
@@ -84,15 +88,15 @@ final class numeric_normalization_test extends \basic_testcase {
             . 'rounded = round(datos); sum = vec.sum(rounded); '
             . 'json = data.load("samples.json"); values = data.attribute(json, "value"); '
             . 'jsonsum = vec.sum(values); dimensions = vec.size(datos);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => [], 'files' => $files]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => [], 'files' => $files]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
-        $this->assertInstanceOf(\Complex::class, $result->vars['datos'][0]);
-        $this->assertInstanceOf(\Complex::class, $result->vars['json'][0]['value']);
-        $this->assertInstanceOf(\Complex::class, $result->vars['dimensions'][1]);
+        $this->assertInstanceOf(Complex::class, $result->vars['datos'][0]);
+        $this->assertInstanceOf(Complex::class, $result->vars['json'][0]['value']);
+        $this->assertInstanceOf(Complex::class, $result->vars['dimensions'][1]);
         $this->assertSame(2.0, $result->vars['mean']->tonumber());
         $this->assertSame(4.0, $result->vars['jsonsum']->tonumber());
-        $this->assertSame([1.0, 2.0], \JPScripter::tonumber($result->vars['x']));
+        $this->assertSame([1.0, 2.0], JPScripter::tonumber($result->vars['x']));
         $this->assertArrayNotHasKey('count', $result->vars);
     }
 
@@ -108,8 +112,8 @@ final class numeric_normalization_test extends \basic_testcase {
             . 'negative = --counter; counter--; total = vec.sum([counter, previous, next, negative]); '
             . 'zero = !counter; nonzero = !imaginary; unchanged = false; '
             . 'if (counter) { unchanged = true; }';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)[
-            'vars' => ['counter' => 0, 'imaginary' => \Complex::create(0, 1)],
+        $result = (new JPScripterInterpreter($script))->runscript((object)[
+            'vars' => ['counter' => 0, 'imaginary' => Complex::create(0, 1)],
         ]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
@@ -132,7 +136,7 @@ final class numeric_normalization_test extends \basic_testcase {
             . 'text = str.repeat("x", 2); seedRandom(integer); dice = random(1, 1); '
             . 'isnumber = str.is_numeric(integer); parsed = str.intval(integer); '
             . 'nativefloat = str.floatval(decimal); roundeddown = floor(2.9); explicit = str.intval(2.9);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)[
+        $result = (new JPScripterInterpreter($script))->runscript((object)[
             'vars' => ['integer' => 7, 'decimal' => 0.5],
         ]);
 
@@ -156,7 +160,7 @@ final class numeric_normalization_test extends \basic_testcase {
      * Its assertions protect against numeric types being truncated, wrapped inconsistently or accepted when non-real.
      */
     public function test_non_real_values_are_rejected_by_real_php_functions(): void {
-        $result = (new \JPScripterInterpreter('value = math.sin(1+2i);'))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter('value = math.sin(1+2i);'))->runscript((object)['vars' => []]);
 
         $this->assertTrue($result->terminated);
         $this->assertStringContainsString('non-zero imaginary part', $result->error);
@@ -178,7 +182,7 @@ final class numeric_normalization_test extends \basic_testcase {
             'math.parseBaseInt("10",2.5)', 'bp(1.5)',
         ];
         foreach ($cases as $expression) {
-            $result = (new \JPScripterInterpreter('value = ' . $expression . ';'))
+            $result = (new JPScripterInterpreter('value = ' . $expression . ';'))
                 ->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $expression);
             $this->assertStringContainsString('entero', $result->error, $expression);
@@ -193,7 +197,7 @@ final class numeric_normalization_test extends \basic_testcase {
      * Its assertions protect against numeric types being truncated, wrapped inconsistently or accepted when non-real.
      */
     public function test_array_range_bound_reports_a_type_error(): void {
-        $result = (new \JPScripterInterpreter('x = range(1, [1,462]);'))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter('x = range(1, [1,462]);'))->runscript((object)['vars' => []]);
 
         $this->assertTrue($result->terminated);
         $this->assertStringContainsString('número escalar para fin', $result->error);

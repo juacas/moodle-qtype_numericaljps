@@ -104,7 +104,7 @@ final class attempt_initializer_test extends \advanced_testcase {
                 'category' => $category->id,
                 'questiontext' => ['text' => 'Usage [value]', 'format' => FORMAT_HTML],
             ]);
-            $DB->set_field('question_numericaljps_options', 'jpscontextid', $context->id, [
+            $DB->set_field('qtype_numericaljps_options', 'jpscontextid', $context->id, [
                 'questionid' => $question->id,
             ]);
             quiz_add_quiz_question($question->id, $quiz, 0, 1);

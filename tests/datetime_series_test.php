@@ -16,12 +16,15 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\BuiltinFunctions;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(BuiltinFunctions::class)]
 /**
  *  ISO 8601 values parsed from attached time series and passed to plots.
  *
@@ -30,7 +33,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \BuiltinFunctions
+ * @covers \qtype_numericaljps\jpscript\BuiltinFunctions
  */
 final class datetime_series_test extends \basic_testcase {
     /**
@@ -52,7 +55,7 @@ final class datetime_series_test extends \basic_testcase {
             . 'x0 = dates[0]; x1 = dates[1]; '
             . 'plotdefs = [{name: "humidity", samples: [{x_data: dates, y_data: data.loadNumber("humidity.csv", 2, true), '
             . 'style: {shape: "segment"}}]}];';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => [], 'files' => $files]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => [], 'files' => $files]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
         $this->assertSame('2025-12-31T23:00:00.000Z', $result->vars['x0']);
@@ -70,11 +73,11 @@ final class datetime_series_test extends \basic_testcase {
      */
     public function test_parse_times_rejects_invalid_dates_and_non_text_values(): void {
         $cases = [
-            ['script' => 'times = data.parseTimes(["2026-02-30"], "Y-m-d");', 'message' => 'Fecha no válida'],
-            ['script' => 'times = data.parseTimes([20260101], "Ymd");', 'message' => 'espera texto'],
+            ['script' => 'times = data.parseTimes(["2026-02-30"], "Y-m-d");', 'message' => 'Invalid date'],
+            ['script' => 'times = data.parseTimes([20260101], "Ymd");', 'message' => 'expects text'],
         ];
         foreach ($cases as $case) {
-            $result = (new \JPScripterInterpreter($case['script']))->runscript((object)['vars' => []]);
+            $result = (new JPScripterInterpreter($case['script']))->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $case['script']);
             $this->assertStringContainsString($case['message'], $result->error, $case['script']);
         }
@@ -88,7 +91,7 @@ final class datetime_series_test extends \basic_testcase {
      * Its assertions protect against time zones, PHP formats or invalid values producing unstable timestamps.
      */
     public function test_timestamp_input_is_returned_as_iso_utc_text(): void {
-        $result = (new \JPScripterInterpreter('times = data.parseTimes([1767225600], "timestamp");'))
+        $result = (new JPScripterInterpreter('times = data.parseTimes([1767225600], "timestamp");'))
             ->runscript((object)['vars' => []]);
 
         $this->assertFalse($result->terminated);

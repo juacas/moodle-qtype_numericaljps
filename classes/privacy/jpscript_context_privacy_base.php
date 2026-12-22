@@ -262,15 +262,15 @@ abstract class jpscript_context_privacy_base implements
         $transaction = $DB->start_delegated_transaction();
         foreach ($contextids as $contextid) {
             $DB->set_field(
-                'question_numericaljps_options',
+                'qtype_numericaljps_options',
                 'jpscontextid',
                 null,
                 ['jpscontextid' => $contextid]
             );
-            // MAJPScript stores the same selection in its own options table.
-            // Clear it before deleting the shared context to avoid a stale FK.
-            if ($DB->get_manager()->table_exists('question_majpscript')) {
-                $DB->set_field('question_majpscript', 'jpscontextid', null, ['jpscontextid' => $contextid]);
+            // Let dependent question types clear their own references without
+            // coupling this plugin to their table names or implementation.
+            foreach (get_plugins_with_function('clear_jps_context_reference')['qtype'] ?? [] as $callback) {
+                $callback($contextid);
             }
             $DB->delete_records('qtype_numericaljps_context_map', ['contextid' => $contextid]);
             $DB->delete_records('qtype_numericaljps_run', ['contextid' => $contextid]);

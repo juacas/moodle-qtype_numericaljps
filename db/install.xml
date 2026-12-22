@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="question/type/numericaljps/db" VERSION="20261118" COMMENT="XMLDB file for Moodle question/type/numericaljps"
+<XMLDB PATH="question/type/numericaljps/db" VERSION="20261221" COMMENT="XMLDB file for Moodle question/type/numericaljps"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
 >
   <TABLES>
-    <TABLE NAME="question_numericaljps_answer" COMMENT="Options for numericaljps answers.">
+    <TABLE NAME="qtype_numericaljps_answers" COMMENT="Options for numericaljps answers.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="question" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
@@ -19,7 +19,7 @@
         <INDEX NAME="answeridx" UNIQUE="false" FIELDS="answer"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="question_numericaljps_options" COMMENT="Options for questions of type numericaljps. Also used by calculated.">
+    <TABLE NAME="qtype_numericaljps_options" COMMENT="Options for questions of type numericaljps. Also used by calculated.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="questionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
@@ -36,7 +36,7 @@
         <KEY NAME="jpscontextfk" TYPE="foreign" FIELDS="jpscontextid" REFTABLE="qtype_numericaljps_context" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
-    <TABLE NAME="question_numericaljps_units" COMMENT="Optional unit options for numericaljps. Also used by calculated.">
+    <TABLE NAME="qtype_numericaljps_units" COMMENT="Optional unit options for numericaljps. Also used by calculated.">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="question" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="FK to question.id"/>

@@ -22,6 +22,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
+use LogicException;
+
 // Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
 // phpcs:disable moodle.Files.MoodleInternal
 
@@ -52,7 +56,8 @@ final class JPScriptDefaultFunctionPackages {
                     throw new LogicException('Nombre de archivo de paquete inválido.');
                 }
                 require_once(__DIR__ . '/FunctionPackages/' . $entry['file']);
-                $package = new $entry['class']();
+                $classname = __NAMESPACE__ . '\\' . $entry['class'];
+                $package = new $classname();
                 if (!$package instanceof JPScriptFunctionPackage || $package->id() !== $entry['id']) {
                     throw new LogicException('La declaración del paquete no coincide con su clase.');
                 }

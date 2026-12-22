@@ -213,6 +213,21 @@ function xmldb_qtype_numericaljps_upgrade($oldversion) {
 
         upgrade_plugin_savepoint(true, 2026111801, 'qtype', 'numericaljps');
     }
+    if ($oldversion < 2026122100) {
+        $dbman = $DB->get_manager();
+        $renames = [
+            'question_numericaljps_answer' => 'qtype_numericaljps_answers',
+            'question_numericaljps_options' => 'qtype_numericaljps_options',
+            'question_numericaljps_units' => 'qtype_numericaljps_units',
+        ];
+        foreach ($renames as $oldname => $newname) {
+            $oldtable = new xmldb_table($oldname);
+            if ($dbman->table_exists($oldtable)) {
+                $dbman->rename_table($oldtable, $newname);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026122100, 'qtype', 'numericaljps');
+    }
     // Automatically generated Moodle v4.1.0 release upgrade line.
     // Put any upgrade step following this.
 

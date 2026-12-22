@@ -16,12 +16,20 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\JPScriptAbstractFunctionPackage;
+use qtype_numericaljps\jpscript\JPScriptDefaultFunctionPackages;
+use qtype_numericaljps\jpscript\JPScriptFunctionPackage;
+use qtype_numericaljps\jpscript\JPScriptFunctionRegistry;
+use qtype_numericaljps\jpscript\JPScripter;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+use qtype_numericaljps\jpscript\Lexer;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(JPScriptFunctionRegistry::class)]
 /**
  *  Registration and dispatch guarantees for modular JPScript packages.
  *
@@ -30,14 +38,14 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \JPScriptFunctionRegistry
+ * @covers \qtype_numericaljps\jpscript\JPScriptFunctionRegistry
  */
 final class function_registry_test extends \advanced_testcase {
     /**
      * Create a test package with one documented string function.
      */
-    private function fakepackage(string $id, string $name): \JPScriptFunctionPackage {
-        return new class ($id, $name) extends \JPScriptAbstractFunctionPackage {
+    private function fakepackage(string $id, string $name): JPScriptFunctionPackage {
+        return new class ($id, $name) extends JPScriptAbstractFunctionPackage {
             /**
              * Package identifier used by the registry fixture.
              * @var string
@@ -94,13 +102,13 @@ final class function_registry_test extends \advanced_testcase {
      * Its assertions protect against new built-ins colliding, becoming undocumented or requiring interpreter edits.
      */
     public function test_a_package_can_be_installed_without_editing_the_interpreter(): void {
-        $registry = new \JPScriptFunctionRegistry([$this->fakepackage('test', 'testLength')]);
-        $runner = new \JPScripterInterpreter('n = testLength("abc");');
+        $registry = new JPScriptFunctionRegistry([$this->fakepackage('test', 'testLength')]);
+        $runner = new JPScripterInterpreter('n = testLength("abc");');
         $runner->functionregistry = $registry;
         $result = $runner->runscript((object)['vars' => []]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
-        $this->assertEquals(3, \JPScripter::tonumber($result->vars['n']));
+        $this->assertEquals(3, JPScripter::tonumber($result->vars['n']));
         $this->assertSame(['testLength'], $registry->names());
     }
 
@@ -114,7 +122,7 @@ final class function_registry_test extends \advanced_testcase {
     public function test_duplicate_public_names_are_rejected(): void {
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('duplicada');
-        new \JPScriptFunctionRegistry([
+        new JPScriptFunctionRegistry([
             $this->fakepackage('first', 'sameName'),
             $this->fakepackage('second', 'sameName'),
         ]);
@@ -131,7 +139,7 @@ final class function_registry_test extends \advanced_testcase {
         global $CFG;
         $manifest = json_decode(file_get_contents($CFG->dirroot .
             '/question/type/numericaljps/JPScript/FunctionPackages/manifest.json'), true, 512, JSON_THROW_ON_ERROR);
-        $registry = \JPScriptDefaultFunctionPackages::registry();
+        $registry = JPScriptDefaultFunctionPackages::registry();
         $installed = $registry->packages();
 
         $this->assertSame(array_column($manifest, 'id'), array_column($installed, 'pack'));
@@ -146,7 +154,7 @@ final class function_registry_test extends \advanced_testcase {
      * Its assertions protect against new built-ins colliding, becoming undocumented or requiring interpreter edits.
      */
     public function test_undocumented_public_names_are_rejected(): void {
-        $package = new class extends \JPScriptAbstractFunctionPackage {
+        $package = new class extends JPScriptAbstractFunctionPackage {
             /**
              * Return the package identifier.
              */
@@ -170,7 +178,7 @@ final class function_registry_test extends \advanced_testcase {
         };
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('documentar exactamente');
-        new \JPScriptFunctionRegistry([$package]);
+        new JPScriptFunctionRegistry([$package]);
     }
 
     /**
@@ -183,15 +191,15 @@ final class function_registry_test extends \advanced_testcase {
     public function test_explicit_aliases_only_and_existing_special_functions_work(): void {
         $script = 'seedRandom(42); a = random(1, 100); seedRandom(42); b = random(1, 100); ' .
             'v = sample([1, 4], "sqrt"); s = vec.sum([1, 2, 3]); print("ready");';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => []]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
-        $this->assertEquals(\JPScripter::tonumber($result->vars['a']), \JPScripter::tonumber($result->vars['b']));
-        $this->assertSame([1.0, 2.0], \JPScripter::tonumber($result->vars['v']));
-        $this->assertEquals(6, \JPScripter::tonumber($result->vars['s']));
+        $this->assertEquals(JPScripter::tonumber($result->vars['a']), JPScripter::tonumber($result->vars['b']));
+        $this->assertSame([1.0, 2.0], JPScripter::tonumber($result->vars['v']));
+        $this->assertEquals(6, JPScripter::tonumber($result->vars['s']));
         $this->assertSame(['ready'], $result->output);
 
-        $missing = (new \JPScripterInterpreter('x = math.srand(1);'))->runscript((object)['vars' => []]);
+        $missing = (new JPScripterInterpreter('x = math.srand(1);'))->runscript((object)['vars' => []]);
         $this->assertTrue($missing->terminated);
         $this->assertStringContainsString('no disponible', $missing->error);
     }
@@ -204,11 +212,25 @@ final class function_registry_test extends \advanced_testcase {
      * Its assertions protect against new built-ins colliding, becoming undocumented or requiring interpreter edits.
      */
     public function test_sample_can_still_call_user_defined_functions(): void {
-        $result = (new \JPScripterInterpreter(
+        $result = (new JPScripterInterpreter(
             'func twice(x) { return x * 2; } result = sample([1, 2], "twice");'
         ))->runscript((object)['vars' => []]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
-        $this->assertSame([2.0, 4.0], \JPScripter::tonumber($result->vars['result']));
+        $this->assertSame([2.0, 4.0], JPScripter::tonumber($result->vars['result']));
+    }
+
+    /**
+     * The interpreter and Moodle core can load their distinct lexer classes in either request.
+     */
+    public function test_interpreter_lexer_does_not_shadow_moodle_lexer(): void {
+        global $CFG;
+
+        require_once($CFG->libdir . '/lexer.php');
+        $this->assertTrue(class_exists('Lexer', false));
+        $this->assertTrue(class_exists(Lexer::class, false));
+
+        $lexer = new Lexer('value = 1;');
+        $this->assertSame('IDENT', $lexer->nexttoken()->type);
     }
 }
