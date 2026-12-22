@@ -100,13 +100,13 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
         $questioncreated = (bool)$this->get_mappingid('question_created', $oldquestionid);
 
         // If the question has been created by restore, we need to create its
-        // question_numericaljps_answer too.
+        // qtype_numericaljps_answers too.
         if ($questioncreated) {
             // Adjust some columns.
             $data->question = $newquestionid;
             $data->answer = $this->get_mappingid('question_answer', $data->answer);
             // Insert record.
-            $DB->insert_record('question_numericaljps_answer', $data);
+            $DB->insert_record('qtype_numericaljps_answers', $data);
         }
     }
 
@@ -149,7 +149,7 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
             $data->jpscontextid = 0;
 
             // Insert record.
-            $newitemid = $DB->insert_record('question_numericaljps_options', $data);
+            $newitemid = $DB->insert_record('qtype_numericaljps_options', $data);
 
             // Create mapping for the option.
             $this->set_mapping('numericaljps_option', $oldid, $newitemid);
@@ -259,19 +259,19 @@ class restore_qtype_numericaljps_plugin extends restore_qtype_plugin {
     protected function update_option_jpscontextid(
         int $questionid,
         int $contextid,
-        string $table = 'question_numericaljps_options',
+        string $table = 'qtype_numericaljps_options',
         string $questionfield = 'questionid'
     ): void {
         global $DB;
 
         $option = $DB->get_record($table, [$questionfield => $questionid]);
         if (!$option) {
-            if ($table !== 'question_numericaljps_options') {
+            if ($table !== 'qtype_numericaljps_options') {
                 return;
             }
             // Very old backups did not contain the options node. Create the
             // same defaults used by qtype_numericaljps for such questions.
-            $DB->insert_record('question_numericaljps_options', (object)[
+            $DB->insert_record('qtype_numericaljps_options', (object)[
                 'questionid' => $questionid,
                 'showunits' => 0,
                 'unitsleft' => 0,

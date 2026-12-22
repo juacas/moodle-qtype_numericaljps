@@ -16,6 +16,8 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\Complex;
+
 #[\PHPUnit\Framework\Attributes\CoversNothing]
 /**
  *  Tests for JPScript context collection metadata.
@@ -301,7 +303,7 @@ final class context_collection_test extends \advanced_testcase {
         $question = $generator->create_question('numericaljps', 'pi', ['category' => $category->id]);
         jpscontextmanager::map_question_to_jpscontext($question->id, (int)$saved->id);
         $DB->set_field(
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             'jpscontextid',
             $saved->id,
             ['questionid' => $question->id]
@@ -317,7 +319,7 @@ final class context_collection_test extends \advanced_testcase {
             $this->assertNotNull(jpscontextmanager::get_context_by_id((int)$saved->id));
         }
         $DB->set_field(
-            'question_numericaljps_options',
+            'qtype_numericaljps_options',
             'jpscontextid',
             null,
             ['questionid' => $question->id]
@@ -345,8 +347,8 @@ final class context_collection_test extends \advanced_testcase {
             'samples' => [],
             'piecewiseFunctions' => [['expr' => 'Ac * cos(2 * fc * pi * x)']],
         ]]];
-        $ctx->outputvars = ['Ac' => \Complex::create(5, 0), 'fc' => \Complex::create(10, 0),
-            'items' => [1, 2], 'text' => 'skip', 'imaginary' => \Complex::create(1, 2)];
+        $ctx->outputvars = ['Ac' => Complex::create(5, 0), 'fc' => Complex::create(10, 0),
+            'items' => [1, 2], 'text' => 'skip', 'imaginary' => Complex::create(1, 2)];
         $saved = jpscontextmanager::store_as_new_version($ctx, $USER, $course->id);
 
         $service = \qtype_numericaljps\external\controller_jps::class;
@@ -396,7 +398,7 @@ final class context_collection_test extends \advanced_testcase {
             if ($i === 0) {
                 // A definition present in both sources must only be counted once.
                 $DB->set_field(
-                    'question_numericaljps_options',
+                    'qtype_numericaljps_options',
                     'jpscontextid',
                     $saved->id,
                     ['questionid' => $question->id]

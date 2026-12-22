@@ -411,7 +411,7 @@ test('standalone card upload updates its callback and removes the temporary file
   confirm.mockRestore();
 });
 
-test('collection filters title and description, switches layout, and selects a context', async () => {
+test('collection filters title, description and UUID, switches layout, and selects a context', async () => {
   document.body.innerHTML = '<button id="opener">Abrir</button>';
   const onSelect = jest.fn();
   const {manager} = loadManager({collection: contexts});
@@ -428,6 +428,9 @@ test('collection filters title and description, switches layout, and selects a c
   expect(document.querySelectorAll('.jps-context-table tr.jps-context-current')).toHaveLength(1);
   expect(document.querySelector('.jps-context-selected-badge').textContent).toBe('Seleccionado');
   document.querySelector('.jps-context-toolbar input').value = 'primero';
+  document.querySelector('.jps-context-toolbar input').dispatchEvent(new Event('input'));
+  expect(document.querySelectorAll('.jps-context-table tr')).toHaveLength(2);
+  document.querySelector('.jps-context-toolbar input').value = 'UUID-A';
   document.querySelector('.jps-context-toolbar input').dispatchEvent(new Event('input'));
   expect(document.querySelectorAll('.jps-context-table tr')).toHaveLength(2);
   document.querySelector('.jps-context-view-button[data-view="cards"]').click();
@@ -578,6 +581,10 @@ test('question definition count opens a question preview link directly', async (
   const link = document.querySelector('.jps-context-body a');
   expect(link.textContent).toBe('Prueba iframes (#14777)');
   expect(link.href).toContain('/question/bank/previewquestion/preview.php?id=14777');
+  expect(document.querySelector('.jps-context-definitions-scroll > table.jps-context-definitions-table'))
+    .not.toBeNull();
+  expect(document.querySelectorAll('.jps-context-definitions-table thead th')).toHaveLength(4);
+  expect(document.querySelectorAll('.jps-context-definitions-table tbody tr')).toHaveLength(1);
   expect(ajax.call.mock.calls.map(([calls]) => calls[0].methodname))
     .toEqual(['qtype_numericaljps_get_jpscontext_definitions']);
 });

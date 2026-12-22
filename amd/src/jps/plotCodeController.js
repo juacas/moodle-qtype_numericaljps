@@ -1,3 +1,25 @@
+// This file is part of Moodle - https://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * JPScript editor and plot support.
+ *
+ * @module     qtype_numericaljps/jps/plotCodeController
+ * @copyright  2026 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 /** Manage plot definitions stored separately from the JPScript program. */
 /* global monaco */
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param */
@@ -284,7 +306,7 @@ define([
                       definition: {
                           figure: {
                               data: [{type: 'scatter', mode: 'lines+markers', x: [0, 1, 2, 3], y: [0, 1, 4, 9]}],
-                              layout: {title: {text: 'New Plotly chart'}},
+                              layout: {title: {text: ideString('newplotlychart')}},
                               config: {responsive: true, displaylogo: false}
                           }
                       }
@@ -662,7 +684,8 @@ define([
                         const key = '__inline_' + index + '_' + field;
                         dataSources[key] = trace[field];
                         dataSourceOptions.push({
-                            label: 'Inline: ' + (trace.name || 'Serie ' + (index + 1)) + '.' + field,
+                            label: ideString('inlineprefix') + (trace.name || ideString('editor_seriesnumber', index + 1)) +
+                                '.' + field,
                             value: key
                         });
                         trace[field + 'src'] = key;

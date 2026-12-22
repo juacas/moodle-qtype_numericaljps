@@ -16,6 +16,8 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\Complex;
+
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_numericaljps\plotbindings::class)]
 /**
  *
@@ -48,8 +50,8 @@ final class plotdefs_test extends \advanced_testcase {
 
         $this->assertArrayNotHasKey('plotdefs', $context->outputvars);
         $series = $context->get_plots()['chart']['figure']['data'][0]['x'];
-        $this->assertContainsOnlyInstancesOf(\Complex::class, $series);
-        $this->assertSame([1.0, 2.0], array_map(static fn(\Complex $value): float => $value->tonumber(), $series));
+        $this->assertContainsOnlyInstancesOf(Complex::class, $series);
+        $this->assertSame([1.0, 2.0], array_map(static fn(Complex $value): float => $value->tonumber(), $series));
         $this->assertSame([1, 2], json_decode(
             json_encode($series, JSON_THROW_ON_ERROR),
             true,

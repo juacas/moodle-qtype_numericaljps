@@ -1,3 +1,22 @@
+/*
+ * This file is part of Moodle - https://moodle.org/.
+ *
+ * Moodle is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Moodle is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Moodle. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * @copyright 2026 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 /* Badges for var names */
 
 .jps-context-overlay {
@@ -89,6 +108,27 @@
 .jps-context-list { overflow: auto; }
 .jps-context-table { min-width: 750px; }
 .jps-context-table th { white-space: nowrap; }
+.jps-context-definitions-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.jps-context-definitions-table {
+    width: 100%;
+    min-width: 640px;
+    table-layout: auto;
+}
+.jps-context-definitions-table tr {
+    height: auto;
+}
+.jps-context-definitions-table th,
+.jps-context-definitions-table td {
+    height: auto;
+    padding: .65rem .75rem;
+    line-height: 1.5;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 .jps-context-table tr.jps-context-current > td,
 .jps-context-card.jps-context-current {
     --bs-table-bg: transparent;

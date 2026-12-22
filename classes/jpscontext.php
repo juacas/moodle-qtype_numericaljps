@@ -251,7 +251,7 @@ class jpscontext {
             $ctx->uuid = strtolower($ctx->uuid);
         }
         require_once(__DIR__ . '/../JPScript/DataFiles.php');
-        \JPScriptDataFiles::validate($ctx->files);
+        \qtype_numericaljps\jpscript\JPScriptDataFiles::validate($ctx->files);
         foreach ($ctx->plots as $id => $record) {
             // PHP converts numeric object keys to integer array keys when decoding JSON.
             $id = (string)$id;
@@ -294,7 +294,7 @@ class jpscontext {
             }
             // Complex is a global interpreter class. Keep it atomic when this namespaced class flattens output vars.
             // Casting it to an array exposes PHP's private-property keys (containing NUL bytes) as fake variable names.
-            if (!$value instanceof \Complex && (is_array($value) || is_object($value))) {
+            if (!$value instanceof \qtype_numericaljps\jpscript\Complex && (is_array($value) || is_object($value))) {
                 $plained = self::plain_vars($basename ? $basename . '.' . $key : $key, (array)$value);
                 $plain = array_merge($plain, $plained);
             }
@@ -364,7 +364,6 @@ class jpscontext {
      * Return all data required by renderers for the current plots.
      */
     public function get_plot_render_data(): array {
-        require_once(__DIR__ . '/jpscript_mathjs_compiler.php');
         $compiler = new jpscript_mathjs_compiler($this->script ?? '');
         $plots = $this->get_plots();
         $definitions = [];
@@ -414,7 +413,6 @@ class jpscontext {
             }
         }
         if ($script !== '') {
-            require_once(__DIR__ . '/jpscript_mathjs_compiler.php');
             foreach ((new jpscript_mathjs_compiler($script))->variables_for_plot($definition) as $name) {
                 $used[$name] = true;
             }
@@ -444,9 +442,9 @@ class jpscontext {
                     continue 2;
                 }
             }
-            if ($value instanceof \Complex) {
+            if ($value instanceof \qtype_numericaljps\jpscript\Complex) {
                 try {
-                    $value = \JPScripter::tonumber($value);
+                    $value = \qtype_numericaljps\jpscript\JPScripter::tonumber($value);
                 } catch (\Throwable $exception) {
                     continue;
                 }

@@ -22,6 +22,13 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
+use LogicException;
+use ReflectionFunction;
+use ReflectionFunctionAbstract;
+use ReflectionMethod;
+
 /**
  * Resolves only explicitly declared JPScript names and owns function metadata.
  */
@@ -180,7 +187,8 @@ final class JPScriptFunctionRegistry {
             if (count($parts) !== 2) {
                 throw new LogicException("El método {$definition['method']} debe tener el formato Clase::método.");
             }
-            $reflection = new ReflectionMethod($parts[0], $parts[1]);
+            $classname = __NAMESPACE__ . '\\' . $parts[0];
+            $reflection = new ReflectionMethod($classname, $parts[1]);
             if (!$reflection->isStatic() || !$reflection->isPublic()) {
                 throw new LogicException("El método {$definition['method']} debe ser público y estático.");
             }

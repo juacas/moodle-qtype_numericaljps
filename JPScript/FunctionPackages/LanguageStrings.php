@@ -22,6 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
 /**
  * Expose package-owned help through Moodle's language string manager.
  *
@@ -31,7 +33,7 @@
  * @param array<string, string> $strings Language strings being loaded by Moodle.
  * @param string $language Language code for the package catalogs.
  */
-function jpscript_add_function_help_strings(array &$strings, string $language): void {
+function qtype_numericaljps_add_function_help_strings(array &$strings, string $language): void {
     $root = __DIR__;
     $manifest = json_decode(file_get_contents($root . '/manifest.json'), true, 512, JSON_THROW_ON_ERROR);
     foreach ($manifest as $package) {

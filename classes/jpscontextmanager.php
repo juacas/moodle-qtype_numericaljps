@@ -82,7 +82,7 @@ class jpscontextmanager {
     public static function store_as_new_version(jpscontext $ctx, $user, ?int $courseid): jpscontext {
         global $DB, $USER;
         require_once(__DIR__ . '/../JPScript/DataFiles.php');
-        \JPScriptDataFiles::validate($ctx->files);
+        \qtype_numericaljps\jpscript\JPScriptDataFiles::validate($ctx->files);
         // Ensure has uuid.
         if (empty($ctx->uuid)) {
             $ctx->uuid = jpscontext::uuidv4();
@@ -324,7 +324,7 @@ class jpscontextmanager {
      * Include embedded majpscript parents and older numericaljps definitions without a map.
      */
     private static function question_references_sql(): string {
-        return 'SELECT questionid, jpscontextid AS contextid FROM {question_numericaljps_options}
+        return 'SELECT questionid, jpscontextid AS contextid FROM {qtype_numericaljps_options}
                 UNION
                 SELECT questionid, contextid FROM {qtype_numericaljps_context_map}';
     }

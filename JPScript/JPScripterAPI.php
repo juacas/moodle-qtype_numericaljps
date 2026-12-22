@@ -22,10 +22,14 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+namespace qtype_numericaljps\jpscript;
+
+use Throwable;
+
 // Standalone JPScript entry point; it is also loaded by CLI tools before Moodle bootstrap.
 // phpcs:disable moodle.Files.MoodleInternal
 
-require_once('JPScripter.php');
+require_once(__DIR__ . '/JPScripter.php');
 
 /**
  * Provides the handles jpscripter interpreter implementation.
@@ -136,7 +140,7 @@ class JPScripterInterpreter {
 
             return (object)$result;
         } catch (HaltExecution $e) {
-            // Terminación explícita por halt().
+            // Explicit termination via halt().
             $result = [
                 'terminated' => true,
                 'reason'     => $e->getMessage(),

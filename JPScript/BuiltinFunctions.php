@@ -21,6 +21,17 @@
  * @copyright  2026 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+namespace qtype_numericaljps\jpscript;
+
+use InvalidArgumentException;
+use OutOfRangeException;
+use RuntimeException;
+use TypeError;
+
+/**
+ * Built-in collection and conversion functions available to JPScript programs.
+ */
 class BuiltinFunctions {
     /**
      * Convert from paired array to array of objects {x:val1, y:val2}

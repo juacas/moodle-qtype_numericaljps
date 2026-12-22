@@ -23,6 +23,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use qtype_numericaljps\jpscript\Complex;
+use qtype_numericaljps\jpscript\JPScripter;
+use qtype_numericaljps\jpscript\JPScriptAnswerExpression;
 use qtype_numericaljps\jpscontext;
 use qtype_numericaljps\jpscontextmanager;
 use qtype_numericaljps\local\jps_context_service;
@@ -422,7 +425,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             if ($name === 'plotdefs') {
                 continue;
             }
-            $placeholders['[' . $name . ']'] = is_object($value) && !$value instanceof \Complex
+            $placeholders['[' . $name . ']'] = is_object($value) && !$value instanceof \qtype_numericaljps\jpscript\Complex
                 ? JPScripter::tostring((array)$value)
                 : JPScripter::tostring($value);
         }
@@ -783,7 +786,7 @@ class qtype_numericaljps_question extends question_graded_automatically {
             if (is_array($value)) {
                 return (string)json_encode($value);
             }
-            if ($value instanceof \Complex) {
+            if ($value instanceof \qtype_numericaljps\jpscript\Complex) {
                 return strval($value);
             }
             if (is_object($value)) {

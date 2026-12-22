@@ -16,13 +16,17 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\JPScriptDefaultFunctionPackages;
+use qtype_numericaljps\jpscript\JPScriptFunctionRegistry;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/FunctionPackages/LanguageStrings.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\JPScriptFunctionRegistry::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(JPScriptFunctionRegistry::class)]
 /**
  *  Tests the function metadata used by IDE autocomplete.
  *
@@ -31,7 +35,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/FunctionPacka
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \JPScriptFunctionRegistry
+ * @covers \qtype_numericaljps\jpscript\JPScriptFunctionRegistry
  */
 final class function_help_test extends \advanced_testcase {
     /**
@@ -42,7 +46,7 @@ final class function_help_test extends \advanced_testcase {
      * Its assertions protect against public built-ins being undocumented or differently named across languages.
      */
     public function test_help_covers_available_functions(): void {
-        $result = (new \JPScripterInterpreter('names = info("functions"); help = info("functionHelp");'))
+        $result = (new JPScripterInterpreter('names = info("functions"); help = info("functionHelp");'))
             ->runscript((object)['vars' => []]);
 
         $this->assertFalse($result->terminated);
@@ -68,7 +72,7 @@ final class function_help_test extends \advanced_testcase {
         get_string_manager()->reset_caches(true);
         $catalogs = [];
         foreach (['en', 'es', 'fr'] as $language) {
-            $runner = new \JPScripterInterpreter('names = info("functions"); help = info("functionHelp");');
+            $runner = new JPScripterInterpreter('names = info("functions"); help = info("functionHelp");');
             $runner->helplanguage = $language;
             $result = $runner->runscript((object)['vars' => []]);
             $this->assertFalse($result->terminated, $result->error ?? '');
@@ -105,14 +109,25 @@ final class function_help_test extends \advanced_testcase {
      * Its assertions protect against public built-ins being undocumented or differently named across languages.
      */
     public function test_moodle_language_keys_are_exported_from_package_catalogs(): void {
+        global $CFG;
+
         $english = [];
         $spanish = [];
-        \jpscript_add_function_help_strings($english, 'en');
-        \jpscript_add_function_help_strings($spanish, 'es');
+        \qtype_numericaljps\jpscript\qtype_numericaljps_add_function_help_strings($english, 'en');
+        \qtype_numericaljps\jpscript\qtype_numericaljps_add_function_help_strings($spanish, 'es');
 
-        $this->assertCount(4 * count(\JPScriptDefaultFunctionPackages::registry()->names()), $english);
+        $this->assertCount(4 * count(JPScriptDefaultFunctionPackages::registry()->names()), $english);
         $this->assertSame(array_keys($english), array_keys($spanish));
         $this->assertNotSame($english['jpshelp_vec_mean_description'], $spanish['jpshelp_vec_mean_description']);
+
+        foreach (['en' => $english, 'es' => $spanish] as $language => $catalog) {
+            $string = [];
+            require($CFG->dirroot . '/question/type/numericaljps/lang/' . $language . '/qtype_numericaljps.php');
+            foreach ($catalog as $key => $value) {
+                $formatted = preg_replace('/`([^`]+)`/', '<code>$1</code>', $value);
+                $this->assertSame($formatted, $string[$key] ?? null, $language . ': ' . $key);
+            }
+        }
     }
 
     /**
@@ -124,7 +139,7 @@ final class function_help_test extends \advanced_testcase {
      */
     public function test_generated_website_contains_every_documented_function_in_both_languages(): void {
         global $CFG;
-        $registry = \JPScriptDefaultFunctionPackages::registry();
+        $registry = JPScriptDefaultFunctionPackages::registry();
         foreach (['en' => 'website/language.html', 'es' => 'website/es/language.html'] as $language => $page) {
             $html = file_get_contents($CFG->dirroot . '/question/type/numericaljps/' . $page);
             $this->assertStringNotContainsString('FUNCTION_CATALOG', $html);

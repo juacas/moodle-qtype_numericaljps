@@ -1,3 +1,25 @@
+// This file is part of Moodle - https://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * JPScript editor and plot support.
+ *
+ * @module     qtype_numericaljps/contextmanager
+ * @copyright  2026 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 /** Collection browser for the current user's JPScript contexts. */
 // The context service uses snake_case JSON field names.
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param, camelcase */
@@ -185,12 +207,15 @@ define([
                     view.body.textContent = t('nodefinitions');
                     return;
                 }
-                const table = node('table', 'table table-striped');
+                const table = node('table', 'table table-striped jps-context-definitions-table');
+                const thead = node('thead');
                 const head = node('tr');
                 [t('question'), t('version'), t('category'), t('questionbank')].forEach((label) =>
                     head.appendChild(node('th', '', label))
                 );
-                table.appendChild(head);
+                thead.appendChild(head);
+                table.appendChild(thead);
+                const tbody = node('tbody');
                 const grouped = new Map();
                 rows.forEach((row) => {
                     const entryid = row.questionbankentryid || row.questionid;
@@ -242,9 +267,12 @@ define([
                         bank.textContent = row.bankname || '—';
                     }
                     tr.appendChild(bank);
-                    table.appendChild(tr);
+                    tbody.appendChild(tr);
                 });
-                view.body.appendChild(table);
+                table.appendChild(tbody);
+                const scroller = node('div', 'jps-context-definitions-scroll');
+                scroller.appendChild(table);
+                view.body.appendChild(scroller);
             } catch (error) {
                 view.body.textContent = message(error);
             }
@@ -661,7 +689,8 @@ define([
 
         const filtered = () =>
             contexts
-                .filter((ctx) => (ctx.name + ' ' + ctx.description).toLocaleLowerCase().includes(query))
+                .filter((ctx) => [ctx.name, ctx.description, ctx.uuid]
+                    .filter(Boolean).join(' ').toLocaleLowerCase().includes(query))
                 .sort((a, b) => {
                     const av = a[sortKey];
                     const bv = b[sortKey];

@@ -1,3 +1,25 @@
+// This file is part of Moodle - https://moodle.org/.
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * JPScript editor and plot support.
+ *
+ * @module     qtype_numericaljps/jps/jpscriptEditor
+ * @copyright  2026 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 /**
  * JPScript Monaco Editor Module.
  * Provides a configured Monaco editor instance for JPScript language.
@@ -159,7 +181,7 @@ define('jpscriptEditor', ['qtype_numericaljps/jps/jpscriptFormatter'], function 
         const piKeybinding = combineKeys();
         editor.addAction({
             id: 'insert-pi',
-            label: 'Insert π',
+            label: M.util.get_string('jpside_insertpi', 'qtype_numericaljps'),
             keybindings: [piKeybinding],
             contextMenuGroupId: 'navigation',
             run: (ed) => {

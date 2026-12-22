@@ -16,12 +16,16 @@
 
 namespace qtype_numericaljps;
 
+use qtype_numericaljps\jpscript\BuiltinFunctions;
+use qtype_numericaljps\jpscript\Complex;
+use qtype_numericaljps\jpscript\JPScripterInterpreter;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI.php');
 
-#[\PHPUnit\Framework\Attributes\CoversClass(\BuiltinFunctions::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(BuiltinFunctions::class)]
 /**
  *  Statistics over numeric series exposed in the JPScript vec namespace.
  *
@@ -30,7 +34,7 @@ require_once($CFG->dirroot . '/question/type/numericaljps/JPScript/JPScripterAPI
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @package qtype_numericaljps
- * @covers \BuiltinFunctions
+ * @covers \qtype_numericaljps\jpscript\BuiltinFunctions
  */
 final class vector_statistics_test extends \basic_testcase {
     /**
@@ -45,11 +49,11 @@ final class vector_statistics_test extends \basic_testcase {
             . 'variance = vec.variance(values); stddev = vec.stddev(values); '
             . 'samplevariance = vec.variance(values, true); samplestddev = vec.stddev(values, true); '
             . 'minimum = vec.min(values); maximum = vec.max(values);';
-        $result = (new \JPScripterInterpreter($script))->runscript((object)['vars' => []]);
+        $result = (new JPScripterInterpreter($script))->runscript((object)['vars' => []]);
 
         $this->assertFalse($result->terminated, $result->error ?? '');
         foreach (['mean', 'median', 'variance', 'stddev', 'samplevariance', 'samplestddev', 'minimum', 'maximum'] as $name) {
-            $this->assertInstanceOf(\Complex::class, $result->vars[$name]);
+            $this->assertInstanceOf(Complex::class, $result->vars[$name]);
         }
         $this->assertSame(2.5, $result->vars['mean']->tonumber());
         $this->assertSame(2.5, $result->vars['median']->tonumber());
@@ -76,7 +80,7 @@ final class vector_statistics_test extends \basic_testcase {
             ['script' => 'v = vec.variance([1], true);', 'message' => 'al menos dos valores'],
         ];
         foreach ($cases as $case) {
-            $result = (new \JPScripterInterpreter($case['script']))->runscript((object)['vars' => []]);
+            $result = (new JPScripterInterpreter($case['script']))->runscript((object)['vars' => []]);
             $this->assertTrue($result->terminated, $case['script']);
             $this->assertStringContainsString($case['message'], $result->error, $case['script']);
         }

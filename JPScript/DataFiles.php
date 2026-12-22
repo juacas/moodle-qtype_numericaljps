@@ -21,7 +21,48 @@
  * @copyright  2025 Juan Pablo de Castro <juan.pablo.de.castro@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+namespace qtype_numericaljps\jpscript;
+
+use DateTime;
+use DateTimeImmutable;
+use DateTimeZone;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Validates attached data files and exposes CSV and JSON data to the interpreter.
+ */
 class JPScriptDataFiles {
+    /**
+     * Localize an attachment error, including in the standalone CLI.
+     *
+     * @param string $key Message identifier without its prefix.
+     * @param mixed $a Optional interpolation data.
+     * @return string Localized error message.
+     */
+    private static function message(string $key, $a = null): string {
+        $identifier = 'jpsdata_' . $key;
+        if (function_exists('get_string')) {
+            return get_string($identifier, 'qtype_numericaljps', $a);
+        }
+        static $english = null;
+        if ($english === null) {
+            $string = [];
+            require(__DIR__ . '/../lang/en/qtype_numericaljps.php');
+            $english = $string;
+        }
+        $message = $english[$identifier];
+        if (is_object($a)) {
+            foreach (get_object_vars($a) as $name => $value) {
+                $message = str_replace('{$a->' . $name . '}', (string)$value, $message);
+            }
+        } else if ($a !== null) {
+            $message = str_replace('{$a}', (string)$a, $message);
+        }
+        return $message;
+    }
     /**
      * Defines the max_files value.
      */
@@ -42,7 +83,7 @@ class JPScriptDataFiles {
      */
     public static function validate(array $files): void {
         if (count($files) > self::MAX_FILES) {
-            throw new InvalidArgumentException('Demasiados adjuntos de datos (máximo 20).');
+            throw new InvalidArgumentException(self::message('toomany'));
         }
         $total = 0;
         foreach ($files as $name => $file) {
@@ -50,25 +91,25 @@ class JPScriptDataFiles {
                 !is_string($name) || $name === '' || strlen($name) > 120 ||
                     preg_match('~[\\/\x00-\x1f\x7f]~', $name)
             ) {
-                throw new InvalidArgumentException('Nombre de adjunto no válido.');
+                throw new InvalidArgumentException(self::message('badname'));
             }
             if (
                 !is_array($file) || !isset($file['format'], $file['content']) ||
                     !is_string($file['format']) || !is_string($file['content'])
             ) {
-                throw new InvalidArgumentException("Adjunto '$name' no válido.");
+                throw new InvalidArgumentException(self::message('badfile', $name));
             }
             $format = strtolower(pathinfo($name, PATHINFO_EXTENSION));
             if (!in_array($format, ['csv', 'json'], true) || $file['format'] !== $format) {
-                throw new InvalidArgumentException("El formato de '$name' debe ser CSV o JSON y coincidir con su extensión.");
+                throw new InvalidArgumentException(self::message('badformat', $name));
             }
             $size = strlen($file['content']);
             $total += $size;
             if ($size > self::MAX_FILE_BYTES || $total > self::MAX_TOTAL_BYTES) {
-                throw new InvalidArgumentException('Los adjuntos superan el límite de tamaño.');
+                throw new InvalidArgumentException(self::message('filesize'));
             }
             if (!mb_check_encoding($file['content'], 'UTF-8')) {
-                throw new InvalidArgumentException("El adjunto '$name' debe estar codificado en UTF-8.");
+                throw new InvalidArgumentException(self::message('utf8', $name));
             }
             if ($format === 'json') {
                 json_decode(self::withoutbom($file['content']), true, 128, JSON_THROW_ON_ERROR);
@@ -85,12 +126,12 @@ class JPScriptDataFiles {
      */
     public static function load(array $files, string $name, bool $header = false) {
         if (!array_key_exists($name, $files)) {
-            throw new RuntimeException("Adjunto '$name' no encontrado.");
+            throw new RuntimeException(self::message('notfound', $name));
         }
         $file = $files[$name];
         if ($file['format'] === 'json') {
             if ($header) {
-                throw new InvalidArgumentException('La opción de cabecera solo se aplica a CSV.');
+                throw new InvalidArgumentException(self::message('headercsv'));
             }
             return json_decode(self::withoutbom($file['content']), true, 128, JSON_THROW_ON_ERROR);
         }
@@ -108,12 +149,12 @@ class JPScriptDataFiles {
      */
     public static function column($matrix, int $index): array {
         if (!is_array($matrix) || $index < 0) {
-            throw new InvalidArgumentException('data.column espera una matriz y un índice de columna no negativo.');
+            throw new InvalidArgumentException(self::message('columnargs'));
         }
         $result = [];
         foreach ($matrix as $rownum => $row) {
             if (!is_array($row) || !array_key_exists($index, $row)) {
-                throw new InvalidArgumentException("No existe la columna $index en la fila $rownum.");
+                throw new InvalidArgumentException(self::message('columnmissing', (object)['index' => $index, 'row' => $rownum]));
             }
             $result[] = $row[$index];
         }
@@ -127,15 +168,15 @@ class JPScriptDataFiles {
      */
     public static function loadnumber(array $files, string $name, int $column, bool $header = false): array {
         if (!isset($files[$name]) || $files[$name]['format'] !== 'csv') {
-            throw new InvalidArgumentException("data.loadNumber requiere un adjunto CSV: '$name'.");
+            throw new InvalidArgumentException(self::message('loadnumbercsv', $name));
         }
         if ($column < 1) {
-            throw new InvalidArgumentException('data.loadNumber espera un ordinal de columna CSV que empiece en 1.');
+            throw new InvalidArgumentException(self::message('loadnumbercolumn'));
         }
         $values = self::column(self::load($files, $name, $header), $column - 1);
         foreach ($values as $row => &$value) {
             if (!is_numeric($value) || !is_finite((float)$value)) {
-                throw new InvalidArgumentException("Valor no numérico en la fila $row de '$name'.");
+                throw new InvalidArgumentException(self::message('loadnumbervalue', (object)['row' => $row, 'name' => $name]));
             }
             $value = (float)$value;
         }
@@ -155,10 +196,10 @@ class JPScriptDataFiles {
      */
     public static function loadtimes(array $files, string $name, int $column, string $format, bool $header = false): array {
         if (!isset($files[$name]) || $files[$name]['format'] !== 'csv') {
-            throw new InvalidArgumentException("data.loadTimes requiere un adjunto CSV: '$name'.");
+            throw new InvalidArgumentException(self::message('loadtimescsv', $name));
         }
         if ($column < 1) {
-            throw new InvalidArgumentException('data.loadTimes espera un ordinal de columna CSV que empiece en 1.');
+            throw new InvalidArgumentException(self::message('loadtimescolumn'));
         }
         return self::parsetimes(self::column(self::load($files, $name, $header), $column - 1), $format);
     }
@@ -176,7 +217,7 @@ class JPScriptDataFiles {
      */
     public static function parsetimes(array $values, string $format, ?string $timezone = null): array {
         if ($format === '') {
-            throw new InvalidArgumentException('data.parseTimes requiere un formato de fecha.');
+            throw new InvalidArgumentException(self::message('parseformat'));
         }
         if (strtolower($format) === 'timestamp') {
             $parsed = [];
@@ -194,13 +235,13 @@ class JPScriptDataFiles {
                     $valid = false;
                 }
                 if (!$valid) {
-                    throw new InvalidArgumentException("Timestamp entero no válido en el elemento $index de data.parseTimes.");
+                    throw new InvalidArgumentException(self::message('badtimestamp', $index));
                 }
                 try {
                     $date = new DateTimeImmutable('@' . sprintf('%.0f', $number));
                 } catch (Throwable $error) {
                     throw new InvalidArgumentException(
-                        "Timestamp fuera de rango en el elemento $index de data.parseTimes.",
+                        self::message('timestampoutofrange', $index),
                         0,
                         $error
                     );
@@ -212,18 +253,18 @@ class JPScriptDataFiles {
         try {
             $zone = new DateTimeZone($timezone ?? date_default_timezone_get());
         } catch (Throwable $error) {
-            throw new InvalidArgumentException('Zona horaria no válida para data.parseTimes.', 0, $error);
+            throw new InvalidArgumentException(self::message('timezoneinvalid'), 0, $error);
         }
         $format = str_starts_with($format, '!') ? $format : '!' . $format;
         $parsed = [];
         foreach ($values as $index => $value) {
             if (!is_string($value)) {
-                throw new InvalidArgumentException("data.parseTimes espera texto; elemento $index no válido.");
+                throw new InvalidArgumentException(self::message('parsetext', $index));
             }
             $date = DateTimeImmutable::createFromFormat($format, $value, $zone);
             $errors = DateTimeImmutable::getLastErrors();
             if ($date === false || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))) {
-                throw new InvalidArgumentException("Fecha no válida en el elemento $index de data.parseTimes.");
+                throw new InvalidArgumentException(self::message('dateinvalid', $index));
             }
             $parsed[] = self::toiso8601($date);
         }
@@ -246,14 +287,16 @@ class JPScriptDataFiles {
      */
     public static function attribute($objects, string $path): array {
         if (!is_array($objects) || $path === '') {
-            throw new InvalidArgumentException('data.attribute espera un array de objetos y un atributo.');
+            throw new InvalidArgumentException(self::message('attributeargs'));
         }
         $result = [];
         foreach ($objects as $index => $object) {
             $value = $object;
             foreach (explode('.', $path) as $part) {
                 if ($part === '' || !is_array($value) || !array_key_exists($part, $value)) {
-                    throw new InvalidArgumentException("Falta el atributo '$path' en el elemento $index.");
+                    throw new InvalidArgumentException(
+                        self::message('attributemissing', (object)['path' => $path, 'index' => $index])
+                    );
                 }
                 $value = $value[$part];
             }
@@ -269,7 +312,7 @@ class JPScriptDataFiles {
      */
     public static function loadattribute(array $files, string $name, string $path): array {
         if (!isset($files[$name]) || $files[$name]['format'] !== 'json') {
-            throw new InvalidArgumentException("data.loadAttribute requiere un adjunto JSON: '$name'.");
+            throw new InvalidArgumentException(self::message('loadattributejson', $name));
         }
         return self::attribute(self::load($files, $name), $path);
     }
@@ -298,12 +341,12 @@ class JPScriptDataFiles {
                 $width = count($row);
             } else if (count($row) !== $width) {
                 fclose($stream);
-                throw new InvalidArgumentException('El CSV contiene filas con diferente número de columnas.');
+                throw new InvalidArgumentException(self::message('csvwidth'));
             }
             $rows[] = $row;
             if (count($rows) > 10000 || $width > 256) {
                 fclose($stream);
-                throw new InvalidArgumentException('El CSV supera el límite de filas o columnas.');
+                throw new InvalidArgumentException(self::message('csvlimits'));
             }
         }
         fclose($stream);

@@ -90,7 +90,7 @@ class behat_qtype_numericaljps extends behat_question_base {
 
         $questionid = $DB->get_field('question', 'id', ['name' => $questionname], MUST_EXIST);
         $contextid = $this->create_test_context('Behat context for ' . $questionname);
-        $DB->set_field('question_numericaljps_options', 'jpscontextid', $contextid, ['questionid' => $questionid]);
+        $DB->set_field('qtype_numericaljps_options', 'jpscontextid', $contextid, ['questionid' => $questionid]);
         jpscontextmanager::map_question_to_jpscontext((int)$questionid, $contextid);
     }
 }
