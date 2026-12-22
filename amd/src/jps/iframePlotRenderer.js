@@ -28,18 +28,22 @@ define(['qtype_numericaljps/jps/plotFullscreen'], function (PlotFullscreen) {
     const instances = new WeakMap();
     const websiteStrings = {
         en: {
-            externalplot: 'External plot', iframeparamname: 'Each iframe plot parameter needs a name.',
+            externalplot: 'External plot',
+            iframeparamname: 'Each iframe plot parameter needs a name.',
             iframeparamsobject: 'The iframe plot parameters must be an object.',
             iframeprotocolinvalid: 'The iframe plot only supports HTTP or HTTPS URLs.',
             iframeratioinvalid: 'The iframe plot aspect ratio must be width:height, for example 16:9.',
-            iframeurlinvalid: 'The iframe plot URL is invalid.', iframeurlrequired: 'Enter a URL for the iframe plot.'
+            iframeurlinvalid: 'The iframe plot URL is invalid.',
+            iframeurlrequired: 'Enter a URL for the iframe plot.'
         },
         es: {
-            externalplot: 'Plot externo', iframeparamname: 'Cada parámetro del plot iframe necesita un nombre.',
+            externalplot: 'Plot externo',
+            iframeparamname: 'Cada parámetro del plot iframe necesita un nombre.',
             iframeparamsobject: 'Los parámetros del plot iframe deben ser un objeto.',
             iframeprotocolinvalid: 'El plot iframe solo admite URL HTTP o HTTPS.',
             iframeratioinvalid: 'La proporción del plot iframe debe ser ancho:alto, por ejemplo 16:9.',
-            iframeurlinvalid: 'La URL del plot iframe no es válida.', iframeurlrequired: 'Indica una URL para el plot iframe.'
+            iframeurlinvalid: 'La URL del plot iframe no es válida.',
+            iframeurlrequired: 'Indica una URL para el plot iframe.'
         }
     };
     const text = (key, params) => {

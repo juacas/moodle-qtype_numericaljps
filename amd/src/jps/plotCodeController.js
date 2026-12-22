@@ -684,8 +684,11 @@ define([
                         const key = '__inline_' + index + '_' + field;
                         dataSources[key] = trace[field];
                         dataSourceOptions.push({
-                            label: ideString('inlineprefix') + (trace.name || ideString('editor_seriesnumber', index + 1)) +
-                                '.' + field,
+                            label:
+                                ideString('inlineprefix') +
+                                (trace.name || ideString('editor_seriesnumber', index + 1)) +
+                                '.' +
+                                field,
                             value: key
                         });
                         trace[field + 'src'] = key;

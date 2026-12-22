@@ -689,8 +689,9 @@ define([
 
         const filtered = () =>
             contexts
-                .filter((ctx) => [ctx.name, ctx.description, ctx.uuid]
-                    .filter(Boolean).join(' ').toLocaleLowerCase().includes(query))
+                .filter((ctx) =>
+                    [ctx.name, ctx.description, ctx.uuid].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)
+                )
                 .sort((a, b) => {
                     const av = a[sortKey];
                     const bv = b[sortKey];

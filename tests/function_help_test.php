@@ -124,7 +124,7 @@ final class function_help_test extends \advanced_testcase {
             $string = [];
             require($CFG->dirroot . '/question/type/numericaljps/lang/' . $language . '/qtype_numericaljps.php');
             foreach ($catalog as $key => $value) {
-                $formatted = preg_replace('/`([^`]+)`/', '<code>$1</code>', $value);
+                $formatted = preg_replace('/\x60([^\x60]+)\x60/', '<code>$1</code>', $value);
                 $this->assertSame($formatted, $string[$key] ?? null, $language . ': ' . $key);
             }
         }
